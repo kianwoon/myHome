@@ -299,8 +299,16 @@ final class AppServices {
                 self?.wake.setPaused(.recognizer, listening || Self.speechBusy(status))
             }
             .store(in: &wakeCancellables)
+        // Barge-in: the wake mic stays open over a spoken reply so the wake
+        // word interrupts it (wakeDetected stops the reply). A reply that says
+        // the wake phrase itself would wake the app, so that one still pauses.
         responder.$isSpeaking
-            .sink { [weak self] speaking in self?.wake.setPaused(.speaking, speaking) }
+            .sink { [weak self] speaking in
+                guard let self else { return }
+                let interruptible = AppSettings.wakeWordBargeIn()
+                    && !WakePhraseStripper.mentions(self.responder.speakingText, spellings: self.wakeSpellings)
+                self.wake.setPaused(.speaking, speaking && !interruptible)
+            }
             .store(in: &wakeCancellables)
         hotkey.$isHeld
             .sink { [weak self] held in self?.wake.setPaused(.hotkey, held) }

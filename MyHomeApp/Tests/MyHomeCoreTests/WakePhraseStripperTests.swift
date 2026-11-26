@@ -19,6 +19,19 @@ final class WakePhraseStripperTests: XCTestCase {
     }
 }
 
+final class WakePhraseMentionTests: XCTestCase {
+    func testReplySayingTheWakePhraseIsDetected() {
+        XCTAssertTrue(WakePhraseStripper.mentions("你好，我是小家小家。", spellings: ["小家小家"]))
+        XCTAssertTrue(WakePhraseStripper.mentions("Say Hey, Home! to wake me", spellings: ["Hey Home"]))
+    }
+
+    func testOrdinaryStatusReplyIsNotAMention() {
+        XCTAssertFalse(WakePhraseStripper.mentions("客厅的灯已经打开了。", spellings: ["小家小家"]))
+        XCTAssertFalse(WakePhraseStripper.mentions("The home theatre is on.", spellings: ["Hey Home"]))
+        XCTAssertFalse(WakePhraseStripper.mentions("anything", spellings: ["", "  "]))
+    }
+}
+
 final class WakePhraseStripperCustomTests: XCTestCase {
     func testCustomChinesePhraseIsStripped() {
         XCTAssertEqual(WakePhraseStripper.command(from: "小家小家，开灯。", spellings: ["小家小家"]), "开灯")

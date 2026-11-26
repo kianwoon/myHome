@@ -6,6 +6,8 @@ import NaturalLanguage
 @MainActor
 public final class SpeechResponder: ObservableObject {
     @Published public private(set) var isSpeaking: Bool = false
+    /// The text of the reply being spoken (the last one once it ends).
+    public private(set) var speakingText: String = ""
 
     private let defaults: UserDefaults
     private let synthesizer = AVSpeechSynthesizer()
@@ -26,6 +28,7 @@ public final class SpeechResponder: ObservableObject {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard AppSettings.spokenRepliesEnabled(from: defaults), !trimmed.isEmpty else { return }
         if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
+        speakingText = trimmed   // before isSpeaking: its observers read it
         isSpeaking = true
         // One utterance per language run: a Chinese reply with an English
         // "Not done: ..." tail must not be read whole by a single voice.

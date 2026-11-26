@@ -79,6 +79,17 @@ public enum WakePhraseStripper {
         let rest = utterance[origin[cut]...]
         return String(rest).trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
     }
+
+    /// True when any spelling appears anywhere in `text` (letters and digits
+    /// only, case-folded): a reply that would wake the app if heard.
+    public static func mentions(_ text: String, spellings: [String]) -> Bool {
+        let keep = { (c: Character) in c.isLetter || c.isNumber }
+        let normal = String(text.lowercased().filter(keep))
+        return spellings.contains { spelling in
+            let form = String(spelling.lowercased().filter(keep))
+            return !form.isEmpty && normal.contains(form)
+        }
+    }
 }
 
 /// "Ignore." / "Dismiss!" / "算了。" — the user closing the session, not a command.

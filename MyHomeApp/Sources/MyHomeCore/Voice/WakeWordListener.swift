@@ -2,9 +2,10 @@
 // Owns its OWN microphone engine, separate from SpeechCommandRecognizer's
 // per-utterance capture, and never touches the recogniser's `isListening`
 // (the output gate mutes the speakers on that). The mic is released while
-// any pause reason holds — the recogniser listening, a reply being spoken,
-// the hotkey held, sleep — so the two captures never overlap and the app
-// cannot wake itself. Capture and spotter are injected so the state machine
+// any pause reason holds — the recogniser listening, a reply being spoken
+// (only when barge-in is off or the reply says the wake phrase), the hotkey
+// held, sleep — so the two captures never overlap and the app cannot wake
+// itself. Capture and spotter are injected so the state machine
 // is unit tested offline.
 import AVFoundation
 import Foundation

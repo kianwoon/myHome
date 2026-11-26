@@ -31,6 +31,10 @@ public extension AppSettings {
     static let wakeWordResumeDelayKey = "wakeWordResumeDelaySeconds"
     static let defaultWakeWordResumeDelay: Double = 0.6
     static let wakeWordResumeDelayRange: ClosedRange<Double> = 0...5
+    /// Barge-in: keep listening while a reply is spoken, so the wake word
+    /// cuts it off. A reply that says the wake phrase itself still pauses.
+    static let wakeWordBargeInKey = "wakeWordBargeIn"
+    static let defaultWakeWordBargeIn = true
     /// System sound played on a wake, so the user knows when to speak.
     static let wakeWordChimeKey = "wakeWordChime"
     static let defaultWakeWordChime = "Tink"
@@ -69,6 +73,10 @@ public extension AppSettings {
 
     static func wakeWordResumeDelay(from defaults: UserDefaults = .standard) -> TimeInterval {
         speechClamp(defaults, wakeWordResumeDelayKey, defaultWakeWordResumeDelay, wakeWordResumeDelayRange)
+    }
+
+    static func wakeWordBargeIn(from defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: wakeWordBargeInKey) as? Bool ?? defaultWakeWordBargeIn
     }
 
     static func wakeWordChime(from defaults: UserDefaults = .standard) -> String {
