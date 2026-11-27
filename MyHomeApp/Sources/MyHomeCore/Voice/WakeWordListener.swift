@@ -16,6 +16,12 @@ public protocol WakeAudioCapturing: AnyObject {
     func stop()
     /// Main thread: capture died on its own (e.g. a failed device-change restart).
     var onError: ((String) -> Void)? { get set }
+    /// Device name and tap format, for logs ("" when unknown).
+    var inputDescription: String { get }
+}
+
+public extension WakeAudioCapturing {
+    var inputDescription: String { "" }
 }
 
 public enum WakeMicAccess: Sendable { case granted, denied(String) }
@@ -148,14 +154,14 @@ public final class WakeWordListener: ObservableObject {
     public func setPaused(_ reason: PauseReason, _ paused: Bool) {
         if paused {
             guard reasons.insert(reason).inserted else { return }
-            AppLog.assistant.info("wake pause +\(String(describing: reason), privacy: .public) now=\(self.reasonList, privacy: .public)")
+            AppLog.assistant.notice("wake pause +\(String(describing: reason), privacy: .public) now=\(self.reasonList, privacy: .public)")
             resumeTask?.cancel()
             resumeTask = nil
             armWatchdog(reason)
             reconcile()
         } else {
             guard reasons.remove(reason) != nil else { return }
-            AppLog.assistant.info("wake pause -\(String(describing: reason), privacy: .public) now=\(self.reasonList, privacy: .public)")
+            AppLog.assistant.notice("wake pause -\(String(describing: reason), privacy: .public) now=\(self.reasonList, privacy: .public)")
             watchdogs[reason]?.cancel()
             watchdogs[reason] = nil
             guard reasons.isEmpty else { return }
@@ -299,7 +305,7 @@ public final class WakeWordListener: ObservableObject {
         capturing = true
         ignoreUntil = now() + AppSettings.wakeWordCooldown(from: defaults)
         state = .armed
-        AppLog.assistant.info("wake word armed phrase=\(self.phrase, privacy: .public) threshold=\(AppSettings.wakeWordThreshold(from: self.defaults)) boost=\(AppSettings.wakeWordBoost(from: self.defaults)) diagnostics=\(diagnostics != nil)")
+        AppLog.assistant.notice("wake word armed input=\(self.capture.inputDescription, privacy: .public) phrase=\(self.phrase, privacy: .public) threshold=\(AppSettings.wakeWordThreshold(from: self.defaults)) boost=\(AppSettings.wakeWordBoost(from: self.defaults)) diagnostics=\(diagnostics != nil)")
     }
 
     private func disarm() {
@@ -315,7 +321,7 @@ public final class WakeWordListener: ObservableObject {
 
     func detected(generation current: Int) {
         guard current == generation, capturing, state == .armed, now() >= ignoreUntil else { return }
-        AppLog.assistant.info("wake word detected")
+        AppLog.assistant.notice("wake word detected input=\(self.capture.inputDescription, privacy: .public)")
         reasons.insert(.recognizer)   // release the mic BEFORE the recogniser opens it
         reconcile()
         onWake?()
@@ -332,8 +338,26 @@ public final class MicrophoneWakeCapture: WakeAudioCapturing {
     private var onSamples: (@Sendable ([Float]) -> Void)?
     private var configObserver: NSObjectProtocol?
     public var onError: ((String) -> Void)?
+    public private(set) var inputDescription = ""
 
     public init() {}
+
+    /// The system default input's name (what AVAudioEngine's input node binds to).
+    static func defaultInputName() -> String {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice,
+                                                 mScope: kAudioObjectPropertyScopeGlobal,
+                                                 mElement: kAudioObjectPropertyElementMain)
+        var device = AudioDeviceID(0)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device) == noErr,
+              device != 0 else { return "?" }
+        address.mSelector = kAudioObjectPropertyName
+        var name: Unmanaged<CFString>?
+        size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &name) == noErr,
+              let value = name?.takeRetainedValue() else { return "device \(device)" }
+        return "\(value as String) (id \(device))"
+    }
 
     private final class Sink: PCMSampleSink {
         let forward: @Sendable ([Float]) -> Void
@@ -360,12 +384,14 @@ public final class MicrophoneWakeCapture: WakeAudioCapturing {
         do { try engine.start() } catch { input.removeTap(onBus: 0); throw error }
         self.engine = engine
         self.feeder = feeder
+        inputDescription = "\(Self.defaultInputName()) \(Int(format.sampleRate))Hz/\(format.channelCount)ch"
         configObserver = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
             guard let self, let restart = self.onSamples else { return }
-            AppLog.assistant.info("wake capture: input device changed, restarting")
+            let previous = self.inputDescription
             do {
                 try self.start(onSamples: restart)
+                AppLog.assistant.notice("wake capture: input changed \(previous, privacy: .public) -> \(self.inputDescription, privacy: .public), restarted")
             } catch {
                 self.stop()
                 self.onError?("the new microphone could not be opened (\(error.localizedDescription))")
