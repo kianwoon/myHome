@@ -31,11 +31,11 @@ public extension AppSettings {
     /// Extra writes after an UNKNOWN outcome (timeout / no reply) of an
     /// idempotent command; a definite rejection is never retried.
     static let controlRetryMaxKey = "controlRetryMax"
-    static let defaultControlRetryMax = 1
+    static let defaultControlRetryMax = 2
     static let controlRetryMaxRange = 0...3
-    /// Pause before a retry (multiplied by the retry number).
+    /// Pause before a retry, multiplied by the retry number: 5 s, then 10 s.
     static let controlRetryBackoffKey = "controlRetryBackoffSeconds"
-    static let defaultControlRetryBackoff: TimeInterval = 1.5
+    static let defaultControlRetryBackoff: TimeInterval = 5
     static let controlRetryBackoffRange: ClosedRange<TimeInterval> = 0...10
     /// Different devices written at once by one command. The bridge runs
     /// id-stamped requests on worker threads (8 max) and serializes each
@@ -44,13 +44,14 @@ public extension AppSettings {
     static let controlParallelDevicesKey = "controlParallelDevices"
     static let defaultControlParallelDevices = 3
     static let controlParallelDevicesRange = 1...6
-    /// Longest one device's pre-check + write(s) + read-back may take.
+    /// Longest one device's pre-check + write(s) + read-back may take; leaves
+    /// room for both retries (5 s + 10 s waits plus their reads and writes).
     static let controlPerDeviceBudgetKey = "controlPerDeviceBudgetSeconds"
-    static let defaultControlPerDeviceBudget: TimeInterval = 20
+    static let defaultControlPerDeviceBudget: TimeInterval = 40
     static let controlPerDeviceBudgetRange: ClosedRange<TimeInterval> = 2...60
     /// Longest one whole command may take across all its devices.
     static let controlGlobalBudgetKey = "controlGlobalBudgetSeconds"
-    static let defaultControlGlobalBudget: TimeInterval = 40
+    static let defaultControlGlobalBudget: TimeInterval = 80
     static let controlGlobalBudgetRange: ClosedRange<TimeInterval> = 2...180
     /// A retry is only started when at least this much of the device's
     /// budget is left for the backoff, the re-read and the write.
