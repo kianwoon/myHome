@@ -105,7 +105,7 @@ struct CommandBarView: View {
                     Button(candidate.name) {
                         Task {
                             if let done = await assistant.choose(deviceID: candidate.id, origin: .text) {
-                                responder.speak(done.text)
+                                responder.speak(done.spokenText)
                             }
                         }
                     }

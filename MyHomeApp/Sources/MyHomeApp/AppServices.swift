@@ -189,7 +189,7 @@ final class AppServices {
         }
         followUpQuestion = listen ? reply.text : nil
         if !listen { followUpTurns = 0 }
-        responder.speak(reply.text)
+        responder.speak(reply.spokenText)
         hud.show(reply)
         // An armed follow-up keeps the wake mic paused until the answer's
         // session starts (or is disarmed): no re-arm in the gap between.
@@ -254,7 +254,7 @@ final class AppServices {
         closeFollowUpMic()   // answered on the HUD instead
         if let reply = await assistant.confirmPending() {
             outputGate.settle()
-            responder.speak(reply.text)
+            responder.speak(reply.spokenText)
             hud.show(reply)
         }
     }
