@@ -167,6 +167,7 @@ extension DeviceStore {
         reading.failures += 1
         reading.nextAttempt = Date().addingTimeInterval(cast.config.backoff(afterFailures: reading.failures))
         cast.readings[id] = reading
+        AppLog.store.notice("MyHome: cast read failed id=\(id, privacy: .public) error=\("\(reading.lastError.map { "\($0)" } ?? "-")", privacy: .public) failures=\(reading.failures, privacy: .public)")
     }
 
     func readBackCast(_ device: Device) async -> RawReading {

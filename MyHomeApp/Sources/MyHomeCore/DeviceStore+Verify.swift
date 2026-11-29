@@ -66,11 +66,24 @@ extension DeviceStore {
         guard !stale.isEmpty else { return }
         let briturn = stale.filter { isBriturn($0) }
         let tuya = stale.filter { !isBriturn($0) && !isKEF($0) && $0.hasAddress }
-        for speaker in stale where isKEF(speaker) { await refreshKEF(speaker.id, manual: true) }
-        for speaker in stale where isCast(speaker) { await refreshCast(speaker.id, manual: true) }
+        // Speakers run alongside the sweeps: a failing speaker read (~6 s with
+        // its own retry) must not use up the caller's bound for every device.
+        let speakerDevices = stale.filter { isKEF($0) || isCast($0) }
+        async let speakers: Void = refreshSpeakers(speakerDevices)
         async let lights: Void = refreshBriturnStatuses(limitingTo: briturn, scope: "freshen")
         await refreshTuyaStatuses(limitingTo: tuya, scope: "freshen")
         await lights
+        await speakers
+    }
+
+    private func refreshSpeakers(_ speakers: [Device]) async {
+        await withTaskGroup(of: Void.self) { group in
+            for speaker in speakers {
+                group.addTask { @MainActor in
+                    if self.isKEF(speaker) { _ = await self.refreshKEF(speaker.id, manual: true) } else { _ = await self.refreshCast(speaker.id, manual: true) }
+                }
+            }
+        }
     }
 
     /// Reads the device now over the path it is reachable by.

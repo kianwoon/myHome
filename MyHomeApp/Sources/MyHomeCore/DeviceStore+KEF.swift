@@ -209,6 +209,9 @@ extension DeviceStore {
 
     private func applyKEFRead(_ id: String, state: KEFState, generation: Int) {
         guard var reading = kef.readings[id] else { return }
+        if reading.failures > 0 || reading.lastSuccess == nil {
+            AppLog.store.notice("MyHome: kef read ok id=\(id, privacy: .public) afterFailures=\(reading.failures, privacy: .public) first=\(reading.lastSuccess == nil, privacy: .public)")
+        }
         reading.lastSuccess = Date()
         reading.lastError = nil
         reading.failures = 0
@@ -226,8 +229,10 @@ extension DeviceStore {
         guard var reading = kef.readings[id] else { return }
         reading.lastError = (error as? KEFError) ?? .malformedResponse
         reading.failures += 1
-        reading.nextAttempt = Date().addingTimeInterval(kef.config.backoff(afterFailures: reading.failures))
+        let wait = kef.config.backoff(afterFailures: reading.failures)
+        reading.nextAttempt = Date().addingTimeInterval(wait)
         kef.readings[id] = reading
+        AppLog.store.notice("MyHome: kef read failed id=\(id, privacy: .public) error=\("\(reading.lastError.map { "\($0)" } ?? "-")", privacy: .public) failures=\(reading.failures, privacy: .public) nextIn=\(Int(wait), privacy: .public)s")
     }
 
     /// Fresh read for verification (bypasses back-off; published like any read).

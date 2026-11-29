@@ -359,7 +359,7 @@ public final class DeviceController: ObservableObject {
             break
         }
 
-        let targets = request.resolution.devices
+        let targets = await recheckOfflineSpeakers(request.resolution.devices)
         let decisions = targets.map { ($0, check(command, on: $0)) }
         let allowedCount = decisions.filter { if case .allowed = $0.1 { return true }; return false }.count
         let scope = Self.scope(of: request.resolution)
@@ -397,6 +397,24 @@ public final class DeviceController: ObservableObject {
     }
 
     // MARK: - Pre-check
+
+    /// A KEF or Cast speaker marked offline only means its last read failed or
+    /// none has finished yet (a read can time out while it wakes). Read it once
+    /// more, bounded, so the policy does not refuse on that stale flag; the
+    /// targets come back re-fetched because a speaker's `online` lives on the
+    /// Device value.
+    func recheckOfflineSpeakers(_ targets: [Device]) async -> [Device] {
+        let suspects = targets.filter { (store.isKEF($0) || store.isCast($0)) && store.reachability(for: $0) == .offline }
+        guard !suspects.isEmpty else { return targets }
+        let store = self.store
+        for device in suspects {
+            let started = Date()
+            let reading = await Deadline.run(seconds: config.perDeviceBudget) { @MainActor in await store.readBack(device) }
+            let now = self.device(id: device.id).map { store.reachability(for: $0) } ?? .offline
+            AppLog.control.notice("MyHome: recheck offline id=\(device.id, privacy: .public) name=\(device.name, privacy: .public) via=\(reading?.via ?? "timeout", privacy: .public) now=\("\(now)", privacy: .public) took=\(Int(Date().timeIntervalSince(started) * 1000), privacy: .public)ms")
+        }
+        return targets.map { self.device(id: $0.id) ?? $0 }
+    }
 
     /// A target whose reading is missing or older than the freshness window
     /// is read first (bounded), so the write starts from the real condition.

@@ -119,6 +119,25 @@ final class KEFControlTests: XCTestCase {
         XCTAssertFalse(speaker.calls.contains { $0.hasPrefix("volume") })
     }
 
+    func testOfflineSpeakerIsRecheckedAndControlledWhenItAnswers() async {
+        speaker.readFailure = .timeout
+        await store.refreshKEF(kefDevice.id, manual: true)
+        XCTAssertEqual(store.reachability(for: kefDevice), .offline)
+        speaker.readFailure = nil
+        let result = await controller.perform(.power(true), on: DeviceQuery(text: "kef"), origin: .text)
+        if case .denied? = result.outcomes.first?.status { XCTFail("denied: \(String(describing: result.outcomes.first?.status))") }
+        XCTAssertFalse(speaker.calls.filter { $0 != "read" }.isEmpty)
+    }
+
+    func testOfflineSpeakerStillFailingIsDeniedWithoutAWrite() async {
+        speaker.readFailure = .timeout
+        await store.refreshKEF(kefDevice.id, manual: true)
+        let result = await controller.perform(.power(true), on: DeviceQuery(text: "kef"), origin: .text)
+        guard case .denied(let reason)? = result.outcomes.first?.status else { return XCTFail("\(String(describing: result.outcomes.first?.status))") }
+        XCTAssertTrue(reason.contains("offline"), reason)
+        XCTAssertTrue(speaker.calls.filter { $0 != "read" }.isEmpty)
+    }
+
     // MARK: queries
 
     func testStatusAnswerUsesConfirmedStateAndLabelsStale() {
