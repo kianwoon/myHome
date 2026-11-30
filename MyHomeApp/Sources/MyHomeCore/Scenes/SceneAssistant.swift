@@ -93,7 +93,10 @@ public final class SceneAssistant: ObservableObject {
     public var spokenQuestion: String? {
         // allow-hardcode: spoken UI copy.
         switch staged {
-        case .save(let scene, let replacing)?: return replacing ? "Save the changes to \(scene.displayName)?" : "Save \(scene.displayName) as a scene?"
+        case .save(let scene, let replacing)?:
+            // A schedule runs unattended, so the spoken question says it (the screen has the full preview).
+            let schedule = scene.activeTriggers.isEmpty ? "" : ", " + SceneTrigger.runsText(scene.activeTriggers)
+            return (replacing ? "Save the changes to \(scene.displayName)" : "Save \(scene.displayName) as a scene") + schedule + "?"
         case .delete(let scene)?: return "Delete \(scene.displayName)?"
         case .run(let scene)?: return "Run \(scene.displayName)?"
         case nil: return nil

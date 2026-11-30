@@ -80,7 +80,7 @@ final class SceneTriggerModelTests: XCTestCase {
     func testSummaryWording() {
         XCTAssertEqual(SceneTrigger(hour: 23, minute: 30).summary, "11:30 PM daily")
         XCTAssertEqual(SceneTrigger(hour: 9, minute: 10, weekdays: SceneTrigger.weekdayDays).summary, "9:10 AM weekdays")
-        XCTAssertEqual(SceneTrigger(hour: 8, minute: 0, weekdays: SceneTrigger.weekendDays).summary, "8:00 AM weekends")
+        XCTAssertEqual(SceneTrigger(hour: 8, minute: 0, weekdays: SceneTrigger.weekendDays).summary, "Sat, Sun 8:00 AM")
         XCTAssertEqual(SceneTrigger(hour: 7, minute: 5, weekdays: [2, 4, 6]).summary, "Mon, Wed, Fri 7:05 AM")
         XCTAssertEqual(SceneTrigger(hour: 0, minute: 0).timeText, "12:00 AM")
         XCTAssertEqual(SceneTrigger(hour: 12, minute: 15).timeText, "12:15 PM")
@@ -448,6 +448,7 @@ final class SceneTriggerVoiceTests: XCTestCase {
         guard case .confirmScene(let question) = await call("update_scene", args) else { return XCTFail("expected a staged change") }
         XCTAssertTrue(question.contains("runs 11:30 PM daily"), question)
         XCTAssertTrue(question.hasSuffix("Save?"), question)
+        XCTAssertEqual(assistant.spokenQuestion, "Save the changes to Good night, runs 11:30 PM daily?", "the spoken question names the schedule")
         XCTAssertTrue(scenes.scenes[0].triggers.isEmpty, "staged only: nothing is saved before the household's yes")
         let reply = await assistant.confirm(origin: .voice)
         XCTAssertEqual(reply?.text, "Saved Good night.")
@@ -493,7 +494,7 @@ final class SceneTriggerVoiceTests: XCTestCase {
         _ = await call("update_scene", args)
         _ = await assistant.confirm(origin: .text)
         XCTAssertEqual(scenes.scenes[0].phrases, ["bedtime"])
-        XCTAssertEqual(scenes.scenes[0].triggers.map(\.summary), ["10:00 PM weekends"], "a voice edit never drops the schedule")
+        XCTAssertEqual(scenes.scenes[0].triggers.map(\.summary), ["Sat, Sun 10:00 PM"], "a voice edit never drops the schedule")
     }
 
     func testCreateWithATriggerAndListShowsIt() async {
@@ -519,7 +520,7 @@ final class SceneTriggerVoiceTests: XCTestCase {
 
     func testHabitCardOffersTheTypicalTimeAndDays() {
         XCTAssertEqual(routine().runAutomaticallyText, "Also run automatically at 9:10 AM on weekdays")
-        XCTAssertEqual(routine(hour: 21, minute: 5, pattern: .weekends).suggestedTrigger.summary, "9:05 PM weekends")
+        XCTAssertEqual(routine(hour: 21, minute: 5, pattern: .weekends).suggestedTrigger.summary, "Sat, Sun 9:05 PM")
         XCTAssertEqual(routine(pattern: .daily).suggestedTrigger.weekdays, SceneTrigger.allDays)
     }
 

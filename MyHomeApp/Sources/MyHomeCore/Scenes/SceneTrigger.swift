@@ -59,14 +59,13 @@ public struct SceneTrigger: Identifiable, Equatable, Hashable, Codable, Sendable
 
     // MARK: Wording
 
-    /// "11:30 PM daily", "9:10 AM weekdays", "8:00 AM weekends", "Mon, Wed, Fri 7:00 AM".
+    /// "11:30 PM daily", "9:10 AM weekdays", "Sat, Sun 8:00 AM", "Mon, Wed, Fri 7:00 AM".
     public var summary: String {
         let time = timeText
         // allow-hardcode: UI copy.
         if weekdays.isEmpty { return "\(time) never" }
         if weekdays == Self.allDays { return "\(time) daily" }
         if weekdays == Self.weekdayDays { return "\(time) weekdays" }
-        if weekdays == Self.weekendDays { return "\(time) weekends" }
         return "\(Self.dayNames(weekdays)) \(time)"
     }
 
