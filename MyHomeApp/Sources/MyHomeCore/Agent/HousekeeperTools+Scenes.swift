@@ -1,0 +1,293 @@
+// baseline-guard:allow new source file, no prior baseline
+// The housekeeper's scene tools: list, run, create, update, delete. Steps use
+// the same handles and actions as `set`. Safety lives here, in code:
+//  * create / update / delete NEVER apply: they stage the change in the scene
+//    assistant and end the turn with a "Save?" question; only the household's
+//    yes (from an origin that can confirm) applies it.
+//  * run_scene is held to HousekeeperPolicy exactly like the equivalent
+//    multi-device `set` over the scene's devices: a socket among them, or a
+//    span over the room/device limits, asks first; otherwise it runs at once.
+//  * a link or launch argument (origin .url / .diagnostic) may not run or
+//    change scenes at all, matching the spoken-scene rule.
+import Foundation
+
+// allow-hardcode: tool names, descriptions and schemas are the model-facing contract (reviewed guidance).
+extension HousekeeperTools {
+    nonisolated static let sceneStepsSchema: JSONValue = .object([
+        "type": .string("array"),
+        "items": schema([
+            "handles": property("array", "Device handles this step applies to", items: .object(["type": .string("string")])),
+            "action": property("string", "What to do", enumValues: .array(HousekeeperAction.allCases.map { .string($0.rawValue) })),
+            "value": .object(["description": .string("Number (level, color_temperature, fan_speed, volume) or mode/input name")]),
+        ], required: ["handles", "action"]),
+    ])
+
+    nonisolated static func stepsProperty(_ description: String) -> JSONValue {
+        guard case .object(var object) = sceneStepsSchema else { return sceneStepsSchema }
+        object["description"] = .string(description)
+        return .object(object)
+    }
+
+    nonisolated static func stringList(_ description: String) -> JSONValue {
+        property("array", description, items: .object(["type": .string("string")]))
+    }
+
+    nonisolated static let sceneDefinitions: [AgentToolDefinition] = [
+        AgentToolDefinition(name: Name.listScenes.rawValue,
+                            description: "List the household's saved scenes: name, extra phrases and steps in words.",
+                            parameters: schema([:])),
+        AgentToolDefinition(name: Name.runScene.rawValue,
+                            description: "Run a saved scene by name (use it when the request means a routine: \"I'm heading to bed\" → the Good night scene). Held to the same confirmation rules as a multi-device set.",
+                            parameters: schema(["scene": property("string", "Scene name or one of its phrases")], required: ["scene"])),
+        AgentToolDefinition(name: Name.createScene.rawValue,
+                            description: "Propose a NEW scene. It is not saved until the household confirms; say what you propose. Steps use the same handles and actions as set. Set from_last_actions to build it from what you just did (add steps for anything extra). The name must not be a command or yes/no, and must not repeat another scene's name or phrase.",
+                            parameters: schema(["name": property("string", "Scene name, e.g. Study"),
+                                                "phrases": stringList("Extra phrases that also run it, e.g. bedtime"),
+                                                "steps": stepsProperty("Steps in the order they should run; steps on the same device run in order"),
+                                                "from_last_actions": property("boolean", "Start from the devices changed most recently")],
+                                               required: ["name"])),
+        AgentToolDefinition(name: Name.updateScene.rawValue,
+                            description: "Propose a change to an existing scene (add, remove or replace steps, rename, add or remove phrases). Not applied until the household confirms. Adding a step for a device and action the scene already has replaces that step's value.",
+                            parameters: schema(["scene": property("string", "The existing scene's name"),
+                                                "new_name": property("string", "Rename it to this"),
+                                                "add_steps": stepsProperty("Steps to add"),
+                                                "remove_steps": stepsProperty("Steps to remove: the handles' steps for that action (action optional: all their steps)"),
+                                                "replace_steps": stepsProperty("Replace ALL steps with these"),
+                                                "add_phrases": stringList("Phrases to add"),
+                                                "remove_phrases": stringList("Phrases to remove")],
+                                               required: ["scene"])),
+        AgentToolDefinition(name: Name.deleteScene.rawValue,
+                            description: "Propose deleting a scene. Not applied until the household confirms.",
+                            parameters: schema(["scene": property("string", "The scene's name")], required: ["scene"])),
+    ]
+
+    // allow-hardcode: wording returned to the model.
+    static let sceneRefusedText = "scenes cannot be run or changed from a link or launch argument; nothing was done"
+    static let noScenesText = "scenes are not available"
+
+    /// Names and phrases for the system prompt (delimited untrusted data there).
+    public func sceneListing() -> String {
+        guard let scenes = sceneAssistant.store?.scenes, !scenes.isEmpty else { return "(none)" }
+        return scenes.map { scene in
+            scene.phrases.isEmpty ? scene.displayName : "\(scene.displayName) (also: \(scene.phrases.joined(separator: ", ")))"
+        }.joined(separator: "\n")
+    }
+
+    func executeScene(_ name: Name, _ arguments: [String: JSONValue]) async -> Outcome {
+        guard let store = sceneAssistant.store else { return .error(Self.noScenesText) }
+        if name == .listScenes {
+            return .result(store.scenes.isEmpty ? "(no scenes yet)" : store.scenes.map(sceneAssistant.describe).joined(separator: "\n"))
+        }
+        guard origin.canConfirm else {
+            AppLog.assistant.info("scene tool refused for origin=\(self.origin.rawValue, privacy: .public)")
+            return .error(Self.sceneRefusedText)
+        }
+        switch name {
+        case .runScene: return await runScene(arguments)
+        case .createScene: return createScene(arguments)
+        case .updateScene: return updateScene(arguments)
+        default: return deleteScene(arguments)
+        }
+    }
+
+    // MARK: Run
+
+    private func existingScene(_ arguments: [String: JSONValue]) -> Result<HomeScene, ArgumentProblem> {
+        guard let asked = (arguments["scene"] ?? arguments["name"])?.stringValue, !asked.trimmingCharacters(in: .whitespaces).isEmpty else {
+            return .failure(ArgumentProblem(message: "scene needs the scene's name"))
+        }
+        guard let scene = sceneAssistant.scene(named: asked) else {
+            let known = sceneListing()
+            return .failure(ArgumentProblem(message: "no scene named \(asked); scenes: \(known.replacingOccurrences(of: "\n", with: "; "))"))
+        }
+        return .success(scene)
+    }
+
+    private func runScene(_ arguments: [String: JSONValue]) async -> Outcome {
+        let scene: HomeScene
+        switch existingScene(arguments) {
+        case .success(let found): scene = found
+        case .failure(let problem): return .error(problem.message)
+        }
+        guard let first = scene.steps.first else { return .error("\(scene.displayName) has no steps") }
+        // The policy over the scene's devices, as one multi-device set would be judged.
+        let targets = sceneAssistant.targets(of: scene)
+        if let reason = policy.confirmationReason(for: targets, command: first.action.command, handles: handles) {
+            clearPendingConfirmation()
+            return .confirmScene(sceneAssistant.stageRun(scene, reason: reason))
+        }
+        let result = await SceneRunner(controller: controller).run(scene, origin: .model)
+        sceneRuns.append(result)
+        actionNotes.append("ran scene \(scene.displayName): \(result.spokenText)")
+        var text = result.detailText
+        if !result.allConfirmed {
+            text += "\nTell the household exactly which steps were confirmed, which are unconfirmed and which failed; never call an unconfirmed one done."
+        }
+        return .result(text)
+    }
+
+    // MARK: Create / update / delete (staged only)
+
+    private func createScene(_ arguments: [String: JSONValue]) -> Outcome {
+        guard let name = arguments["name"]?.stringValue else { return .error("create_scene needs a name") }
+        var actions: [(String, DeviceCommand)] = []
+        if arguments["from_last_actions"]?.boolValue == true {
+            actions = sceneAssistant.recentActions.map { ($0.targetId, $0.command) }
+        }
+        switch sceneSteps(arguments["steps"]) {
+        case .success(let steps): actions += steps
+        case .failure(let problem): return .error(problem.message)
+        }
+        let phrases = Self.strings(arguments["phrases"])
+        return stage(sceneAssistant.stageCreate(name: name, phrases: phrases, actions: actions), note: "proposed new scene \(name)")
+    }
+
+    private func updateScene(_ arguments: [String: JSONValue]) -> Outcome {
+        let scene: HomeScene
+        switch existingScene(arguments) {
+        case .success(let found): scene = found
+        case .failure(let problem): return .error(problem.message)
+        }
+        var edit = SceneEdit()
+        edit.rename = arguments["new_name"]?.stringValue
+        edit.addPhrases = Self.strings(arguments["add_phrases"])
+        edit.removePhrases = Self.strings(arguments["remove_phrases"])
+        switch sceneSteps(arguments["add_steps"]) {
+        case .success(let steps): edit.add = steps
+        case .failure(let problem): return .error(problem.message)
+        }
+        if arguments["replace_steps"] != nil {
+            switch sceneSteps(arguments["replace_steps"]) {
+            case .success(let steps): edit.replaceAll = steps
+            case .failure(let problem): return .error(problem.message)
+            }
+        }
+        switch removals(arguments["remove_steps"]) {
+        case .success(let list): edit.remove = list
+        case .failure(let problem): return .error(problem.message)
+        }
+        return stage(sceneAssistant.stageUpdate(scene, edit: edit), note: "proposed changing scene \(scene.displayName)")
+    }
+
+    private func deleteScene(_ arguments: [String: JSONValue]) -> Outcome {
+        switch existingScene(arguments) {
+        case .failure(let problem): return .error(problem.message)
+        case .success(let scene):
+            clearPendingConfirmation()
+            actionNotes.append("proposed deleting scene \(scene.displayName) (awaiting confirmation)")
+            return .confirmScene(sceneAssistant.stageDelete(scene))
+        }
+    }
+
+    private func stage(_ result: Result<String, SceneProblem>, note: String) -> Outcome {
+        switch result {
+        case .failure(let problem): return .error(problem.message)
+        case .success(let question):
+            clearPendingConfirmation()
+            actionNotes.append("\(note) (awaiting confirmation)")
+            return .confirmScene(question)
+        }
+    }
+
+    // MARK: Arguments
+
+    struct ArgumentProblem: Error { let message: String }
+
+    static func strings(_ value: JSONValue?) -> [String] {
+        switch value {
+        case .array(let items)?: return items.compactMap(\.stringValue)
+        case .string(let text)?: return [text]
+        default: return []
+        }
+    }
+
+    private func stepObjects(_ value: JSONValue?) -> Result<[[String: JSONValue]], ArgumentProblem> {
+        switch value {
+        case nil, .null?: return .success([])
+        case .array(let items)?:
+            var objects: [[String: JSONValue]] = []
+            for item in items {
+                guard case .object(let object) = item else { return .failure(ArgumentProblem(message: "each step must be an object with handles and action")) }
+                objects.append(object)
+            }
+            return .success(objects)
+        default: return .failure(ArgumentProblem(message: "steps must be an array of {handles, action, value}"))
+        }
+    }
+
+    private func stepDevices(_ object: [String: JSONValue]) -> Result<[DeviceSummary], ArgumentProblem> {
+        let (devices, unknown) = resolveHandles(object["handles"] ?? object["handle"])
+        guard unknown.isEmpty, !devices.isEmpty else { return .failure(ArgumentProblem(message: unknownHandlesMessage(unknown))) }
+        return .success(devices)
+    }
+
+    /// Steps as (device id, command) pairs. A fan's speed or level gets a power-on first,
+    /// because a scene (unlike `set`) does not wake a sleeping fan by itself.
+    private func sceneSteps(_ value: JSONValue?) -> Result<[(String, DeviceCommand)], ArgumentProblem> {
+        let objects: [[String: JSONValue]]
+        switch stepObjects(value) {
+        case .success(let list): objects = list
+        case .failure(let problem): return .failure(problem)
+        }
+        var actions: [(String, DeviceCommand)] = []
+        for object in objects {
+            guard let actionName = object["action"]?.stringValue?.lowercased(), let action = HousekeeperAction(rawValue: actionName) else {
+                return .failure(ArgumentProblem(message: "action must be one of: \(HousekeeperAction.names)"))
+            }
+            let command: DeviceCommand
+            switch action.command(value: object["value"]) {
+            case .success(let built): command = built
+            case .failure(let reason): return .failure(ArgumentProblem(message: reason.message))
+            }
+            switch stepDevices(object) {
+            case .failure(let problem): return .failure(problem)
+            case .success(let devices):
+                for device in devices {
+                    if Self.needsPowerFirst(command), device.kind == .fan, !actions.contains(where: { $0.0 == device.id && $0.1 == .power(true) }) {
+                        actions.append((device.id, .power(true)))
+                    }
+                    actions.append((device.id, command))
+                }
+            }
+        }
+        return .success(actions)
+    }
+
+    private func removals(_ value: JSONValue?) -> Result<[(String, SemanticCapability?)], ArgumentProblem> {
+        let objects: [[String: JSONValue]]
+        switch stepObjects(value) {
+        case .success(let list): objects = list
+        case .failure(let problem): return .failure(problem)
+        }
+        var list: [(String, SemanticCapability?)] = []
+        for object in objects {
+            var capability: SemanticCapability?
+            if let actionName = object["action"]?.stringValue?.lowercased() {
+                guard let action = HousekeeperAction(rawValue: actionName) else {
+                    return .failure(ArgumentProblem(message: "action must be one of: \(HousekeeperAction.names)"))
+                }
+                // The value is irrelevant to which step is meant: any valid stand-in names the capability.
+                capability = Self.capability(of: action)
+            }
+            switch stepDevices(object) {
+            case .failure(let problem): return .failure(problem)
+            case .success(let devices): list += devices.map { ($0.id, capability) }
+            }
+        }
+        return .success(list)
+    }
+
+    private static func capability(of action: HousekeeperAction) -> SemanticCapability {
+        switch action {
+        case .powerOn, .powerOff: return .power
+        case .level: return .level
+        case .fanSpeed: return .fanSpeed
+        case .colorTemperature: return .colorTemperature
+        case .open, .close, .stop: return .openClose
+        case .mode: return .mode
+        case .volume: return .volume
+        case .mute, .unmute: return .mute
+        case .input: return .input
+        }
+    }
+}

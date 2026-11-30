@@ -50,9 +50,19 @@ public final class AssistantCoordinator: ObservableObject {
     public var jevDecider: JevCommandDecider?
     /// Set when a Cloud LLM is configured and the housekeeper is enabled: it
     /// then handles everything but confirm/cancel and the parser fast path.
-    public var housekeeper: HousekeeperAgent?
+    public var housekeeper: HousekeeperAgent? {
+        didSet { housekeeper?.tools.sceneAssistant = sceneAssistant }
+    }
     /// The user's scenes; an utterance that IS a scene name/phrase runs it (see +Scenes).
-    public var scenes: SceneStore?
+    public var scenes: SceneStore? {
+        didSet { sceneAssistant.store = scenes }
+    }
+    /// Staged scene changes, the last action set and its passive offer (see +Scenes).
+    public let sceneAssistant: SceneAssistant
+    private var sceneObservation: AnyCancellable?
+    /// "Save as scene…": the last multi-device action set, offered passively. Never a question:
+    /// it is not part of `hasOpenQuestion`, so the next utterance is handled as usual.
+    public var sceneOffer: SceneOffer? { sceneAssistant.offer }
     /// Parsed single-device commands / state questions run without the model.
     public var housekeeperFastPath = AppSettings.housekeeperFastPath()
     public var timeouts: AssistantTimeouts
@@ -75,9 +85,12 @@ public final class AssistantCoordinator: ObservableObject {
         self.controller = controller
         self.parser = parser
         self.planner = planner
+        sceneAssistant = SceneAssistant(controller: controller, parser: parser)
+        // The offer and the staged change are published by the scene assistant; views observe the coordinator.
+        sceneObservation = sceneAssistant.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
     }
 
-    public var hasPendingConfirmation: Bool { !pending.isEmpty }
+    public var hasPendingConfirmation: Bool { !pending.isEmpty || sceneAssistant.hasPending }
 
     // MARK: - Entry points
 
@@ -142,6 +155,7 @@ public final class AssistantCoordinator: ObservableObject {
         housekeeper?.clearPendingQuestion()
         pending = []
         pendingChoice = nil
+        sceneAssistant.clearPending()
     }
 
     /// The user picked one of the ambiguous candidates.
@@ -170,9 +184,12 @@ public final class AssistantCoordinator: ObservableObject {
     // MARK: - Processing
 
     func runPending() async -> AssistantReply? {
+        // A staged scene change (save / delete / model-chosen run) waits for the same "yes".
+        if let reply = await runPendingScene() { return reply }
         guard !pending.isEmpty else { return nil }
         let requests = pending
         pending = []
+        sceneAssistant.beginActionSet()
         var results: [CommandResult] = []
         var timedOut = false
         for var request in requests {
@@ -186,6 +203,7 @@ public final class AssistantCoordinator: ObservableObject {
             }
             if let result = await boundedPerform(request) {
                 results.append(result)
+                recordForScene(result)
             } else {
                 if Task.isCancelled { return timeoutReply() }
                 timedOut = true
@@ -210,6 +228,7 @@ public final class AssistantCoordinator: ObservableObject {
     func dropPending() -> AssistantReply {
         pending = []
         pendingChoice = nil
+        sceneAssistant.clearPending()
         return AssistantReply(kind: .info, text: "Cancelled.", source: Self.grammarSource)
     }
 
@@ -224,6 +243,11 @@ public final class AssistantCoordinator: ObservableObject {
         let intent = parser.parse(utterance)
         do {
             AppLog.assistant.info("utterance: \(utterance, privacy: .public) origin=\(String(describing: origin), privacy: .public) parsed=\(Self.intentName(intent), privacy: .public)")
+        }
+        // Anything but a yes/no leaves a staged scene change behind: a later "yes" must not save it.
+        switch intent {
+        case .confirm, .cancel: break
+        default: sceneAssistant.clearPending()
         }
         // An answer to "which one?": a bare name ("the desk one") keeps the
         // pending command; a full command names both the device and a new command.
@@ -242,6 +266,7 @@ public final class AssistantCoordinator: ObservableObject {
             }
         }
         if let reply = await sceneReply(utterance, intent: intent, origin: origin) { return reply }
+        if let reply = saveThatReply(utterance, intent: intent, origin: origin) { return reply }
         // With a housekeeper: the parser only keeps confirm/cancel and its
         // fast path; everything else (commands, questions, situations) is the agent's.
         if let housekeeper, housekeeper.isAvailable {

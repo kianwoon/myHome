@@ -37,4 +37,44 @@ extension AssistantCoordinator {
         return AssistantReply(kind: result.anySent ? .executed : .error, text: result.detailText,
                               source: Self.sceneSource, spoken: result.spokenText)
     }
+
+    // allow-hardcode: spoken UI copy.
+    static let sceneSaveRefusedText = "A scene can't be saved from here; nothing was changed."
+    static let sceneNothingToSaveText = "There's nothing I just did to save as a scene."
+
+    /// "save that as study mode": stages a scene from the last multi-device
+    /// action set and asks "Save?" (the same yes as any confirmation). nil
+    /// when the utterance is not that request.
+    func saveThatReply(_ utterance: String, intent: ParsedIntent, origin: CommandOrigin) -> AssistantReply? {
+        switch intent {
+        case .confirm, .cancel: return nil
+        default: break
+        }
+        guard housekeeper?.hasPendingQuestion != true, scenes != nil, let request = SceneSaveRequest.parse(utterance) else { return nil }
+        guard origin.canConfirm else {
+            AppLog.assistant.info("scene save refused for origin=\(origin.rawValue, privacy: .public)")
+            return AssistantReply(kind: .info, text: Self.sceneSaveRefusedText, source: Self.sceneSource)
+        }
+        pending = []
+        pendingChoice = nil
+        housekeeper?.tools.clearPendingConfirmation()
+        let actions = sceneAssistant.recentActions
+        guard !actions.isEmpty else { return AssistantReply(kind: .info, text: Self.sceneNothingToSaveText, source: Self.sceneSource) }
+        switch sceneAssistant.stageCreate(name: request.name, phrases: [], actions: actions.map { ($0.targetId, $0.command) }) {
+        case .success(let question): return AssistantReply(kind: .needsConfirmation, text: question, source: Self.sceneSource)
+        case .failure(let problem): return AssistantReply(kind: .error, text: problem.message, source: Self.sceneSource)
+        }
+    }
+
+    /// "yes" to a staged scene change; nil when none is staged.
+    func runPendingScene() async -> AssistantReply? {
+        await sceneAssistant.confirm(origin: .model)
+    }
+
+    /// Remembers what a result actually sent, for "save that as …".
+    func recordForScene(_ result: CommandResult) {
+        for outcome in result.outcomes where outcome.status.wasSent {
+            sceneAssistant.record(targetId: outcome.device.id, command: result.command)
+        }
+    }
 }

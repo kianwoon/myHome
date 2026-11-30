@@ -32,6 +32,10 @@ struct SceneButtonsView: View {
     private let controller: DeviceController
     @ObservedObject private var scenes: SceneStore
     @StateObject private var model = SceneRunModel()
+    @ObservedObject private var assistant: AssistantCoordinator
+    @State private var naming = false
+    @State private var newName = ""
+    @State private var namingProblem: String?
 
     @MainActor
     init(layout: Layout) {
@@ -39,11 +43,13 @@ struct SceneButtonsView: View {
         self.layout = layout
         controller = services.controller
         _scenes = ObservedObject(wrappedValue: services.scenes)
+        _assistant = ObservedObject(wrappedValue: services.assistant)
     }
 
     var body: some View {
-        if !scenes.scenes.isEmpty {
+        if !scenes.scenes.isEmpty || assistant.sceneOffer != nil {
             VStack(alignment: .leading, spacing: 6) {
+                offerRow
                 HStack(spacing: 8) {
                     if layout == .window { Text("Scenes").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
                     ForEach(scenes.scenes) { scene in
@@ -70,6 +76,55 @@ struct SceneButtonsView: View {
             }
             .padding(.horizontal, layout == .window ? 14 : 4)
             .padding(.vertical, layout == .window ? 8 : 0)
+        }
+    }
+
+    /// The passive "Save as scene…" offer for what was just done. Not a question: ignoring it costs nothing.
+    @ViewBuilder
+    private var offerRow: some View {
+        if let offer = assistant.sceneOffer {
+            HStack(spacing: 8) {
+                Button("Save as scene…") {
+                    newName = ""
+                    namingProblem = nil
+                    naming = true
+                }
+                .help(offer.summary)
+                .popover(isPresented: $naming, arrowEdge: .bottom) { namingForm(offer) }
+                Button { assistant.sceneAssistant.dismissOffer() } label: { Image(systemName: "xmark") }
+                    .buttonStyle(.borderless)
+                    .help("Dismiss")
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    private func namingForm(_ offer: SceneOffer) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Save as a scene").font(.headline)
+            Text(offer.summary).font(.caption).foregroundStyle(.secondary).lineLimit(4)
+            TextField("Scene name", text: $newName)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit(save)
+            if let namingProblem {
+                Text(namingProblem).font(.caption).foregroundStyle(.orange)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { naming = false }
+                // A click in the app is the household's own yes: no spoken confirmation.
+                Button("Save", action: save).keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(12)
+        .frame(width: 280)
+    }
+
+    private func save() {
+        if let problem = assistant.sceneAssistant.saveOffer(named: newName) {
+            namingProblem = problem
+        } else {
+            naming = false
         }
     }
 }

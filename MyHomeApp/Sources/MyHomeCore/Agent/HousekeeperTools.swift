@@ -57,11 +57,15 @@ public final class HousekeeperTools {
         /// A set the policy wants confirmed: the requests to run on "yes".
         case needsConfirmation(requests: [CommandRequest], description: String)
         case askUser(String)
+        /// A scene change (save / delete / run) is staged in `sceneAssistant`; this is its question.
+        case confirmScene(String)
     }
 
     public enum Name: String, CaseIterable {
         case listDevices = "list_devices", getState = "get_state", count, set, undoLast = "undo_last", now
         case remember, recallNotes = "recall_notes", forget, askUser = "ask_user"
+        case listScenes = "list_scenes", runScene = "run_scene", createScene = "create_scene"
+        case updateScene = "update_scene", deleteScene = "delete_scene"
     }
 
     public let controller: DeviceController
@@ -74,11 +78,17 @@ public final class HousekeeperTools {
     /// Results of every set this turn (for the reply's veto report).
     public private(set) var executed: [CommandResult] = []
     /// One line per action this turn, for the conversation memory.
-    public private(set) var actionNotes: [String] = []
+    public internal(set) var actionNotes: [String] = []
     /// What the last set changed (device state before it), for undo_last.
     private var undoEntry: [(before: DeviceSummary, command: DeviceCommand)] = []
     /// The write waiting for the household's "yes" (see `applyConfirmed`).
     private var pendingApply: (command: DeviceCommand, summaries: [DeviceSummary])?
+    /// Scenes: staged changes, the last action set, validation (the coordinator shares its own).
+    public var sceneAssistant: SceneAssistant
+    /// Where this turn's request came from; a link or launch argument may not touch scenes.
+    public var origin: CommandOrigin = .text
+    /// Scenes the model ran this turn (their failures join the veto report).
+    public internal(set) var sceneRuns: [SceneRunResult] = []
 
     public init(controller: DeviceController, notes: HouseholdNotes, policy: HousekeeperPolicy = HousekeeperPolicy(),
                 outputBudget: Int = AppSettings.defaultHousekeeperToolOutputBudget, clock: @escaping () -> Date = { Date() }) {
@@ -88,6 +98,7 @@ public final class HousekeeperTools {
         self.outputBudget = outputBudget
         self.clock = clock
         handles = DeviceHandles(devices: controller.summaries())
+        sceneAssistant = SceneAssistant(controller: controller)
     }
 
     /// Re-reads the registry (state changes between and within turns).
@@ -99,7 +110,10 @@ public final class HousekeeperTools {
         refresh()
         executed = []
         actionNotes = []
+        sceneRuns = []
         pendingApply = nil
+        // This turn's writes start a new action set ("save that as …" refers to the latest multi-device one).
+        sceneAssistant.beginActionSet()
     }
 
     public var hasPendingConfirmation: Bool { pendingApply != nil }
@@ -117,7 +131,12 @@ public final class HousekeeperTools {
         return Array(executed[start...])
     }
 
-    public var hasSideEffects: Bool { !executed.isEmpty }
+    public var hasSideEffects: Bool { !executed.isEmpty || sceneRuns.contains { $0.anySent } }
+
+    /// At least one device took a write this turn (a command, or a step of a scene the model ran).
+    public var sentAnything: Bool {
+        executed.contains { $0.outcomes.contains { $0.status.wasSent } } || sceneRuns.contains { $0.anySent }
+    }
 
     // MARK: - Definitions
 
@@ -169,7 +188,7 @@ public final class HousekeeperTools {
         AgentToolDefinition(name: Name.askUser.rawValue,
                             description: "Ask the household ONE short question and stop; use it only when the request cannot be settled from the device list and state. This is the only way to ask.",
                             parameters: schema(["question": property("string", "The question")], required: ["question"])),
-    ]
+    ] + sceneDefinitions
 
     // MARK: - Execution
 
@@ -201,6 +220,15 @@ public final class HousekeeperTools {
                 return .error("ask_user needs a question")
             }
             return .askUser(question)
+        case .listScenes, .runScene, .createScene, .updateScene, .deleteScene:
+            return await executeScene(name, call.arguments)
+        }
+    }
+
+    /// Remembers what a result sent, for "save that as …".
+    private func recordForScene(_ result: CommandResult) {
+        for outcome in result.outcomes where outcome.status.wasSent {
+            sceneAssistant.record(targetId: outcome.device.id, command: result.command)
         }
     }
 
@@ -283,12 +311,13 @@ public final class HousekeeperTools {
         return await apply(command, to: summaries, unknown: unknown, confirmed: false)
     }
 
-    private func apply(_ command: DeviceCommand, to summaries: [DeviceSummary], unknown: [String], confirmed: Bool) async -> Outcome {
+    private func apply(_ command: DeviceCommand, to summaries: [DeviceSummary], unknown: [String], confirmed: Bool, records: Bool = true) async -> Outcome {
         let devices = summaries.compactMap { controller.device(id: $0.id) }
         let requests = Self.requests(for: devices, command: command, store: controller.store)
         if !confirmed, let reason = policy.confirmationReason(for: summaries, command: command, handles: handles) {
             let target = CommandPhrasing.targetPhrase(summaries, scope: nil)
             pendingApply = (command, summaries)
+            sceneAssistant.clearPending()
             return .needsConfirmation(requests: requests, description: "\(CommandPhrasing.action(command, target: target)) (\(reason))")
         }
         // The state as it is NOW (not the caller's snapshot) is what undo restores.
@@ -301,11 +330,13 @@ public final class HousekeeperTools {
             let result = await controller.perform(CommandRequest(resolution: .single(fan), command: .power(true), origin: .model, confirmed: true))
             executed.append(result)
             outcomes.append(contentsOf: result.outcomes.map { DeviceOutcome(device: $0.device, status: $0.status) })
+            if records { recordForScene(result) }
         }
         for request in requests {
             let result = await controller.perform(request)
             executed.append(result)
             outcomes.append(contentsOf: result.outcomes)
+            if records { recordForScene(result) }
         }
         let confirmed = outcomes.filter { $0.status.isSuccess }
         let unverified = outcomes.filter { $0.status.isUnverified }
@@ -363,7 +394,7 @@ public final class HousekeeperTools {
                 continue
             }
             for command in commands {
-                let outcome = await apply(command, to: [item.before], unknown: [], confirmed: true)
+                let outcome = await apply(command, to: [item.before], unknown: [], confirmed: true, records: false)
                 if case .result(let text) = outcome { texts.append(text) }
             }
         }
@@ -467,12 +498,17 @@ public final class HousekeeperTools {
         let outcomes = executed.flatMap(\.outcomes)
         let failed = outcomes.filter { !$0.status.wasSent }
         let pending = outcomes.filter { $0.status.isUnverified }
+        // Steps of scenes the model ran: failures by device, once each.
+        let sceneFailed = sceneRuns.flatMap(\.failures).map { "\($0.name) \($0.failure.phrase)" }
+        let sceneUnconfirmed = sceneRuns.flatMap(\.outcomes).filter { $0.status == .unconfirmed }.map { "\($0.deviceName) (sent, no read-back)" }
         var parts: [String] = []
-        if !failed.isEmpty {
-            parts.append("Not done: " + CommandPhrasing.list(failed.map { "\($0.device.name) \($0.status.reason)" }, conjunction: "and") + ".")
+        let notDone = failed.map { "\($0.device.name) \($0.status.reason)" } + sceneFailed
+        if !notDone.isEmpty {
+            parts.append("Not done: " + CommandPhrasing.list(notDone, conjunction: "and") + ".")
         }
-        if !pending.isEmpty {
-            parts.append("Not yet confirmed by the device: " + CommandPhrasing.list(pending.map { "\($0.device.name) (\($0.status.reason))" }, conjunction: "and") + ".")
+        let notConfirmed = pending.map { "\($0.device.name) (\($0.status.reason))" } + sceneUnconfirmed
+        if !notConfirmed.isEmpty {
+            parts.append("Not yet confirmed by the device: " + CommandPhrasing.list(notConfirmed, conjunction: "and") + ".")
         }
         return parts.isEmpty ? nil : parts.joined(separator: " ")
     }

@@ -10,6 +10,7 @@ import MyHomeCore
 /// The action kinds the editor offers; maps to / from SceneAction.
 private enum SceneActionKind: String, CaseIterable, Identifiable {
     case powerOn, powerOff, level, fanSpeed, mode, volume, mute, unmute, input
+    case coverOpen, coverClose, coverStop
     var id: String { rawValue }
 
     init(_ action: SceneAction) {
@@ -21,6 +22,12 @@ private enum SceneActionKind: String, CaseIterable, Identifiable {
         case .volume: self = .volume
         case .mute(let muted): self = muted ? .mute : .unmute
         case .input: self = .input
+        case .cover(let cover):
+            switch cover {
+            case .open: self = .coverOpen
+            case .close: self = .coverClose
+            case .stop: self = .coverStop
+            }
         }
     }
 
@@ -35,6 +42,9 @@ private enum SceneActionKind: String, CaseIterable, Identifiable {
         case .mute: return "Mute"
         case .unmute: return "Unmute"
         case .input: return "Input"
+        case .coverOpen: return "Open"
+        case .coverClose: return "Close"
+        case .coverStop: return "Stop"
         }
     }
 
@@ -47,6 +57,7 @@ private enum SceneActionKind: String, CaseIterable, Identifiable {
         case .volume: return .volume
         case .mute, .unmute: return .mute
         case .input: return .input
+        case .coverOpen, .coverClose, .coverStop: return .openClose
         }
     }
 
@@ -62,6 +73,9 @@ private enum SceneActionKind: String, CaseIterable, Identifiable {
         case .mute: return .mute(true)
         case .unmute: return .mute(false)
         case .input: return .input(options.inputs.first?.value ?? "")
+        case .coverOpen: return .cover(.open)
+        case .coverClose: return .cover(.close)
+        case .coverStop: return .cover(.stop)
         }
     }
 }
@@ -271,7 +285,7 @@ struct ScenesSettingsView: View {
                 ForEach(options.inputs, id: \.value) { Text($0.label).tag($0.value) }
             }
             .labelsHidden()
-        case .power, .mute:
+        case .power, .mute, .cover:
             EmptyView()
         }
     }

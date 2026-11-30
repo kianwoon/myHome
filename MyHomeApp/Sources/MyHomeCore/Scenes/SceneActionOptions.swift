@@ -72,11 +72,11 @@ extension DeviceController {
     }
 
     /// Editor options for a device. Capabilities the scene model cannot
-    /// carry (colour, cover, media) are left out.
+    /// carry (colour, media) are left out.
     public func sceneOptions(for device: Device) -> SceneActionOptions {
         let profile = self.profile(for: device)
         var options = SceneActionOptions()
-        let carried: Set<SemanticCapability> = [.power, .level, .fanSpeed, .mode, .volume, .mute, .input]
+        let carried: Set<SemanticCapability> = [.power, .level, .fanSpeed, .mode, .volume, .mute, .input, .openClose]
         options.capabilities = CapabilityMap.supported(for: profile).intersection(carried)
         if options.supports(.mode) {
             options.modes = Array(Set(CapabilityMap.enumCapabilities(profile).flatMap(\.range))).sorted()

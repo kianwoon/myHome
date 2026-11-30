@@ -122,8 +122,10 @@ extension AssistantCoordinator {
         pendingChoice = nil
         // Each clause has its own deadline: one slow device never starves the
         // others. A clause that times out is reported as uncertain.
+        sceneAssistant.beginActionSet()
         let results = await runClauses(requests)
         if Task.isCancelled { return timeoutReply() }
+        results.forEach(recordForScene)
         let text = results.map(\.spokenSummary).joined(separator: " ")
         return AssistantReply(kind: Self.kind(for: results), text: text, result: results.last, source: Self.grammarSource)
     }
@@ -175,8 +177,11 @@ extension AssistantCoordinator {
         switch outcome {
         case .reply(let text):
             let acted = agent.tools.hasSideEffects
-            // Something was attempted: executed only if at least one device took it.
-            let kind: AssistantReply.Kind = acted ? Self.kind(for: agent.tools.executed) : .status
+            // Something was attempted: executed only if at least one device took it
+            // (a scene the model ran counts through its own step outcomes).
+            let sent = agent.tools.sentAnything
+            let attempted = acted || !agent.tools.sceneRuns.isEmpty
+            let kind: AssistantReply.Kind = attempted ? (sent ? .executed : .error) : .status
             return AssistantReply(kind: kind, text: text, result: agent.tools.executed.last, source: Self.housekeeperSource)
         case .ask(let question):
             return AssistantReply(kind: .ambiguous, text: question, source: Self.housekeeperSource)

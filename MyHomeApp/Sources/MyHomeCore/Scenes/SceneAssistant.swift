@@ -1,0 +1,313 @@
+// baseline-guard:allow new source file, no prior baseline
+// The conversational side of scenes, shared by the housekeeper's scene tools,
+// the "save that as X" utterance and the "Save as scene…" button:
+//
+//  * what was just done (the last multi-device action set) and the passive
+//    `offer` built from it — never an open question, so the next utterance
+//    ("study mode") still works;
+//  * the ONE staged change waiting for the household's yes (save, delete or
+//    a model-chosen scene run), applied only by `confirm(origin:)`, which the
+//    coordinator reaches after its `canConfirm` check;
+//  * name/phrase validation and the draft → scene conversion.
+import Combine
+import Foundation
+
+public extension AppSettings {
+    /// A set of actions is offered as a scene once it touched this many devices.
+    static let defaultSceneOfferMinDevices = 2
+    /// How long the "Save as scene…" offer stays up unanswered.
+    static let defaultSceneOfferLifetime: TimeInterval = 600
+}
+
+/// One executed action: a device id (or group target) and the command that ran.
+public struct SceneCandidate: Equatable, Sendable {
+    public let targetId: String
+    public let command: DeviceCommand
+
+    public init(targetId: String, command: DeviceCommand) {
+        self.targetId = targetId
+        self.command = command
+    }
+}
+
+/// "Save as scene…" — what the last action set did, in words.
+public struct SceneOffer: Equatable, Sendable {
+    public let actions: [SceneCandidate]
+    public let summary: String
+}
+
+/// A change waiting for "yes".
+public enum StagedSceneAction: Equatable, Sendable {
+    case save(HomeScene, replacing: Bool)
+    case delete(HomeScene)
+    /// A scene the model chose to run that the policy wants confirmed.
+    case run(HomeScene)
+}
+
+public struct SceneProblem: Error, Equatable, Sendable {
+    public let message: String
+}
+
+/// How update_scene changes a scene.
+public struct SceneEdit {
+    public var rename: String?
+    public var add: [(String, DeviceCommand)] = []
+    /// Remove the steps of a device, or only its steps of one capability.
+    public var remove: [(String, SemanticCapability?)] = []
+    /// Replaces every step.
+    public var replaceAll: [(String, DeviceCommand)]?
+    public var addPhrases: [String] = []
+    public var removePhrases: [String] = []
+
+    public init() {}
+}
+
+@MainActor
+public final class SceneAssistant: ObservableObject {
+    public let controller: DeviceController
+    public var parser: VoiceCommandParser
+    public var store: SceneStore? { didSet { refreshOffer() } }
+    public var offerLifetime: TimeInterval = AppSettings.defaultSceneOfferLifetime
+    public var offerMinDevices: Int = AppSettings.defaultSceneOfferMinDevices
+
+    @Published public private(set) var offer: SceneOffer?
+    @Published public private(set) var staged: StagedSceneAction?
+
+    private var last: [SceneCandidate] = []
+    private var building: [SceneCandidate] = []
+    private var dismissed: [SceneCandidate] = []
+    private var expiry: Task<Void, Never>?
+
+    public init(controller: DeviceController, parser: VoiceCommandParser = VoiceCommandParser()) {
+        self.controller = controller
+        self.parser = parser
+    }
+
+    public var hasPending: Bool { staged != nil }
+    public func clearPending() { staged = nil }
+
+    // MARK: - What was just done
+
+    /// A new set of actions starts: the one being built is kept as "last" only
+    /// when it was a multi-device set, so a later single command never
+    /// replaces what "save that" refers to.
+    public func beginActionSet() {
+        if isMultiDevice(building) { last = building }
+        building = []
+        refreshOffer()
+    }
+
+    public func record(targetId: String, command: DeviceCommand) {
+        let candidate = SceneCandidate(targetId: targetId, command: command)
+        if !building.contains(candidate) { building.append(candidate) }
+        refreshOffer()
+    }
+
+    /// The last multi-device action set, in the order it ran; empty when there is none.
+    public var recentActions: [SceneCandidate] { isMultiDevice(building) ? building : last }
+
+    private func isMultiDevice(_ actions: [SceneCandidate]) -> Bool {
+        Set(actions.map(\.targetId)).count >= offerMinDevices
+    }
+
+    private func refreshOffer() {
+        let actions = recentActions
+        guard store != nil, !actions.isEmpty, actions != dismissed else {
+            if offer != nil { offer = nil }
+            expiry?.cancel()
+            return
+        }
+        let draft = SceneDraft.make(name: "", actions: actions.map { ($0.targetId, $0.command) }, controller: controller)
+        let next = SceneOffer(actions: actions, summary: SceneDraft.stepsText(draft.steps, controller: controller))
+        guard next != offer else { return }
+        offer = next
+        expiry?.cancel()
+        let lifetime = offerLifetime
+        expiry = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(lifetime * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            self?.dismissOffer()
+        }
+    }
+
+    public func dismissOffer() {
+        dismissed = recentActions
+        refreshOffer()
+    }
+
+    // MARK: - Lookup and wording
+
+    /// The scene an utterance-like name refers to (same strict matching as speaking it).
+    public func scene(named name: String) -> HomeScene? {
+        guard let store else { return nil }
+        return SceneMatcher().match(name, in: store.scenes)
+    }
+
+    /// "Study | also: focus | Study Fan on, LS speaker on → input AUX".
+    public func describe(_ scene: HomeScene) -> String {
+        var parts = [scene.displayName]
+        if !scene.phrases.isEmpty { parts.append("also: " + scene.phrases.joined(separator: ", ")) }
+        // allow-hardcode: wording shown to the model and the household.
+        parts.append(scene.steps.isEmpty ? "no steps" : SceneDraft.stepsText(scene.steps, controller: controller))
+        return parts.joined(separator: " | ")
+    }
+
+    /// Every device a scene touches (a group step counts its lights), once each.
+    public func targets(of scene: HomeScene) -> [DeviceSummary] {
+        var seen = Set<String>()
+        var result: [DeviceSummary] = []
+        for step in scene.steps {
+            let ids = SceneStep.groupName(of: step.deviceId).map { controller.briturnMembers(ofGroup: $0).map(\.id) } ?? [step.deviceId]
+            for id in ids where seen.insert(id).inserted {
+                if let device = controller.device(id: id) { result.append(controller.summary(for: device)) }
+            }
+        }
+        return result
+    }
+
+    // MARK: - Staging (nothing is applied here)
+
+    private func noStoreProblem() -> SceneProblem {
+        // allow-hardcode: spoken UI copy.
+        SceneProblem(message: "Scenes aren't available right now.")
+    }
+
+    /// A new scene from `actions`, validated; shared by the staged and the button path.
+    private func buildNew(name: String, phrases: [String], actions: [(String, DeviceCommand)]) -> Result<(scene: HomeScene, preview: String), SceneProblem> {
+        guard let store else { return .failure(noStoreProblem()) }
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let phrases = Self.cleaned(phrases)
+        if let problem = SceneNaming.problem(name: name, phrases: phrases, among: store.scenes, parser: parser) {
+            return .failure(SceneProblem(message: problem))
+        }
+        let draft = SceneDraft.make(name: name, actions: actions, controller: controller)
+        // allow-hardcode: spoken UI copy.
+        guard !draft.steps.isEmpty else {
+            let why = draft.unsupported.isEmpty ? "There is nothing to save as a scene yet." : "None of that can be saved in a scene (not saved: \(draft.unsupported.joined(separator: ", ")))."
+            return .failure(SceneProblem(message: why))
+        }
+        let scene = HomeScene(name: name, phrases: phrases, steps: draft.steps)
+        return .success((scene, Self.withPhrases(draft.preview, phrases: phrases)))
+    }
+
+    public func stageCreate(name: String, phrases: [String], actions: [(String, DeviceCommand)]) -> Result<String, SceneProblem> {
+        switch buildNew(name: name, phrases: phrases, actions: actions) {
+        case .failure(let problem): return .failure(problem)
+        case .success(let built):
+            staged = .save(built.scene, replacing: false)
+            // allow-hardcode: spoken UI copy.
+            return .success("\(built.preview). Save?")
+        }
+    }
+
+    public func stageUpdate(_ scene: HomeScene, edit: SceneEdit) -> Result<String, SceneProblem> {
+        guard let store else { return .failure(noStoreProblem()) }
+        var actions = edit.replaceAll ?? expanded(scene.steps)
+        for (target, capability) in edit.remove {
+            actions.removeAll { $0.0 == target && (capability == nil || $0.1.capability == capability) }
+        }
+        for (target, command) in edit.add {
+            if let index = actions.firstIndex(where: { $0.0 == target && $0.1.capability == command.capability }) {
+                actions[index] = (target, command)
+            } else {
+                actions.append((target, command))
+            }
+        }
+        var phrases = scene.phrases
+        for phrase in Self.cleaned(edit.addPhrases) where !phrases.contains(where: { SceneMatcher.tokens($0) == SceneMatcher.tokens(phrase) }) {
+            phrases.append(phrase)
+        }
+        let removed = edit.removePhrases.map(SceneMatcher.tokens)
+        phrases.removeAll { removed.contains(SceneMatcher.tokens($0)) }
+        let name = (edit.rename ?? scene.name).trimmingCharacters(in: .whitespacesAndNewlines)
+        if let problem = SceneNaming.problem(name: name, phrases: phrases, among: store.scenes, excluding: scene.id, parser: parser) {
+            return .failure(SceneProblem(message: problem))
+        }
+        let draft = SceneDraft.make(name: name, actions: actions, controller: controller)
+        // allow-hardcode: spoken UI copy.
+        guard !draft.steps.isEmpty else { return .failure(SceneProblem(message: "That would leave \(name) with no steps; delete the scene instead.")) }
+        let updated = HomeScene(id: scene.id, name: name, phrases: phrases, steps: draft.steps)
+        staged = .save(updated, replacing: true)
+        // allow-hardcode: spoken UI copy.
+        return .success("Update \(Self.withPhrases(draft.preview, phrases: phrases)). Save?")
+    }
+
+    public func stageDelete(_ scene: HomeScene) -> String {
+        staged = .delete(scene)
+        // allow-hardcode: spoken UI copy.
+        return "Delete the scene \(scene.displayName) (\(scene.steps.count) \(scene.steps.count == 1 ? "step" : "steps")). Go ahead?"
+    }
+
+    public func stageRun(_ scene: HomeScene, reason: String) -> String {
+        staged = .run(scene)
+        // allow-hardcode: spoken UI copy.
+        return "Run \(scene.displayName): \(SceneDraft.stepsText(scene.steps, controller: controller)) (\(reason)). Go ahead?"
+    }
+
+    /// Group steps back to their lights, so an edit can touch one light and the result re-collapses.
+    private func expanded(_ steps: [SceneStep]) -> [(String, DeviceCommand)] {
+        steps.flatMap { step -> [(String, DeviceCommand)] in
+            guard let group = SceneStep.groupName(of: step.deviceId) else { return [(step.deviceId, step.action.command)] }
+            let members = controller.briturnMembers(ofGroup: group)
+            return members.isEmpty ? [(step.deviceId, step.action.command)] : members.map { ($0.id, step.action.command) }
+        }
+    }
+
+    static func cleaned(_ phrases: [String]) -> [String] {
+        phrases.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    }
+
+    static func withPhrases(_ preview: String, phrases: [String]) -> String {
+        guard !phrases.isEmpty, let colon = preview.firstIndex(of: ":") else { return preview }
+        // allow-hardcode: spoken UI copy.
+        let also = " (also: " + phrases.map { "\u{201C}\($0)\u{201D}" }.joined(separator: ", ") + ")"
+        return String(preview[..<colon]) + also + String(preview[colon...])
+    }
+
+    // MARK: - Applying
+
+    /// The household said yes (the caller has checked the origin). Nil when nothing was staged.
+    public func confirm(origin: CommandOrigin) async -> AssistantReply? {
+        guard let action = staged, let store else { return nil }
+        staged = nil
+        let source = AssistantCoordinator.sceneSource
+        // allow-hardcode: spoken UI copy.
+        switch action {
+        case .save(let scene, let replacing):
+            // Re-checked now: the scenes may have changed since the question.
+            if let problem = SceneNaming.problem(name: scene.name, phrases: scene.phrases, among: store.scenes, excluding: replacing ? scene.id : nil, parser: parser) {
+                return AssistantReply(kind: .error, text: problem, source: source)
+            }
+            if replacing {
+                guard store.scene(id: scene.id) != nil else { return AssistantReply(kind: .error, text: "\(scene.displayName) no longer exists; nothing was changed.", source: source) }
+                store.update(scene)
+            } else {
+                store.add(scene)
+            }
+            dismissOffer()
+            AppLog.assistant.info("scene saved by confirmation steps=\(scene.steps.count, privacy: .public) replacing=\(replacing, privacy: .public)")
+            return AssistantReply(kind: .info, text: "Saved \(scene.displayName).", source: source)
+        case .delete(let scene):
+            store.delete(id: scene.id)
+            AppLog.assistant.info("scene deleted by confirmation")
+            return AssistantReply(kind: .info, text: "Deleted \(scene.displayName).", source: source)
+        case .run(let scene):
+            let result = await SceneRunner(controller: controller).run(scene, origin: origin)
+            return AssistantReply(kind: result.anySent ? .executed : .error, text: result.detailText, source: source, spoken: result.spokenText)
+        }
+    }
+
+    /// The button path: a click in the app is the household's own yes. Returns why not, or nil when saved.
+    @discardableResult
+    public func saveOffer(named name: String) -> String? {
+        guard let store, let current = offer else { return noStoreProblem().message }
+        switch buildNew(name: name, phrases: [], actions: current.actions.map { ($0.targetId, $0.command) }) {
+        case .failure(let problem): return problem.message
+        case .success(let built):
+            store.add(built.scene)
+            dismissOffer()
+            AppLog.assistant.info("scene saved from the offer steps=\(built.scene.steps.count, privacy: .public)")
+            return nil
+        }
+    }
+}

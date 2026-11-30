@@ -8,7 +8,7 @@
 import Foundation
 
 /// The commands a scene step may carry: a Codable, editor-friendly subset of
-/// DeviceCommand (no colour, cover or media — those have no scene editor yet).
+/// DeviceCommand (no colour or media — those have no scene editor yet).
 public enum SceneAction: Equatable, Hashable, Codable, Sendable {
     case power(Bool)
     case level(Int)
@@ -18,6 +18,8 @@ public enum SceneAction: Equatable, Hashable, Codable, Sendable {
     case mute(Bool)
     /// A speaker input by wire value ("analog"); CapabilityMap validates it per device.
     case input(String)
+    /// Curtains and blinds. Added after v1: a stored scene without it still decodes.
+    case cover(CoverAction)
 
     public var command: DeviceCommand {
         switch self {
@@ -28,6 +30,22 @@ public enum SceneAction: Equatable, Hashable, Codable, Sendable {
         case .volume(let percent): return .volume(percent)
         case .mute(let muted): return .mute(muted)
         case .input(let name): return .input(name)
+        case .cover(let action): return .cover(action)
+        }
+    }
+
+    /// The scene action for a command, nil when scenes cannot carry it (colour, media).
+    public init?(_ command: DeviceCommand) {
+        switch command {
+        case .power(let on): self = .power(on)
+        case .level(let percent): self = .level(percent)
+        case .fanSpeed(let gear): self = .fanSpeed(gear)
+        case .mode(let value): self = .mode(value)
+        case .volume(let percent): self = .volume(percent)
+        case .mute(let muted): self = .mute(muted)
+        case .input(let name): self = .input(name)
+        case .cover(let action): self = .cover(action)
+        case .color, .colorTemperature, .play, .playback: return nil
         }
     }
 
@@ -43,6 +61,7 @@ public enum SceneAction: Equatable, Hashable, Codable, Sendable {
         case .volume(let percent): return "volume \(percent)%"
         case .mute(let muted): return muted ? "mute" : "unmute"
         case .input(let name): return "input \(KEFInput(wireValue: name).labelOrRaw(name))"
+        case .cover(let action): return action.rawValue
         }
     }
 }
