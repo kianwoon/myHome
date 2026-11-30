@@ -172,6 +172,8 @@ public final class DeviceController: ObservableObject {
     public var config: ControlConfig
     public var resolverConfig: ResolverConfig
     public var vocabulary: ResolverVocabulary
+    /// Habit learning: told what each executed request actually sent (nil = off).
+    public var habitRecorder: HabitRecorder?
     /// Serializes writes per device across every command (FIFO).
     let writeGate = DeviceWriteGate()
 
@@ -385,6 +387,7 @@ public final class DeviceController: ObservableObject {
         // One write per device over its own transport: a group write can drop
         // a member (no address, Bluetooth-only) without a word; this cannot.
         let outcomes = await runTargets(decisions, command: command)
+        habitRecorder?.recordSent(command: command, resolution: request.resolution, origin: request.origin, outcomes: outcomes)
         return CommandResult(disposition: .executed, command: command, scope: scope, outcomes: outcomes, pendingRequest: nil)
     }
 
