@@ -265,7 +265,8 @@ struct DashboardView: View {
             Divider()
 
             ScrollView {
-                SceneButtonsView(layout: .window); HabitSuggestionsView(layout: .window)
+                SceneButtonsView(layout: .window)
+                HabitSuggestionsView(layout: .window)
                 if selectedRoom == nil && group == .briturn {
                     BriturnGroupsBar(selection: $briturnGroupFilter)
                     Divider().padding(.horizontal)
@@ -1091,7 +1092,7 @@ struct CurtainControlView: View {
                         isDragging = editing
                         if !editing, let positionKey = state.curtainPositionKey {
                             Task {
-                                await store.setDps(device, [positionKey: Int(position.rounded())])
+                                await store.dashboardTuyaLevel(device, dpId: positionKey, raw: Int(position.rounded()))
                             }
                         }
                     })
@@ -1161,7 +1162,7 @@ struct LightControlView: View {
                         isDraggingBrightness = editing
                         if !editing {
                             Task {
-                                await store.dashboardTuyaBrightness(device, dpId: "2", raw: Int(brightness.rounded()))
+                                await store.dashboardTuyaLevel(device, dpId: CapabilityMap.Tuya.brightnessFallbackDp, raw: Int(brightness.rounded()))
                             }
                         }
                     })

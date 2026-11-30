@@ -65,6 +65,8 @@ final class AppServices {
             sceneStore.scenes.map { scene in scene.steps.map { ($0.deviceId, $0.action.command) } }
         })
         habits = advisor
+        // A scene saved any way at all (card, voice, editor) takes its routine off the suggestions.
+        scenes.$scenes.dropFirst().sink { _ in advisor.scheduleRefresh() }.store(in: &outputCancellables)
         notes = HouseholdNotes()
         let tools = HousekeeperTools(controller: controller, notes: notes, policy: .fromDefaults(),
                                      outputBudget: AppSettings.housekeeperToolOutputBudget())

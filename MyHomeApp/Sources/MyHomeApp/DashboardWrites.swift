@@ -58,8 +58,8 @@ extension DeviceStore {
         }
     }
 
-    /// A raw Tuya brightness write (recorded as a percent).
-    func dashboardTuyaBrightness(_ device: Device, dpId: String, raw: Int) async {
+    /// A raw Tuya brightness or curtain-position write (recorded as a level percent).
+    func dashboardTuyaLevel(_ device: Device, dpId: String, raw: Int) async {
         if await setDps(device, [dpId: raw]) { habits.recordDashboardLevel(device, dpId: dpId, raw: Double(raw)) }
     }
 }

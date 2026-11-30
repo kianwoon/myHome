@@ -87,12 +87,11 @@ private struct HabitSuggestionCard: View {
     }
 
     private func save() {
-        if let reason = scenes.saveSuggestion(candidate, named: newName) {
+        if let reason = scenes.saveSuggestion(candidate, named: newName, advisor: advisor) {
             problem = reason
             return
         }
         naming = false
-        advisor.accept(candidate)
         AppLog.assistant.info("habit suggestion saved as a scene")
     }
 }

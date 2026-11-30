@@ -1,8 +1,9 @@
 // baseline-guard:allow new source file, no prior baseline
 // The local log habit learning reads: every device command the household sent
 // by hand (device id or group target, command, origin, time). A bounded JSON
-// file in Application Support/MyHome, next to the household notes. Local only:
-// nothing in here is ever sent to a model, a bridge or the network.
+// file in Application Support/MyHome, next to the household notes. The raw log
+// stays local (never sent to a bridge or the network); only the mined routine
+// summaries are shown to the housekeeper model, through its list_scenes tool.
 import Combine
 import Foundation
 

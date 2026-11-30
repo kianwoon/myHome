@@ -169,6 +169,44 @@ final class HabitSceneIntegrationTests: XCTestCase {
         XCTAssertFalse(assistant.hasPending, "a suggestion never opens a question")
     }
 
+    /// Logs `days` weekday mornings of the same commands (all `targets` get `.power(true)`, a minute apart) and mines them.
+    private func advisor(mining actions: [(String, DeviceCommand)]) async -> HabitAdvisor {
+        let monday = calendar.date(from: DateComponents(year: 2026, month: 11, day: 2))!
+        let clock = calendar.date(byAdding: .day, value: 5, to: monday)!
+        let history = CommandLog(fileURL: nil, clock: { clock })
+        for day in 0..<4 {
+            let start = calendar.date(byAdding: DateComponents(day: day, hour: 9), to: monday)!
+            for (index, action) in actions.enumerated() {
+                history.append(LoggedCommand(deviceId: action.0, command: action.1, origin: .voice, timestamp: start.addingTimeInterval(Double(index) * 20)))
+            }
+        }
+        let advisor = HabitAdvisor(log: history, dismissals: HabitDismissals(fileURL: nil),
+                                   config: { HabitConfig(calendar: self.calendar) },
+                                   sceneSets: { [weak self] in (self?.scenes.scenes ?? []).map { $0.steps.map { ($0.deviceId, $0.action.command) } } },
+                                   isEnabled: { true }, debounce: 0.05, maxSuggestions: 5, mineAtLaunch: false)
+        await advisor.refresh()
+        return advisor
+    }
+
+    func testPartiallySavedAndGroupCollapsedRoutinesStayGoneAfterSaving() async throws {
+        // One step (a colour) cannot be saved: the saved scene is smaller than the routine.
+        let partial = await advisor(mining: [(fan.id, .power(true)), (lamp.id, .power(true)), (lamp.id, .color(RGB(red: 255, green: 0, blue: 0)))])
+        let routine = try XCTUnwrap(partial.suggestions.first)
+        XCTAssertNil(assistant.saveSuggestion(routine, named: "Partial", advisor: partial))
+        XCTAssertTrue(partial.suggestions.isEmpty)
+        await partial.refresh()
+        XCTAssertTrue(partial.suggestions.isEmpty, "a partly saved routine is not suggested again: \(partial.suggestions.map(\.id))")
+
+        // Every light of a group, logged one by one (dashboard), collapses to one group step when saved.
+        let grouped = await advisor(mining: [(fan.id, .power(false))] + lights.map { ($0.id, DeviceCommand.power(true)) })
+        let second = try XCTUnwrap(grouped.suggestions.first)
+        XCTAssertNil(assistant.saveSuggestion(second, named: "Hall and fan", advisor: grouped))
+        XCTAssertTrue(scenes.scenes.last?.steps.contains { $0.deviceId == SceneStep.groupTarget("hall") } == true)
+        XCTAssertTrue(grouped.suggestions.isEmpty)
+        await grouped.refresh()
+        XCTAssertTrue(grouped.suggestions.isEmpty, "a group-collapsed save still covers its routine: \(grouped.suggestions.map(\.id))")
+    }
+
     func testListScenesShowsRoutinesAndCreateFromRoutineStagesTheUsualConfirm() async throws {
         let advisor = try await advisorWithRoutine()
         let tools = HousekeeperTools(controller: controller, notes: HouseholdNotes(fileURL: nil))
@@ -185,6 +223,8 @@ final class HabitSceneIntegrationTests: XCTestCase {
         let reply = await assistant.confirm(origin: .voice)
         XCTAssertEqual(reply?.text, "Saved Study morning.")
         XCTAssertEqual(scenes.scenes.count, 1)
+        await advisor.refresh()
+        XCTAssertTrue(advisor.suggestions.isEmpty, "a routine saved by voice leaves the suggestions once the advisor re-mines")
 
         let missing = AgentToolCall(id: "3", name: "create_scene", arguments: ["name": .string("Other"), "from_routine": .number(7)])
         if case .error = await tools.execute(missing) {} else { XCTFail("an unknown routine number is an error") }

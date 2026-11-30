@@ -71,4 +71,18 @@ public extension SceneAssistant {
     func saveSuggestion(_ candidate: HabitCandidate, named name: String) -> String? {
         saveActions(named: name, actions: candidate.steps.map { ($0.targetId, $0.command) })
     }
+
+    /// The card's save: on success the suggestion leaves the list. When the saved scene is not the routine itself
+    /// (a step could not be saved, or lights collapsed into a group step) the routine would be mined again, so it is dismissed for good.
+    @discardableResult
+    func saveSuggestion(_ candidate: HabitCandidate, named name: String, advisor: HabitAdvisor) -> String? {
+        let draft = draft(for: candidate)
+        if let problem = saveSuggestion(candidate, named: name) { return problem }
+        if draft.unsupported.isEmpty, draft.steps.count == candidate.steps.count {
+            advisor.accept(candidate)
+        } else {
+            advisor.dismiss(candidate)
+        }
+        return nil
+    }
 }
