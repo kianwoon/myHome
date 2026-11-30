@@ -8,8 +8,14 @@ import MyHomeCore
 
 extension AppServices {
     func startSceneScheduler() {
+        // Wake and launch wait for the network to settle before any catch-up run
+        // (the grace window is far longer than the settle delay).
+        let settle = AppSettings.sceneTriggerWakeSettle()
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.scheduler.systemDidWake() }
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(settle * 1_000_000_000))
+                self?.scheduler.systemDidWake()
+            }
         }
         let center = NotificationCenter.default
         for name in [Notification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange] {
@@ -18,6 +24,9 @@ extension AppServices {
             }
         }
         // Launch catch-up: a trigger missed while the app was closed runs if still inside the grace window.
-        scheduler.start()
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(settle * 1_000_000_000))
+            self?.scheduler.start()
+        }
     }
 }

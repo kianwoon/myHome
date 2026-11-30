@@ -20,6 +20,17 @@ public extension AppSettings {
     static let defaultSceneTriggerTimerSlack: TimeInterval = 0.5
     static let sceneTriggerTimerSlackRange: ClosedRange<TimeInterval> = 0.05...30
 
+    /// After wake or launch, wait this long before catching up a missed trigger, so
+    /// Wi-Fi and the bridge are back first (a catch-up is marked fired and never retried).
+    static let sceneTriggerWakeSettleKey = "sceneTriggerWakeSettleSeconds"
+    static let defaultSceneTriggerWakeSettle: TimeInterval = 20
+    static let sceneTriggerWakeSettleRange: ClosedRange<TimeInterval> = 0...120
+
+    static func sceneTriggerWakeSettle(from defaults: UserDefaults = .standard) -> TimeInterval {
+        min(max(defaults.object(forKey: sceneTriggerWakeSettleKey) as? Double ?? defaultSceneTriggerWakeSettle,
+                sceneTriggerWakeSettleRange.lowerBound), sceneTriggerWakeSettleRange.upperBound)
+    }
+
     /// Per trigger: the occurrence it last fired (or was skipped) for, so a relaunch never repeats one.
     static let sceneTriggerMarksKey = "sceneTriggerMarks"
 
