@@ -182,23 +182,24 @@ struct ScenesSettingsView: View {
 
     // MARK: Steps
 
-    private var devices: [Device] {
-        store.devices.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-    }
+    /// Devices plus one entry per Briturn group (its lights share the room's name).
+    private var targets: [SceneTargetOption] { controller.sceneTargets() }
 
     private func addStep(to scene: Binding<HomeScene>) {
-        guard let device = devices.first(where: { controller.sceneOptions(for: $0).supports(.power) }) ?? devices.first else { return }
-        scene.wrappedValue.steps.append(SceneStep(deviceId: device.id, action: .power(true)))
+        let all = targets
+        guard let target = all.first(where: { controller.sceneOptions(forTarget: $0.id)?.supports(.power) == true }) ?? all.first else { return }
+        scene.wrappedValue.steps.append(SceneStep(deviceId: target.id, action: .power(true)))
     }
 
     private func stepRow(_ step: Binding<SceneStep>, scene: Binding<HomeScene>) -> some View {
-        let options = controller.device(id: step.wrappedValue.deviceId).map(controller.sceneOptions(for:)) ?? SceneActionOptions()
+        let options = controller.sceneOptions(forTarget: step.wrappedValue.deviceId) ?? SceneActionOptions()
+        let all = targets
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             Picker("Device", selection: deviceBinding(step)) {
-                if controller.device(id: step.wrappedValue.deviceId) == nil {
+                if !all.contains(where: { $0.id == step.wrappedValue.deviceId }) {
                     Text("Missing device").tag(step.wrappedValue.deviceId)
                 }
-                ForEach(devices) { device in Text(device.name).tag(device.id) }
+                ForEach(all) { target in Text(target.label).tag(target.id) }
             }
             .labelsHidden()
             .frame(width: 150)
@@ -236,8 +237,7 @@ struct ScenesSettingsView: View {
     private func deviceBinding(_ step: Binding<SceneStep>) -> Binding<String> {
         Binding(get: { step.wrappedValue.deviceId }, set: { newId in
             step.wrappedValue.deviceId = newId
-            guard let device = controller.device(id: newId) else { return }
-            let options = controller.sceneOptions(for: device)
+            guard let options = controller.sceneOptions(forTarget: newId) else { return }
             let supported = supportedKinds(options)
             if !supported.contains(SceneActionKind(step.wrappedValue.action)), let first = supported.first {
                 step.wrappedValue.action = first.defaultAction(options)

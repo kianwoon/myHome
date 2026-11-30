@@ -27,7 +27,50 @@ public struct SceneActionOptions: Equatable, Sendable {
     }
 }
 
+/// One entry in the editor's device menu: a device, or a whole Briturn group.
+public struct SceneTargetOption: Identifiable, Equatable, Sendable {
+    /// What the step stores (a device id or `SceneStep.groupTarget`).
+    public let id: String
+    public let label: String
+}
+
 extension DeviceController {
+    /// Briturn lights sharing a group (each is named after its room, so six
+    /// "study room" lights would read as six identical entries).
+    func briturnMembers(ofGroup group: String) -> [Device] {
+        store.devices.filter { store.isBriturn($0) && $0.group == group }
+    }
+
+    /// The device menu: one entry per Briturn group ("study room lights (6)"),
+    /// lone devices by name; a grouped light keeps its own entry only when it
+    /// has a name of its own. Sorted by label.
+    public func sceneTargets() -> [SceneTargetOption] {
+        var options: [SceneTargetOption] = []
+        var groups: [String: Int] = [:]
+        for device in store.devices {
+            if store.isBriturn(device), let group = device.group, !group.isEmpty {
+                groups[group, default: 0] += 1
+                if device.name.caseInsensitiveCompare(group) == .orderedSame { continue }
+            }
+            options.append(SceneTargetOption(id: device.id, label: device.name))
+        }
+        for (group, count) in groups {
+            options.append(SceneTargetOption(id: SceneStep.groupTarget(group), label: Self.groupLabel(group, count: count)))
+        }
+        return options.sorted { $0.label.localizedCaseInsensitiveCompare($1.label) == .orderedAscending }
+    }
+
+    // allow-hardcode: UI copy for a group entry.
+    static func groupLabel(_ group: String, count: Int) -> String { "\(group) lights (\(count))" }
+
+    /// Editor options for a step target: a group offers what its first light can do.
+    public func sceneOptions(forTarget target: String) -> SceneActionOptions? {
+        if let group = SceneStep.groupName(of: target) {
+            return briturnMembers(ofGroup: group).first.map(sceneOptions(for:))
+        }
+        return device(id: target).map(sceneOptions(for:))
+    }
+
     /// Editor options for a device. Capabilities the scene model cannot
     /// carry (colour, cover, media) are left out.
     public func sceneOptions(for device: Device) -> SceneActionOptions {

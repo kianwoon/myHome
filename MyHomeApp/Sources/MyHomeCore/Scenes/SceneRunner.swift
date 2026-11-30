@@ -204,30 +204,47 @@ extension DeviceController: SceneStepExecuting {
     public var sceneParallelDevices: Int { config.parallelDevices }
 
     public func sceneDeviceName(_ deviceId: String) -> String? {
-        device(id: deviceId)?.name
+        if let group = SceneStep.groupName(of: deviceId) {
+            let count = briturnMembers(ofGroup: group).count
+            return count == 0 ? nil : Self.groupLabel(group, count: count)
+        }
+        return device(id: deviceId)?.name
     }
 
+    /// A group target runs every member in one request, which the resolver
+    /// classifies as the Briturn group (one group write, not one per light).
     public func executeSceneStep(_ command: DeviceCommand, deviceId: String, origin: CommandOrigin) async -> SceneStepReport {
-        let result = await perform(command, on: DeviceQuery(ids: [deviceId]), origin: origin, confirmed: true)
-        return Self.sceneReport(for: result, deviceId: deviceId)
+        let ids = SceneStep.groupName(of: deviceId).map { briturnMembers(ofGroup: $0).map(\.id) } ?? [deviceId]
+        guard !ids.isEmpty else { return SceneStepReport(status: .failed(.notFound)) }
+        let result = await perform(command, on: DeviceQuery(ids: ids), origin: origin, confirmed: true)
+        var report = Self.sceneReport(for: result, deviceIds: ids)
+        if SceneStep.groupName(of: deviceId) != nil { report.deviceName = sceneDeviceName(deviceId) }
+        return report
     }
 
-    /// Maps a controller result for ONE device onto a scene step status. A
-    /// result that did not execute (unknown id, ambiguity) counts as not found.
-    static func sceneReport(for result: CommandResult, deviceId: String) -> SceneStepReport {
-        guard case .executed = result.disposition,
-              let outcome = result.outcomes.first(where: { $0.device.id == deviceId }) ?? result.outcomes.first else {
+    /// Maps a controller result onto one scene step status: the worst member
+    /// wins (any failure, else any unconfirmed, else done). A result that did
+    /// not execute (unknown id, ambiguity) counts as not found.
+    static func sceneReport(for result: CommandResult, deviceIds: [String]) -> SceneStepReport {
+        let wanted = Set(deviceIds)
+        let mine = result.outcomes.filter { wanted.contains($0.device.id) }
+        let outcomes = mine.isEmpty ? Array(result.outcomes.prefix(1)) : mine
+        guard case .executed = result.disposition, let first = outcomes.first else {
             return SceneStepReport(status: .failed(.notFound), detail: result.spokenSummary)
         }
-        let status: SceneStepStatus
-        switch outcome.status {
-        case .confirmed: status = .done
-        case .unverified: status = .unconfirmed
-        case .uncertain: status = .failed(.noResponse)
-        case .rejected: status = .failed(.refused)
-        case .denied(let why): status = .failed(why.contains("offline") ? .offline : .unreachable)
-        case .unsupported: status = .failed(.cannotDo)
+        let statuses = outcomes.map { Self.sceneStatus($0.status) }
+        let status = statuses.first { !$0.wasSent } ?? statuses.first { $0 == .unconfirmed } ?? .done
+        return SceneStepReport(status: status, deviceName: first.device.name, detail: result.spokenSummary)
+    }
+
+    private static func sceneStatus(_ status: OutcomeStatus) -> SceneStepStatus {
+        switch status {
+        case .confirmed: return .done
+        case .unverified: return .unconfirmed
+        case .uncertain: return .failed(.noResponse)
+        case .rejected: return .failed(.refused)
+        case .denied(let why): return .failed(why.contains("offline") ? .offline : .unreachable)
+        case .unsupported: return .failed(.cannotDo)
         }
-        return SceneStepReport(status: status, deviceName: outcome.device.name, detail: result.spokenSummary)
     }
 }

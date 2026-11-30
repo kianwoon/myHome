@@ -57,8 +57,20 @@ extension KEFInput {
 
 public struct SceneStep: Identifiable, Equatable, Hashable, Codable, Sendable {
     public var id: UUID
+    /// A device id, or `groupPrefix + name` for a whole Briturn group: lights
+    /// in a group share the group's name, so they are picked and run as one.
     public var deviceId: String
     public var action: SceneAction
+
+    // allow-hardcode: storage tag for a group target (not a device id).
+    public static let groupPrefix = "briturn-group:"
+
+    public static func groupTarget(_ group: String) -> String { groupPrefix + group }
+
+    /// The Briturn group this step targets, nil for a single device.
+    public static func groupName(of target: String) -> String? {
+        target.hasPrefix(groupPrefix) ? String(target.dropFirst(groupPrefix.count)) : nil
+    }
 
     public init(id: UUID = UUID(), deviceId: String, action: SceneAction) {
         self.id = id

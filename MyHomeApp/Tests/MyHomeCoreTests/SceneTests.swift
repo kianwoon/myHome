@@ -317,6 +317,23 @@ final class SceneControllerTests: XCTestCase {
         XCTAssertTrue(bridge.setTargets.isEmpty)
     }
 
+    func testBriturnLightsNamedAfterTheirRoomAreOneGroupEntry() async {
+        let lights = (1...3).map { Device(id: "bt-\($0)", name: "study room", ip: "192.0.2.\($0)", version: "3.3",
+                                          category: "briturn", group: "study room", online: true) }
+        let named = Device(id: "bt-9", name: "Desk strip", ip: "192.0.2.9", version: "3.3", category: "briturn", group: "study room", online: true)
+        store.setRosterForTest([fan] + lights + [named])
+        let targets = controller.sceneTargets()
+        let labels = targets.map(\.label)
+        XCTAssertFalse(labels.contains("study room"), "no per-light duplicates")
+        XCTAssertTrue(labels.contains("Desk strip") && labels.contains("Study Fan"), "\(labels)")
+        let group = SceneStep.groupTarget("study room")
+        XCTAssertEqual(targets.filter { $0.id == group }.map(\.label), ["study room lights (4)"])
+        XCTAssertEqual(controller.sceneDeviceName(group), "study room lights (4)")
+        XCTAssertNotNil(controller.sceneOptions(forTarget: group))
+        let missing = await controller.executeSceneStep(.power(false), deviceId: SceneStep.groupTarget("attic"), origin: .dashboard)
+        XCTAssertEqual(missing.status, .failed(.notFound))
+    }
+
     func testEditorOptionsFollowTheDevice() {
         let options = controller.sceneOptions(for: fan)
         XCTAssertEqual(options.modes, ["custom", "nature", "sleep"])
