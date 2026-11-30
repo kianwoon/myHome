@@ -3,6 +3,16 @@ import Foundation
 import XCTest
 @testable import MyHomeCore
 
+/// Housekeeper transport that is never reached (the scene check runs first).
+private final class SilentTransport: AgentTransport {
+    var unavailableReason: String?
+    var toolWire: AgentToolWire = .native
+    var requestTimeout: TimeInterval = 1
+    func complete(_ messages: [AgentMessage], tools: [AgentToolDefinition]) async throws -> AgentTurn {
+        throw CancellationError()
+    }
+}
+
 /// Bridge that echoes writes back (confirmed) unless `rejectDevices` names the target.
 private final class SceneBridge: BridgeSending, @unchecked Sendable {
     private let lock = NSLock()
@@ -157,17 +167,28 @@ final class SceneRunnerTests: XCTestCase {
     func testFailedStepIsNamedAndSkipsTheRestOfThatDevice() async {
         let executor = FakeExecutor()
         executor.names = ["fan": "Master fan", "speaker": "LS speaker"]
-        executor.statuses = ["fan": .failed(.noResponse), "speaker": .unconfirmed]
+        executor.statuses = ["fan": .failed(.refused), "speaker": .unconfirmed]
         let scene = HomeScene(name: "Study", steps: [
             SceneStep(deviceId: "speaker", action: .power(true)),
             SceneStep(deviceId: "fan", action: .power(false)),
             SceneStep(deviceId: "fan", action: .level(30))
         ])
         let result = await SceneRunner(executor: executor).run(scene, origin: .siri)
-        XCTAssertEqual(result.spokenText, "Study done, Master fan didn't respond")
+        XCTAssertEqual(result.spokenText, "Study done, Master fan refused")
         XCTAssertEqual(executor.events.filter { $0.hasPrefix("start fan") }.count, 1, "the fan's second step is skipped")
         XCTAssertEqual(result.outcomes.last?.status, .failed(.skipped))
         XCTAssertTrue(result.detailText.contains("LS speaker: turn on — sent, not confirmed yet"), result.detailText)
+    }
+
+    func testUnknownOutcomeStillTriesTheNextStepOnThatDevice() async {
+        let executor = FakeExecutor()
+        executor.names = ["speaker": "LS speaker"]
+        executor.statuses = ["speaker": .failed(.noResponse)]
+        let scene = HomeScene(name: "Study", steps: [SceneStep(deviceId: "speaker", action: .power(true)),
+                                                     SceneStep(deviceId: "speaker", action: .input("analog"))])
+        let result = await SceneRunner(executor: executor).run(scene, origin: .voice)
+        XCTAssertEqual(executor.events.filter { $0.hasPrefix("start speaker") }.count, 2, "a slow wake does not drop the input step")
+        XCTAssertEqual(result.spokenText, "Study didn't run, LS speaker didn't respond")
     }
 
     func testNothingSentIsNotReportedAsOn() async {
@@ -283,6 +304,16 @@ final class SceneControllerTests: XCTestCase {
             XCTAssertEqual(reply.kind, .info)
             XCTAssertEqual(reply.source, AssistantCoordinator.sceneSource)
         }
+        XCTAssertTrue(bridge.setTargets.isEmpty)
+    }
+
+    func testBareSceneNameIsAnAnswerWhileTheHousekeeperAsks() async {
+        let agent = HousekeeperAgent(controller: controller, tools: HousekeeperTools(controller: controller, notes: HouseholdNotes(fileURL: nil)),
+                                     transport: SilentTransport(), limits: HousekeeperLimits(turnTimeout: 1, requestTimeout: 1))
+        agent.memory.ask("Which room?", after: "turn on the fan", actions: [], at: Date())
+        assistant.housekeeper = agent
+        let reply = await assistant.sceneReply("study", intent: .unknown("study"), origin: .voice)
+        XCTAssertNil(reply, "an open question gets the answer, not the Study scene")
         XCTAssertTrue(bridge.setTargets.isEmpty)
     }
 

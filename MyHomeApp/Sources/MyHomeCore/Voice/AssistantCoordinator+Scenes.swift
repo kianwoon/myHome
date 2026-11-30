@@ -17,6 +17,9 @@ extension AssistantCoordinator {
         case .confirm, .cancel: return nil
         default: break
         }
+        // A bare "study" may be the answer to the housekeeper's "which room?":
+        // never let it fire a scene while a question is open.
+        guard housekeeper?.hasPendingQuestion != true else { return nil }
         guard let store = scenes, let scene = SceneMatcher().match(utterance, in: store.scenes) else { return nil }
         // A scene runs several devices with no "Go ahead?", so it is held to the
         // same rule as a confirmation: input any local process can inject

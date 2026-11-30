@@ -3,9 +3,9 @@
 // order (speaker on BEFORE its input); different devices run concurrently,
 // capped by ControlConfig.parallelDevices. Every step goes through
 // DeviceController.perform with confirmed = true (the user built the scene,
-// so there is no "Go ahead?"). If a step could not be sent, the rest of that
-// device's steps are skipped — an input change on a speaker that never woke
-// is not attempted. Only positive evidence counts as done; a write sent
+// so there is no "Go ahead?"). If a step definitely failed (refused, offline,
+// unsupported), the rest of that device's steps are skipped; an unknown
+// transport outcome still lets the next step try. Only positive evidence counts as done; a write sent
 // without a read-back is "unconfirmed", not a failure.
 import Foundation
 
@@ -183,7 +183,10 @@ public struct SceneRunner {
             } else {
                 report = await executor.executeSceneStep(step.action.command, deviceId: deviceId, origin: origin)
                 if let reported = report.deviceName { knownName = reported }
-                if !report.status.wasSent { blocked = true }
+                // Only a definite failure blocks the device's next steps. A
+                // transport failure with an unknown outcome (a speaker slow to
+                // wake) may still have landed, so the next step is tried.
+                if case .failed(let failure) = report.status, failure != .noResponse { blocked = true }
             }
             outcomes.append((index, SceneStepOutcome(stepId: step.id, deviceId: deviceId, deviceName: knownName ?? unknownDeviceName,
                                                      action: step.action, status: report.status, detail: report.detail)))
