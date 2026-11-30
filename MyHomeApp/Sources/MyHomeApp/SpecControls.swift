@@ -40,11 +40,8 @@ private struct CapabilityRow: View {
                 get: { state.dps[capability.dpId]?.boolValue ?? false },
                 set: { newValue in
                     Task {
-                        await store.setDps(
-                            device,
-                            [capability.dpId: newValue],
-                            optimistic: [capability.dpId: .bool(newValue)]
-                        )
+                        await store.dashboardSetSpecDps(device, dpId: capability.dpId, code: capability.code,
+                                                        value: .bool(newValue), raw: newValue)
                     }
                 }
             )) {
@@ -68,11 +65,8 @@ private struct CapabilityRow: View {
                     },
                     set: { newValue in
                         Task {
-                            await store.setDps(
-                                device,
-                                [capability.dpId: newValue],
-                                optimistic: [capability.dpId: .string(newValue)]
-                            )
+                            await store.dashboardSetSpecDps(device, dpId: capability.dpId, code: capability.code,
+                                                            value: .string(newValue), raw: newValue)
                         }
                     }
                 )) {

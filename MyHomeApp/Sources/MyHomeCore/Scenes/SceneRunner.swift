@@ -216,7 +216,10 @@ extension DeviceController: SceneStepExecuting {
     public func executeSceneStep(_ command: DeviceCommand, deviceId: String, origin: CommandOrigin) async -> SceneStepReport {
         let ids = SceneStep.groupName(of: deviceId).map { briturnMembers(ofGroup: $0).map(\.id) } ?? [deviceId]
         guard !ids.isEmpty else { return SceneStepReport(status: .failed(.notFound)) }
-        let result = await perform(command, on: DeviceQuery(ids: ids), origin: origin, confirmed: true)
+        // A scene run is not a fresh habit: keep it out of the command log.
+        let result = await HabitRecorder.suppressed {
+            await perform(command, on: DeviceQuery(ids: ids), origin: origin, confirmed: true)
+        }
         var report = Self.sceneReport(for: result, deviceIds: ids)
         if SceneStep.groupName(of: deviceId) != nil { report.deviceName = sceneDeviceName(deviceId) }
         return report

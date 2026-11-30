@@ -16,6 +16,7 @@ struct MenuContentView: View {
             Divider()
 
             SceneButtonsView(layout: .menu)
+            HabitSuggestionsView(layout: .menu)
 
             if store.devices.isEmpty {
                 HStack(spacing: 8) {
@@ -202,7 +203,7 @@ struct BriturnGroupMenuRow: View {
         Binding(
             get: { anyOn },
             set: { newValue in
-                Task { await store.setBriturnGroupState(group, on: newValue) }
+                Task { await store.dashboardGroupPower(group, to: newValue) }
             }
         )
     }
@@ -283,7 +284,7 @@ struct DeviceRow: View {
         Binding(
             get: { store.power(for: device) ?? false },
             set: { newValue in
-                Task { await store.toggle(device, to: newValue) }
+                Task { await store.dashboardPower(device, to: newValue) }
             }
         )
     }

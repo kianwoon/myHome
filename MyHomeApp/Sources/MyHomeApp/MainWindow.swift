@@ -265,7 +265,7 @@ struct DashboardView: View {
             Divider()
 
             ScrollView {
-                SceneButtonsView(layout: .window)
+                SceneButtonsView(layout: .window); HabitSuggestionsView(layout: .window)
                 if selectedRoom == nil && group == .briturn {
                     BriturnGroupsBar(selection: $briturnGroupFilter)
                     Divider().padding(.horizontal)
@@ -493,9 +493,9 @@ struct DeviceCard: View {
             set: { newValue in
                 Task {
                     if isBriturn {
-                        await store.setBriturn(device, on: newValue)
+                        await store.dashboardPower(device, to: newValue)
                     } else {
-                        await store.toggle(device, to: newValue)
+                        await store.dashboardPower(device, to: newValue)
                     }
                 }
             }
@@ -971,7 +971,7 @@ struct BriturnCardControls: View {
                     applyTask = Task {
                         try? await Task.sleep(nanoseconds: 250_000_000)
                         guard !Task.isCancelled else { return }
-                        await store.setBriturn(device, brightness: value)
+                        await store.dashboardBrightness(device, value)
                     }
                 }
             }
@@ -1021,11 +1021,8 @@ struct FanControlView: View {
                     ForEach(1...state.fanSpeedMax, id: \.self) { level in
                         Button {
                             Task {
-                                await store.setDps(
-                                    device,
-                                    [speedKey: level],
-                                    optimistic: [speedKey: .number(Double(level))]
-                                )
+                                await store.dashboardSetDps(device, [speedKey: level],
+                                                            optimistic: [speedKey: .number(Double(level))], as: .fanSpeed(level))
                             }
                         } label: {
                             Circle()
@@ -1131,13 +1128,7 @@ struct CurtainControlView: View {
 
     private func actionButton(_ title: String, icon: String, value: String, key: String) -> some View {
         Button {
-            Task {
-                await store.setDps(
-                    device,
-                    [key: value],
-                    optimistic: [key: .string(value)]
-                )
-            }
+            Task { await store.dashboardCoverButton(device, key: key, value: value) }
         } label: {
             Label(title, systemImage: icon)
                 .font(.caption2)
@@ -1170,7 +1161,7 @@ struct LightControlView: View {
                         isDraggingBrightness = editing
                         if !editing {
                             Task {
-                                await store.setDps(device, ["2": Int(brightness.rounded())])
+                                await store.dashboardTuyaBrightness(device, dpId: "2", raw: Int(brightness.rounded()))
                             }
                         }
                     })
@@ -1633,7 +1624,7 @@ struct BriturnGroupCard: View {
                 Toggle("", isOn: Binding(
                     get: { anyOn },
                     set: { newValue in
-                        Task { await store.setBriturnGroupState(group, on: newValue) }
+                        Task { await store.dashboardGroupPower(group, to: newValue) }
                     }
                 ))
                 .labelsHidden()
@@ -1765,7 +1756,7 @@ struct BriturnGroupCard: View {
         brightnessTask = Task {
             try? await Task.sleep(nanoseconds: 300_000_000)
             guard !Task.isCancelled else { return }
-            await store.setBriturnGroupState(group, brightness: value)
+            await store.dashboardGroupBrightness(group, value)
         }
     }
 }
@@ -2115,7 +2106,7 @@ struct BriturnControlsView: View {
                     isOn: Binding(
                         get: { store.briturnStatus[device.id]?.on ?? false },
                         set: { newValue in
-                            Task { await store.setBriturn(device, on: newValue) }
+                            Task { await store.dashboardPower(device, to: newValue) }
                         }
                     )
                 )
@@ -2275,7 +2266,7 @@ struct BriturnControlsView: View {
         brightnessTask = Task {
             try? await Task.sleep(nanoseconds: 300_000_000)
             guard !Task.isCancelled else { return }
-            await store.setBriturn(device, brightness: value)
+            await store.dashboardBrightness(device, value)
         }
     }
 }

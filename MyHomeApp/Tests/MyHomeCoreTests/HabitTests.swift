@@ -336,7 +336,9 @@ final class HabitControllerSeamTests: XCTestCase {
         XCTAssertTrue(report.status.wasSent)
         XCTAssertTrue(log.entries.isEmpty)
         _ = await controller.executeSceneStep(.power(true), deviceId: lamp.id, origin: .voice)
-        XCTAssertEqual(log.entries.count, 1, "without the wrapper a scene step looks like a user command")
+        XCTAssertTrue(log.entries.isEmpty, "a scene step suppresses recording itself")
+        _ = await controller.perform(.power(false), on: DeviceQuery(ids: [lamp.id]), origin: .voice)
+        XCTAssertEqual(log.entries.count, 1, "a plain perform is still a user command")
     }
 }
 

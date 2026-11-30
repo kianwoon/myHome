@@ -311,13 +311,21 @@ public final class SceneAssistant: ObservableObject {
     /// The button path: a click in the app is the household's own yes. Returns why not, or nil when saved.
     @discardableResult
     public func saveOffer(named name: String) -> String? {
-        guard let store, let current = offer else { return noStoreProblem().message }
-        switch buildNew(name: name, phrases: [], actions: current.actions.map { ($0.targetId, $0.command) }) {
+        guard let current = offer else { return noStoreProblem().message }
+        if let problem = saveActions(named: name, actions: current.actions.map { ($0.targetId, $0.command) }) { return problem }
+        dismissOffer()
+        return nil
+    }
+
+    /// Same button path for any list of actions (the offer, a learned habit): validated like a spoken save.
+    @discardableResult
+    public func saveActions(named name: String, actions: [(String, DeviceCommand)]) -> String? {
+        guard let store else { return noStoreProblem().message }
+        switch buildNew(name: name, phrases: [], actions: actions) {
         case .failure(let problem): return problem.message
         case .success(let built):
             store.add(built.scene)
-            dismissOffer()
-            AppLog.assistant.info("scene saved from the offer steps=\(built.scene.steps.count, privacy: .public)")
+            AppLog.assistant.info("scene saved from the app steps=\(built.scene.steps.count, privacy: .public)")
             return nil
         }
     }

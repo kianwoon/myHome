@@ -16,6 +16,8 @@ final class AppServices {
     let assistant: AssistantCoordinator
     /// The user's scenes (Settings → Scenes); spoken, clicked or run from Siri.
     let scenes: SceneStore
+    /// Routines mined from the command log, offered as passive "Save as scene…" cards.
+    let habits: HabitAdvisor
     /// Household notes (Application Support/MyHome) the housekeeper reads and edits.
     let notes: HouseholdNotes
     /// The housekeeper agent; attached to the assistant only while enabled.
@@ -55,9 +57,18 @@ final class AppServices {
         assistant.scenes = scenes
         // Siri learns scene names from the shortcut parameters.
         scenes.onNamesChanged = { MyHomeShortcuts.updateAppShortcutParameters() }
+        // Habit learning: every hand-sent command is logged locally; the advisor mines the log for routines.
+        let commandLog = CommandLog()
+        controller.habitRecorder = HabitRecorder(log: commandLog)
+        let sceneStore = scenes
+        let advisor = HabitAdvisor(log: commandLog, sceneSets: {
+            sceneStore.scenes.map { scene in scene.steps.map { ($0.deviceId, $0.action.command) } }
+        })
+        habits = advisor
         notes = HouseholdNotes()
         let tools = HousekeeperTools(controller: controller, notes: notes, policy: .fromDefaults(),
                                      outputBudget: AppSettings.housekeeperToolOutputBudget())
+        tools.habitAdvisor = advisor
         housekeeper = HousekeeperAgent(controller: controller, tools: tools, transport: nil, limits: .fromDefaults(),
                                        persona: AppSettings.plannerInstructions(fallback: PlannerPersona.agent),
                                        snapshotBudget: AppSettings.cloudCatalogueBudget(), snapshotMaxDevices: AppSettings.cloudMaxDevices())

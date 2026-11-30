@@ -34,7 +34,7 @@ extension HousekeeperTools {
 
     nonisolated static let sceneDefinitions: [AgentToolDefinition] = [
         AgentToolDefinition(name: Name.listScenes.rawValue,
-                            description: "List the household's saved scenes: name, extra phrases and steps in words.",
+                            description: "List the household's saved scenes: name, extra phrases and steps in words, then any routines the app has noticed (numbered, not saved yet; use create_scene with from_routine to propose saving one).",
                             parameters: schema([:])),
         AgentToolDefinition(name: Name.runScene.rawValue,
                             description: "Run a saved scene by name (use it when the request means a routine: \"I'm heading to bed\" → the Good night scene). Held to the same confirmation rules as a multi-device set.",
@@ -44,7 +44,8 @@ extension HousekeeperTools {
                             parameters: schema(["name": property("string", "Scene name, e.g. Study"),
                                                 "phrases": stringList("Extra phrases that also run it, e.g. bedtime"),
                                                 "steps": stepsProperty("Steps in the order they should run; steps on the same device run in order"),
-                                                "from_last_actions": property("boolean", "Start from the devices changed most recently")],
+                                                "from_last_actions": property("boolean", "Start from the devices changed most recently"),
+                                                "from_routine": property("number", "Start from a noticed routine: its number in list_scenes")],
                                                required: ["name"])),
         AgentToolDefinition(name: Name.updateScene.rawValue,
                             description: "Propose a change to an existing scene (add, remove or replace steps, rename, add or remove phrases). Not applied until the household confirms. Adding a step for a device and action the scene already has replaces that step's value.",
@@ -73,10 +74,24 @@ extension HousekeeperTools {
         }.joined(separator: "\n")
     }
 
+    /// "\n\nRoutines noticed (not saved): 1. …": empty when habit learning has nothing to suggest.
+    func routineListing() -> String {
+        guard let suggestions = habitAdvisor?.suggestions, !suggestions.isEmpty else { return "" }
+        let lines = suggestions.enumerated().map { "\($0.offset + 1). \(sceneAssistant.summary(for: $0.element))" }
+        return "\n\nRoutines noticed (not saved):\n" + lines.joined(separator: "\n")
+    }
+
+    /// The numbered noticed routine (1-based, as listed).
+    private func routine(_ number: Int) -> HabitCandidate? {
+        guard let suggestions = habitAdvisor?.suggestions, suggestions.indices.contains(number - 1) else { return nil }
+        return suggestions[number - 1]
+    }
+
     func executeScene(_ name: Name, _ arguments: [String: JSONValue]) async -> Outcome {
         guard let store = sceneAssistant.store else { return .error(Self.noScenesText) }
         if name == .listScenes {
-            return .result(store.scenes.isEmpty ? "(no scenes yet)" : store.scenes.map(sceneAssistant.describe).joined(separator: "\n"))
+            let scenes = store.scenes.isEmpty ? "(no scenes yet)" : store.scenes.map(sceneAssistant.describe).joined(separator: "\n")
+            return .result(scenes + routineListing())
         }
         guard origin.canConfirm else {
             AppLog.assistant.info("scene tool refused for origin=\(self.origin.rawValue, privacy: .public)")
@@ -133,6 +148,10 @@ extension HousekeeperTools {
         var actions: [(String, DeviceCommand)] = []
         if arguments["from_last_actions"]?.boolValue == true {
             actions = sceneAssistant.recentActions.map { ($0.targetId, $0.command) }
+        }
+        if let number = arguments["from_routine"]?.doubleValue.map({ Int($0.rounded()) }) {
+            guard let routine = routine(number) else { return .error("no noticed routine number \(number); list_scenes shows the current ones") }
+            actions += routine.steps.map { ($0.targetId, $0.command) }
         }
         switch sceneSteps(arguments["steps"]) {
         case .success(let steps): actions += steps

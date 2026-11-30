@@ -85,6 +85,8 @@ public final class HousekeeperTools {
     private var pendingApply: (command: DeviceCommand, summaries: [DeviceSummary])?
     /// Scenes: staged changes, the last action set, validation (the coordinator shares its own).
     public var sceneAssistant: SceneAssistant
+    /// Routines learned from hand-made commands; listed with the scenes, savable by number (never run or saved on their own).
+    public var habitAdvisor: HabitAdvisor?
     /// Where this turn's request came from; a link or launch argument may not touch scenes.
     public var origin: CommandOrigin = .text
     /// Scenes the model ran this turn (their failures join the veto report).
@@ -394,7 +396,10 @@ public final class HousekeeperTools {
                 continue
             }
             for command in commands {
-                let outcome = await apply(command, to: [item.before], unknown: [], confirmed: true, records: false)
+                // Putting things back is not a habit: keep it out of the command log.
+                let outcome = await HabitRecorder.suppressed {
+                    await apply(command, to: [item.before], unknown: [], confirmed: true, records: false)
+                }
                 if case .result(let text) = outcome { texts.append(text) }
             }
         }

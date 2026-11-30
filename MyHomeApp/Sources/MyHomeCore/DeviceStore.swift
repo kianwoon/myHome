@@ -2191,12 +2191,13 @@ public final class DeviceStore: ObservableObject {
 
     /// Optimistic toggle: flips instantly, then the confirmed reply wins; only
     /// a rejected set reverts to the previous state.
-    public func toggle(_ device: Device, to newValue: Bool) async {
+    @discardableResult
+    public func toggle(_ device: Device, to newValue: Bool) async -> Bool {
         if isBriturn(device) {
-            await setBriturn(device, on: newValue)
-            return
+            if case .failed = await setBriturn(device, on: newValue) { return false }
+            return true
         }
-        guard device.hasAddress else { return }
+        guard device.hasAddress else { return false }
         let previous = power(for: device) ?? false
         let previousDps = dpsById[device.id]
 
@@ -2216,6 +2217,7 @@ public final class DeviceStore: ObservableObject {
             if reply["ok"] as? Bool == true {
                 try applyConfirmedReply(device.id, reply: reply)
                 errorText = nil
+                return true
             } else {
                 let message = reply["error"] as? String ?? "Set failed."
                 if Self.isDefiniteRejection(message) {
@@ -2232,6 +2234,7 @@ public final class DeviceStore: ObservableObject {
             // confirm or let the grace window self-correct.
             errorText = error.localizedDescription
         }
+        return false
     }
 
     /// Sends a DPS patch, optionally painting first; the reply's dps wins. Only a definite
