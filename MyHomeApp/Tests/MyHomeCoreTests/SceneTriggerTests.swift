@@ -406,3 +406,115 @@ final class SceneSchedulerTests: XCTestCase {
         XCTAssertFalse(CommandOrigin.schedule.canConfirm, "a timer can never answer a question")
     }
 }
+
+// MARK: - Voice: the housekeeper's scene tools
+
+@MainActor
+final class SceneTriggerVoiceTests: XCTestCase {
+    private var scenes: SceneStore!
+    private var assistant: SceneAssistant!
+    private var tools: HousekeeperTools!
+    private let fan = ControlFixtures.device("fan-study", name: "Study Fan", category: "fs", room: "Study room", spec: ControlFixtures.fanSpec)
+    private let lamp = ControlFixtures.device("lamp-desk", name: "Desk Lamp", category: "dj", room: "Study room", spec: ControlFixtures.lightSpec)
+
+    override func setUp() {
+        super.setUp()
+        let defaults = UserDefaults(suiteName: "SceneTriggerVoice-\(UUID())")!
+        let store = DeviceStore(bridge: EchoBridge(), defaults: defaults)
+        store.setRosterForTest([fan, lamp])
+        let controller = DeviceController(store: store, config: ControlConfig(verifyTimeout: 0.2, confirmationDeviceThreshold: 20,
+                                                                             retry: WriteRetryPolicy(maxRetries: 0, backoff: 0.01, minRemaining: 0)))
+        scenes = SceneStore(defaults: defaults, announceDelay: 0)
+        assistant = SceneAssistant(controller: controller)
+        assistant.store = scenes
+        tools = HousekeeperTools(controller: controller, notes: HouseholdNotes(fileURL: nil))
+        tools.sceneAssistant = assistant
+        scenes.add(HomeScene(name: "Good night", steps: [SceneStep(deviceId: fan.id, action: .power(false)),
+                                                          SceneStep(deviceId: lamp.id, action: .power(false))]))
+    }
+
+    private func call(_ name: String, _ arguments: [String: JSONValue]) async -> HousekeeperTools.Outcome {
+        await tools.execute(AgentToolCall(id: "1", name: name, arguments: arguments))
+    }
+
+    private func trigger(_ time: String, _ days: [String]? = nil) -> JSONValue {
+        var object: [String: JSONValue] = ["time": .string(time)]
+        if let days { object["days"] = .array(days.map(JSONValue.string)) }
+        return .object(object)
+    }
+
+    func testUpdateWithATriggerStagesAndOnlySavesAfterYes() async {
+        let args: [String: JSONValue] = ["scene": .string("Good night"), "add_triggers": .array([trigger("23:30")])]
+        guard case .confirmScene(let question) = await call("update_scene", args) else { return XCTFail("expected a staged change") }
+        XCTAssertTrue(question.contains("runs 11:30 PM daily"), question)
+        XCTAssertTrue(question.hasSuffix("Save?"), question)
+        XCTAssertTrue(scenes.scenes[0].triggers.isEmpty, "staged only: nothing is saved before the household's yes")
+        let reply = await assistant.confirm(origin: .voice)
+        XCTAssertEqual(reply?.text, "Saved Good night.")
+        XCTAssertEqual(scenes.scenes[0].triggers.map(\.summary), ["11:30 PM daily"])
+        XCTAssertEqual(scenes.scenes[0].steps.count, 2, "the steps are untouched")
+    }
+
+    func testANoDoesNotSaveAndATimerCannotSayYes() async {
+        let args: [String: JSONValue] = ["scene": .string("Good night"), "add_triggers": .array([trigger("23:30")])]
+        _ = await call("update_scene", args)
+        assistant.clearPending()
+        let nothing = await assistant.confirm(origin: .voice)
+        XCTAssertNil(nothing, "cleared: there is nothing to confirm")
+        XCTAssertTrue(scenes.scenes[0].triggers.isEmpty)
+        tools.origin = .schedule
+        if case .error = await call("update_scene", args) {} else { XCTFail("a scheduled run may not change scenes") }
+    }
+
+    func testMakeStartAtNineOnWeekdaysMovesAndStopRemoves() async {
+        var scene = scenes.scenes[0]
+        scene.triggers = [SceneTrigger(hour: 23, minute: 30)]
+        scenes.update(scene)
+        let move: [String: JSONValue] = ["scene": .string("good night"), "remove_triggers": .array([trigger("23:30")]),
+                                         "add_triggers": .array([trigger("09:00", ["weekdays"])])]
+        guard case .confirmScene(let question) = await call("update_scene", move) else { return XCTFail("expected a staged change") }
+        XCTAssertTrue(question.contains("runs 9:00 AM weekdays"), question)
+        XCTAssertEqual(scenes.scenes[0].triggers.map(\.summary), ["11:30 PM daily"], "unchanged until the yes")
+        _ = await assistant.confirm(origin: .text)
+        XCTAssertEqual(scenes.scenes[0].triggers.map(\.summary), ["9:00 AM weekdays"])
+
+        let stop: [String: JSONValue] = ["scene": .string("Good night"), "replace_triggers": .array([])]
+        guard case .confirmScene(let stopQuestion) = await call("update_scene", stop) else { return XCTFail("expected a staged change") }
+        XCTAssertTrue(stopQuestion.contains("no longer runs automatically"), stopQuestion)
+        _ = await assistant.confirm(origin: .text)
+        XCTAssertTrue(scenes.scenes[0].triggers.isEmpty)
+    }
+
+    func testAnEditThatSaysNothingAboutTriggersKeepsThem() async {
+        var scene = scenes.scenes[0]
+        scene.triggers = [SceneTrigger(hour: 22, minute: 0, weekdays: SceneTrigger.weekendDays)]
+        scenes.update(scene)
+        let args: [String: JSONValue] = ["scene": .string("Good night"), "add_phrases": .array([.string("bedtime")])]
+        _ = await call("update_scene", args)
+        _ = await assistant.confirm(origin: .text)
+        XCTAssertEqual(scenes.scenes[0].phrases, ["bedtime"])
+        XCTAssertEqual(scenes.scenes[0].triggers.map(\.summary), ["10:00 PM weekends"], "a voice edit never drops the schedule")
+    }
+
+    func testCreateWithATriggerAndListShowsIt() async {
+        let handle = tools.handles.handle(for: fan.id) ?? fan.id
+        let create: [String: JSONValue] = ["name": .string("Study mode"),
+                                           "steps": .array([.object(["handles": .array([.string(handle)]), "action": .string("power_on")])]),
+                                           "triggers": .array([trigger("09:10", ["weekdays"])])]
+        guard case .confirmScene(let question) = await call("create_scene", create) else { return XCTFail("expected a staged save") }
+        XCTAssertTrue(question.contains("runs 9:10 AM weekdays. Save?"), question)
+        XCTAssertEqual(scenes.scenes.count, 1)
+        _ = await assistant.confirm(origin: .text)
+        XCTAssertEqual(scenes.scenes.count, 2)
+        guard case .result(let listing) = await call("list_scenes", [:]) else { return XCTFail("list_scenes failed") }
+        XCTAssertTrue(listing.contains("Study mode") && listing.contains("runs 9:10 AM weekdays"), listing)
+    }
+
+    func testBadTimeOrDaysAreRejectedBeforeStaging() async {
+        for bad in [trigger("25:00"), trigger("noon"), trigger("09:00", ["someday"])] {
+            let args: [String: JSONValue] = ["scene": .string("Good night"), "add_triggers": .array([bad])]
+            if case .error = await call("update_scene", args) {} else { XCTFail("expected an error for \(bad)") }
+        }
+        XCTAssertFalse(assistant.hasPending)
+    }
+}

@@ -45,17 +45,21 @@ extension HousekeeperTools {
                                                 "phrases": stringList("Extra phrases that also run it, e.g. bedtime"),
                                                 "steps": stepsProperty("Steps in the order they should run; steps on the same device run in order"),
                                                 "from_last_actions": property("boolean", "Start from the devices changed most recently"),
-                                                "from_routine": property("number", "Start from a noticed routine: its number in list_scenes")],
+                                                "from_routine": property("number", "Start from a noticed routine: its number in list_scenes"),
+                                                "triggers": triggersProperty("Times to run it automatically, e.g. [{time: \"23:30\", days: [\"daily\"]}]. Only when the household asked for it")],
                                                required: ["name"])),
         AgentToolDefinition(name: Name.updateScene.rawValue,
-                            description: "Propose a change to an existing scene (add, remove or replace steps, rename, add or remove phrases). Not applied until the household confirms. Adding a step for a device and action the scene already has replaces that step's value.",
+                            description: "Propose a change to an existing scene (add, remove or replace steps, rename, add or remove phrases, or change when it runs automatically). Not applied until the household confirms. Adding a step for a device and action the scene already has replaces that step's value. \"Run good night every day at 11:30 pm\" -> add_triggers [{time: \"23:30\"}]; \"stop running good night automatically\" -> replace_triggers []; \"make study start at 9 on weekdays\" -> add_triggers [{time: \"09:00\", days: [\"weekdays\"]}] (and remove_triggers for the old time if they said to move it).",
                             parameters: schema(["scene": property("string", "The existing scene's name"),
                                                 "new_name": property("string", "Rename it to this"),
                                                 "add_steps": stepsProperty("Steps to add"),
                                                 "remove_steps": stepsProperty("Steps to remove: the handles' steps for that action (action optional: all their steps)"),
                                                 "replace_steps": stepsProperty("Replace ALL steps with these"),
                                                 "add_phrases": stringList("Phrases to add"),
-                                                "remove_phrases": stringList("Phrases to remove")],
+                                                "remove_phrases": stringList("Phrases to remove"),
+                                                "add_triggers": triggersProperty("Automatic run times to add (an existing time gets the new days)"),
+                                                "remove_triggers": triggersProperty("Automatic run times to remove (days optional: that time on any days)"),
+                                                "replace_triggers": triggersProperty("Replace ALL automatic run times with these; [] stops it running automatically")],
                                                required: ["scene"])),
         AgentToolDefinition(name: Name.deleteScene.rawValue,
                             description: "Propose deleting a scene. Not applied until the household confirms.",
@@ -158,7 +162,12 @@ extension HousekeeperTools {
         case .failure(let problem): return .error(problem.message)
         }
         let phrases = Self.strings(arguments["phrases"])
-        return stage(sceneAssistant.stageCreate(name: name, phrases: phrases, actions: actions), note: "proposed new scene \(name)")
+        var triggers: [SceneTrigger] = []
+        switch Self.triggerSpecs(arguments["triggers"]) {
+        case .success(let specs): triggers = (specs ?? []).map(\.trigger)
+        case .failure(let problem): return .error(problem.message)
+        }
+        return stage(sceneAssistant.stageCreate(name: name, phrases: phrases, actions: actions, triggers: triggers), note: "proposed new scene \(name)")
     }
 
     private func updateScene(_ arguments: [String: JSONValue]) -> Outcome {
@@ -184,6 +193,14 @@ extension HousekeeperTools {
         switch removals(arguments["remove_steps"]) {
         case .success(let list): edit.remove = list
         case .failure(let problem): return .error(problem.message)
+        }
+        switch (Self.triggerSpecs(arguments["add_triggers"]), Self.triggerSpecs(arguments["remove_triggers"]), Self.triggerSpecs(arguments["replace_triggers"])) {
+        case (.success(let add), .success(let remove), .success(let replace)):
+            edit.addTriggers = add ?? []
+            edit.removeTriggers = remove ?? []
+            edit.replaceTriggers = replace
+        case (.failure(let problem), _, _), (_, .failure(let problem), _), (_, _, .failure(let problem)):
+            return .error(problem.message)
         }
         return stage(sceneAssistant.stageUpdate(scene, edit: edit), note: "proposed changing scene \(scene.displayName)")
     }

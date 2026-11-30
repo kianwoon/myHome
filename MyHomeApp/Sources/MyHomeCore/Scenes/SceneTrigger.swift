@@ -84,6 +84,13 @@ public struct SceneTrigger: Identifiable, Equatable, Hashable, Codable, Sendable
         shortNames.filter { days.contains($0.day) }.map(\.name).joined(separator: ", ")
     }
 
+    /// "runs 11:30 PM daily, 9:10 AM weekdays" for a confirmation question; empty when there are none.
+    public static func runsText(_ triggers: [SceneTrigger]) -> String {
+        guard !triggers.isEmpty else { return "" }
+        // allow-hardcode: spoken UI copy.
+        return "runs " + triggers.map { $0.enabled ? $0.summary : "\($0.summary) (paused)" }.joined(separator: ", ")
+    }
+
     // MARK: Parsing (voice)
 
     /// "23:30" or "9:05" (24-hour) as hour and minute; nil when it is not a time of day.
@@ -109,5 +116,25 @@ public struct SceneTrigger: Identifiable, Equatable, Hashable, Codable, Sendable
             }
         }
         return days.isEmpty ? nil : days
+    }
+}
+
+/// A trigger as the model names it: a time and optionally days (nil: any, when removing; daily, when adding).
+public struct TriggerSpec: Equatable, Sendable {
+    public var hour: Int
+    public var minute: Int
+    public var days: Set<Int>?
+
+    public init(hour: Int, minute: Int, days: Set<Int>? = nil) {
+        self.hour = hour
+        self.minute = minute
+        self.days = days
+    }
+
+    public var trigger: SceneTrigger { SceneTrigger(hour: hour, minute: minute, weekdays: days ?? SceneTrigger.allDays) }
+
+    /// Whether this names `trigger`: same time, and the same days when it says which.
+    public func matches(_ trigger: SceneTrigger) -> Bool {
+        trigger.hour == hour && trigger.minute == minute && (days == nil || days == trigger.weekdays)
     }
 }

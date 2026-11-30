@@ -58,6 +58,10 @@ public struct SceneEdit {
     public var replaceAll: [(String, DeviceCommand)]?
     public var addPhrases: [String] = []
     public var removePhrases: [String] = []
+    /// Run-automatically times: added (same time replaces that time's days), removed, or all replaced (`[]` clears them).
+    public var addTriggers: [TriggerSpec] = []
+    public var removeTriggers: [TriggerSpec] = []
+    public var replaceTriggers: [TriggerSpec]?
 
     public init() {}
 }
@@ -160,6 +164,7 @@ public final class SceneAssistant: ObservableObject {
         if !scene.phrases.isEmpty { parts.append("also: " + scene.phrases.joined(separator: ", ")) }
         // allow-hardcode: wording shown to the model and the household.
         parts.append(scene.steps.isEmpty ? "no steps" : SceneDraft.stepsText(scene.steps, controller: controller))
+        if !scene.triggers.isEmpty { parts.append(SceneTrigger.runsText(scene.triggers)) }
         return parts.joined(separator: " | ")
     }
 
@@ -184,7 +189,8 @@ public final class SceneAssistant: ObservableObject {
     }
 
     /// A new scene from `actions`, validated; shared by the staged and the button path.
-    private func buildNew(name: String, phrases: [String], actions: [(String, DeviceCommand)]) -> Result<(scene: HomeScene, preview: String), SceneProblem> {
+    private func buildNew(name: String, phrases: [String], actions: [(String, DeviceCommand)],
+                          triggers: [SceneTrigger] = []) -> Result<(scene: HomeScene, preview: String), SceneProblem> {
         guard let store else { return .failure(noStoreProblem()) }
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let phrases = Self.cleaned(phrases)
@@ -197,12 +203,13 @@ public final class SceneAssistant: ObservableObject {
             let why = draft.unsupported.isEmpty ? "There is nothing to save as a scene yet." : "None of that can be saved in a scene (not saved: \(draft.unsupported.joined(separator: ", ")))."
             return .failure(SceneProblem(message: why))
         }
-        let scene = HomeScene(name: name, phrases: phrases, steps: draft.steps)
-        return .success((scene, Self.withPhrases(draft.preview, phrases: phrases)))
+        let scene = HomeScene(name: name, phrases: phrases, steps: draft.steps, triggers: triggers)
+        return .success((scene, Self.withTriggers(Self.withPhrases(draft.preview, phrases: phrases), triggers: triggers)))
     }
 
-    public func stageCreate(name: String, phrases: [String], actions: [(String, DeviceCommand)]) -> Result<String, SceneProblem> {
-        switch buildNew(name: name, phrases: phrases, actions: actions) {
+    public func stageCreate(name: String, phrases: [String], actions: [(String, DeviceCommand)],
+                            triggers: [SceneTrigger] = []) -> Result<String, SceneProblem> {
+        switch buildNew(name: name, phrases: phrases, actions: actions, triggers: triggers) {
         case .failure(let problem): return .failure(problem)
         case .success(let built):
             staged = .save(built.scene, replacing: false)
@@ -237,10 +244,34 @@ public final class SceneAssistant: ObservableObject {
         let draft = SceneDraft.make(name: name, actions: actions, controller: controller)
         // allow-hardcode: spoken UI copy.
         guard !draft.steps.isEmpty else { return .failure(SceneProblem(message: "That would leave \(name) with no steps; delete the scene instead.")) }
-        let updated = HomeScene(id: scene.id, name: name, phrases: phrases, steps: draft.steps)
+        let triggers = Self.editedTriggers(scene.triggers, edit: edit)
+        let updated = HomeScene(id: scene.id, name: name, phrases: phrases, steps: draft.steps, triggers: triggers)
         staged = .save(updated, replacing: true)
+        var preview = Self.withTriggers(Self.withPhrases(draft.preview, phrases: phrases), triggers: triggers)
         // allow-hardcode: spoken UI copy.
-        return .success("Update \(Self.withPhrases(draft.preview, phrases: phrases)). Save?")
+        if triggers.isEmpty, !scene.triggers.isEmpty { preview += ", no longer runs automatically" }
+        return .success("Update \(preview). Save?")
+    }
+
+    /// The scene's triggers after an edit: replaced wholesale, else removals then additions (a new time, or new days for an existing time).
+    static func editedTriggers(_ current: [SceneTrigger], edit: SceneEdit) -> [SceneTrigger] {
+        if let replacement = edit.replaceTriggers { return replacement.map(\.trigger) }
+        var triggers = current
+        triggers.removeAll { trigger in edit.removeTriggers.contains { $0.matches(trigger) } }
+        for spec in edit.addTriggers {
+            let new = spec.trigger
+            if let index = triggers.firstIndex(where: { $0.hour == new.hour && $0.minute == new.minute }) {
+                triggers[index].weekdays = new.weekdays
+                triggers[index].enabled = true
+            } else {
+                triggers.append(new)
+            }
+        }
+        return triggers
+    }
+
+    static func withTriggers(_ preview: String, triggers: [SceneTrigger]) -> String {
+        triggers.isEmpty ? preview : "\(preview), \(SceneTrigger.runsText(triggers))"
     }
 
     public func stageDelete(_ scene: HomeScene) -> String {
