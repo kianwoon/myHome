@@ -11,6 +11,7 @@ public enum SpokenPhrasing {
     static let maxSpokenNames = 2
 
     public static func text(for reply: AssistantReply) -> String {
+        if let spoken = reply.spoken { return spoken }
         if let result = reply.result, case .executed = result.disposition, !result.outcomes.isEmpty {
             return executed(result)
         }

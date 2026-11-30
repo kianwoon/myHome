@@ -14,6 +14,8 @@ final class AppServices {
     let store: DeviceStore
     let controller: DeviceController
     let assistant: AssistantCoordinator
+    /// The user's scenes (Settings → Scenes); spoken, clicked or run from Siri.
+    let scenes: SceneStore
     /// Household notes (Application Support/MyHome) the housekeeper reads and edits.
     let notes: HouseholdNotes
     /// The housekeeper agent; attached to the assistant only while enabled.
@@ -49,6 +51,10 @@ final class AppServices {
         assistant = AssistantCoordinator(controller: controller,
                                          planner: PlannerFactory.makePlanner(controller: controller, secrets: secrets))
         assistant.jevDecider = PlannerFactory.makeJevDecider(secrets: secrets)
+        scenes = SceneStore()
+        assistant.scenes = scenes
+        // Siri learns scene names from the shortcut parameters.
+        scenes.onNamesChanged = { MyHomeShortcuts.updateAppShortcutParameters() }
         notes = HouseholdNotes()
         let tools = HousekeeperTools(controller: controller, notes: notes, policy: .fromDefaults(),
                                      outputBudget: AppSettings.housekeeperToolOutputBudget())

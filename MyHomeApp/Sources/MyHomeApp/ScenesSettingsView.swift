@@ -1,0 +1,285 @@
+// baseline-guard:allow new source file, no prior baseline
+// Settings → Scenes: add, rename and delete scenes, edit their trigger
+// phrases, and add / remove / reorder steps. A step's action menu is built
+// from the chosen device's own capabilities (DeviceController.sceneOptions),
+// so the editor only offers what the device can do — including a speaker's
+// real input list and a fan's real gears and modes.
+import SwiftUI
+import MyHomeCore
+
+/// The action kinds the editor offers; maps to / from SceneAction.
+private enum SceneActionKind: String, CaseIterable, Identifiable {
+    case powerOn, powerOff, level, fanSpeed, mode, volume, mute, unmute, input
+    var id: String { rawValue }
+
+    init(_ action: SceneAction) {
+        switch action {
+        case .power(let on): self = on ? .powerOn : .powerOff
+        case .level: self = .level
+        case .fanSpeed: self = .fanSpeed
+        case .mode: self = .mode
+        case .volume: self = .volume
+        case .mute(let muted): self = muted ? .mute : .unmute
+        case .input: self = .input
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .powerOn: return "Turn on"
+        case .powerOff: return "Turn off"
+        case .level: return "Set level"
+        case .fanSpeed: return "Fan speed"
+        case .mode: return "Mode"
+        case .volume: return "Volume"
+        case .mute: return "Mute"
+        case .unmute: return "Unmute"
+        case .input: return "Input"
+        }
+    }
+
+    var capability: SemanticCapability {
+        switch self {
+        case .powerOn, .powerOff: return .power
+        case .level: return .level
+        case .fanSpeed: return .fanSpeed
+        case .mode: return .mode
+        case .volume: return .volume
+        case .mute, .unmute: return .mute
+        case .input: return .input
+        }
+    }
+
+    /// The kind's starting action for a device, derived from its own ranges and lists.
+    func defaultAction(_ options: SceneActionOptions) -> SceneAction {
+        switch self {
+        case .powerOn: return .power(true)
+        case .powerOff: return .power(false)
+        case .level: return .level((Percent.range.lowerBound + Percent.range.upperBound) / 2)
+        case .fanSpeed: return .fanSpeed(options.fanSpeedRange?.lowerBound ?? 1)
+        case .mode: return .mode(options.modes.first ?? "")
+        case .volume: return .volume((options.volumeRange.lowerBound + options.volumeRange.upperBound) / 2)
+        case .mute: return .mute(true)
+        case .unmute: return .mute(false)
+        case .input: return .input(options.inputs.first?.value ?? "")
+        }
+    }
+}
+
+struct ScenesSettingsView: View {
+    @ObservedObject private var scenes: SceneStore
+    @ObservedObject private var store: DeviceStore
+    @StateObject private var runModel = SceneRunModel()
+    @State private var selection: UUID?
+    private let controller: DeviceController
+
+    init(services: AppServices) {
+        _scenes = ObservedObject(wrappedValue: services.scenes)
+        _store = ObservedObject(wrappedValue: services.store)
+        controller = services.controller
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                List(selection: $selection) {
+                    ForEach(scenes.scenes) { scene in
+                        Text(scene.displayName).tag(scene.id)
+                    }
+                }
+                Divider()
+                HStack {
+                    Button { addScene() } label: { Image(systemName: "plus") }
+                        .help("Add a scene")
+                    Button { deleteSelected() } label: { Image(systemName: "minus") }
+                        .help("Delete the selected scene")
+                        .disabled(selection == nil)
+                    Spacer()
+                }
+                .buttonStyle(.borderless)
+                .padding(8)
+            }
+            .frame(width: 170)
+            Divider()
+            if let id = selection, scenes.scene(id: id) != nil {
+                editor(for: id)
+            } else {
+                Text(scenes.scenes.isEmpty ? "No scenes yet. Add one with +." : "Select a scene.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .onAppear { if selection == nil { selection = scenes.scenes.first?.id } }
+    }
+
+    private func addScene() {
+        selection = scenes.add(HomeScene(name: "")).id
+    }
+
+    private func deleteSelected() {
+        guard let id = selection else { return }
+        scenes.delete(id: id)
+        selection = scenes.scenes.first?.id
+    }
+
+    private func binding(for id: UUID) -> Binding<HomeScene> {
+        Binding(get: { scenes.scene(id: id) ?? HomeScene(id: id, name: "") }, set: { scenes.update($0) })
+    }
+
+    private func editor(for id: UUID) -> some View {
+        let scene = binding(for: id)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                TextField("Name", text: scene.name)
+                    .textFieldStyle(.roundedBorder)
+                phrasesEditor(scene.phrases)
+                Divider()
+                Text("Steps").font(.headline)
+                Text("Steps on the same device run in this order; different devices run together.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                ForEach(scene.steps) { $step in
+                    stepRow($step, scene: scene)
+                }
+                HStack {
+                    Button("Add step") { addStep(to: scene) }
+                        .disabled(store.devices.isEmpty)
+                    Spacer()
+                    Button(runModel.runningId == id ? "Running…" : "Run") {
+                        runModel.run(scene.wrappedValue, controller: controller)
+                    }
+                    .disabled(runModel.isRunning || scene.wrappedValue.steps.isEmpty)
+                }
+                if let result = runModel.result, runModel.runningId == nil {
+                    Text(result.detailText)
+                        .font(.caption)
+                        .foregroundStyle(result.allSent ? Color.secondary : Color.orange)
+                        .textSelection(.enabled)
+                }
+            }
+            .padding(12)
+        }
+    }
+
+    private func phrasesEditor(_ phrases: Binding<[String]>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Also run when I say").font(.caption).foregroundStyle(.secondary)
+            // Bounds-checked: a row can outlive its element for one render pass after a removal.
+            ForEach(Array(phrases.wrappedValue.indices), id: \.self) { index in
+                HStack {
+                    TextField("Phrase", text: Binding(
+                        get: { phrases.wrappedValue.indices.contains(index) ? phrases.wrappedValue[index] : "" },
+                        set: { if phrases.wrappedValue.indices.contains(index) { phrases.wrappedValue[index] = $0 } }))
+                        .textFieldStyle(.roundedBorder)
+                    Button { if phrases.wrappedValue.indices.contains(index) { phrases.wrappedValue.remove(at: index) } } label: { Image(systemName: "minus.circle") }
+                        .buttonStyle(.borderless)
+                }
+            }
+            Button("Add phrase") { phrases.wrappedValue.append("") }
+                .buttonStyle(.borderless)
+        }
+    }
+
+    // MARK: Steps
+
+    private var devices: [Device] {
+        store.devices.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    private func addStep(to scene: Binding<HomeScene>) {
+        guard let device = devices.first(where: { controller.sceneOptions(for: $0).supports(.power) }) ?? devices.first else { return }
+        scene.wrappedValue.steps.append(SceneStep(deviceId: device.id, action: .power(true)))
+    }
+
+    private func stepRow(_ step: Binding<SceneStep>, scene: Binding<HomeScene>) -> some View {
+        let options = controller.device(id: step.wrappedValue.deviceId).map(controller.sceneOptions(for:)) ?? SceneActionOptions()
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Picker("Device", selection: deviceBinding(step)) {
+                if controller.device(id: step.wrappedValue.deviceId) == nil {
+                    Text("Missing device").tag(step.wrappedValue.deviceId)
+                }
+                ForEach(devices) { device in Text(device.name).tag(device.id) }
+            }
+            .labelsHidden()
+            .frame(width: 150)
+            Picker("Action", selection: kindBinding(step, options: options)) {
+                ForEach(kinds(for: options, current: step.wrappedValue.action)) { kind in Text(kind.title).tag(kind) }
+            }
+            .labelsHidden()
+            .frame(width: 110)
+            valueControl(step.action, options: options)
+            Spacer(minLength: 0)
+            Button { move(step.wrappedValue.id, by: -1, in: scene) } label: { Image(systemName: "chevron.up") }
+            Button { move(step.wrappedValue.id, by: 1, in: scene) } label: { Image(systemName: "chevron.down") }
+            Button { scene.wrappedValue.steps.removeAll { $0.id == step.wrappedValue.id } } label: { Image(systemName: "trash") }
+        }
+        .buttonStyle(.borderless)
+    }
+
+    /// Kinds the device supports, plus the step's current one so a saved step never loses its menu entry.
+    private func kinds(for options: SceneActionOptions, current: SceneAction) -> [SceneActionKind] {
+        let supported = supportedKinds(options)
+        let now = SceneActionKind(current)
+        return supported.contains(now) ? supported : [now] + supported
+    }
+
+    private func supportedKinds(_ options: SceneActionOptions) -> [SceneActionKind] {
+        SceneActionKind.allCases.filter { kind in
+            guard options.supports(kind.capability) else { return false }
+            if kind == .mode { return !options.modes.isEmpty }
+            if kind == .input { return !options.inputs.isEmpty }
+            return true
+        }
+    }
+
+    /// Changing the device keeps the action when the new device can do it, else resets to its first.
+    private func deviceBinding(_ step: Binding<SceneStep>) -> Binding<String> {
+        Binding(get: { step.wrappedValue.deviceId }, set: { newId in
+            step.wrappedValue.deviceId = newId
+            guard let device = controller.device(id: newId) else { return }
+            let options = controller.sceneOptions(for: device)
+            let supported = supportedKinds(options)
+            if !supported.contains(SceneActionKind(step.wrappedValue.action)), let first = supported.first {
+                step.wrappedValue.action = first.defaultAction(options)
+            }
+        })
+    }
+
+    private func kindBinding(_ step: Binding<SceneStep>, options: SceneActionOptions) -> Binding<SceneActionKind> {
+        Binding(get: { SceneActionKind(step.wrappedValue.action) },
+                set: { step.wrappedValue.action = $0.defaultAction(options) })
+    }
+
+    @ViewBuilder
+    private func valueControl(_ action: Binding<SceneAction>, options: SceneActionOptions) -> some View {
+        switch action.wrappedValue {
+        case .level(let value):
+            Stepper("\(value)%", value: Binding(get: { value }, set: { action.wrappedValue = .level($0) }), in: Percent.range, step: 5)
+        case .volume(let value):
+            Stepper("\(value)%", value: Binding(get: { value }, set: { action.wrappedValue = .volume($0) }), in: options.volumeRange, step: 5)
+        case .fanSpeed(let value):
+            Stepper("\(value)", value: Binding(get: { value }, set: { action.wrappedValue = .fanSpeed($0) }),
+                    in: options.fanSpeedRange ?? value...value)
+        case .mode(let value):
+            Picker("Mode", selection: Binding(get: { value }, set: { action.wrappedValue = .mode($0) })) {
+                ForEach(options.modes.contains(value) ? options.modes : [value] + options.modes, id: \.self) { Text($0).tag($0) }
+            }
+            .labelsHidden()
+        case .input(let value):
+            Picker("Input", selection: Binding(get: { value }, set: { action.wrappedValue = .input($0) })) {
+                if !options.inputs.contains(where: { $0.value == value }) { Text(value).tag(value) }
+                ForEach(options.inputs, id: \.value) { Text($0.label).tag($0.value) }
+            }
+            .labelsHidden()
+        case .power, .mute:
+            EmptyView()
+        }
+    }
+
+    private func move(_ id: UUID, by offset: Int, in scene: Binding<HomeScene>) {
+        var steps = scene.wrappedValue.steps
+        guard let index = steps.firstIndex(where: { $0.id == id }), steps.indices.contains(index + offset) else { return }
+        steps.swapAt(index, index + offset)
+        scene.wrappedValue.steps = steps
+    }
+}

@@ -87,7 +87,8 @@ struct ControlHomeIntent: AppIntent {
         let assistant = services.assistant
         let reply = await assistant.handle(command, origin: .siri)
         guard reply.kind == .needsConfirmation else {
-            return .result(dialog: IntentDialog(stringLiteral: reply.text))
+            // A scene's reply text is the per-step detail; Siri says the short outcome.
+            return .result(dialog: IntentDialog(stringLiteral: reply.source == AssistantCoordinator.sceneSource ? reply.spokenText : reply.text))
         }
         do {
             if #available(macOS 15, *) {
@@ -138,6 +139,15 @@ struct MyHomeShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Set Device Level",
             systemImageName: "slider.horizontal.3"
+        )
+        AppShortcut(
+            intent: RunSceneIntent(),
+            phrases: [
+                "Run \(\.$scene) in \(.applicationName)",
+                "Start \(\.$scene) with \(.applicationName)"
+            ],
+            shortTitle: "Run Scene",
+            systemImageName: "play.circle"
         )
     }
 }

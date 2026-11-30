@@ -16,12 +16,16 @@ public struct AssistantReply: Equatable {
     public let result: CommandResult?
     /// How the reply was produced: "grammar" (Level 1), "model" (Level 2) or "jev" (Jev decider).
     public let source: String
+    /// A reply that already has its own short spoken form (a scene's outcome);
+    /// nil = SpokenPhrasing derives it from `result` / `text`.
+    public let spoken: String?
 
-    public init(kind: Kind, text: String, result: CommandResult? = nil, source: String) {
+    public init(kind: Kind, text: String, result: CommandResult? = nil, source: String, spoken: String? = nil) {
         self.kind = kind
         self.text = text
         self.result = result
         self.source = source
+        self.spoken = spoken
     }
 }
 
@@ -47,6 +51,8 @@ public final class AssistantCoordinator: ObservableObject {
     /// Set when a Cloud LLM is configured and the housekeeper is enabled: it
     /// then handles everything but confirm/cancel and the parser fast path.
     public var housekeeper: HousekeeperAgent?
+    /// The user's scenes; an utterance that IS a scene name/phrase runs it (see +Scenes).
+    public var scenes: SceneStore?
     /// Parsed single-device commands / state questions run without the model.
     public var housekeeperFastPath = AppSettings.housekeeperFastPath()
     public var timeouts: AssistantTimeouts
@@ -235,6 +241,7 @@ public final class AssistantCoordinator: ObservableObject {
                 break
             }
         }
+        if let reply = await sceneReply(utterance, intent: intent, origin: origin) { return reply }
         // With a housekeeper: the parser only keeps confirm/cancel and its
         // fast path; everything else (commands, questions, situations) is the agent's.
         if let housekeeper, housekeeper.isAvailable {

@@ -15,6 +15,8 @@ struct MenuContentView: View {
 
             Divider()
 
+            SceneButtonsView(layout: .menu)
+
             if store.devices.isEmpty {
                 HStack(spacing: 8) {
                     if store.isWorking {

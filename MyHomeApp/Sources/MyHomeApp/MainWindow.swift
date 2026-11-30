@@ -265,6 +265,7 @@ struct DashboardView: View {
             Divider()
 
             ScrollView {
+                SceneButtonsView(layout: .window)
                 if selectedRoom == nil && group == .briturn {
                     BriturnGroupsBar(selection: $briturnGroupFilter)
                     Divider().padding(.horizontal)

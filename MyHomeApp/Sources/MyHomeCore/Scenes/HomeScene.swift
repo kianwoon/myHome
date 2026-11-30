@@ -1,0 +1,92 @@
+// baseline-guard:allow new source file, no prior baseline
+// A scene: a saved, named routine of device steps the user runs with one
+// phrase, one click or Siri. Steps name a device by id and carry a Codable
+// subset of DeviceCommand, so a scene survives restarts and is replayed
+// through the same DeviceController as every other command.
+//
+// Named HomeScene (not Scene) because SwiftUI.Scene is in scope in the app target.
+import Foundation
+
+/// The commands a scene step may carry: a Codable, editor-friendly subset of
+/// DeviceCommand (no colour, cover or media — those have no scene editor yet).
+public enum SceneAction: Equatable, Hashable, Codable, Sendable {
+    case power(Bool)
+    case level(Int)
+    case fanSpeed(Int)
+    case mode(String)
+    case volume(Int)
+    case mute(Bool)
+    /// A speaker input by wire value ("analog"); CapabilityMap validates it per device.
+    case input(String)
+
+    public var command: DeviceCommand {
+        switch self {
+        case .power(let on): return .power(on)
+        case .level(let percent): return .level(percent)
+        case .fanSpeed(let gear): return .fanSpeed(gear)
+        case .mode(let value): return .mode(value)
+        case .volume(let percent): return .volume(percent)
+        case .mute(let muted): return .mute(muted)
+        case .input(let name): return .input(name)
+        }
+    }
+
+    public var capability: SemanticCapability { command.capability }
+
+    /// Short editor / HUD wording: "turn on", "level 50%", "input analog".
+    public var summary: String {
+        switch self {
+        case .power(let on): return on ? "turn on" : "turn off"
+        case .level(let percent): return "level \(percent)%"
+        case .fanSpeed(let gear): return "fan speed \(gear)"
+        case .mode(let value): return "mode \(value)"
+        case .volume(let percent): return "volume \(percent)%"
+        case .mute(let muted): return muted ? "mute" : "unmute"
+        case .input(let name): return "input \(KEFInput(wireValue: name).labelOrRaw(name))"
+        }
+    }
+}
+
+extension KEFInput {
+    /// The editor label for a known input, the stored text otherwise.
+    func labelOrRaw(_ raw: String) -> String {
+        if case .unknown = self { return raw }
+        return label
+    }
+}
+
+public struct SceneStep: Identifiable, Equatable, Hashable, Codable, Sendable {
+    public var id: UUID
+    public var deviceId: String
+    public var action: SceneAction
+
+    public init(id: UUID = UUID(), deviceId: String, action: SceneAction) {
+        self.id = id
+        self.deviceId = deviceId
+        self.action = action
+    }
+}
+
+public struct HomeScene: Identifiable, Equatable, Hashable, Codable, Sendable {
+    public var id: UUID
+    public var name: String
+    /// Extra phrases that run the scene besides its name ("bedtime").
+    public var phrases: [String]
+    public var steps: [SceneStep]
+
+    public init(id: UUID = UUID(), name: String, phrases: [String] = [], steps: [SceneStep] = []) {
+        self.id = id
+        self.name = name
+        self.phrases = phrases
+        self.steps = steps
+    }
+
+    /// Name shown for a scene the user has not named yet.
+    public var displayName: String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? Self.unnamedTitle : trimmed
+    }
+
+    // allow-hardcode: UI copy for a scene with no name.
+    public static let unnamedTitle = "Untitled scene"
+}
