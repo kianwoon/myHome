@@ -92,11 +92,13 @@ public enum DeviceCommand: Equatable, Hashable, Sendable {
 /// Where a request came from. Policy is origin-agnostic except that `.url`
 /// (myhome://say) and `.diagnostic` (`--say`) may never confirm a pending
 /// plan; otherwise the origin is kept for logging and the reply style.
+/// `.schedule` is a scene trigger firing on its own: nobody is there to answer
+/// a question, so it can never confirm, and it is never learned as a habit.
 public enum CommandOrigin: String, Codable, Hashable, Sendable {
-    case text, voice, siri, model, dashboard, url, diagnostic
+    case text, voice, siri, model, dashboard, url, diagnostic, schedule
 
-    /// Input any local process can inject: never accepted as the household's "yes".
-    public var canConfirm: Bool { self != .url && self != .diagnostic }
+    /// Input any local process can inject (or a timer): never accepted as the household's "yes".
+    public var canConfirm: Bool { self != .url && self != .diagnostic && self != .schedule }
 }
 
 /// Percent helpers shared by the capability map and the parsers.

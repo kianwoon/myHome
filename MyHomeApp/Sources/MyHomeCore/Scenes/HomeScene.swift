@@ -104,12 +104,34 @@ public struct HomeScene: Identifiable, Equatable, Hashable, Codable, Sendable {
     /// Extra phrases that run the scene besides its name ("bedtime").
     public var phrases: [String]
     public var steps: [SceneStep]
+    /// "Run automatically" times. Added after v2: a stored scene without the key decodes with none.
+    public var triggers: [SceneTrigger]
 
-    public init(id: UUID = UUID(), name: String, phrases: [String] = [], steps: [SceneStep] = []) {
+    public init(id: UUID = UUID(), name: String, phrases: [String] = [], steps: [SceneStep] = [], triggers: [SceneTrigger] = []) {
         self.id = id
         self.name = name
         self.phrases = phrases
         self.steps = steps
+        self.triggers = triggers
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, name, phrases, steps, triggers }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        phrases = try container.decodeIfPresent([String].self, forKey: .phrases) ?? []
+        steps = try container.decode([SceneStep].self, forKey: .steps)
+        triggers = try container.decodeIfPresent([SceneTrigger].self, forKey: .triggers) ?? []
+    }
+
+    /// Triggers that can fire: enabled with at least one day.
+    public var activeTriggers: [SceneTrigger] { triggers.filter { $0.enabled && !$0.weekdays.isEmpty } }
+
+    /// The soonest run of any enabled trigger after `date`.
+    public func nextRun(after date: Date, calendar: Calendar) -> Date? {
+        triggers.compactMap { $0.nextOccurrence(after: date, calendar: calendar) }.min()
     }
 
     /// Name shown for a scene the user has not named yet.
