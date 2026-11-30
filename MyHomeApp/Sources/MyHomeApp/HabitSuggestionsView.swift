@@ -40,6 +40,8 @@ private struct HabitSuggestionCard: View {
     @State private var naming = false
     @State private var newName = ""
     @State private var problem: String?
+    /// Off by default: a saved routine only runs on its own when the household ticks this.
+    @State private var runAutomatically = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -51,6 +53,7 @@ private struct HabitSuggestionCard: View {
             HStack(spacing: 8) {
                 Button("Save as scene…") {
                     newName = scenes.suggestedName(for: candidate)
+                    runAutomatically = false
                     problem = nil
                     naming.toggle()
                 }
@@ -72,6 +75,9 @@ private struct HabitSuggestionCard: View {
             TextField("Scene name", text: $newName)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit(save)
+            Toggle(candidate.runAutomaticallyText, isOn: $runAutomatically)
+                .toggleStyle(.checkbox)
+                .font(.caption)
             if let problem {
                 Text(problem).font(.caption).foregroundStyle(.orange)
             }
@@ -87,7 +93,7 @@ private struct HabitSuggestionCard: View {
     }
 
     private func save() {
-        if let reason = scenes.saveSuggestion(candidate, named: newName, advisor: advisor) {
+        if let reason = scenes.saveSuggestion(candidate, named: newName, advisor: advisor, runAutomatically: runAutomatically) {
             problem = reason
             return
         }

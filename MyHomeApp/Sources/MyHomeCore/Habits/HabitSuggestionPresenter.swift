@@ -31,6 +31,26 @@ extension HabitTime {
     }
 }
 
+extension HabitCandidate {
+    /// The time and days this routine is usually done at, as a run-automatically trigger.
+    public var suggestedTrigger: SceneTrigger {
+        let days: Set<Int>
+        switch dayPattern {
+        case .weekdays: days = SceneTrigger.weekdayDays
+        case .weekends: days = SceneTrigger.weekendDays
+        case .daily: days = SceneTrigger.allDays
+        }
+        return SceneTrigger(hour: typicalTime.hour, minute: typicalTime.minute, weekdays: days)
+    }
+
+    /// "Also run automatically at 9:10 AM on weekdays".
+    public var runAutomaticallyText: String {
+        let trigger = suggestedTrigger
+        // allow-hardcode: UI copy.
+        return "Also run automatically at \(trigger.timeText) \(dayPattern.phrase)"
+    }
+}
+
 @MainActor
 public extension SceneAssistant {
     /// The scene draft for a suggestion (same converter as every other producer).
@@ -68,16 +88,17 @@ public extension SceneAssistant {
 
     /// The button path for a suggestion: nil when saved, else why not. The caller then calls `advisor.accept`.
     @discardableResult
-    func saveSuggestion(_ candidate: HabitCandidate, named name: String) -> String? {
-        saveActions(named: name, actions: candidate.steps.map { ($0.targetId, $0.command) })
+    func saveSuggestion(_ candidate: HabitCandidate, named name: String, runAutomatically: Bool = false) -> String? {
+        saveActions(named: name, actions: candidate.steps.map { ($0.targetId, $0.command) },
+                    triggers: runAutomatically ? [candidate.suggestedTrigger] : [])
     }
 
     /// The card's save: on success the suggestion leaves the list. When the saved scene is not the routine itself
     /// (a step could not be saved, or lights collapsed into a group step) the routine would be mined again, so it is dismissed for good.
     @discardableResult
-    func saveSuggestion(_ candidate: HabitCandidate, named name: String, advisor: HabitAdvisor) -> String? {
+    func saveSuggestion(_ candidate: HabitCandidate, named name: String, advisor: HabitAdvisor, runAutomatically: Bool = false) -> String? {
         let draft = draft(for: candidate)
-        if let problem = saveSuggestion(candidate, named: name) { return problem }
+        if let problem = saveSuggestion(candidate, named: name, runAutomatically: runAutomatically) { return problem }
         if draft.unsupported.isEmpty, draft.steps.count == candidate.steps.count {
             advisor.accept(candidate)
         } else {

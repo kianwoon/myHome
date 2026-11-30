@@ -170,6 +170,8 @@ struct ScenesSettingsView: View {
                         .foregroundStyle(result.allSent ? Color.secondary : Color.orange)
                         .textSelection(.enabled)
                 }
+                Divider()
+                SceneTriggersEditor(triggers: scene.triggers)
             }
             .padding(12)
         }

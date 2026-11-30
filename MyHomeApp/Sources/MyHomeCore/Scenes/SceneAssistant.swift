@@ -350,9 +350,9 @@ public final class SceneAssistant: ObservableObject {
 
     /// Same button path for any list of actions (the offer, a learned habit): validated like a spoken save.
     @discardableResult
-    public func saveActions(named name: String, actions: [(String, DeviceCommand)]) -> String? {
+    public func saveActions(named name: String, actions: [(String, DeviceCommand)], triggers: [SceneTrigger] = []) -> String? {
         guard let store else { return noStoreProblem().message }
-        switch buildNew(name: name, phrases: [], actions: actions) {
+        switch buildNew(name: name, phrases: [], actions: actions, triggers: triggers) {
         case .failure(let problem): return problem.message
         case .success(let built):
             store.add(built.scene)

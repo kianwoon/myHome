@@ -16,6 +16,8 @@ final class AppServices {
     let assistant: AssistantCoordinator
     /// The user's scenes (Settings → Scenes); spoken, clicked or run from Siri.
     let scenes: SceneStore
+    /// Runs scenes at their "Run automatically" times (menu-bar app: armed from launch).
+    let scheduler: SceneScheduler
     /// Routines mined from the command log, offered as passive "Save as scene…" cards.
     let habits: HabitAdvisor
     /// Household notes (Application Support/MyHome) the housekeeper reads and edits.
@@ -55,6 +57,7 @@ final class AppServices {
         assistant.jevDecider = PlannerFactory.makeJevDecider(secrets: secrets)
         scenes = SceneStore()
         assistant.scenes = scenes
+        scheduler = SceneScheduler(store: scenes, executor: controller)
         // Siri learns scene names from the shortcut parameters.
         scenes.onNamesChanged = { MyHomeShortcuts.updateAppShortcutParameters() }
         // Habit learning: every hand-sent command is logged locally; the advisor mines the log for routines.
@@ -136,6 +139,8 @@ final class AppServices {
         bindWakeWord()
         bindFollowUp()
         reloadHousekeeper()
+        // Silent by default: a scheduled run speaks only when the household turned that on.
+        scheduler.onAnnounce = { [weak self] run in self?.responder.speak(run.result.spokenText) }
     }
 
     // MARK: Output muting while listening
@@ -193,6 +198,7 @@ final class AppServices {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.wake.setPaused(.sleep, false) }
         }
+        startSceneScheduler()
     }
 
     // MARK: Voice (shared by the command bar and the hotkey)

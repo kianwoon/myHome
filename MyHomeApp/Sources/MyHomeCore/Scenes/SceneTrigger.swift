@@ -21,8 +21,8 @@ public struct SceneTrigger: Identifiable, Equatable, Hashable, Codable, Sendable
     public static let allDays: Set<Int> = Set(1...7)
     public static let weekdayDays: Set<Int> = [2, 3, 4, 5, 6]
     public static let weekendDays: Set<Int> = HabitMinerConstants.weekendWeekdays
-    static let hoursPerDay = 24
-    static let minutesPerHour = 60
+    public static let hoursPerDay = 24
+    public static let minutesPerHour = 60
     static let halfDayHours = 12
     /// How far ahead the next occurrence is searched (a week plus slack for DST).
     static let searchDays = 8
@@ -116,6 +116,17 @@ public struct SceneTrigger: Identifiable, Equatable, Hashable, Codable, Sendable
             }
         }
         return days.isEmpty ? nil : days
+    }
+}
+
+public extension HomeScene {
+    /// When it next runs by itself: "11:30 PM" today, "Tue 11:30 PM" later; nil with no enabled trigger.
+    func nextRunText(after now: Date, calendar: Calendar) -> String? {
+        guard let next = nextRun(after: now, calendar: calendar) else { return nil }
+        let parts = calendar.dateComponents([.hour, .minute, .weekday], from: next)
+        let time = SceneTrigger(hour: parts.hour ?? 0, minute: parts.minute ?? 0).timeText
+        if calendar.isDate(next, inSameDayAs: now) { return time }
+        return "\(SceneTrigger.dayNames([parts.weekday ?? 1])) \(time)"
     }
 }
 

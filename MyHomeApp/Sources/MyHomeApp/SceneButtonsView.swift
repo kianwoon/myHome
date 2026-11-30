@@ -33,6 +33,7 @@ struct SceneButtonsView: View {
     @ObservedObject private var scenes: SceneStore
     @StateObject private var model = SceneRunModel()
     @ObservedObject private var assistant: AssistantCoordinator
+    @ObservedObject private var scheduler: SceneScheduler
     @State private var naming = false
     @State private var newName = ""
     @State private var namingProblem: String?
@@ -44,6 +45,13 @@ struct SceneButtonsView: View {
         controller = services.controller
         _scenes = ObservedObject(wrappedValue: services.scenes)
         _assistant = ObservedObject(wrappedValue: services.assistant)
+        _scheduler = ObservedObject(wrappedValue: services.scheduler)
+    }
+
+    /// "Good night · 11:30 PM" when the scene has a time of its own.
+    private func title(_ scene: HomeScene) -> String {
+        guard let next = scene.nextRunText(after: Date(), calendar: .autoupdatingCurrent) else { return scene.displayName }
+        return "\(scene.displayName) · \(next)"
     }
 
     var body: some View {
@@ -58,13 +66,21 @@ struct SceneButtonsView: View {
                         } label: {
                             HStack(spacing: 4) {
                                 if model.runningId == scene.id { ProgressView().controlSize(.mini) }
-                                Text(scene.displayName)
+                                Text(title(scene))
                             }
                         }
                         .disabled(model.isRunning || scene.steps.isEmpty)
                         .help(scene.steps.isEmpty ? "This scene has no steps yet." : "Run \(scene.displayName)")
                     }
                     Spacer(minLength: 0)
+                }
+                // A scheduled run is silent: this line is its record ("Good night ran at 11:30 PM — all done").
+                if let run = scheduler.lastRun {
+                    Text(run.text(calendar: .autoupdatingCurrent))
+                        .font(.caption)
+                        .foregroundStyle(run.result.allSent ? Color.secondary : Color.orange)
+                        .lineLimit(layout == .menu ? 2 : 3)
+                        .textSelection(.enabled)
                 }
                 if let result = model.result {
                     Text(layout == .menu ? result.spokenText : result.detailText)

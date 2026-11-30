@@ -510,6 +510,37 @@ final class SceneTriggerVoiceTests: XCTestCase {
         XCTAssertTrue(listing.contains("Study mode") && listing.contains("runs 9:10 AM weekdays"), listing)
     }
 
+    // MARK: Habit cards
+
+    private func routine(hour: Int = 9, minute: Int = 10, pattern: HabitDayPattern = .weekdays) -> HabitCandidate {
+        HabitCandidate(actions: [HabitAction(targetId: fan.id, command: .power(true)), HabitAction(targetId: lamp.id, command: .power(true))],
+                       occurrences: 4, typicalTime: HabitTime(hour: hour, minute: minute), dayPattern: pattern, confidence: 1)
+    }
+
+    func testHabitCardOffersTheTypicalTimeAndDays() {
+        XCTAssertEqual(routine().runAutomaticallyText, "Also run automatically at 9:10 AM on weekdays")
+        XCTAssertEqual(routine(hour: 21, minute: 5, pattern: .weekends).suggestedTrigger.summary, "9:05 PM weekends")
+        XCTAssertEqual(routine(pattern: .daily).suggestedTrigger.weekdays, SceneTrigger.allDays)
+    }
+
+    func testSavingAHabitAddsTheTriggerOnlyWhenTicked() {
+        XCTAssertNil(assistant.saveSuggestion(routine(), named: "Morning study"))
+        XCTAssertTrue(scenes.scenes.last?.triggers.isEmpty == true, "default off: no schedule")
+        XCTAssertNil(assistant.saveSuggestion(routine(), named: "Weekday study", runAutomatically: true))
+        XCTAssertEqual(scenes.scenes.last?.triggers.map(\.summary), ["9:10 AM weekdays"])
+        XCTAssertEqual(scenes.scenes.last?.triggers.first?.enabled, true)
+    }
+
+    func testNextRunTextForTheMenu() {
+        let tz = tzone("America/New_York")
+        let cal = calendar(tz)
+        var scene = HomeScene(name: "Good night", triggers: [SceneTrigger(hour: 23, minute: 30)])
+        XCTAssertEqual(scene.nextRunText(after: date(2026, 11, 30, 20, 0, in: tz), calendar: cal), "11:30 PM")
+        XCTAssertEqual(scene.nextRunText(after: date(2026, 11, 30, 23, 45, in: tz), calendar: cal), "Tue 11:30 PM")
+        scene.triggers[0].enabled = false
+        XCTAssertNil(scene.nextRunText(after: Date(), calendar: cal))
+    }
+
     func testBadTimeOrDaysAreRejectedBeforeStaging() async {
         for bad in [trigger("25:00"), trigger("noon"), trigger("09:00", ["someday"])] {
             let args: [String: JSONValue] = ["scene": .string("Good night"), "add_triggers": .array([bad])]

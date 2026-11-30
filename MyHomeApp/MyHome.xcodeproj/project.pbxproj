@@ -7,8 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1065F5DBB2F3C076CE8CFCBC /* AppServices+SceneScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = F35986061F0DA976BABCF434 /* AppServices+SceneScheduler.swift */; };
 		217CD027747DB3AFB632547E /* AppServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A40831232019FE17DFCE541 /* AppServices.swift */; };
 		2B49520D4EAEFD2E65933483 /* CastSpeakerCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1333EAEEC3061CD7BBFC9BBB /* CastSpeakerCard.swift */; };
+		3A4832F21A6E09C2B0866B02 /* SceneTriggersEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C078847084AB3B330437ACC /* SceneTriggersEditor.swift */; };
 		43FD135660E06B49E59462F5 /* KEFSpeakerCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75068B0AAD80282154960A73 /* KEFSpeakerCard.swift */; };
 		499AA675227E7CC3966061E0 /* ScenesSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E8F21CAA352B4BA1836D2F5 /* ScenesSettingsView.swift */; };
 		49B2A8D834DCD088E2275FA6 /* BriturnCloudSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3C17180F1199E37ED604EE1 /* BriturnCloudSettingsView.swift */; };
@@ -71,6 +73,7 @@
 		64C3F8E8CCF8C9F524CECB36 /* AddCastSpeakerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddCastSpeakerView.swift; sourceTree = "<group>"; };
 		6D7042748DAC7386EE28CB1C /* DeviceEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceEntity.swift; sourceTree = "<group>"; };
 		75068B0AAD80282154960A73 /* KEFSpeakerCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KEFSpeakerCard.swift; sourceTree = "<group>"; };
+		7C078847084AB3B330437ACC /* SceneTriggersEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneTriggersEditor.swift; sourceTree = "<group>"; };
 		81FE9F3B979384342150D39A /* SpecControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpecControls.swift; sourceTree = "<group>"; };
 		83EA9D09560160D6EC5BC7CB /* SidebarSettingsButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarSettingsButton.swift; sourceTree = "<group>"; };
 		85A9FD3374B04463546F74BD /* SceneIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneIntents.swift; sourceTree = "<group>"; };
@@ -87,6 +90,7 @@
 		EA970FD8D57E7BB461E0F761 /* DashboardWrites.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardWrites.swift; sourceTree = "<group>"; };
 		EC116BFBB8AB47D767CE420A /* AssistantSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantSettingsView.swift; sourceTree = "<group>"; };
 		F1E72525B7B501D3D2AC0806 /* SpeechEngineSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechEngineSettingsView.swift; sourceTree = "<group>"; };
+		F35986061F0DA976BABCF434 /* AppServices+SceneScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppServices+SceneScheduler.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -135,6 +139,7 @@
 				C571755332559E4344F87887 /* AddKEFSpeakerView.swift */,
 				43A18FC8547783151F7062F1 /* AIModelsSettingsView.swift */,
 				5A40831232019FE17DFCE541 /* AppServices.swift */,
+				F35986061F0DA976BABCF434 /* AppServices+SceneScheduler.swift */,
 				EC116BFBB8AB47D767CE420A /* AssistantSettingsView.swift */,
 				B3C17180F1199E37ED604EE1 /* BriturnCloudSettingsView.swift */,
 				11E100ACADA9A41A06DEDB9D /* BriturnColorWheel.swift */,
@@ -158,6 +163,7 @@
 				0AEC1FE03A2D878EBD3DBF96 /* OutputMuteSettingsView.swift */,
 				BA6EFD33BECE7057D260B8F4 /* SceneButtonsView.swift */,
 				5E8F21CAA352B4BA1836D2F5 /* ScenesSettingsView.swift */,
+				7C078847084AB3B330437ACC /* SceneTriggersEditor.swift */,
 				E6F42298384742B657F3B1FC /* ScheduleSection.swift */,
 				4A99861946F3DF615BC4E49B /* SecretKeyEntryView.swift */,
 				AEC2FF8663C0FA7C9EFBC95F /* SettingsView.swift */,
@@ -253,6 +259,7 @@
 				6533B8F35024C8665581E932 /* AIModelsSettingsView.swift in Sources */,
 				DC2A82433ABB3E099B4370B9 /* AddCastSpeakerView.swift in Sources */,
 				E0403F76E01EC0B67DCF0812 /* AddKEFSpeakerView.swift in Sources */,
+				1065F5DBB2F3C076CE8CFCBC /* AppServices+SceneScheduler.swift in Sources */,
 				217CD027747DB3AFB632547E /* AppServices.swift in Sources */,
 				4F8744AFDAE40BB6354215C3 /* AssistantSettingsView.swift in Sources */,
 				49B2A8D834DCD088E2275FA6 /* BriturnCloudSettingsView.swift in Sources */,
@@ -279,6 +286,7 @@
 				BF74D41E699A0758B5627B88 /* OutputMuteSettingsView.swift in Sources */,
 				A092594ECDDFB1FD8C4C7C43 /* SceneButtonsView.swift in Sources */,
 				C36B26CB918463DC9C2EACE4 /* SceneIntents.swift in Sources */,
+				3A4832F21A6E09C2B0866B02 /* SceneTriggersEditor.swift in Sources */,
 				499AA675227E7CC3966061E0 /* ScenesSettingsView.swift in Sources */,
 				C3E075CE935FAC31A677C906 /* ScheduleSection.swift in Sources */,
 				F0A5731F474DC7518231D351 /* SecretKeyEntryView.swift in Sources */,
