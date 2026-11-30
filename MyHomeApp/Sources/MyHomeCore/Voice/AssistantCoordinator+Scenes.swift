@@ -61,7 +61,8 @@ extension AssistantCoordinator {
         let actions = sceneAssistant.recentActions
         guard !actions.isEmpty else { return AssistantReply(kind: .info, text: Self.sceneNothingToSaveText, source: Self.sceneSource) }
         switch sceneAssistant.stageCreate(name: request.name, phrases: [], actions: actions.map { ($0.targetId, $0.command) }) {
-        case .success(let question): return AssistantReply(kind: .needsConfirmation, text: question, source: Self.sceneSource)
+        case .success(let question):
+            return AssistantReply(kind: .needsConfirmation, text: question, source: Self.sceneSource, spoken: sceneAssistant.spokenQuestion)
         case .failure(let problem): return AssistantReply(kind: .error, text: problem.message, source: Self.sceneSource)
         }
     }

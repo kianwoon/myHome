@@ -187,7 +187,9 @@ extension AssistantCoordinator {
             return AssistantReply(kind: .ambiguous, text: question, source: Self.housekeeperSource)
         case .needsConfirmation(let requests, let text):
             pending = requests
-            return AssistantReply(kind: .needsConfirmation, text: text, source: Self.housekeeperSource)
+            // A staged scene change speaks its own short question (the full preview stays on screen).
+            return AssistantReply(kind: .needsConfirmation, text: text, source: Self.housekeeperSource,
+                                  spoken: requests.isEmpty ? sceneAssistant.spokenQuestion : nil)
         case .failed(let reason, let sideEffects):
             if Task.isCancelled { return AssistantReply(kind: .info, text: Self.cancelledText, source: Self.housekeeperSource) }
             if sideEffects {

@@ -83,18 +83,22 @@ struct SceneButtonsView: View {
     @ViewBuilder
     private var offerRow: some View {
         if let offer = assistant.sceneOffer {
-            HStack(spacing: 8) {
-                Button("Save as scene…") {
-                    newName = ""
-                    namingProblem = nil
-                    naming = true
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Button("Save as scene…") {
+                        newName = ""
+                        namingProblem = nil
+                        naming.toggle()
+                    }
+                    .help(offer.summary)
+                    // A popover inside the menu-bar panel can close the panel when focus moves: the menu shows the form inline.
+                    .popover(isPresented: layout == .window ? $naming : .constant(false), arrowEdge: .bottom) { namingForm(offer) }
+                    Button { assistant.sceneAssistant.dismissOffer() } label: { Image(systemName: "xmark") }
+                        .buttonStyle(.borderless)
+                        .help("Dismiss")
+                    Spacer(minLength: 0)
                 }
-                .help(offer.summary)
-                .popover(isPresented: $naming, arrowEdge: .bottom) { namingForm(offer) }
-                Button { assistant.sceneAssistant.dismissOffer() } label: { Image(systemName: "xmark") }
-                    .buttonStyle(.borderless)
-                    .help("Dismiss")
-                Spacer(minLength: 0)
+                if layout == .menu, naming { namingForm(offer) }
             }
         }
     }

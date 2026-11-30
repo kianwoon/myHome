@@ -95,6 +95,16 @@ final class SmartSceneModelTests: XCTestCase {
         XCTAssertNil(problem("Study", ["focus"], excluding: existing[0].id), "a scene may keep its own words")
     }
 
+    func testNestedSceneStepsSurviveTheTextToolWire() {
+        let line = #"{"tool":"create_scene","arguments":{"name":"Study","phrases":["focus"],"steps":[{"handles":["fan-to2l"],"action":"power_on"},{"handles":["light-lamp"],"action":"level","value":40}]}}"#
+        let call = TextToolProtocol.parse(line).calls.first
+        XCTAssertEqual(call?.name, "create_scene")
+        guard case .array(let steps)? = call?.arguments["steps"] else { return XCTFail("steps lost: \(String(describing: call))") }
+        XCTAssertEqual(steps.count, 2)
+        XCTAssertEqual(steps[1].objectValue?["value"]?.doubleValue, 40)
+        XCTAssertEqual(call?.arguments["phrases"], .array([.string("focus")]))
+    }
+
     func testSaveThatParsing() {
         XCTAssertEqual(SceneSaveRequest.parse("save that as study mode")?.name, "Study")
         XCTAssertEqual(SceneSaveRequest.parse("Save this as Good Night.")?.name, "Good night")
@@ -178,6 +188,7 @@ final class SmartSceneTests: XCTestCase {
         let ask = await assistant.handle("make a study scene with the fan and the lamp", origin: .text)
         XCTAssertEqual(ask.kind, .needsConfirmation, ask.text)
         XCTAssertTrue(ask.text.hasSuffix("Save?"), ask.text)
+        XCTAssertEqual(SpokenPhrasing.text(for: ask), "Save Study as a scene?", "the spoken form is the short question, not the preview")
         XCTAssertTrue(ask.text.contains("Study (also: \u{201C}focus\u{201D}): Study Fan on, Desk Lamp level 40%"), ask.text)
         XCTAssertTrue(scenes.scenes.isEmpty, "nothing is saved before the yes")
         XCTAssertTrue(assistant.hasPendingConfirmation)
@@ -272,6 +283,11 @@ final class SmartSceneTests: XCTestCase {
 
         let mixed = SceneDraft.make(name: "Mixed", actions: [(lights[0].id, .power(false)), (lights[1].id, .power(false)), (lights[2].id, .level(30))], controller: controller)
         XCTAssertEqual(mixed.steps.count, 3, "the group is only collapsed when every light carries the same action")
+    }
+
+    func testEditorOffersCoverToCurtains() {
+        XCTAssertTrue(controller.sceneOptions(for: curtain).supports(.openClose))
+        XCTAssertFalse(controller.sceneOptions(for: lamp).supports(.openClose))
     }
 
     func testDraftListsUnsupportedCommandsAndUnknownDevices() {
@@ -476,6 +492,7 @@ final class SmartSceneTests: XCTestCase {
         XCTAssertEqual(result.outcomes[0].deviceName, "study room lights (3)")
         // What the controller really does with a group request: every member is written on its own transport.
         XCTAssertEqual(bridge.count("briturnset"), 3, "\(bridge.requests)")
+        XCTAssertEqual(bridge.count("briturnsetgroup"), 0, "the controller never sends a group write on this path")
         XCTAssertEqual(Set(bridge.requests.compactMap { $0["id"] as? String }), Set(lights.map(\.id)))
         for light in lights { XCTAssertEqual(store.briturnStatus[light.id]?.on, false) }
     }

@@ -84,6 +84,17 @@ public final class SceneAssistant: ObservableObject {
     }
 
     public var hasPending: Bool { staged != nil }
+
+    /// The short spoken form of the staged question (the screen keeps the full preview).
+    public var spokenQuestion: String? {
+        // allow-hardcode: spoken UI copy.
+        switch staged {
+        case .save(let scene, let replacing)?: return replacing ? "Save the changes to \(scene.displayName)?" : "Save \(scene.displayName) as a scene?"
+        case .delete(let scene)?: return "Delete \(scene.displayName)?"
+        case .run(let scene)?: return "Run \(scene.displayName)?"
+        case nil: return nil
+        }
+    }
     public func clearPending() { staged = nil }
 
     // MARK: - What was just done
