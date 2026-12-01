@@ -105,4 +105,45 @@ final class InchingTests: XCTestCase {
         tracker.observe("a", isOn: false, now: now.addingTimeInterval(90))
         XCTAssertNil(tracker.poweredOnAt["a"])
     }
+
+    func testSeedAppliesWhenOnWithNoTime() {
+        var tracker = PowerOnTracker()
+        let seeded = now.addingTimeInterval(-600)
+        tracker.observe("a", isOn: true, now: now)
+        tracker.seed("a", at: seeded)
+        XCTAssertEqual(tracker.poweredOnAt["a"], seeded)
+    }
+
+    func testSeedNeverOverridesObservedTime() {
+        var tracker = PowerOnTracker()
+        tracker.observe("a", isOn: false, now: now)
+        tracker.observe("a", isOn: true, now: now)
+        tracker.seed("a", at: now.addingTimeInterval(-600))
+        XCTAssertEqual(tracker.poweredOnAt["a"], now)
+    }
+
+    func testSeedIgnoredWhenOffOrUnknown() {
+        var tracker = PowerOnTracker()
+        tracker.seed("unknown", at: now)
+        XCTAssertNil(tracker.poweredOnAt["unknown"])
+        tracker.observe("a", isOn: false, now: now)
+        tracker.seed("a", at: now)
+        XCTAssertNil(tracker.poweredOnAt["a"])
+    }
+
+    func testGoingOffClearsSeededTime() {
+        var tracker = PowerOnTracker()
+        tracker.observe("a", isOn: true, now: now)
+        tracker.seed("a", at: now.addingTimeInterval(-60))
+        tracker.observe("a", isOn: false, now: now.addingTimeInterval(10))
+        XCTAssertNil(tracker.poweredOnAt["a"])
+    }
+
+    func testLookupThrottle() {
+        var tracker = PowerOnTracker()
+        XCTAssertTrue(tracker.claimLookup("a", now: now, minInterval: 300))
+        XCTAssertFalse(tracker.claimLookup("a", now: now.addingTimeInterval(299), minInterval: 300))
+        XCTAssertTrue(tracker.claimLookup("b", now: now, minInterval: 300))
+        XCTAssertTrue(tracker.claimLookup("a", now: now.addingTimeInterval(300), minInterval: 300))
+    }
 }

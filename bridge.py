@@ -26,6 +26,7 @@ Requests:
     {"cmd":"cloudstatus"}
     {"cmd":"cloudstatus","id":"<device-id>"}
     {"cmd":"schedules","id":"<device-id>"}
+    {"cmd":"dplast","id":"<device-id>","dp"?:"1"}   (newest cloud-logged dp change: value, at)
     {"cmd":"schedadd","id":"<device-id>","name":"...","days":[1,0,1,0,1,0,0],"time":"HH:MM","on":true}
     {"cmd":"scheddel","id":"<device-id>","category":"...","group_id":"..."}
     {"cmd":"schededit","id":"<device-id>","category":"...","group_id":"...","name"?,"days"?,"time"?,"on"?}
@@ -3415,6 +3416,29 @@ def _cloud_failure(exc, detail=None, hint=None):
     return reply
 
 
+def handle_dplast(request):
+    """Newest cloud-logged change of one dp (default dp 1), via the app API.
+
+    Replies {"ok": True, "dpId", "value": bool|None, "at": epoch seconds|None}.
+    """
+    device_id = request.get("id")
+    dp_id = request.get("dp", "1")
+    if not isinstance(device_id, str) or find_device(device_id) is None:
+        return {"ok": False, "error": "unknown device id"}
+    if not isinstance(dp_id, (str, int)) or isinstance(dp_id, bool) or not str(dp_id).isdigit():
+        return {"ok": False, "error": "bad dp id"}
+    client = make_appapi()
+    if client is None:
+        return {"ok": False, "error": "app api not configured"}
+    result = client.dp_last_change(device_id, dp_id=str(dp_id))
+    if not isinstance(result, dict):
+        return {"ok": False, "error": "BAD_RESPONSE"}
+    if "Error" in result or "Err" in result:
+        return {"ok": False, "error": str(result.get("Payload") or "dp log failed")}
+    return {"ok": True, "dpId": result.get("dpId"),
+            "value": result.get("value"), "at": result.get("at")}
+
+
 def handle_schedules(request):
     """List all timer groups for a device, flattened across categories."""
     device_id = request.get("id")
@@ -3947,6 +3971,8 @@ def dispatch(request):
         return handle_cloudstatus(request)
     if cmd == "schedules":
         return handle_schedules(request)
+    if cmd == "dplast":
+        return handle_dplast(request)
     if cmd == "schedadd":
         return handle_schedadd(request)
     if cmd == "scheddel":

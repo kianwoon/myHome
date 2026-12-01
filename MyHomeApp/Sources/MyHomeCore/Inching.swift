@@ -81,8 +81,25 @@ public extension InchingSetting {
 public struct PowerOnTracker {
     public private(set) var poweredOnAt: [String: Date] = [:]
     private var lastKnown: [String: Bool] = [:]
+    private var lastLookupAt: [String: Date] = [:]
 
     public init() {}
+
+    /// Records a turn-on time learned elsewhere (the cloud dp log). Only
+    /// applies while the plug is known to be on and no time is recorded, so an
+    /// observed turn-on is never overridden.
+    public mutating func seed(_ id: String, at: Date) {
+        guard lastKnown[id] == true, poweredOnAt[id] == nil else { return }
+        poweredOnAt[id] = at
+    }
+
+    /// Throttle for the cloud lookup: true (and starts the interval) when no
+    /// lookup for this device ran within `minInterval`.
+    public mutating func claimLookup(_ id: String, now: Date = Date(), minInterval: TimeInterval) -> Bool {
+        if let last = lastLookupAt[id], now.timeIntervalSince(last) < minInterval { return false }
+        lastLookupAt[id] = now
+        return true
+    }
 
     public mutating func observe(_ id: String, isOn: Bool, now: Date = Date()) {
         let previous = lastKnown[id]
@@ -91,6 +108,7 @@ public struct PowerOnTracker {
             if previous == false { poweredOnAt[id] = now }
         } else {
             poweredOnAt[id] = nil
+            lastLookupAt[id] = nil
         }
     }
 }

@@ -51,6 +51,10 @@ SESSION_ERRORS = ("USER_SESSION_INVALID", "USER_TOKEN_INVALID",
 TIMER_TYPE = "device"
 TIMER_VERSION = "3.0"
 
+# dp history ("operate all log"): how far back the newest event is searched.
+DP_LOG_LOOKBACK_SECONDS = 2 * 24 * 3600
+DP_LOG_LIMIT = 1
+
 
 def _timer_instruct_json(instruct):
     """IoT Core instruct[time/functions] -> app API [{time, dps}] JSON string."""
@@ -461,6 +465,48 @@ class TuyaAppAPI(object):
         if not isinstance(dps, dict):
             return None, "BAD_RESPONSE"
         return dict(dps), None
+
+    def dp_last_change(self, device_id, dp_id="1",
+                       lookback_seconds=DP_LOG_LOOKBACK_SECONDS):
+        """Newest logged change of one dp, from the cloud dp history.
+
+        Returns {"dpId", "value": bool, "at": epoch seconds}, the same with
+        value/at None when no event is in the window, or an error dict.
+        Nothing from the reply or the session is logged.
+        """
+        now_ms = int(time.time() * 1000)
+        payload = {
+            "devId": device_id,
+            "dpIds": str(dp_id),
+            "offset": 0,
+            "limit": DP_LOG_LIMIT,
+            "startTime": str(now_ms - int(lookback_seconds) * 1000),
+            "endTime": str(now_ms),
+            "sortType": "DESC",
+        }
+        result, code = self._device_call(
+            "tuya.m.smart.operate.all.log", payload)
+        if code is not None:
+            return error_json(ERR_CLOUD, code)
+        events = result.get("dps") if isinstance(result, dict) else None
+        if not isinstance(events, list):
+            return error_json(ERR_CLOUDRESP, "BAD_RESPONSE")
+        newest = None
+        for event in events:
+            if isinstance(event, dict) and isinstance(event.get("timeStamp"), (int, float)):
+                if newest is None or event["timeStamp"] > newest["timeStamp"]:
+                    newest = event
+        empty = {"dpId": str(dp_id), "value": None, "at": None}
+        if newest is None:
+            return empty
+        raw = newest.get("value")
+        if isinstance(raw, bool):
+            value = raw
+        elif isinstance(raw, str) and raw.lower() in ("true", "false"):
+            value = raw.lower() == "true"
+        else:
+            return empty
+        return {"dpId": str(dp_id), "value": value, "at": int(newest["timeStamp"])}
 
     def publish_dps(self, device_id, dps):
         """Publish dp values exactly like the app. (True, None) or code."""

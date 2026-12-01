@@ -352,5 +352,91 @@ class LocalSkipRouting(unittest.TestCase):
         self.make_device.assert_not_called()
 
 
+class DpLastRouting(unittest.TestCase):
+    """dplast: newest cloud-logged dp change through a mocked app-API client."""
+
+    def setUp(self):
+        patcher = mock.patch.object(bridge, "find_device", return_value={"id": "plug-1"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _client(self, result):
+        client = mock.Mock()
+        client.dp_last_change.return_value = result
+        return client
+
+    def test_newest_true(self):
+        client = self._client({"dpId": "1", "value": True, "at": 1796147459})
+        with mock.patch.object(bridge, "make_appapi", return_value=client):
+            reply = bridge.dispatch({"cmd": "dplast", "id": "plug-1"})
+        self.assertEqual(reply, {"ok": True, "dpId": "1", "value": True, "at": 1796147459})
+        client.dp_last_change.assert_called_once_with("plug-1", dp_id="1")
+
+    def test_newest_false(self):
+        client = self._client({"dpId": "1", "value": False, "at": 1796147000})
+        with mock.patch.object(bridge, "make_appapi", return_value=client):
+            reply = bridge.handle_dplast({"id": "plug-1"})
+        self.assertTrue(reply["ok"])
+        self.assertIs(reply["value"], False)
+        self.assertEqual(reply["at"], 1796147000)
+
+    def test_empty(self):
+        client = self._client({"dpId": "1", "value": None, "at": None})
+        with mock.patch.object(bridge, "make_appapi", return_value=client):
+            reply = bridge.handle_dplast({"id": "plug-1"})
+        self.assertEqual(reply, {"ok": True, "dpId": "1", "value": None, "at": None})
+
+    def test_error_dict(self):
+        client = self._client({"Error": "Cloud Error", "Err": "910", "Payload": "USER_SESSION_INVALID"})
+        with mock.patch.object(bridge, "make_appapi", return_value=client):
+            reply = bridge.handle_dplast({"id": "plug-1"})
+        self.assertEqual(reply, {"ok": False, "error": "USER_SESSION_INVALID"})
+
+    def test_not_configured(self):
+        with mock.patch.object(bridge, "make_appapi", return_value=None):
+            reply = bridge.handle_dplast({"id": "plug-1"})
+        self.assertEqual(reply, {"ok": False, "error": "app api not configured"})
+
+    def test_unknown_device_and_bad_dp(self):
+        with mock.patch.object(bridge, "find_device", return_value=None):
+            self.assertFalse(bridge.handle_dplast({"id": "nope"})["ok"])
+        with mock.patch.object(bridge, "make_appapi") as make:
+            self.assertFalse(bridge.handle_dplast({"id": "plug-1", "dp": "x"})["ok"])
+            make.assert_not_called()
+
+
+class DpLastClient(unittest.TestCase):
+    """TuyaAppAPI.dp_last_change parsing of the operate-all-log reply."""
+
+    def _call(self, reply):
+        client = bridge.appapi.TuyaAppAPI("cid", "sec", "eu", "1", "a@b.c", "pw")
+        with mock.patch.object(client, "_api", return_value=reply) as api:
+            result = client.dp_last_change("plug-1")
+        return result, api
+
+    def test_newest_event_wins_and_value_is_bool(self):
+        events = [{"dpId": 1, "timeStamp": 200, "value": "true"},
+                  {"dpId": 1, "timeStamp": 100, "value": "false"}]
+        result, api = self._call({"dps": events})
+        self.assertEqual(result, {"dpId": "1", "value": True, "at": 200})
+        payload = api.call_args[0][1]
+        self.assertEqual(payload["dpIds"], "1")
+        self.assertEqual(payload["sortType"], "DESC")
+
+    def test_false_and_empty(self):
+        result, _ = self._call({"dps": [{"dpId": 1, "timeStamp": 5, "value": "false"}]})
+        self.assertEqual(result, {"dpId": "1", "value": False, "at": 5})
+        result, _ = self._call({"dps": []})
+        self.assertEqual(result, {"dpId": "1", "value": None, "at": None})
+
+    def test_api_error_becomes_error_dict(self):
+        client = bridge.appapi.TuyaAppAPI("cid", "sec", "eu", "1", "a@b.c", "pw")
+        exc = bridge.appapi.AppApiError("BOOM")
+        with mock.patch.object(client, "_api", side_effect=exc):
+            result = client.dp_last_change("plug-1")
+        self.assertIn("Err", result)
+        self.assertEqual(result["Payload"], "BOOM")
+
+
 if __name__ == "__main__":
     unittest.main()

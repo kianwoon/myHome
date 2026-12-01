@@ -301,6 +301,9 @@ private struct InchingControl: View {
                 }
             }
         }
+        .task(id: "\(device.id)|\(state.dps["1"]?.boolValue ?? false)|\(setting?.base64 ?? "")") {
+            await store.refreshPowerOnTime(device)
+        }
     }
 
     private func options(for setting: InchingSetting?) -> [Int] {
