@@ -80,7 +80,7 @@ public struct Capability: Identifiable, Hashable {
         case .integer:
             return minValue != nil && maxValue != nil
         case .other:
-            return false
+            return isInching
         }
     }
 

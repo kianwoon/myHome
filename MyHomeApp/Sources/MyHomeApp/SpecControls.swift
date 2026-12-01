@@ -136,7 +136,11 @@ private struct CapabilityRow: View {
             }
 
         default:
-            EmptyView()
+            if capability.isInching {
+                InchingControl(device: device, state: state, capability: capability)
+            } else {
+                EmptyView()
+            }
         }
     }
 
@@ -219,7 +223,7 @@ private struct CountdownPicker: View {
         }
     }
 
-    private static func durationLabel(_ seconds: Int) -> String {
+    fileprivate static func durationLabel(_ seconds: Int) -> String {
         let hours = seconds / 3600
         let minutes = (seconds % 3600) / 60
         if hours > 0 {
@@ -227,5 +231,82 @@ private struct CountdownPicker: View {
         }
         if minutes > 0 { return "\(minutes) min" }
         return "\(seconds) s"
+    }
+}
+
+/// Auto-off (inching) control for the spec-declared switch_inching String dp:
+/// an on/off switch plus a preset duration menu. The dp is written as base64
+/// (see InchingSetting); turning off keeps the seconds, and a device value that
+/// matches no preset appears as its own option.
+private struct InchingControl: View {
+    @EnvironmentObject private var store: DeviceStore
+    let device: Device
+    let state: DeviceState
+    let capability: Capability
+
+    private static let presetSeconds: [Int] = [60, 300, 600, 900, 1800, 3600]
+
+    var body: some View {
+        let setting = state.dps[capability.dpId]?.stringValue.flatMap { InchingSetting(base64: $0) }
+        let enabled = setting?.enabled ?? false
+        let options = options(for: setting)
+
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle(isOn: Binding(
+                get: { enabled },
+                set: { newValue in
+                    var next = setting ?? InchingSetting(enabled: newValue, seconds: Self.presetSeconds[0])
+                    next.enabled = newValue
+                    write(next)
+                }
+            )) {
+                Text("Auto-off (inching)")
+                    .font(.caption)
+            }
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+
+            HStack(spacing: 8) {
+                Text("Turn off after")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if let setting {
+                    Picker("Duration", selection: Binding(
+                        get: { setting.seconds },
+                        set: { seconds in
+                            var next = setting
+                            next.seconds = seconds
+                            write(next)
+                        }
+                    )) {
+                        ForEach(options, id: \.self) { seconds in
+                            Text(CountdownPicker.durationLabel(seconds)).tag(seconds)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .controlSize(.small)
+                    .disabled(!enabled)
+                } else {
+                    Text("Not set")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func options(for setting: InchingSetting?) -> [Int] {
+        guard let setting, !Self.presetSeconds.contains(setting.seconds) else { return Self.presetSeconds }
+        return Self.presetSeconds + [setting.seconds]
+    }
+
+    private func write(_ setting: InchingSetting) {
+        let encoded = setting.base64
+        Task {
+            await store.dashboardSetSpecDps(device, dpId: capability.dpId, code: capability.code,
+                                            value: .string(encoded), raw: encoded)
+        }
     }
 }
