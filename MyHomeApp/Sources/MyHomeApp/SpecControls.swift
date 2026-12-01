@@ -194,7 +194,7 @@ private struct CountdownPicker: View {
         let current = max(0, state.dps[capability.dpId]?.intValue ?? 0)
         let options = Self.presets.contains { $0.seconds == current }
             ? Self.presets
-            : Self.presets + [(current, Self.durationLabel(current))]
+            : Self.presets + [(current, InchingSetting.durationLabel(current))]
 
         HStack(spacing: 8) {
             Text(capability.displayName)
@@ -223,15 +223,6 @@ private struct CountdownPicker: View {
         }
     }
 
-    fileprivate static func durationLabel(_ seconds: Int) -> String {
-        let hours = seconds / 3600
-        let minutes = (seconds % 3600) / 60
-        if hours > 0 {
-            return minutes > 0 ? "\(hours)h \(minutes)m" : "\(hours)h"
-        }
-        if minutes > 0 { return "\(minutes) min" }
-        return "\(seconds) s"
-    }
 }
 
 /// Auto-off (inching) control for the spec-declared switch_inching String dp:
@@ -245,6 +236,7 @@ private struct InchingControl: View {
     let capability: Capability
 
     private static let presetSeconds: [Int] = [60, 300, 600, 900, 1800, 3600]
+    private static let refreshSeconds: TimeInterval = 30
 
     var body: some View {
         let setting = state.dps[capability.dpId]?.stringValue.flatMap { InchingSetting(base64: $0) }
@@ -281,7 +273,7 @@ private struct InchingControl: View {
                         }
                     )) {
                         ForEach(options, id: \.self) { seconds in
-                            Text(CountdownPicker.durationLabel(seconds)).tag(seconds)
+                            Text(InchingSetting.durationLabel(seconds)).tag(seconds)
                         }
                     }
                     .labelsHidden()
@@ -292,6 +284,20 @@ private struct InchingControl: View {
                     Text("Not set")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                }
+            }
+
+            if let setting {
+                TimelineView(.periodic(from: .now, by: Self.refreshSeconds)) { context in
+                    if let text = setting.timeLeftText(
+                        poweredOnAt: store.powerOnTracker.poweredOnAt[device.id],
+                        now: context.date,
+                        isOn: state.dps["1"]?.boolValue ?? false
+                    ) {
+                        Text(text)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
         }

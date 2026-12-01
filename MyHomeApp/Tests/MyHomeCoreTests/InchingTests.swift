@@ -55,4 +55,54 @@ final class InchingTests: XCTestCase {
         XCTAssertEqual(inching?.isInteractive, true)
         XCTAssertEqual(plug.capabilities.first { $0.dpId == "44" }?.isInteractive, false)
     }
+
+    // MARK: time left
+
+    private let now = Date(timeIntervalSince1970: 1_000_000)
+    private let on = InchingSetting(enabled: true, seconds: 2580)
+
+    func testSecondsLeft() {
+        let started = now.addingTimeInterval(-300)
+        XCTAssertEqual(on.secondsLeft(poweredOnAt: started, now: now, isOn: true), 2280)
+        XCTAssertEqual(on.secondsLeft(poweredOnAt: now.addingTimeInterval(-9999), now: now, isOn: true), 0)
+        XCTAssertNil(on.secondsLeft(poweredOnAt: started, now: now, isOn: false))
+        XCTAssertNil(InchingSetting(enabled: false, seconds: 2580).secondsLeft(poweredOnAt: started, now: now, isOn: true))
+        XCTAssertNil(on.secondsLeft(poweredOnAt: nil, now: now, isOn: true))
+    }
+
+    func testDurationLabel() {
+        XCTAssertEqual(InchingSetting.durationLabel(2580), "43 min")
+        XCTAssertEqual(InchingSetting.durationLabel(3900), "1h 5m")
+        XCTAssertEqual(InchingSetting.durationLabel(3600), "1h")
+        XCTAssertEqual(InchingSetting.durationLabel(45), "45 s")
+    }
+
+    func testDetailText() {
+        let started = now.addingTimeInterval(-300)
+        XCTAssertEqual(on.detailText(poweredOnAt: started, now: now, isOn: true), "On · 43 min · 38 min left")
+        XCTAssertEqual(on.detailText(poweredOnAt: nil, now: now, isOn: true), "On · 43 min")
+        XCTAssertEqual(on.detailText(poweredOnAt: started, now: now, isOn: false), "On · 43 min")
+        XCTAssertEqual(InchingSetting(enabled: false, seconds: 2580).detailText(poweredOnAt: started, now: now, isOn: true), "Off · 43 min")
+    }
+
+    func testTimeLeftText() {
+        let started = now.addingTimeInterval(-300)
+        XCTAssertEqual(on.timeLeftText(poweredOnAt: started, now: now, isOn: true), "Turns off in 38 min")
+        XCTAssertEqual(on.timeLeftText(poweredOnAt: nil, now: now, isOn: true), "Turns off within 43 min")
+        XCTAssertNil(on.timeLeftText(poweredOnAt: started, now: now, isOn: false))
+        XCTAssertNil(InchingSetting(enabled: false, seconds: 60).timeLeftText(poweredOnAt: started, now: now, isOn: true))
+    }
+
+    func testPowerOnTracker() {
+        var tracker = PowerOnTracker()
+        tracker.observe("a", isOn: true, now: now)
+        XCTAssertNil(tracker.poweredOnAt["a"], "unknown -> on must not record")
+        tracker.observe("a", isOn: false, now: now)
+        tracker.observe("a", isOn: true, now: now)
+        XCTAssertEqual(tracker.poweredOnAt["a"], now)
+        tracker.observe("a", isOn: true, now: now.addingTimeInterval(60))
+        XCTAssertEqual(tracker.poweredOnAt["a"], now, "on -> on keeps the original time")
+        tracker.observe("a", isOn: false, now: now.addingTimeInterval(90))
+        XCTAssertNil(tracker.poweredOnAt["a"])
+    }
 }

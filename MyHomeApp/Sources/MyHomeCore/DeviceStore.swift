@@ -147,6 +147,9 @@ public final class DeviceStore: ObservableObject {
 
     @Published public internal(set) var isOn: [String: Bool] = [:]
     @Published public internal(set) var dpsById: [String: [String: DPSValue]] = [:]
+    /// In-memory: when each plug was last seen turning on (drives the inching
+    /// "time left" readout, which the device does not report).
+    @Published public internal(set) var powerOnTracker = PowerOnTracker()
     @Published public internal(set) var cloudOnline: [String: Bool] = [:]
     /// True when the bridge itself cannot reach the Tuya cloud (e.g. it was
     /// launched with a python env missing `requests`). Distinct from per-device
@@ -2174,6 +2177,7 @@ public final class DeviceStore: ObservableObject {
         loadedStatus.insert(id)
         if let power = resolved["1"]?.boolValue {
             isOn[id] = power
+            powerOnTracker.observe(id, isOn: power)
         }
     }
 
@@ -2203,6 +2207,7 @@ public final class DeviceStore: ObservableObject {
 
         isOn[device.id] = newValue
         dpsById[device.id, default: [:]][ "1"] = .bool(newValue)
+        powerOnTracker.observe(device.id, isOn: newValue)
         // Defend the optimistic paint from stale polls/set replies, exactly
         // like setDps does for arbitrary dps patches.
         lastUserWriteAt[device.id] = Date()
@@ -2260,6 +2265,7 @@ public final class DeviceStore: ObservableObject {
             dpsById[device.id] = merged
             if let power = merged["1"]?.boolValue {
                 isOn[device.id] = power
+                powerOnTracker.observe(device.id, isOn: power)
             }
         }
 

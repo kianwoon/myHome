@@ -1304,6 +1304,21 @@ struct DeviceDetailView: View {
         return lines.joined(separator: "  ·  ")
     }
 
+    /// Value text for an All-DPS row; inching decodes its base64 and adds the
+    /// time left, everything else keeps the declared/raw rendering.
+    private func detailValue(_ entry: DeviceState.Entry, capability: Capability?) -> String {
+        if capability?.isInching == true,
+           let raw = state.dps[entry.key]?.stringValue,
+           let setting = InchingSetting(base64: raw) {
+            return setting.detailText(
+                poweredOnAt: store.powerOnTracker.poweredOnAt[device.id],
+                now: Date(),
+                isOn: state.dps["1"]?.boolValue ?? false
+            )
+        }
+        return capability.flatMap { cap in state.dps[entry.key].map(cap.formatted) } ?? entry.value
+    }
+
     /// dp id -> declared capability, from the device's own spec.
     private var specByDP: [String: Capability] {
         Dictionary(device.capabilities.map { ($0.dpId, $0) }, uniquingKeysWith: { first, _ in first })
@@ -1435,7 +1450,7 @@ struct DeviceDetailView: View {
                                     .font(.callout)
                                     .foregroundStyle(.secondary)
                                 Spacer()
-                                Text(capability.flatMap { cap in state.dps[entry.key].map(cap.formatted) } ?? entry.value)
+                                Text(detailValue(entry, capability: capability))
                                     .font(.callout.monospacedDigit())
                                     .textSelection(.enabled)
                             }

@@ -35,6 +35,66 @@ public struct InchingSetting: Equatable {
     }
 }
 
+public extension InchingSetting {
+    /// Compact duration text shared by the countdown and inching menus
+    /// ("43 min", "1h 5m", "30 s").
+    static func durationLabel(_ seconds: Int) -> String {
+        let hours = seconds / 3600
+        let minutes = (seconds % 3600) / 60
+        if hours > 0 {
+            return minutes > 0 ? "\(hours)h \(minutes)m" : "\(hours)h"
+        }
+        if minutes > 0 { return "\(minutes) min" }
+        return "\(seconds) s"
+    }
+
+    /// Seconds until the plug switches itself off. The plug does not report
+    /// this, so it is derived from when we saw it turn on. nil when the plug
+    /// is off, inching is disabled, or the turn-on moment was never observed.
+    func secondsLeft(poweredOnAt: Date?, now: Date, isOn: Bool) -> Int? {
+        guard isOn, enabled, let poweredOnAt else { return nil }
+        let elapsed = Int(now.timeIntervalSince(poweredOnAt))
+        return max(0, seconds - elapsed)
+    }
+
+    /// Caption under the duration menu; nil when nothing is pending.
+    func timeLeftText(poweredOnAt: Date?, now: Date, isOn: Bool) -> String? {
+        guard isOn, enabled else { return nil }
+        guard let left = secondsLeft(poweredOnAt: poweredOnAt, now: now, isOn: isOn) else {
+            return "Turns off within \(Self.durationLabel(seconds))"
+        }
+        return left > 0 ? "Turns off in \(Self.durationLabel(left))" : "Turns off any moment"
+    }
+
+    /// All-DPS detail row, e.g. "On · 43 min · 38 min left".
+    func detailText(poweredOnAt: Date?, now: Date, isOn: Bool) -> String {
+        var text = "\(enabled ? "On" : "Off") · \(Self.durationLabel(seconds))"
+        if let left = secondsLeft(poweredOnAt: poweredOnAt, now: now, isOn: isOn) {
+            text += " · \(Self.durationLabel(left)) left"
+        }
+        return text
+    }
+}
+
+/// Remembers when each device's power dp went from off to on. A first
+/// observation never records (the previous state is unknown); going off clears.
+public struct PowerOnTracker {
+    public private(set) var poweredOnAt: [String: Date] = [:]
+    private var lastKnown: [String: Bool] = [:]
+
+    public init() {}
+
+    public mutating func observe(_ id: String, isOn: Bool, now: Date = Date()) {
+        let previous = lastKnown[id]
+        lastKnown[id] = isOn
+        if isOn {
+            if previous == false { poweredOnAt[id] = now }
+        } else {
+            poweredOnAt[id] = nil
+        }
+    }
+}
+
 public extension Capability {
     var isInching: Bool { code.lowercased() == "switch_inching" }
 }
