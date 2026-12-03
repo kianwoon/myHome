@@ -238,6 +238,9 @@ extension DeviceStore {
     /// Fresh read for verification (bypasses back-off; published like any read).
     func readBackKEF(_ device: Device) async -> RawReading {
         guard let record = kef.records[device.id] else { return .unavailable("not a KEF speaker") }
+        // A speaker not yet polled has no reading; without one the result
+        // (success or failure) would be dropped and it would stay offline.
+        if kef.readings[device.id] == nil { kef.readings[device.id] = KEFReading() }
         let generation = kef.readings[device.id]?.generation ?? 0
         do {
             let state = try await readKEF(record)

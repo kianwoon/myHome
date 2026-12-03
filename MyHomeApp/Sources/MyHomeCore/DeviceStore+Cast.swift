@@ -172,6 +172,9 @@ extension DeviceStore {
 
     func readBackCast(_ device: Device) async -> RawReading {
         guard let record = cast.records[device.id] else { return .unavailable("not a Cast speaker") }
+        // A speaker not yet polled has no reading; without one the result
+        // (success or failure) would be dropped and it would stay offline.
+        if cast.readings[device.id] == nil { cast.readings[device.id] = CastReading() }
         let generation = cast.readings[device.id]?.generation ?? 0
         do {
             let state = try await readCast(record)

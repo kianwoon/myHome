@@ -414,7 +414,9 @@ public final class DeviceController: ObservableObject {
             let started = Date()
             let reading = await Deadline.run(seconds: config.perDeviceBudget) { @MainActor in await store.readBack(device) }
             let now = self.device(id: device.id).map { store.reachability(for: $0) } ?? .offline
-            AppLog.control.notice("MyHome: recheck offline id=\(device.id, privacy: .public) name=\(device.name, privacy: .public) via=\(reading?.via ?? "timeout", privacy: .public) now=\("\(now)", privacy: .public) took=\(Int(Date().timeIntervalSince(started) * 1000), privacy: .public)ms")
+            var reason = "-"
+            if case .unavailable(let message)? = reading { reason = message }
+            AppLog.control.notice("MyHome: recheck offline id=\(device.id, privacy: .public) name=\(device.name, privacy: .public) via=\(reading?.via ?? "timeout", privacy: .public) reason=\(reason, privacy: .public) now=\("\(now)", privacy: .public) took=\(Int(Date().timeIntervalSince(started) * 1000), privacy: .public)ms")
         }
         return targets.map { self.device(id: $0.id) ?? $0 }
     }

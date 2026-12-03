@@ -70,6 +70,31 @@ final class KEFStoreTests: XCTestCase {
         XCTAssertEqual(device.ip, "", "KEF must never look like a Tuya/Briturn addressed device")
     }
 
+    /// A scene's pre-check can read a speaker before the poll ever has (just
+    /// after launch); that read must count, or the speaker stays offline.
+    func testReadBackOfNeverPolledSpeakerMarksItOnline() async {
+        let other = KEFIdentity(model: "LS50WII", firmware: "V1", macAddress: "aabbcc009988")
+        store.addKEFSpeaker(identity: other, address: "192.0.2.11", name: "Study KEF", room: "Study")
+        let fresh = store.kefSpeakerDevices.first { $0.id == "kef:aabbcc009988" }!
+        XCTAssertNil(store.kefReading(for: fresh))
+        XCTAssertFalse(fresh.online)
+        let reading = await store.readBack(fresh)
+        XCTAssertEqual(reading.via, "lan")
+        let after = store.devices.first { $0.id == fresh.id }!
+        XCTAssertTrue(after.online, "a successful readback of an unpolled speaker must publish")
+        XCTAssertEqual(store.kefState(for: after), speaker.state)
+    }
+
+    func testReadBackFailureOfNeverPolledSpeakerIsRecorded() async {
+        let other = KEFIdentity(model: "LS50WII", firmware: "V1", macAddress: "aabbcc009988")
+        store.addKEFSpeaker(identity: other, address: "192.0.2.11", name: "Study KEF", room: "Study")
+        let fresh = store.kefSpeakerDevices.first { $0.id == "kef:aabbcc009988" }!
+        speaker.readFailure = .timeout
+        _ = await store.readBack(fresh)
+        XCTAssertEqual(store.kefReading(for: fresh)?.lastError, .timeout)
+        XCTAssertEqual(store.kefReading(for: fresh)?.failures, 1)
+    }
+
     func testDedupeKeepsNameRoomOnIPChangeAndPersists() {
         store.addKEFSpeaker(identity: Self.identity, address: "192.0.2.99", name: "", room: "")
         XCTAssertEqual(store.kefSpeakerDevices.count, 1)
