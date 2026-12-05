@@ -31,6 +31,17 @@ public extension AppSettings {
     static let wakeWordResumeDelayKey = "wakeWordResumeDelaySeconds"
     static let defaultWakeWordResumeDelay: Double = 0.6
     static let wakeWordResumeDelayRange: ClosedRange<Double> = 0...5
+    /// The mic fails to open while CoreAudio is still bringing devices up
+    /// (login, wake from sleep: '!dev' / kAudioHardwareBadDeviceError).
+    /// Retry on our own, backing off, before asking the user to press Retry.
+    static let wakeWordMicRetryAttemptsKey = "wakeWordMicRetryAttempts"
+    static let defaultWakeWordMicRetryAttempts: Double = 6
+    static let wakeWordMicRetryAttemptsRange: ClosedRange<Double> = 0...20
+    static let wakeWordMicRetryDelayKey = "wakeWordMicRetryDelaySeconds"
+    static let defaultWakeWordMicRetryDelay: Double = 2
+    static let wakeWordMicRetryMaxDelayKey = "wakeWordMicRetryMaxDelaySeconds"
+    static let defaultWakeWordMicRetryMaxDelay: Double = 30
+    static let wakeWordMicRetryDelayRange: ClosedRange<Double> = 0...300
     /// Barge-in: keep listening while a reply is spoken, so the wake word
     /// cuts it off. A reply that says the wake phrase itself still pauses.
     static let wakeWordBargeInKey = "wakeWordBargeIn"
@@ -69,6 +80,17 @@ public extension AppSettings {
 
     static func wakeWordCooldown(from defaults: UserDefaults = .standard) -> TimeInterval {
         speechClamp(defaults, wakeWordCooldownKey, defaultWakeWordCooldown, wakeWordCooldownRange)
+    }
+
+    static func wakeWordMicRetryAttempts(from defaults: UserDefaults = .standard) -> Int {
+        Int(speechClamp(defaults, wakeWordMicRetryAttemptsKey, defaultWakeWordMicRetryAttempts, wakeWordMicRetryAttemptsRange))
+    }
+
+    /// Delay before automatic mic retry `attempt` (1-based): doubles, capped.
+    static func wakeWordMicRetryDelay(attempt: Int, from defaults: UserDefaults = .standard) -> TimeInterval {
+        let base = speechClamp(defaults, wakeWordMicRetryDelayKey, defaultWakeWordMicRetryDelay, wakeWordMicRetryDelayRange)
+        let cap = speechClamp(defaults, wakeWordMicRetryMaxDelayKey, defaultWakeWordMicRetryMaxDelay, wakeWordMicRetryDelayRange)
+        return min(base * pow(2, Double(max(attempt - 1, 0))), cap)
     }
 
     static func wakeWordResumeDelay(from defaults: UserDefaults = .standard) -> TimeInterval {

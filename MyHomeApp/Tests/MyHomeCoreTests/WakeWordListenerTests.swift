@@ -32,6 +32,8 @@ final class WakeWordListenerTests: XCTestCase {
         defaults = UserDefaults(suiteName: UUID().uuidString)!
         defaults.set(0.0, forKey: AppSettings.wakeWordResumeDelayKey)
         defaults.set(0.0, forKey: AppSettings.wakeWordCooldownKey)
+        defaults.set(0, forKey: AppSettings.wakeWordMicRetryAttemptsKey)
+        defaults.set(0.0, forKey: AppSettings.wakeWordMicRetryDelayKey)
         capture = FakeCapture()
     }
 
@@ -161,6 +163,48 @@ final class WakeWordListenerTests: XCTestCase {
         await settle(listener, until: .armed)
         capture.onError?("device gone")
         XCTAssertEqual(listener.state, .unavailable("Wake word stopped: device gone"))
+    }
+
+    // Boot: CoreAudio not ready yet ('!dev') — re-arms on its own, no Retry click.
+    func testMicFailureRetriesAutomatically() async {
+        defaults.set(3, forKey: AppSettings.wakeWordMicRetryAttemptsKey)
+        capture.failNext = true
+        let listener = make()
+        listener.setEnabled(true)
+        await settle(listener, until: .armed)
+        XCTAssertEqual(capture.starts, 1)
+    }
+
+    func testCaptureDyingRetriesAutomatically() async {
+        defaults.set(3, forKey: AppSettings.wakeWordMicRetryAttemptsKey)
+        let listener = make()
+        listener.setEnabled(true)
+        await settle(listener, until: .armed)
+        capture.onError?("device gone")
+        XCTAssertEqual(listener.state, .unavailable("Wake word stopped: device gone — retrying (1/3)"))
+        await settle(listener, until: .armed)
+        XCTAssertEqual(capture.starts, 2)
+    }
+
+    func testDisableCancelsPendingMicRetry() async {
+        defaults.set(3, forKey: AppSettings.wakeWordMicRetryAttemptsKey)
+        defaults.set(0.05, forKey: AppSettings.wakeWordMicRetryDelayKey)
+        let listener = make()
+        listener.setEnabled(true)
+        await settle(listener, until: .armed)
+        capture.onError?("device gone")
+        listener.setEnabled(false)
+        try? await Task.sleep(nanoseconds: 150_000_000)
+        XCTAssertEqual(listener.state, .off)
+        XCTAssertEqual(capture.starts, 1)
+    }
+
+    func testMicRetryDelayBacksOffToCap() {
+        defaults.set(2.0, forKey: AppSettings.wakeWordMicRetryDelayKey)
+        defaults.set(5.0, forKey: AppSettings.wakeWordMicRetryMaxDelayKey)
+        XCTAssertEqual(AppSettings.wakeWordMicRetryDelay(attempt: 1, from: defaults), 2)
+        XCTAssertEqual(AppSettings.wakeWordMicRetryDelay(attempt: 2, from: defaults), 4)
+        XCTAssertEqual(AppSettings.wakeWordMicRetryDelay(attempt: 3, from: defaults), 5)
     }
 }
 

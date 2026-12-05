@@ -69,6 +69,8 @@ public final class WakeWordListener: ObservableObject {
     private var resumeTask: Task<Void, Never>?
     private var diagnostics: WakeWordDiagnostics?
     private var watchdogs: [PauseReason: Task<Void, Never>] = [:]
+    private var micRetries = 0
+    private var micRetryTask: Task<Void, Never>?
 
     public init(defaults: UserDefaults = .standard,
                 capture: WakeAudioCapturing,
@@ -95,8 +97,37 @@ public final class WakeWordListener: ObservableObject {
             guard let self, self.capturing else { return }
             self.capturing = false
             self.generation += 1
-            self.state = .unavailable("Wake word stopped: \(message)")
+            self.micFailed("Wake word stopped: \(message)")
         }
+    }
+
+    /// Mic open failed (often CoreAudio still starting after login or wake):
+    /// show it, and retry on our own with backoff until attempts run out.
+    private func micFailed(_ text: String) {
+        let limit = AppSettings.wakeWordMicRetryAttempts(from: defaults)
+        guard micRetries < limit else {
+            state = .unavailable(text)
+            AppLog.assistant.error("wake mic failed, retries exhausted: \(text, privacy: .public)")
+            return
+        }
+        micRetries += 1
+        let attempt = micRetries
+        let delay = AppSettings.wakeWordMicRetryDelay(attempt: attempt, from: defaults)
+        state = .unavailable("\(text) — retrying (\(attempt)/\(limit))")
+        AppLog.assistant.notice("wake mic failed, retry \(attempt)/\(limit) in \(delay)s: \(text, privacy: .public)")
+        micRetryTask?.cancel()
+        micRetryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            guard !Task.isCancelled, let self else { return }
+            self.micRetryTask = nil
+            self.reconcile()
+        }
+    }
+
+    private func cancelMicRetry() {
+        micRetryTask?.cancel()
+        micRetryTask = nil
+        micRetries = 0
     }
 
     /// Same gate as the recogniser: usage description present (a bare
@@ -180,6 +211,7 @@ public final class WakeWordListener: ObservableObject {
 
     /// Settings "Retry": reinstall only when the model is actually missing.
     public func retry() {
+        cancelMicRetry()
         if modelInstalled() {
             micGranted = false
             state = .off
@@ -231,7 +263,9 @@ public final class WakeWordListener: ObservableObject {
     }
 
     private func reconcile() {
-        guard enabled else { disarm(); state = .off; return }
+        guard enabled else { cancelMicRetry(); disarm(); state = .off; return }
+        // A scheduled mic retry owns the next attempt; don't race it.
+        if micRetryTask != nil { return }
         if state == .installing || state == .loading { return }
         guard modelInstalled() else { disarm(); state = .needsModel; return }
         guard reasons.isEmpty, resumeTask == nil else {
@@ -299,9 +333,10 @@ public final class WakeWordListener: ObservableObject {
                 }
             }
         } catch {
-            state = .unavailable("Wake word could not open the microphone: \(error.localizedDescription)")
+            micFailed("Wake word could not open the microphone: \(error.localizedDescription)")
             return
         }
+        micRetries = 0
         capturing = true
         ignoreUntil = now() + AppSettings.wakeWordCooldown(from: defaults)
         state = .armed
