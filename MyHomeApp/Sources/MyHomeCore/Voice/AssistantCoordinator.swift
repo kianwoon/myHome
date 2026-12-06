@@ -389,9 +389,11 @@ public final class AssistantCoordinator: ObservableObject {
     /// than the controller's own worst case (pre-check, write, retry and
     /// read-back per device, run in parallel batches) plus a grace, so the
     /// controller's per-device report wins the race against "took too long".
+    /// The offline speaker recheck runs before all of that, so its bound is added.
     func commandDeadline(forDevices count: Int) -> TimeInterval {
-        max(timeouts.command(forDevices: count),
-            controller.config.executionBudget(forDevices: count) + AppSettings.defaultControlReplyGrace)
+        let config = controller.config
+        return max(timeouts.command(forDevices: count),
+                   config.offlineRecheckBudget + config.executionBudget(forDevices: count) + AppSettings.defaultControlReplyGrace)
     }
 
     func timeoutReply() -> AssistantReply {

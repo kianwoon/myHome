@@ -402,23 +402,39 @@ public final class DeviceController: ObservableObject {
     // MARK: - Pre-check
 
     /// A KEF or Cast speaker marked offline only means its last read failed or
-    /// none has finished yet (a read can time out while it wakes). Read it once
-    /// more, bounded, so the policy does not refuse on that stale flag; the
-    /// targets come back re-fetched because a speaker's `online` lives on the
-    /// Device value.
+    /// none has finished yet (a read can time out while it wakes). Read it
+    /// again, up to `offlineRecheckAttempts` times with a pause between (a
+    /// speaker waking from deep standby can miss the first reads), all bounded
+    /// by `offlineRecheckBudget`, so the policy does not refuse on that stale
+    /// flag; the targets come back re-fetched because a speaker's `online`
+    /// lives on the Device value.
     func recheckOfflineSpeakers(_ targets: [Device]) async -> [Device] {
         let suspects = targets.filter { (store.isKEF($0) || store.isCast($0)) && store.reachability(for: $0) == .offline }
         guard !suspects.isEmpty else { return targets }
-        let store = self.store
+        let deadline = Date().addingTimeInterval(config.offlineRecheckBudget)
         for device in suspects {
+            await recheckOffline(device, until: deadline)
+        }
+        return targets.map { self.device(id: $0.id) ?? $0 }
+    }
+
+    private func recheckOffline(_ device: Device, until deadline: Date) async {
+        let store = self.store
+        let attempts = config.offlineRecheckAttempts
+        for attempt in 1...attempts {
+            let remaining = deadline.timeIntervalSinceNow
+            guard remaining > 0 else { return }
             let started = Date()
-            let reading = await Deadline.run(seconds: config.perDeviceBudget) { @MainActor in await store.readBack(device) }
+            let reading = await Deadline.run(seconds: min(config.perDeviceBudget, remaining)) { @MainActor in await store.readBack(device) }
             let now = self.device(id: device.id).map { store.reachability(for: $0) } ?? .offline
             var reason = "-"
             if case .unavailable(let message)? = reading { reason = message }
-            AppLog.control.notice("MyHome: recheck offline id=\(device.id, privacy: .public) name=\(device.name, privacy: .public) via=\(reading?.via ?? "timeout", privacy: .public) reason=\(reason, privacy: .public) now=\("\(now)", privacy: .public) took=\(Int(Date().timeIntervalSince(started) * 1000), privacy: .public)ms")
+            AppLog.control.notice("MyHome: recheck offline id=\(device.id, privacy: .public) name=\(device.name, privacy: .public) attempt=\(attempt, privacy: .public)/\(attempts, privacy: .public) via=\(reading?.via ?? "timeout", privacy: .public) reason=\(reason, privacy: .public) now=\("\(now)", privacy: .public) took=\(Int(Date().timeIntervalSince(started) * 1000), privacy: .public)ms")
+            guard now == .offline, attempt < attempts else { return }
+            let pause = min(config.offlineRecheckDelay, deadline.timeIntervalSinceNow)
+            if pause > 0 { try? await Task.sleep(nanoseconds: UInt64(pause * 1_000_000_000)) }
+            if Task.isCancelled { return }
         }
-        return targets.map { self.device(id: $0.id) ?? $0 }
     }
 
     /// A target whose reading is missing or older than the freshness window

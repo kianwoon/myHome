@@ -59,6 +59,32 @@ public extension AppSettings {
     /// Slack the voice/text deadline keeps above the controller's own budget,
     /// so the controller's per-device report arrives before the outer timeout.
     static let defaultControlReplyGrace: TimeInterval = 1
+    /// Reads of a speaker marked offline before a command gives up on it: a
+    /// speaker waking from deep standby can miss the first read or two.
+    static let offlineRecheckAttemptsKey = "offlineRecheckAttempts"
+    static let defaultOfflineRecheckAttempts = 3
+    static let offlineRecheckAttemptsRange = 1...6
+    /// Pause between those reads.
+    static let offlineRecheckDelayKey = "offlineRecheckDelaySeconds"
+    static let defaultOfflineRecheckDelay: TimeInterval = 2
+    static let offlineRecheckDelayRange: ClosedRange<TimeInterval> = 0...10
+    /// Bound on the whole offline recheck of one command, all speakers and
+    /// attempts together; the voice/text deadline adds it on top.
+    static let offlineRecheckBudgetKey = "offlineRecheckBudgetSeconds"
+    static let defaultOfflineRecheckBudget: TimeInterval = 25
+    static let offlineRecheckBudgetRange: ClosedRange<TimeInterval> = 2...60
+
+    static func offlineRecheckAttempts(from defaults: UserDefaults = .standard) -> Int {
+        clampedInt(defaults.object(forKey: offlineRecheckAttemptsKey) as? Int, defaultOfflineRecheckAttempts, offlineRecheckAttemptsRange)
+    }
+
+    static func offlineRecheckDelay(from defaults: UserDefaults = .standard) -> TimeInterval {
+        clamped(defaults.object(forKey: offlineRecheckDelayKey) as? Double, defaultOfflineRecheckDelay, offlineRecheckDelayRange)
+    }
+
+    static func offlineRecheckBudget(from defaults: UserDefaults = .standard) -> TimeInterval {
+        clamped(defaults.object(forKey: offlineRecheckBudgetKey) as? Double, defaultOfflineRecheckBudget, offlineRecheckBudgetRange)
+    }
 
     static func controlRetryMax(from defaults: UserDefaults = .standard) -> Int {
         clampedInt(defaults.object(forKey: controlRetryMaxKey) as? Int, defaultControlRetryMax, controlRetryMaxRange)
@@ -412,6 +438,10 @@ public struct ControlConfig: Equatable, Sendable {
     public var perDeviceBudget: TimeInterval
     /// Bound on a whole command across all its devices.
     public var globalBudget: TimeInterval
+    /// Offline speaker recheck before a command: reads, pause, total bound.
+    public var offlineRecheckAttempts: Int
+    public var offlineRecheckDelay: TimeInterval
+    public var offlineRecheckBudget: TimeInterval
 
     public init(verifyTimeout: TimeInterval = AppSettings.defaultCommandVerifyTimeout,
                 confirmationDeviceThreshold: Int = AppSettings.defaultConfirmDeviceCount,
@@ -421,7 +451,10 @@ public struct ControlConfig: Equatable, Sendable {
                 retry: WriteRetryPolicy = WriteRetryPolicy(),
                 parallelDevices: Int = AppSettings.defaultControlParallelDevices,
                 perDeviceBudget: TimeInterval = AppSettings.defaultControlPerDeviceBudget,
-                globalBudget: TimeInterval = AppSettings.defaultControlGlobalBudget) {
+                globalBudget: TimeInterval = AppSettings.defaultControlGlobalBudget,
+                offlineRecheckAttempts: Int = AppSettings.defaultOfflineRecheckAttempts,
+                offlineRecheckDelay: TimeInterval = AppSettings.defaultOfflineRecheckDelay,
+                offlineRecheckBudget: TimeInterval = AppSettings.defaultOfflineRecheckBudget) {
         self.verifyTimeout = verifyTimeout
         self.confirmationDeviceThreshold = confirmationDeviceThreshold
         self.levelTolerance = levelTolerance
@@ -431,6 +464,9 @@ public struct ControlConfig: Equatable, Sendable {
         self.parallelDevices = max(parallelDevices, 1)
         self.perDeviceBudget = perDeviceBudget
         self.globalBudget = globalBudget
+        self.offlineRecheckAttempts = max(offlineRecheckAttempts, 1)
+        self.offlineRecheckDelay = max(offlineRecheckDelay, 0)
+        self.offlineRecheckBudget = offlineRecheckBudget
     }
 
     /// Worst case the controller itself takes for `count` devices: batches of
@@ -450,7 +486,10 @@ public struct ControlConfig: Equatable, Sendable {
                       retry: .fromDefaults(defaults),
                       parallelDevices: AppSettings.controlParallelDevices(from: defaults),
                       perDeviceBudget: AppSettings.controlPerDeviceBudget(from: defaults),
-                      globalBudget: AppSettings.controlGlobalBudget(from: defaults))
+                      globalBudget: AppSettings.controlGlobalBudget(from: defaults),
+                      offlineRecheckAttempts: AppSettings.offlineRecheckAttempts(from: defaults),
+                      offlineRecheckDelay: AppSettings.offlineRecheckDelay(from: defaults),
+                      offlineRecheckBudget: AppSettings.offlineRecheckBudget(from: defaults))
     }
 }
 

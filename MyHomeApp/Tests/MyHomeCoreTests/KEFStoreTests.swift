@@ -8,6 +8,9 @@ final class FakeKEFSpeaker: KEFClientProtocol, @unchecked Sendable {
     private var _calls: [String] = []
     var ignoreWrites = false
     var readFailure: KEFError?
+    /// The next this-many reads time out, then reads succeed (a speaker waking up).
+    var failReadsRemaining = 0
+    var readCount: Int { calls.filter { $0 == "read" }.count }
     var writeFailure: KEFError?
     /// After a power write, fetchState keeps returning the previous power for this many reads.
     var lagPowerReadsBy = 0
@@ -22,6 +25,11 @@ final class FakeKEFSpeaker: KEFClientProtocol, @unchecked Sendable {
     func fetchState() async throws -> KEFState {
         log("read")
         if let readFailure { throw readFailure }
+        lock.lock()
+        let failNow = failReadsRemaining > 0
+        if failNow { failReadsRemaining -= 1 }
+        lock.unlock()
+        if failNow { throw KEFError.timeout }
         var reading = state
         if lagPowerReadsBy > 0, let lagPower { reading.power = lagPower; lock.lock(); lagPowerReadsBy -= 1; lock.unlock() }
         return reading
