@@ -248,6 +248,14 @@ extension DeviceStore {
             return .kef(state)
         } catch {
             recordKEFFailure(device.id, error: error, generation: generation)
+            // The saved address may be a stale DHCP lease (the poll's re-scan
+            // can be held off by back-off). A command is waiting, so re-find
+            // the speaker now, past the cooldown; a move re-reads it there.
+            await startKEFRediscovery(device.id, failedAddress: record.address, manual: true)?.value
+            if kef.records[device.id]?.address != record.address,
+               let reading = kef.readings[device.id], reading.failures == 0, reading.lastSuccess != nil {
+                return .kef(reading.state)
+            }
             return .unavailable((error as? KEFError)?.message ?? "no reading")
         }
     }

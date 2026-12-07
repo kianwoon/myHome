@@ -55,6 +55,25 @@ final class KEFRediscoveryTests: XCTestCase {
         XCTAssertEqual(scans.count, 1)
     }
 
+    /// 2026-12-07: a scene's pre-command read hit the old lease three times
+    /// while the poll's re-scan was held by cooldown; the read must re-find it.
+    func testReadBackAtOldAddressRefindsSpeakerPastCooldownAndReadsIt() async {
+        await store.startKEFRediscovery(id, failedAddress: "198.51.100.1", manual: true)?.value  // arms the cooldown
+        XCTAssertEqual(scans.count, 1)
+        let reading = await store.readBack(store.kefSpeakerDevices[0])
+        XCTAssertEqual(reading.via, "lan", "read succeeds at the new address")
+        XCTAssertEqual(address, Self.newAddress)
+        XCTAssertTrue(store.kefSpeakerDevices[0].online)
+        XCTAssertEqual(scans.count, 2, "a waiting command bypasses the cooldown")
+    }
+
+    func testReadBackWithSpeakerNowhereStaysUnavailable() async {
+        found = []
+        let reading = await store.readBack(store.kefSpeakerDevices[0])
+        if case .unavailable = reading {} else { XCTFail("expected unavailable, got \(reading)") }
+        XCTAssertEqual(address, Self.oldAddress)
+    }
+
     func testDifferentSpeakerOrSameAddressChangesNothing() async {
         found = [KEFDiscoveredSpeaker(identity: KEFIdentity(model: "LS50WII", firmware: "V1", macAddress: "ffffffffffff"), address: Self.newAddress)]
         await store.startKEFRediscovery(id, failedAddress: Self.oldAddress, manual: true)?.value
