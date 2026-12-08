@@ -38,6 +38,10 @@
          same-named lights apart. -->
     <key>briturnIdSuffixLength</key>
     <integer>4</integer>
+    <!-- Schedules: the timer category new schedules are filed under. The
+         desktop app uses "myhomeapp", so both list the same schedules. -->
+    <key>scheduleCategory</key>
+    <string>myhomeapp</string>
     <!-- Home / Rooms screen layout and icons. Symbols are SF Symbol names;
          categoryIcons maps a Tuya product category code, specCodeIcons a
          product-spec dp code (used when the category has no entry). -->
