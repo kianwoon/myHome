@@ -8,15 +8,20 @@ struct MyHomeMobileApp: App {
         store: KeychainStore(),
         factory: { config, credentials in try TuyaCloudClient(config: config, credentials: credentials) })
 
+    @StateObject private var briturn = BriturnModel(
+        configResult: AppConfig.loadBriturn(),
+        settings: try? AppConfig.load().get().settings)
+
     var body: some Scene {
         WindowGroup {
-            RootView(session: session)
+            RootView(session: session, briturn: briturn)
         }
     }
 }
 
 struct RootView: View {
     @ObservedObject var session: SessionModel
+    @ObservedObject var briturn: BriturnModel
 
     var body: some View {
         switch session.phase {
@@ -32,7 +37,7 @@ struct RootView: View {
                     service: service, settings: settings,
                     onSessionExpired: { session.sessionExpired() },
                     onSessionUsed: { await session.persistSession() }),
-                         session: session)
+                         session: session, briturn: briturn)
             }
         }
     }

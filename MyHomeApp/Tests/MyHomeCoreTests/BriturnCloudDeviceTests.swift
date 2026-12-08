@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+@testable import BriturnCloud
 @testable import MyHomeCore
 
 final class BriturnCloudDeviceTests: XCTestCase {

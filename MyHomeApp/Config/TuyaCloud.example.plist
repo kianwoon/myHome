@@ -30,5 +30,34 @@
     <integer>5</integer>
     <key>statusConfirmDelaySeconds</key>
     <real>1.5</real>
+    <!-- Briturn lights (separate account). Optional: without real values the
+         Briturn section shows a config code and Tuya is unaffected. -->
+    <key>briturn</key>
+    <dict>
+        <key>hostTemplate</key>
+        <string>REPLACE_WITH_HOST_FOR_%s</string>
+        <key>keychainService</key>
+        <string>REPLACE_WITH_KEYCHAIN_SERVICE</string>
+        <key>defaultRegion</key>
+        <string>REPLACE_WITH_REGION</string>
+        <key>appKey</key>
+        <string>REPLACE_WITH_APP_KEY</string>
+        <key>appSecure</key>
+        <string>REPLACE_WITH_APP_SECURE</string>
+        <key>appVersion</key>
+        <string>REPLACE_WITH_APP_VERSION</string>
+        <key>appBuild</key>
+        <string>REPLACE_WITH_APP_BUILD</string>
+        <key>osName</key>
+        <string>REPLACE_WITH_OS_NAME</string>
+        <key>osVersion</key>
+        <string>REPLACE_WITH_OS_VERSION</string>
+        <key>platform</key>
+        <string>REPLACE_WITH_PLATFORM</string>
+        <key>sdkVersion</key>
+        <string>REPLACE_WITH_SDK_VERSION</string>
+        <key>apiVersion</key>
+        <string>REPLACE_WITH_API_VERSION</string>
+    </dict>
 </dict>
 </plist>

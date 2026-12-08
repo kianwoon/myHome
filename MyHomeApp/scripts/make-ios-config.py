@@ -10,6 +10,7 @@ arguments or environment variables.
 
 Every key may be given as --<key-with-dashes> or MYHOME_TUYA_<KEY_UPPER>.
 clientId and secret are required; the rest fall back to the example file.
+Briturn values (nested "briturn" dict) are --briturn-<key> / MYHOME_BRITURN_<KEY>.
 """
 import argparse
 import os
@@ -32,14 +33,32 @@ def env_name(key):
     return "MYHOME_TUYA_" + option_name(key).replace("-", "_").upper()
 
 
+BRITURN_KEY = "briturn"
+
+
+def briturn_env_name(key):
+    return "MYHOME_BRITURN_" + option_name(key).replace("-", "_").upper()
+
+
 def main():
     with open(EXAMPLE, "rb") as handle:
         values = plistlib.load(handle)
+    # The nested Briturn dictionary is flattened to --briturn-<key> options
+    # and MYHOME_BRITURN_<KEY> variables, then written back as a dict.
+    briturn = values.pop(BRITURN_KEY, {})
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     for key in values:
         parser.add_argument("--" + option_name(key), dest=key, help="or env " + env_name(key))
+    for key in briturn:
+        parser.add_argument("--" + BRITURN_KEY + "-" + option_name(key), dest=BRITURN_KEY + "." + key,
+                            help="or env " + briturn_env_name(key))
     parser.add_argument("--output", default=OUTPUT)
     args = parser.parse_args()
+
+    for key in briturn:
+        given = getattr(args, BRITURN_KEY + "." + key) or os.environ.get(briturn_env_name(key))
+        if given:
+            briturn[key] = given
 
     for key in values:
         given = getattr(args, key) or os.environ.get(env_name(key))
@@ -52,11 +71,13 @@ def main():
     if missing:
         sys.exit("missing required value(s): " + ", ".join(missing))
 
+    values[BRITURN_KEY] = briturn
     fd = os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "wb") as handle:
         plistlib.dump(values, handle)
     os.chmod(args.output, 0o600)
     leftover = [k for k, v in values.items() if isinstance(v, str) and v.startswith("REPLACE_WITH")]
+    leftover += [BRITURN_KEY + "." + k for k, v in briturn.items() if v.startswith("REPLACE_WITH")]
     print("wrote " + args.output)
     if leftover:
         print("still placeholders: " + ", ".join(leftover))

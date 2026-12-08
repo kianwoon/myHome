@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 import Security
 
-public enum BriturnCloudRegion: String, CaseIterable, Codable, Identifiable {
+public enum BriturnCloudRegion: String, CaseIterable, Codable, Identifiable, Sendable {
     case us, eu, cn
     public var id: String { rawValue }
     public var title: String {
@@ -12,7 +12,6 @@ public enum BriturnCloudRegion: String, CaseIterable, Codable, Identifiable {
         case .cn: return "China"
         }
     }
-    var host: String { "app-\(rawValue).briturn.net" }
 }
 
 public struct BriturnCloudAccount: Codable, Equatable {
@@ -29,8 +28,29 @@ struct BriturnCloudSession: Codable {
 
 public enum BriturnCloudError: LocalizedError {
     case invalidInput, invalidResponse, unauthorized, server(Int), storage, network, unsafeServer, unsupportedDevice, deviceOffline, commandUnconfirmed
+    /// The host app supplied no usable config; carries the offending key name only.
+    case notConfigured(String)
+
+    /// Short, secret-free code for compact UIs.
+    public var code: String {
+        switch self {
+        case .invalidInput: return "INVALID_INPUT"
+        case .invalidResponse: return "INVALID_RESPONSE"
+        case .unauthorized: return "UNAUTHORIZED"
+        case .server(let value): return "SERVER_\(value)"
+        case .storage: return "STORAGE"
+        case .network: return "NETWORK"
+        case .unsafeServer: return "UNSAFE_SERVER"
+        case .unsupportedDevice: return "UNSUPPORTED_DEVICE"
+        case .deviceOffline: return "DEVICE_OFFLINE"
+        case .commandUnconfirmed: return "STATE_NOT_CONFIRMED"
+        case .notConfigured(let key): return "CONFIG_INVALID_\(key)"
+        }
+    }
+
     public var errorDescription: String? {
         switch self {
+        case .notConfigured(let key): return "Briturn is not configured (\(key))."
         case .commandUnconfirmed: return "The light did not confirm the requested change. Please try again."
         case .unsupportedDevice: return "This Briturn model does not support this cloud lighting control."
         case .deviceOffline: return "Briturn did not return a current device status. The light may be offline."
@@ -51,10 +71,19 @@ protocol BriturnSessionStorage {
     func delete() throws
 }
 
+/// Used when no config was supplied: nothing is stored, nothing is signed in.
+struct BriturnNoStorage: BriturnSessionStorage {
+    func load() throws -> BriturnCloudSession? { nil }
+    func save(_ session: BriturnCloudSession) throws { throw BriturnCloudError.notConfigured("keychainService") }
+    func delete() throws {}
+}
+
 struct BriturnKeychainStorage: BriturnSessionStorage {
+    let service: String
+
     private var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: "com.myhome.app.briturn-cloud",
+         kSecAttrService as String: service,
          kSecAttrAccount as String: "session"]
     }
 
@@ -129,28 +158,38 @@ private struct BriturnURLTransport: BriturnHTTPTransport {
     }
 }
 
-/// Briturn 1.0.23's Flutter email protocol. Passwords never enter persisted state.
+/// Briturn's Flutter email protocol. Passwords never enter persisted state.
+/// `appSecure` (in config) is an app-wide protocol constant recovered from the
+/// distributed Android app, not an account credential.
 public actor BriturnCloudClient {
-    public static let shared = BriturnCloudClient()
     private let transport: any BriturnHTTPTransport
     private let storage: any BriturnSessionStorage
+    private let config: BriturnCloudConfig?
     private let now: () -> Date
     private var operationInProgress = false
     private var sessionWaiters: [CheckedContinuation<Void, Never>] = []
     private var serverClockOffset = 0
     private var lastClockSync: Date?
 
-    public init() {
+    /// A nil config makes the client inert: no saved account, no devices, sign-in throws `notConfigured`.
+    public init(config: BriturnCloudConfig?) {
         transport = BriturnURLTransport()
-        storage = BriturnKeychainStorage()
+        storage = config.map { BriturnKeychainStorage(service: $0.keychainService) } ?? BriturnNoStorage()
+        self.config = config
         now = Date.init
     }
 
     init(transport: any BriturnHTTPTransport, storage: any BriturnSessionStorage,
-         now: @escaping () -> Date = Date.init) {
+         config: BriturnCloudConfig?, now: @escaping () -> Date = Date.init) {
         self.transport = transport
         self.storage = storage
+        self.config = config
         self.now = now
+    }
+
+    private func requireConfig() throws -> BriturnCloudConfig {
+        guard let config else { throw BriturnCloudError.notConfigured("config") }
+        return config
     }
 
     public func savedAccount() throws -> BriturnCloudAccount? {
@@ -164,6 +203,7 @@ public actor BriturnCloudClient {
     }
 
     public func signIn(email: String, password: String, region: BriturnCloudRegion) async throws -> BriturnCloudAccount {
+        let config = try requireConfig()
         let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
         let parts = email.split(separator: "@", omittingEmptySubsequences: false)
         guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty,
@@ -175,8 +215,8 @@ public actor BriturnCloudClient {
         defer { releaseSessionOperation() }
         do {
             // Ask the same configuration endpoint as the official app to align request time.
-            let config = try await post(path: "/app/sys/config", body: [:], region: region, timestamp: Int(now().timeIntervalSince1970))
-            guard let configData = config["data"] as? [String: Any],
+            let clock = try await post(path: "/app/sys/config", body: [:], region: region, timestamp: Int(now().timeIntervalSince1970))
+            guard let configData = clock["data"] as? [String: Any],
                   let serverTime = configData["time"] as? NSNumber,
                   CFGetTypeID(serverTime) != CFBooleanGetTypeID(), serverTime.doubleValue > 0 else {
                 throw BriturnCloudError.invalidResponse
@@ -194,14 +234,18 @@ public actor BriturnCloudClient {
             }
             let apiURL: URL
             if let raw = data["webApi"] as? String, !raw.isEmpty {
-                guard let url = URL(string: raw), Self.isAllowedServer(url) else {
+                guard let url = URL(string: raw), Self.isAllowedServer(url, config: config) else {
                     throw BriturnCloudError.unsafeServer
                 }
                 apiURL = url
             } else {
-                apiURL = URL(string: "https://\(region.host)")!
+                var fallback = URLComponents()
+                fallback.scheme = Self.secureScheme
+                fallback.host = config.host(for: region)
+                guard let url = fallback.url else { throw BriturnCloudError.unsafeServer }
+                apiURL = url
             }
-            let accountRegion = BriturnCloudRegion.allCases.first { $0.host == apiURL.host } ?? region
+            let accountRegion = config.region(forHost: apiURL.host) ?? region
             let masked = "\(parts[0].prefix(1))…@\(parts[1])"
             let account = BriturnCloudAccount(maskedEmail: masked, region: accountRegion, signedInAt: now())
             try Task.checkCancellation()
@@ -231,15 +275,16 @@ public actor BriturnCloudClient {
     private func authenticatedPost(path: String, body: [String: Any]) async throws -> [String: Any] {
         try Task.checkCancellation()
         guard let saved = try storage.load() else { throw BriturnCloudError.unauthorized }
-        guard Self.isAllowedServer(saved.apiURL),
-              let region = BriturnCloudRegion.allCases.first(where: { $0.host == saved.apiURL.host }) else {
+        let config = try requireConfig()
+        guard Self.isAllowedServer(saved.apiURL, config: config),
+              let region = config.region(forHost: saved.apiURL.host) else {
             throw BriturnCloudError.unsafeServer
         }
         do {
             if lastClockSync == nil || now().timeIntervalSince(lastClockSync!) > 300 {
-                let config = try await post(path: "/app/sys/config", body: [:], region: region,
-                                            timestamp: Int(now().timeIntervalSince1970))
-                guard let data = config["data"] as? [String: Any], let time = data["time"] as? NSNumber,
+                let clock = try await post(path: "/app/sys/config", body: [:], region: region,
+                                           timestamp: Int(now().timeIntervalSince1970))
+                guard let data = clock["data"] as? [String: Any], let time = data["time"] as? NSNumber,
                       CFGetTypeID(time) != CFBooleanGetTypeID(), time.doubleValue > 0 else {
                     throw BriturnCloudError.invalidResponse
                 }
@@ -387,14 +432,14 @@ public actor BriturnCloudClient {
                 "membershipValues": perDevice]
     }
 
-    public func queryStates(devices: [BriturnCloudDevice]) async throws -> [String: DeviceStore.BriturnState] {
+    public func queryStates(devices: [BriturnCloudDevice]) async throws -> [String: BriturnState] {
         await acquireSessionOperation()
         defer { releaseSessionOperation() }
         return try await queryUnlocked(devices: devices)
     }
 
-    private func queryUnlocked(devices: [BriturnCloudDevice]) async throws -> [String: DeviceStore.BriturnState] {
-        var states: [String: DeviceStore.BriturnState] = [:]
+    private func queryUnlocked(devices: [BriturnCloudDevice]) async throws -> [String: BriturnState] {
+        var states: [String: BriturnState] = [:]
         let supported = devices.filter(\.supportsLighting)
         for group in Dictionary(grouping: supported, by: \.entityType).values {
             // Bound cloud requests; never send a whole large installation in one call.
@@ -418,7 +463,7 @@ public actor BriturnCloudClient {
 
     public func control(devices: [BriturnCloudDevice], on: Bool? = nil,
                         color: (red: Int, green: Int, blue: Int)? = nil,
-                        brightness: Int? = nil, white: Bool = false, cct: Int? = nil) async throws -> [String: DeviceStore.BriturnState] {
+                        brightness: Int? = nil, white: Bool = false, cct: Int? = nil) async throws -> [String: BriturnState] {
         guard !devices.isEmpty else { return [:] }
         guard devices.allSatisfy(\.supportsLighting) else { throw BriturnCloudError.unsupportedDevice }
         await acquireSessionOperation()
@@ -453,8 +498,10 @@ public actor BriturnCloudClient {
         return confirmed
     }
 
-    static func isAllowedServer(_ url: URL) -> Bool {
-        url.scheme == "https" && BriturnCloudRegion.allCases.contains { $0.host == url.host }
+    static let secureScheme = "https"
+
+    static func isAllowedServer(_ url: URL, config: BriturnCloudConfig) -> Bool {
+        url.scheme == secureScheme && config.region(forHost: url.host) != nil
             && url.user == nil && url.password == nil && url.port == nil
             && (url.path.isEmpty || url.path == "/") && url.query == nil && url.fragment == nil
     }
@@ -471,15 +518,16 @@ public actor BriturnCloudClient {
 
     func post(path: String, body: [String: Any], region: BriturnCloudRegion,
                       timestamp: Int, token: String? = nil) async throws -> [String: Any] {
-        // Compatibility metadata from the Android app whose protocol was inspected.
-        var parameters = ["appBVer": "67", "appKey": "BR001", "appVer": "1.0.23",
-                          "lang": Locale.preferredLanguages.first ?? "en-US", "os": "Android",
-                          "osSystem": "36", "platform": "MyHome-macOS", "sdkVersion": "1.0",
-                          "time": String(timestamp), "timeZoneId": TimeZone.current.identifier, "v": "1"]
-        parameters["sign"] = Self.signature(parameters: parameters, appSecure: Self.appSecure)
+        // Compatibility metadata from the Android app whose protocol was inspected (from config).
+        let config = try requireConfig()
+        var parameters = ["appBVer": config.appBuild, "appKey": config.appKey, "appVer": config.appVersion,
+                          "lang": Locale.preferredLanguages.first ?? "en-US", "os": config.osName,
+                          "osSystem": config.osVersion, "platform": config.platform, "sdkVersion": config.sdkVersion,
+                          "time": String(timestamp), "timeZoneId": TimeZone.current.identifier, "v": config.apiVersion]
+        parameters["sign"] = Self.signature(parameters: parameters, appSecure: config.appSecure)
         var components = URLComponents()
-        components.scheme = "https"
-        components.host = region.host
+        components.scheme = Self.secureScheme
+        components.host = config.host(for: region)
         components.path = path
         components.queryItems = parameters.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
         guard let url = components.url else { throw BriturnCloudError.invalidResponse }
@@ -499,8 +547,4 @@ public actor BriturnCloudClient {
         guard code.intValue == 0 else { throw BriturnCloudError.server(code.intValue) }
         return object
     }
-
-    // App-wide protocol constant recovered from Briturn's distributed Android app.
-    // This is not an account credential; never replace it with a user's password.
-    private static let appSecure = "18n2SS2j"
 }

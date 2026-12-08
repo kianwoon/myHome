@@ -20,6 +20,33 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>BriturnCloud</key>
+	<dict>
+		<key>hostTemplate</key>
+		<string>app-%s.briturn.net</string>
+		<key>keychainService</key>
+		<string>com.myhome.app.briturn-cloud</string>
+		<key>defaultRegion</key>
+		<string>us</string>
+		<key>appKey</key>
+		<string>BR001</string>
+		<key>appSecure</key>
+		<string>18n2SS2j</string>
+		<key>appVersion</key>
+		<string>1.0.23</string>
+		<key>appBuild</key>
+		<string>67</string>
+		<key>osName</key>
+		<string>Android</string>
+		<key>osVersion</key>
+		<string>36</string>
+		<key>platform</key>
+		<string>MyHome-macOS</string>
+		<key>sdkVersion</key>
+		<string>1.0</string>
+		<key>apiVersion</key>
+		<string>1</string>
+	</dict>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>LSUIElement</key>

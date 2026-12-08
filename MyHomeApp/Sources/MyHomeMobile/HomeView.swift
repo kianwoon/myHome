@@ -3,10 +3,12 @@ import SwiftUI
 struct HomeView: View {
     @StateObject var model: HomeModel
     @ObservedObject var session: SessionModel
+    @ObservedObject var briturn: BriturnModel
 
     var body: some View {
         NavigationStack {
             List {
+                BriturnSection(model: briturn)
                 if let errorCode = model.errorCode {
                     Section { Text(errorCode).foregroundStyle(.red) }
                 }
@@ -32,7 +34,11 @@ struct HomeView: View {
                     Button("Sign out", role: .destructive) { session.signOut() }
                 }
             }
-            .refreshable { await model.refresh() }
+            .refreshable {
+                async let tuya: Void = model.refresh()
+                async let lights: Void = briturn.refresh()
+                _ = await (tuya, lights)
+            }
             .task { await model.refresh() }
         }
     }

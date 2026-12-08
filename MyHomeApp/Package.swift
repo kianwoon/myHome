@@ -16,7 +16,10 @@ let package = Package(
         .library(name: "MyHomeCore", targets: ["MyHomeCore"]),
         // Dependency-free Tuya mobile App API client (Foundation + CryptoKit +
         // Security only) so an iOS app can control devices without the bridge.
-        .library(name: "TuyaCloud", targets: ["TuyaCloud"])
+        .library(name: "TuyaCloud", targets: ["TuyaCloud"]),
+        // Briturn cloud lights client (Foundation + CryptoKit + Security only),
+        // shared by the Mac core and the iOS app. Config is injected by the host.
+        .library(name: "BriturnCloud", targets: ["BriturnCloud"])
     ],
     dependencies: [
         // Offline speech-to-text, the same engine stack the Pop app ships:
@@ -36,6 +39,7 @@ let package = Package(
         .target(
             name: "MyHomeCore",
             dependencies: [
+                "BriturnCloud",
                 .product(name: "sherpa-onnx", package: "sherpa-onnx"),
                 .product(name: "SwiftCast", package: "SwiftCast"),
                 .product(name: "MLXAudioSTT", package: "mlx-audio-swift"),
@@ -46,6 +50,10 @@ let package = Package(
         .target(
             name: "TuyaCloud",
             path: "Sources/TuyaCloud"
+        ),
+        .target(
+            name: "BriturnCloud",
+            path: "Sources/BriturnCloud"
         ),
         .testTarget(
             name: "TuyaCloudTests",
@@ -61,7 +69,7 @@ let package = Package(
         ),
         .testTarget(
             name: "MyHomeCoreTests",
-            dependencies: ["MyHomeCore"],
+            dependencies: ["MyHomeCore", "BriturnCloud"],
             path: "Tests/MyHomeCoreTests",
             // Jev decision envelopes (shapes from Pop's fixtures, fake ids only).
             resources: [.copy("Fixtures")]

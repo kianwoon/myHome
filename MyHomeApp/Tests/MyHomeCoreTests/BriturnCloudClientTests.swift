@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+@testable import BriturnCloud
 @testable import MyHomeCore
 
 final class MemorySessions: BriturnSessionStorage {
@@ -92,9 +93,10 @@ final class BriturnCloudClientTests: XCTestCase {
             XCTFail("Expected host rejection")
         } catch BriturnCloudError.unsafeServer { }
         XCTAssertNil(storage.session)
-        XCTAssertFalse(BriturnCloudClient.isAllowedServer(URL(string: "http://app-us.briturn.net")!))
-        XCTAssertFalse(BriturnCloudClient.isAllowedServer(URL(string: "https://app-us.briturn.net@attacker.invalid")!))
-        XCTAssertFalse(BriturnCloudClient.isAllowedServer(URL(string: "https://app-us.briturn.net/?token=test")!))
+        XCTAssertFalse(BriturnCloudClient.isAllowedServer(URL(string: "http://app-us.briturn.net")!, config: .fixture))
+        XCTAssertFalse(BriturnCloudClient.isAllowedServer(URL(string: "https://app-us.briturn.net@attacker.invalid")!, config: .fixture))
+        XCTAssertFalse(BriturnCloudClient.isAllowedServer(URL(string: "https://app-us.briturn.net/?token=test")!, config: .fixture))
+        XCTAssertTrue(BriturnCloudClient.isAllowedServer(URL(string: "https://app-us.briturn.net")!, config: .fixture))
     }
 
     func testMissingTokenAndHTTPUnauthorizedAreNotSuccess() async throws {

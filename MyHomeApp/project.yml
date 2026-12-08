@@ -61,8 +61,8 @@ targets:
         # Dev runs from DerivedData: point the bridge at this checkout.
         MYHOME_BRIDGE_DIR: "$(SRCROOT)/.."
 
-  # iPhone app (Phase 0): depends ONLY on the dependency-free TuyaCloud
-  # product, never MyHomeCore (macOS-only binaries). Config comes from the
+  # iPhone app (Phase 0): depends ONLY on the dependency-free TuyaCloud and
+  # BriturnCloud products, never MyHomeCore (macOS-only binaries). Config comes from the
   # gitignored Config/TuyaCloud.plist (make it with scripts/make-ios-config.py);
   # without it the app shows a "config missing" screen.
   MyHomeMobile:
@@ -84,6 +84,8 @@ targets:
     dependencies:
       - package: MyHomeCore
         product: TuyaCloud
+      - package: MyHomeCore
+        product: BriturnCloud
     settings:
       base:
         PRODUCT_NAME: MyHomeMobile
