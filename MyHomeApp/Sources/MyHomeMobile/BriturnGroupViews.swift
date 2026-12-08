@@ -10,6 +10,7 @@ struct BriturnGroupView: View {
 
     var body: some View {
         DisclosureGroup(isExpanded: isExpanded) {
+            if group.supportsBrightness { controls }
             ForEach(group.rows) { row in
                 BriturnRowView(model: model, row: row, group: group)
             }
@@ -45,25 +46,37 @@ struct BriturnRowView: View {
     let row: BriturnRow
     let group: BriturnGroup
 
+    @State private var showControls = false
+
     var body: some View {
-        HStack {
-            VStack(alignment: .leading) {
-                Text(row.device.name)
-                if !suffix.isEmpty {
-                    Text(suffix)
-                        .font(group.hasDuplicateName(row) ? .caption.monospaced() : .caption2.monospaced())
-                        .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                VStack(alignment: .leading) {
+                    Text(row.device.name)
+                    if !suffix.isEmpty {
+                        Text(suffix)
+                            .font(group.hasDuplicateName(row) ? .caption.monospaced() : .caption2.monospaced())
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Image(systemName: row.device.online ? "circle.fill" : "circle")
+                    .foregroundStyle(row.device.online ? .green : .secondary)
+                    .accessibilityLabel(row.device.online ? "Online" : "Offline")
+                if row.supportsBrightness {
+                    Button { showControls.toggle() } label: {
+                        Image(systemName: "slider.horizontal.3")
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("briturn.control.open")
+                }
+                if row.canSwitch {
+                    Toggle(row.device.name, isOn: binding)
+                        .labelsHidden()
+                        .disabled(model.busyID != nil || row.isOn == nil)
                 }
             }
-            Spacer()
-            Image(systemName: row.device.online ? "circle.fill" : "circle")
-                .foregroundStyle(row.device.online ? .green : .secondary)
-                .accessibilityLabel(row.device.online ? "Online" : "Offline")
-            if row.canSwitch {
-                Toggle(row.device.name, isOn: binding)
-                    .labelsHidden()
-                    .disabled(model.busyID != nil || row.isOn == nil)
-            }
+            if showControls && row.supportsBrightness { controls }
         }
     }
 

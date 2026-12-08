@@ -12,6 +12,13 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     let cornerRadius: Double
     /// Width of one chip in the "On now" strip.
     let onNowChipWidth: Double
+    /// Briturn colour wheel: widest it grows, and its drag knob's diameter.
+    let briturnWheelSize: Double
+    let briturnKnobSize: Double
+    /// Colour stops around the wheel's hue gradient.
+    let briturnHueSteps: Int
+    /// Opacity of the Briturn controls while disabled (busy, off or offline).
+    let briturnDisabledOpacity: Double
     /// SF Symbol for a device whose category and spec match nothing below.
     let genericDeviceIcon: String
     /// SF Symbol for a Briturn light group.
@@ -29,7 +36,12 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     func validate() throws {
         let counts: [(CodingKeys, Int)] = [(.roomGridColumns, roomGridColumns), (.tileGridColumns, tileGridColumns)]
         for (key, value) in counts where value < 1 { throw AppConfig.Failure.invalid(key.rawValue) }
+        if briturnHueSteps < 2 { throw AppConfig.Failure.invalid(CodingKeys.briturnHueSteps.rawValue) }
+        if !(0...1).contains(briturnDisabledOpacity) {
+            throw AppConfig.Failure.invalid(CodingKeys.briturnDisabledOpacity.rawValue)
+        }
         let sizes: [(CodingKeys, Double)] = [
+            (.briturnWheelSize, briturnWheelSize), (.briturnKnobSize, briturnKnobSize),
             (.tileMinHeight, tileMinHeight), (.onNowChipWidth, onNowChipWidth),
             (.gridSpacing, gridSpacing), (.cornerRadius, cornerRadius)]
         for (key, value) in sizes where value < 0 { throw AppConfig.Failure.invalid(key.rawValue) }
@@ -40,6 +52,7 @@ struct HomeLayout: Decodable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case roomGridColumns, tileGridColumns, tileMinHeight, gridSpacing, cornerRadius, onNowChipWidth
+        case briturnWheelSize, briturnKnobSize, briturnHueSteps, briturnDisabledOpacity
         case genericDeviceIcon, lightGroupIcon, roomIcon, categoryIcons, specCodeIcons
         case primaryPowerRule
     }

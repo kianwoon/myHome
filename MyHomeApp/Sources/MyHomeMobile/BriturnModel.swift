@@ -5,10 +5,41 @@ import Foundation
 struct BriturnRow: Identifiable, Equatable {
     let device: BriturnCloudDevice
     var isOn: Bool?
+    /// Last state read from the cloud; nil until one arrives.
+    var state: BriturnState?
     var id: String { device.canonicalID }
     /// Function name that marks a light as power-switchable (cloud-reported).
     static let powerFunction = "POWER"
     var canSwitch: Bool { device.supportsLighting && device.functions.contains(Self.powerFunction) }
+    var supportsColour: Bool { device.supportsLighting && device.functions.contains(BriturnControlRange.colourFunction) }
+    var supportsWhite: Bool { device.supportsLighting && device.functions.contains(BriturnControlRange.whiteFunction) }
+    var supportsBrightness: Bool { supportsColour || supportsWhite }
+}
+
+/// One change to a light's look. Brightness rides along with colour and
+/// white, as on the desktop, so touching either keeps the slider's level.
+enum BriturnAdjustment: Equatable {
+    case brightness(Int)
+    case white(cct: Int, brightness: Int)
+    case colour(BriturnColour.RGB, brightness: Int)
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        switch (lhs, rhs) {
+        case let (.brightness(a), .brightness(b)): return a == b
+        case let (.white(a, b), .white(c, d)): return a == c && b == d
+        case let (.colour(a, b), .colour(c, d)): return a == c && b == d
+        default: return false
+        }
+    }
+
+    /// Whether a light with these capabilities can take this change.
+    func isSupported(by row: BriturnRow) -> Bool {
+        switch self {
+        case .brightness: return row.supportsBrightness
+        case .white: return row.supportsWhite
+        case .colour: return row.supportsColour
+        }
+    }
 }
 
 /// Briturn account, device list and power control. Independent of the Tuya
@@ -111,11 +142,11 @@ final class BriturnModel: ObservableObject {
             return
         }
         // Publish the list first so a failed state read still shows the lights.
-        let known = Dictionary(rows.map { ($0.id, $0.isOn) }, uniquingKeysWith: { first, _ in first })
-        rows = devices.map { BriturnRow(device: $0, isOn: known[$0.canonicalID] ?? nil) }
+        let known = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        rows = devices.map { BriturnRow(device: $0, isOn: known[$0.canonicalID]?.isOn, state: known[$0.canonicalID]?.state) }
         do {
             let states = try await client.queryStates(devices: devices)
-            rows = devices.map { BriturnRow(device: $0, isOn: states[$0.canonicalID]?.on) }
+            rows = devices.map { BriturnRow(device: $0, isOn: states[$0.canonicalID]?.on, state: states[$0.canonicalID]) }
             errorCode = nil
         } catch {
             handle(error)
@@ -137,6 +168,68 @@ final class BriturnModel: ObservableObject {
         await set(group.controllable, to: value, busy: group.id)
     }
 
+    // MARK: - Brightness, white and colour
+
+    /// Layout numbers for the controls; nil when settings are unusable.
+    var layout: HomeLayout? { settings?.home }
+
+    /// How long a light's cloud readback may lag a command (the cloud state
+    /// trails a publish): the confirm attempts times their delay. Controls
+    /// ignore reported state for this long after a send.
+    var readbackHoldOff: TimeInterval {
+        guard let settings = settings else { return 0 }
+        return Double(settings.statusConfirmAttempts) * settings.statusConfirmDelaySeconds
+    }
+
+    /// Each returns whether the cloud accepted the change, so a control can
+    /// fall back to what the light reports when it did not.
+    @discardableResult
+    func adjust(_ row: BriturnRow, _ change: BriturnAdjustment) async -> Bool {
+        await adjust([row], change, busy: row.id)
+    }
+
+    /// Like the group power toggle, this addresses every controllable member
+    /// (the desktop group commands do the same), so a lit-looking group
+    /// colour also reaches members that were left off.
+    @discardableResult
+    func adjust(_ group: BriturnGroup, _ change: BriturnAdjustment) async -> Bool {
+        await adjust(group.controllable, change, busy: group.id)
+    }
+
+    /// One `control` call for every target that supports `change`. Not
+    /// optimistic: `control` re-reads the lights itself, and its returned
+    /// states are what the rows show.
+    private func adjust(_ targets: [BriturnRow], _ change: BriturnAdjustment, busy: String) async -> Bool {
+        let capable = targets.filter { $0.isControllable && change.isSupported(by: $0) }
+        guard let client = client, busyID == nil, !capable.isEmpty else { return false }
+        busyID = busy
+        defer { busyID = nil }
+        do {
+            let states: [String: BriturnState]
+            let devices = capable.map(\.device)
+            switch change {
+            case .brightness(let percent):
+                states = try await client.control(devices: devices, brightness: percent)
+            case .white(let cct, let brightness):
+                states = try await client.control(devices: devices, brightness: brightness, white: true, cct: cct)
+            case .colour(let rgb, let brightness):
+                states = try await client.control(devices: devices, color: rgb, brightness: brightness)
+            }
+            for (id, state) in states { apply(state, to: id) }
+            errorCode = nil
+            return true
+        } catch {
+            handle(error)
+            return false
+        }
+    }
+
+    private func apply(_ state: BriturnState, to id: String) {
+        guard let index = rows.firstIndex(where: { $0.id == id }) else { return }
+        rows[index].state = state
+        rows[index].isOn = state.on
+    }
+
     /// Optimistic update, one send for all `targets`, then confirm.
     private func set(_ targets: [BriturnRow], to value: Bool, busy: String) async {
         guard let client = client, let settings = settings, busyID == nil, !targets.isEmpty else { return }
@@ -148,7 +241,9 @@ final class BriturnModel: ObservableObject {
         do {
             // control() sends, then re-reads once itself.
             let confirmed = try await client.control(devices: targets.map(\.device), on: value)
-            for target in targets { update(target.id, confirmed[target.id]?.on ?? value) }
+            for target in targets {
+                if let state = confirmed[target.id] { apply(state, to: target.id) } else { update(target.id, value) }
+            }
             errorCode = nil
         } catch BriturnCloudError.commandUnconfirmed {
             await confirm(targets, value, previous: previousByID, client: client, settings: settings)
@@ -176,9 +271,9 @@ final class BriturnModel: ObservableObject {
             do {
                 let states = try await client.queryStates(devices: targets.map(\.device))
                 for target in targets {
-                    if let read = states[target.id]?.on {
-                        lastRead[target.id] = read
-                        update(target.id, read)
+                    if let state = states[target.id] {
+                        lastRead[target.id] = state.on
+                        apply(state, to: target.id)
                     }
                 }
                 if targets.allSatisfy({ lastRead[$0.id] == value }) { errorCode = nil; return }

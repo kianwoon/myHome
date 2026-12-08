@@ -105,6 +105,15 @@ struct GroupLightsSheet: View {
         NavigationStack {
             List {
                 if let group = context.briturn.groups.first(where: { $0.id == groupID }) {
+                    if group.supportsBrightness {
+                        Section {
+                            BriturnControlsView(model: context.briturn, title: group.title,
+                                                supportsBrightness: group.supportsBrightness,
+                                                supportsWhite: group.supportsWhite, supportsColour: group.supportsColour,
+                                                isLit: group.isOn, state: group.representativeState,
+                                                send: { await context.briturn.adjust(group, $0) })
+                        }
+                    }
                     ForEach(group.rows) { row in
                         BriturnRowView(model: context.briturn, row: row, group: group)
                     }

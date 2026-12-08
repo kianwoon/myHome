@@ -51,6 +51,16 @@
         <real>16</real>
         <key>onNowChipWidth</key>
         <real>132</real>
+        <!-- Briturn colour wheel: widest it grows, drag-knob diameter, hue
+             gradient stops, and the opacity of disabled light controls. -->
+        <key>briturnWheelSize</key>
+        <real>220</real>
+        <key>briturnKnobSize</key>
+        <real>22</real>
+        <key>briturnHueSteps</key>
+        <integer>12</integer>
+        <key>briturnDisabledOpacity</key>
+        <real>0.5</real>
         <key>genericDeviceIcon</key>
         <string>power</string>
         <key>lightGroupIcon</key>
