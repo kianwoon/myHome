@@ -156,6 +156,36 @@ final class BridgeIoTScheduleTests: XCTestCase {
         XCTAssertTrue(put.body.contains("\"timezone_id\": \"\(zoneID)\""), put.body)
     }
 
+    /// With IoT Core unrouted (every call fails), the same commands are answered by the App API.
+    func testSchedToggleFallsBackToAppAPIWhenIoTCoreFails() async throws {
+        let rig = try BridgeRig.iotFirst(self)
+        rig.cloud.timerQueue = [try timerEntries(status: 1), try timerEntries(status: 0)]
+        let reply = try await rig.send(["cmd": "schedtoggle", "id": "dev1", "category": "myhomeapp",
+                                        "group_id": "g1", "enable": false])
+        XCTAssertEqual(reply["ok"] as? Bool, true)
+        XCTAssertEqual(rig.cloud.statusUpdates, [false])
+        XCTAssertTrue(rig.iot.calls("PUT").count == 1, "IoT Core was tried for the status change first")
+    }
+
+    func testSchedEditFallsBackToAppAPIWhenIoTCoreFails() async throws {
+        let rig = try BridgeRig.iotFirst(self)
+        rig.cloud.timerQueue = [try timerEntries(time: "07:30"), try timerEntries(time: "08:00")]
+        let reply = try await rig.send(["cmd": "schededit", "id": "dev1", "category": "myhomeapp",
+                                        "group_id": "g1", "time": "08:00"])
+        XCTAssertEqual(reply["ok"] as? Bool, true)
+        XCTAssertEqual(rig.cloud.updatedBodies.count, 1)
+        XCTAssertEqual(rig.iot.calls("PUT").count, 1)
+    }
+
+    func testSchedBothPathsFailingForAnEditIsTheScheduleError() async throws {
+        let rig = try BridgeRig.iotFirst(self)
+        rig.cloud.timersFail = true
+        let reply = try await rig.send(["cmd": "schededit", "id": "dev1", "category": "myhomeapp",
+                                        "group_id": "g1", "time": "08:00"])
+        XCTAssertEqual(reply["error"] as? String, "schedule request failed")
+        XCTAssertEqual(reply["appapi"] as? String, "signin_required")
+    }
+
     func testSchedEditThatDoesNotTakeEffectIsReported() async throws {
         let rig = try BridgeRig.iotFirst(self)
         rig.iot.route("PUT", "\(timersURL)/groups/g1", IoTReply.ok("true"))

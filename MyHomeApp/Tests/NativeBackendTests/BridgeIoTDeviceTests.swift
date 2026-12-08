@@ -161,6 +161,16 @@ final class BridgeIoTDeviceTests: XCTestCase {
         XCTAssertEqual(rig.cloud.renamed, ["Lamp"])
     }
 
+    /// A reply that is not JSON is tinytuya's 909 error: a local problem the App API would share, so no retry.
+    func testRenameWithANonJSONReplyIsNotRetriedOnTheAppAPI() async throws {
+        let rig = try BridgeRig.iotFirst(self)
+        rig.iot.route("PUT", "/v1.0/devices/dev1", "<html>bad gateway</html>")
+        let reply = try await rig.send(["cmd": "rename", "id": "dev1", "name": "Lamp"])
+        assertKeys(reply, ["ok", "error"])
+        XCTAssertEqual(reply["error"] as? String, "cloud rename failed")
+        XCTAssertTrue(rig.cloud.calls.isEmpty)
+    }
+
     func testRenameBothFailingReportsTheRenameFailureAndLeavesTheName() async throws {
         let rig = try BridgeRig.iotFirst(self)
         rig.iot.route("PUT", "/v1.0/devices/dev1", IoTReply.failure)
