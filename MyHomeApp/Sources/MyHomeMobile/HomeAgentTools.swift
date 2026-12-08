@@ -1,20 +1,26 @@
 import Foundation
 import HomeAgent
 
-/// The three tools the agent gets. Each is a thin shell: name, config-supplied
+/// The tools the agent gets (the control tools are in HomeAgentControlTools.swift). Each is a thin shell: name, config-supplied
 /// description, schema, and a hop to the main actor where `HomeToolbox` works.
 enum HomeAgentTools {
     /// Tool names (the protocol the model sees; their wording is the config's).
     static let listRooms = "list_rooms"
     static let listDevices = "list_devices"
     static let setPower = "set_power"
+    static let describeControls = "describe_controls"
+    static let setControl = "set_control"
+    static let setLight = "set_light"
 
     @MainActor
     static func make(context: HomeContext, voice: VoiceConfig) -> [AgentTool] {
         let toolbox = HomeToolbox(context: context)
         return [ListRoomsTool(toolbox: toolbox, voice: voice),
                 ListDevicesTool(toolbox: toolbox, voice: voice),
-                SetPowerTool(toolbox: toolbox, voice: voice)]
+                SetPowerTool(toolbox: toolbox, voice: voice),
+                DescribeControlsTool(toolbox: toolbox, voice: voice),
+                SetControlTool(toolbox: toolbox, voice: voice),
+                SetLightTool(toolbox: toolbox, voice: voice)]
     }
 }
 

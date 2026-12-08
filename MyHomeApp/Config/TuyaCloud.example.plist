@@ -120,6 +120,28 @@
             <string>Name of the device, light group or room, as list_devices or list_rooms shows it.</string>
             <key>set_power.on</key>
             <string>true to turn on, false to turn off.</string>
+            <key>describe_controls</key>
+            <string>List the writable controls of a device (id, label, kind, current value, enum options with readable labels, min/max/step/unit on the displayed scale), or the brightness, white temperature and colour capabilities and current state of a light group. Call it before set_control to learn the control names and allowed values.</string>
+            <key>describe_controls.target</key>
+            <string>Name of the device or light group, as list_devices shows it.</string>
+            <key>set_control</key>
+            <string>Set one writable control of a device: a switch, an enum option or a number. Use the control ids, labels and options that describe_controls returned. An out-of-range or unknown value comes back as an error to relay.</string>
+            <key>set_control.target</key>
+            <string>Name of the device, as list_devices shows it.</string>
+            <key>set_control.control</key>
+            <string>The control's id or label, as describe_controls shows it.</string>
+            <key>set_control.value</key>
+            <string>true or false for a switch, an option value or label for an enum, or a number on the displayed scale (in the control's unit).</string>
+            <key>set_light</key>
+            <string>Change the brightness, white temperature or colour of a light group or of every light group in a room. Give only what changes; colour and white temperature are alternatives.</string>
+            <key>set_light.target</key>
+            <string>Name of the light group or room, as list_devices or list_rooms shows it.</string>
+            <key>set_light.brightness</key>
+            <string>Brightness percent, 0 to 100.</string>
+            <key>set_light.white_temperature</key>
+            <string>White temperature, 0 (warmest) to 100 (coolest).</string>
+            <key>set_light.color</key>
+            <string>Colour as a hex string such as #RRGGBB or as r,g,b with each channel 0 to 255.</string>
         </dict>
     </dict>
     <!-- HomeAgent (the in-app assistant). Every value is read at runtime; the

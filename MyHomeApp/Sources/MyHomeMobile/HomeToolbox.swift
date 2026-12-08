@@ -80,17 +80,10 @@ struct HomeToolbox {
 
     /// The tool's JSON result for a power request.
     func setPowerResult(name: String, on value: Bool) async -> String {
-        let found = targets.find(name: name)
-        guard let first = found.first else {
-            return JSONValue.object(["status": .string("not_found"), "target": .string(name)]).jsonText
-        }
-        guard found.count == 1 else {
-            let candidates = found.map { target -> JSONValue in
-                var fields: [String: JSONValue] = ["name": .string(target.name), "kind": .string(target.kind)]
-                if case .item(let item) = target, let room = targets.roomName(of: item) { fields["room"] = .string(room) }
-                return .object(fields)
-            }
-            return JSONValue.object(["status": .string("ambiguous"), "candidates": .array(candidates)]).jsonText
+        let first: HomeTarget
+        switch resolve(name) {
+        case .reply(let text): return text
+        case .target(let target): first = target
         }
         var fields: [String: JSONValue] = ["target": .string(first.name), "on": .bool(value)]
         switch await setPower(first, on: value) {

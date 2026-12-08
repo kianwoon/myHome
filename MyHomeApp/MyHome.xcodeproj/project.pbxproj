@@ -74,6 +74,7 @@
 		A5BDF03AF432737BC561A804 /* HomeRoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200666AA9562ABB540A93BF /* HomeRoom.swift */; };
 		A9064C6607A26BA9305E1F2A /* SpeechError.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB7584E6FF2FF141C14136B3 /* SpeechError.swift */; };
 		ABAB92A1BBCEF00556989A4A /* HomeAgent in Frameworks */ = {isa = PBXBuildFile; productRef = A43CC522EB706F7BAFDE5D5E /* HomeAgent */; };
+		AC34F2A86CAA4A21AF62253B /* HomeAgentControlTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = B949F40E1181962DB8683518 /* HomeAgentControlTools.swift */; };
 		ACC5ED7F84C30A6C6CD0B40B /* KEFSpeakerDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6101481FA52B5CDCCA15597 /* KEFSpeakerDetailView.swift */; };
 		AE6E09F230C6211F92533C85 /* ProviderFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E3BF0DD4041AB951F55D65C /* ProviderFormView.swift */; };
 		AEBCACE0FD578481BE57E315 /* AccountsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 696753BB67D8E4E45C9489BE /* AccountsView.swift */; };
@@ -82,6 +83,7 @@
 		AFE0837E2DCCD472CD467BF3 /* HomeLayout+Icons.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB1D40E81EC5A530B4122311 /* HomeLayout+Icons.swift */; };
 		B83897D1AB817ECC93E271AB /* MenuContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA216D0C142E0CFF19B47BC6 /* MenuContentView.swift */; };
 		B8C2DFF06749DBB98EE6E2B6 /* SessionModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 171A62585042F2E5751B07E2 /* SessionModel.swift */; };
+		BDC146DA4E971E6BF4014E68 /* HomeToolbox+Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D4B48FCF2422BF9F8679FA9 /* HomeToolbox+Controls.swift */; };
 		BF74D41E699A0758B5627B88 /* OutputMuteSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AEC1FE03A2D878EBD3DBF96 /* OutputMuteSettingsView.swift */; };
 		C36B26CB918463DC9C2EACE4 /* SceneIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85A9FD3374B04463546F74BD /* SceneIntents.swift */; };
 		C3E075CE935FAC31A677C906 /* ScheduleSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6F42298384742B657F3B1FC /* ScheduleSection.swift */; };
@@ -115,6 +117,7 @@
 		0754C7DB634D1CCFEBFB1185 /* ConfigMissingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigMissingView.swift; sourceTree = "<group>"; };
 		090C43546A15724A0332C316 /* LaunchContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchContext.swift; sourceTree = "<group>"; };
 		0AEC1FE03A2D878EBD3DBF96 /* OutputMuteSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutputMuteSettingsView.swift; sourceTree = "<group>"; };
+		0D4B48FCF2422BF9F8679FA9 /* HomeToolbox+Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HomeToolbox+Controls.swift"; sourceTree = "<group>"; };
 		11E100ACADA9A41A06DEDB9D /* BriturnColorWheel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriturnColorWheel.swift; sourceTree = "<group>"; };
 		122B86E41B42D44D3BF2BEEB /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
 		12ED8BB9A550B93F8DF5EF51 /* HomeTargets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeTargets.swift; sourceTree = "<group>"; };
@@ -180,6 +183,7 @@
 		AEC2FF8663C0FA7C9EFBC95F /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		B2FAC04CE35AB0EEE8602795 /* HomeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeModel.swift; sourceTree = "<group>"; };
 		B3C17180F1199E37ED604EE1 /* BriturnCloudSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriturnCloudSettingsView.swift; sourceTree = "<group>"; };
+		B949F40E1181962DB8683518 /* HomeAgentControlTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeAgentControlTools.swift; sourceTree = "<group>"; };
 		BA6EFD33BECE7057D260B8F4 /* SceneButtonsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneButtonsView.swift; sourceTree = "<group>"; };
 		C17B0A357BB56F631A5FB7DD /* VoiceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceView.swift; sourceTree = "<group>"; };
 		C2A6905C6C4BCF54B7B4A5D6 /* DeviceModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceModel.swift; sourceTree = "<group>"; };
@@ -283,6 +287,7 @@
 				CF984A0B0BC1BB9C22EF14E3 /* DeviceModel+Display.swift */,
 				C40063B8943F42F0FA62529C /* DeviceModel+Power.swift */,
 				E259991F3D81DD342BAE9B17 /* DeviceView.swift */,
+				B949F40E1181962DB8683518 /* HomeAgentControlTools.swift */,
 				9BF919AA7EDED51AD9305F30 /* HomeAgentTools.swift */,
 				41675D49CCC6BACB31E6D254 /* HomeContext.swift */,
 				406D841955CD7C0C3FE023FD /* HomeLayout.swift */,
@@ -294,6 +299,7 @@
 				1B61B95518024EBB8653DC7D /* HomeTargetEntity.swift */,
 				12ED8BB9A550B93F8DF5EF51 /* HomeTargets.swift */,
 				C7ED6EB01E6BE0488E13604C /* HomeToolbox.swift */,
+				0D4B48FCF2422BF9F8679FA9 /* HomeToolbox+Controls.swift */,
 				7D57B2D95560A9393853ED0E /* HomeView.swift */,
 				78B4C7952510E0392FB0603E /* ItemTile.swift */,
 				122B86E41B42D44D3BF2BEEB /* KeychainStore.swift */,
@@ -576,6 +582,7 @@
 				7B97DBA45E47F7F60CEF439F /* DeviceModel+Power.swift in Sources */,
 				76B67FB792C572BCC01CC2E8 /* DeviceModel.swift in Sources */,
 				37221394CD1A05EDABBE74B8 /* DeviceView.swift in Sources */,
+				AC34F2A86CAA4A21AF62253B /* HomeAgentControlTools.swift in Sources */,
 				558DF05C2920C4A50B488D14 /* HomeAgentTools.swift in Sources */,
 				950899846C9DE22091B67CB0 /* HomeContext.swift in Sources */,
 				AFE0837E2DCCD472CD467BF3 /* HomeLayout+Icons.swift in Sources */,
@@ -586,6 +593,7 @@
 				97AE3817EF801412526C88D0 /* HomeServices.swift in Sources */,
 				5FF6FB2C71C10453182C2601 /* HomeTargetEntity.swift in Sources */,
 				8E008474DB8790F2D7D5CBE2 /* HomeTargets.swift in Sources */,
+				BDC146DA4E971E6BF4014E68 /* HomeToolbox+Controls.swift in Sources */,
 				97A034C8ECDD77155A9FC204 /* HomeToolbox.swift in Sources */,
 				1EA72C65D2E9D27C87425826 /* HomeView.swift in Sources */,
 				0FD3DD4C4EBBB7485646A182 /* ItemTile.swift in Sources */,
