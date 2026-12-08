@@ -1,4 +1,4 @@
-// The backend switch: Python unless the config says otherwise; the native adapter's seam behaviour.
+// The backend factory: native only, a loud unavailable bridge on a bad config; the native adapter's seam behaviour.
 import NativeBackend
 import TuyaLocal
 import XCTest
@@ -23,34 +23,36 @@ final class HomeBridgeFactoryTests: XCTestCase {
         return try XCTUnwrap((root as? [String: Any])?[HomeBridgeFactory.infoDictionaryKey] as? [String: Any])
     }
 
-    func testNoConfigMeansPython() {
+    func testNoConfigGivesTheUnavailableBridge() async throws {
         let bundle = Bundle(for: HomeBridgeFactoryTests.self)
-        XCTAssertEqual(HomeBridgeFactory.selection(bundle: bundle, environment: [:]), .python)
         XCTAssertNil(HomeBridgeFactory.nativeConfig(bundle: bundle, environment: [:]))
-        XCTAssertTrue(HomeBridgeFactory.make(bundle: bundle, environment: [:]) is BridgeClient)
+        let bridge = HomeBridgeFactory.make(bundle: bundle, environment: [:])
+        XCTAssertTrue(bridge is UnavailableBridge)
+        let reply = try await bridge.request(["cmd": "ping"], timeout: 1)
+        XCTAssertEqual(reply["ok"] as? Bool, false)
+        XCTAssertEqual(reply["error"] as? String, HomeBridgeFactory.missingSectionText)
     }
 
-    func testShippedPlistDefaultsToPython() throws {
+    func testShippedPlistSelectsTheNativeBackend() throws {
         let env = try envFile(self, try shippedSection())
         let bundle = Bundle(for: HomeBridgeFactoryTests.self)
-        XCTAssertEqual(HomeBridgeFactory.selection(bundle: bundle, environment: env), .python)
-        XCTAssertTrue(HomeBridgeFactory.make(bundle: bundle, environment: env) is BridgeClient)
-    }
-
-    func testEnablingTheSwitchSelectsNativeWithTheShippedConfig() throws {
-        var section = try shippedSection()
-        section[HomeBridgeFactory.enabledKey] = true
-        let env = try envFile(self, section)
-        let bundle = Bundle(for: HomeBridgeFactoryTests.self)
-        XCTAssertEqual(HomeBridgeFactory.selection(bundle: bundle, environment: env), .native)
         XCTAssertEqual(HomeBridgeFactory.nativeConfig(bundle: bundle, environment: env)?.texts.missingKeys, [])
+        XCTAssertTrue(HomeBridgeFactory.make(bundle: bundle, environment: env) is NativeBridgeAdapter)
     }
 
-    func testEnabledWithBrokenConfigFallsBackToPython() throws {
-        let env = try envFile(self, [HomeBridgeFactory.enabledKey: true, HomeBridgeFactory.configKey: ["backend": [String: Any]()]])
+    func testBrokenConfigAnswersEveryRequestWithTheConfiguredText() async throws {
+        let text = "configured failure text"
+        let env = try envFile(self, [HomeBridgeFactory.unavailableTextKey: text,
+                                     HomeBridgeFactory.configKey: ["backend": [String: Any]()]])
         let bundle = Bundle(for: HomeBridgeFactoryTests.self)
         XCTAssertNil(HomeBridgeFactory.nativeConfig(bundle: bundle, environment: env))
-        XCTAssertTrue(HomeBridgeFactory.make(bundle: bundle, environment: env) is BridgeClient)
+        let bridge = HomeBridgeFactory.make(bundle: bundle, environment: env)
+        XCTAssertTrue(bridge is UnavailableBridge)
+        for command in ["ping", "status", "set"] {
+            let reply = try await bridge.request(["cmd": command], timeout: 1)
+            XCTAssertEqual(reply["ok"] as? Bool, false)
+            XCTAssertEqual(reply["error"] as? String, text)
+        }
     }
 
     func testResumeOnceTakesTheFirstResult() async throws {

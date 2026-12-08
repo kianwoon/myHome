@@ -49,8 +49,8 @@
 	</dict>
 	<key>NativeBackend</key>
 	<dict>
-		<key>enabled</key>
-		<true/>
+		<key>unavailableText</key>
+		<string>MyHome's backend configuration is unusable; reinstall the app.</string>
 		<key>config</key>
 		<dict>
 			<key>backend</key>

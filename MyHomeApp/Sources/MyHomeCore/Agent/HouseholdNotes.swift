@@ -37,7 +37,7 @@ public final class HouseholdNotes: ObservableObject {
     }
 
     public nonisolated static func defaultFileURL() -> URL? {
-        BridgeClient.bundledDataDirectory()?.appendingPathComponent(AppSettings.householdNotesFileName)
+        AppDataDirectory.current?.appendingPathComponent(AppSettings.householdNotesFileName)
     }
 
     public func load() {

@@ -21,7 +21,7 @@ public final class HabitDismissals {
     }
 
     public nonisolated static func defaultFileURL() -> URL? {
-        BridgeClient.bundledDataDirectory()?.appendingPathComponent(AppSettings.habitDismissedFileName)
+        AppDataDirectory.current?.appendingPathComponent(AppSettings.habitDismissedFileName)
     }
 
     public func add(_ fingerprint: [String]) {

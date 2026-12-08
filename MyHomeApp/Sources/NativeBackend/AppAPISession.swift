@@ -37,7 +37,7 @@ final class JSONFile: @unchecked Sendable {
 /// session (bridge.py _appapi_identity, make_appapi, appapi_configured,
 /// appapi_session_ready). The session file is the Python bridge's own
 /// `appapi-session.json` -- {email, countryCode, sid, at, savedAt} -- so the
-/// user is not asked for a new email code, and a rollback to Python keeps it.
+/// user is not asked for a new email code after the move to the native backend.
 final class AppAPISession: @unchecked Sendable {
     struct Identity: Equatable {
         var email: String?

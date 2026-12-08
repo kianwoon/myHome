@@ -2,14 +2,13 @@ import Foundation
 import TuyaCloud
 import TuyaLocal
 
-/// The Python bridge's command surface (bridge.py dispatch :3930), natively:
-/// the same requests in, the same replies out. The host picks this or the
-/// Python bridge with one config value; both own devices.json, the per-device
-/// locks and the App API session, never at once.
+/// The desktop's command surface (ported from the retired bridge.py dispatch
+/// :3930): requests in, replies out. It is the app's only backend and owns
+/// devices.json, the per-device locks and the App API session.
 ///
 /// Every command holds one slot of a global cap (bridge.py _WORKER_SEM) for
 /// its whole run. Requests and replies cross a JSONSerialization round trip, so
-/// callers see the dynamic types the Python bridge's JSON lines gave them.
+/// callers see the dynamic types the old Python bridge's JSON lines gave them.
 public final class NativeBridge: @unchecked Sendable {
     let config: NativeBridgeConfig
     let texts: BridgeTexts

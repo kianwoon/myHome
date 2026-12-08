@@ -1,15 +1,18 @@
 # Port the desktop's Python bridge to Swift
 
-Goal: the macOS app stops spawning `bridge.py` (repo root) and its bundled Python runtime. Local
-LAN control is kept and ported. Decided with the user 2026-12-08.
+Goal: the macOS app stops spawning `bridge.py` (repo root) and its bundled Python runtime (done
+2026-12-08, see Seam and milestone F). Local LAN control is kept and ported. Decided with the user 2026-12-08.
 
 ## Seam
 
-`BridgeClient.request([String: Any]) -> [String: Any]` (Sources/MyHomeCore/BridgeClient.swift:151)
-stays the seam. A native backend implements the same command surface and reply shapes, so
-DeviceStore and its callers do not change. The whole backend is switched by ONE config value
-(not per command: devices.json, per-device locks and the App API session must have one owner).
-Python stays as the fallback until the native path is verified live, then is removed in a later build.
+`HomeBridge.request([String: Any]) -> [String: Any]` (Sources/MyHomeCore/HomeBridge.swift) is the
+seam. The native backend implements the command surface and reply shapes the Python bridge had, so
+DeviceStore and its callers did not change. The backend was switched by ONE config value (not per
+command: devices.json, per-device locks and the App API session must have one owner).
+**Status 2026-12-08: the Python runtime is removed (milestone F).** `BridgeClient` and the switch
+are gone; `HomeBridgeFactory` builds the native bridge only, and on a missing or invalid config it
+logs an error and returns `UnavailableBridge`, which answers every request
+`{"ok": false, "error": <NativeBackend.unavailableText>}`.
 
 ## Command surface (what Swift sends; bridge.py line anchors)
 
@@ -80,10 +83,14 @@ only. Older versions are out of scope and go to the cloud.
 - **D. Store and discovery:** devices.json store (atomic, merge, 0600); Tuya UDP discovery and decrypt.
 - **E. Native backend:** dispatch every command above onto A–D plus TuyaCloud, with the same
   reply shapes. Acceptance: shapes pinned by scrubbed recordings of read-only bridge commands.
-- **F. Switch:**
+- **F. Switch (done):**
   - Flip the config value; check the Mac app's local-network usage string and entitlements.
   - Live check with status reads only. A real `set` needs the user to name the device.
-  - Remove the Python runtime in a later build.
+  - **Python runtime removed 2026-12-08:** `build-standalone.sh` no longer fetches
+    python-build-standalone, copies bridge.py/tinytuya or pip-installs; `BridgeClient`, the
+    `enabled` switch and every `bridge.py`/`bridge-runtime`/`.venv` path are gone from the app. The
+    repo-root Python files stay: the repo is the tinytuya library and the test-vector generators
+    import them.
 
 ## Decisions (user, 2026-12-08)
 

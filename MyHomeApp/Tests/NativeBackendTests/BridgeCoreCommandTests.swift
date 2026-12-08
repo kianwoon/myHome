@@ -19,7 +19,7 @@ final class BridgeCoreCommandTests: XCTestCase {
 
     func testPlistSectionDecodesAndTextsAreComplete() throws {
         let section = try BridgeConfigFixture.section()
-        XCTAssertEqual(section["enabled"] as? Bool, false, "the shipped default is the Python bridge")
+        XCTAssertNil(section["enabled"], "there is no switch: the native backend is the only backend")
         let config = try BridgeConfigFixture.load()
         XCTAssertEqual(config.texts.missingKeys, [])
         XCTAssertEqual(config.backend.exchange.maxConcurrentExchanges, 8)

@@ -2,8 +2,8 @@ import Darwin
 import Foundation
 import TuyaCloud
 
-/// The devices.json store, byte-compatible with bridge.py so a rollback to the
-/// Python bridge keeps working (load_devices :183, apply_to_disk :197).
+/// The devices.json store, in the format the retired Python bridge wrote
+/// (bridge.py load_devices :183, apply_to_disk :197), so existing files load.
 ///
 /// devices.json is shared mutable state: no writer dumps an in-memory copy.
 /// Every `update` re-reads the file under a lock, applies only that caller's

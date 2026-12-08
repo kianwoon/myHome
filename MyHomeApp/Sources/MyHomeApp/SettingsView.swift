@@ -428,9 +428,8 @@ private struct ControlSettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Section("Bridge") {
-                let path = BridgeClient.bridgeDirectory().appendingPathComponent("bridge.py").path
-                Text(path)
+            Section("Data folder") {
+                Text(AppDataDirectory.current?.path ?? "unavailable")
                     .font(.caption.monospaced())
                     .textSelection(.enabled)
                     .foregroundStyle(.secondary)

@@ -121,7 +121,7 @@ public final class CommandLog: ObservableObject {
     }
 
     public nonisolated static func defaultFileURL() -> URL? {
-        BridgeClient.bundledDataDirectory()?.appendingPathComponent(AppSettings.habitLogFileName)
+        AppDataDirectory.current?.appendingPathComponent(AppSettings.habitLogFileName)
     }
 
     public func append(_ entry: LoggedCommand) {
