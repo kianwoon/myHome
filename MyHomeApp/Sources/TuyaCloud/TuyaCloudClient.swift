@@ -71,7 +71,8 @@ public actor TuyaCloudClient {
     /// One signed call: build, send, unwrap. `errorNumber` classifies a
     /// server-side failure (login calls use the token class).
     func api(_ call: TuyaCall, errorNumber: Int = TuyaErrorNumber.cloud) async throws -> TuyaJSON {
-        let request = try builder.build(call, sid: sid, now: clock.now())
+        let request = try builder.build(call, sid: sid, now: clock.now(),
+                                        requestId: UUID().uuidString.lowercased())
         let data = try await transport.send(request)
         let body: TuyaJSON
         do {

@@ -45,7 +45,19 @@ final class HomeModel: ObservableObject {
         self.onSessionUsed = onSessionUsed
     }
 
+    /// The refresh in flight; a second caller (Home, Rooms, Voice, Siri)
+    /// joins it instead of sending the same calls again.
+    private var inflight: Task<Void, Never>?
+
     func refresh() async {
+        if let running = inflight { await running.value; return }
+        let task = Task { await performRefresh() }
+        inflight = task
+        await task.value
+        inflight = nil
+    }
+
+    private func performRefresh() async {
         loading = true
         defer { loading = false }
         do {

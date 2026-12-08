@@ -30,9 +30,13 @@ struct TuyaRequestBuilder: Sendable {
         self.endpoint = try config.endpointURL()
     }
 
-    /// Query: a, clientId, v, time, extras, sid, sign (in that order).
+    /// Query: a, clientId, v, time, extras, requestId, sid, sign (in that order).
     /// Body: postData only, form-encoded; absent when there is no payload.
-    func build(_ call: TuyaCall, sid: String?, now: TimeInterval) throws -> URLRequest {
+    /// `requestId` (signed, as the official app sends it) keeps two identical
+    /// calls in the same second distinct: the server rejects a repeated
+    /// signature with REPEATED_REQUEST. Nil keeps the appapi.py wire shape.
+    func build(_ call: TuyaCall, sid: String?, now: TimeInterval,
+               requestId: String? = nil) throws -> URLRequest {
         var params: [(String, String)] = [
             ("a", call.action),
             ("clientId", config.clientId),
@@ -50,6 +54,9 @@ struct TuyaRequestBuilder: Sendable {
         var body: [(String, String)] = []
         if let payload = call.payload {
             body.append((TuyaSigning.postDataKey, payload.compactString()))
+        }
+        if let requestId = requestId {
+            params.append(("requestId", requestId))
         }
         if call.requiresSession {
             guard let sid = sid, !sid.isEmpty else { throw TuyaCloudError.session("NO_SESSION") }
