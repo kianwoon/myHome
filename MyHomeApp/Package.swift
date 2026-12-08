@@ -96,12 +96,12 @@ let package = Package(
         ),
         .target(
             name: "NativeBackend",
-            dependencies: ["TuyaLocal", "BriturnLAN", "TuyaCloud"],
+            dependencies: ["TuyaLocal", "BriturnLAN", "TuyaCloud", "TuyaOpenAPI"],
             path: "Sources/NativeBackend"
         ),
         .testTarget(
             name: "NativeBackendTests",
-            dependencies: ["NativeBackend", "TuyaLocal", "TuyaCloud", "BriturnLAN"],
+            dependencies: ["NativeBackend", "TuyaLocal", "TuyaCloud", "BriturnLAN", "TuyaOpenAPI"],
             path: "Tests/NativeBackendTests",
             // devices.json written by Python json.dump (fake ids and keys only).
             resources: [.copy("Fixtures")]

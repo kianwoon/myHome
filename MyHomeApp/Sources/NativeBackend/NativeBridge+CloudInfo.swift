@@ -14,15 +14,27 @@ extension NativeBridge {
         case .failure(let failure): return failure.reply
         case .success(let found): targets = found
         }
-        switch await cloud({ try await $0.deviceOnline() }) {
-        case .failed(_, let hint):
-            return Reply.failure(texts(.cloudStatusFailed), hint: hint)
-        case .value(let mapping):
-            var status = TuyaJSONObject()
-            for target in targets {
-                if let id = target.id, let online = mapping[id] { status[id] = .bool(online) }
+        let ids = targets.compactMap(\.id)
+        let outcome: RemoteOutcome<[String: Bool]> = await remote(
+            iot: { await self.iotConnectStatus($0, ids: ids) },
+            appAPI: { account in
+                let mapping = try await account.deviceOnline()
+                let wanted = mapping.filter { ids.contains($0.key) }
+                guard !wanted.isEmpty else { throw RemoteMiss(self.texts(.badResponse)) }
+                return wanted
+            })
+        switch outcome {
+        case .failed(let failure):
+            // No usable IoT Core credentials: the bridge's make_cloud failure, with no hint.
+            if case .noIoT(let detail) = failure.cause {
+                return Reply.failure(texts(.cloudRequestFailed) + detail, [(Self.cloudCapableKey, .bool(true))])
             }
-            guard !status.isEmpty else { return Reply.failure(texts(.cloudStatusFailed), hint: signinHint) }
+            return Reply.failure(texts(.cloudStatusFailed), hint: failure.hint)
+        case .value(let mapping, _):
+            var status = TuyaJSONObject()
+            for id in ids {
+                if let online = mapping[id] { status[id] = .bool(online) }
+            }
             return Reply.ok([("status", .object(status))])
         }
     }
@@ -53,33 +65,47 @@ extension NativeBridge {
             single || refresh || !(target.raw["spec"]?.isTruthy ?? false)
         }
         guard !wanted.isEmpty else { return Reply.ok([("updated", .int(0))]) }
+        let ids = wanted.compactMap(\.id)
         let productIds = wanted.compactMap { $0.raw["product_id"]?.stringValue }
-        switch await cloud({ try await $0.productSpecs(productIds: productIds) }) {
-        case .failed(_, let hint):
-            return Reply.failure(texts(.specFetchFailed), hint: hint)
-        case .value(let specs):
-            var fetched: [String: TuyaProductSpec] = [:]
-            for target in wanted {
-                guard let id = target.id, let productId = target.raw["product_id"]?.stringValue,
-                      let spec = specs[productId] else { continue }
-                fetched[id] = spec
-            }
-            guard !fetched.isEmpty else { return Reply.failure(texts(.specFetchFailed), hint: signinHint) }
+        let outcome: RemoteOutcome<[String: FetchedSpec]> = await remote(
+            iot: { await self.iotSpecs($0, ids: ids) },
+            appAPI: { account in
+                let specs = try await account.productSpecs(productIds: productIds)
+                var found: [String: FetchedSpec] = [:]
+                for target in wanted {
+                    guard let id = target.id, let productId = target.raw["product_id"]?.stringValue,
+                          let spec = specs[productId] else { continue }
+                    found[id] = (Self.specJSON(spec), Self.codesJSON(spec))
+                }
+                guard !found.isEmpty else { throw RemoteMiss(self.texts(.badResponse)) }
+                return found
+            })
+        var fetched: [String: FetchedSpec] = [:]
+        var hint: String?
+        switch outcome {
+        case .value(let found, _):
+            fetched = found
+        case .failed(let failure):
+            if case .noIoT(let detail) = failure.cause { return cloudFailureReply(detail) }
+            hint = failure.hint
+        }
+        if !fetched.isEmpty {
             do {
                 try roster.update { list in
                     for index in list.indices {
                         guard case .object(var object) = list[index], let id = object["id"]?.stringValue,
                               let spec = fetched[id] else { continue }
-                        object["spec"] = Self.specJSON(spec)
-                        object["codes"] = Self.codesJSON(spec)
+                        object["spec"] = spec.spec
+                        object["codes"] = spec.codes
                         list[index] = .object(object)
                     }
                 }
             } catch {
                 return writeFailure(error)
             }
-            return Reply.ok([("updated", .int(fetched.count))])
         }
+        if fetched.isEmpty { return Reply.failure(texts(.specFetchFailed), hint: hint) }
+        return Reply.ok([("updated", .int(fetched.count))])
     }
 
     /// dp id order, numbers first and ascending (the schema's own order).

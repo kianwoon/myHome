@@ -2,10 +2,8 @@ import Foundation
 import TuyaCloud
 
 /// config, setconfig and appapi_signin: the account settings (bridge.py
-/// handle_config :2734, handle_setconfig :2785, handle_appapi_signin :2556).
-///
-/// Tuya IoT Core (apiKey / apiSecret OpenAPI) is not part of the native
-/// backend: its fields are stored and shown, never used or validated.
+/// handle_config :2734, handle_setconfig :2785, handle_appapi_signin :2556);
+/// setconfig lives in NativeBridge+SetConfig.swift.
 extension NativeBridge {
     // MARK: - config
 
@@ -46,52 +44,6 @@ extension NativeBridge {
         guard let first = local.first else { return ellipsis + "@" + domain }
         return String(first) + ellipsis + "@" + domain
     }
-
-    // MARK: - setconfig
-
-    /// Fields written to tinytuya.json, in the bridge's order.
-    private static let settableFields = ["apiKey", "apiSecret", "apiRegion", "appApiEmail", "appApiCountryCode"]
-    /// The App API identity fields: optional, and an empty value clears them.
-    private static let optionalFields: Set<String> = ["appApiEmail", "appApiCountryCode"]
-    /// The IoT Core fields the native backend cannot validate.
-    private static let iotFields: Set<String> = ["apiKey", "apiSecret", "apiRegion"]
-
-    /// Saves the submitted fields. A change to the IoT Core fields is stored but
-    /// answers `ok: false`: they cannot be tested here, and nothing falls back to IoT Core.
-    func handleSetConfig(_ request: TuyaJSONObject) -> TuyaJSONObject {
-        var stored = credentialsFile.read()
-        var touchedIoT = false
-        for field in Self.settableFields {
-            guard let submitted = request[field] else { continue }
-            guard case .string(let raw) = submitted else { return Reply.failure(texts.format(.fieldMustBeString, field)) }
-            let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            if Self.optionalFields.contains(field) {
-                if value.isEmpty {
-                    stored[field] = nil
-                } else if field == "appApiCountryCode" && !value.allSatisfy({ $0.isASCII && $0.isNumber }) {
-                    return Reply.failure(texts(.countryDigits))
-                } else {
-                    stored[field] = .string(value)
-                }
-                continue
-            }
-            // An empty secret means "keep the stored one".
-            if field == "apiSecret" && value.isEmpty { continue }
-            if value.isEmpty { return Reply.failure(texts.format(.fieldRequired, field)) }
-            stored[field] = .string(value)
-            if Self.iotFields.contains(field) { touchedIoT = true }
-        }
-        do {
-            try credentialsFile.write(stored, indentUnit: Self.credentialsIndent)
-        } catch {
-            return Reply.failure(texts(.credentialsWriteFailed) + String(describing: type(of: error)))
-        }
-        if touchedIoT { return Reply.failure(texts(.iotUnavailable)) }
-        return Reply.ok([("tested", .bool(false)), ("source", .string(Self.cloudSource))])
-    }
-
-    /// tinytuya.json is written with `json.dump(indent=4)`.
-    private static let credentialsIndent = "    "
 
     // MARK: - appapi_signin
 

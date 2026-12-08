@@ -12,18 +12,13 @@ struct CloudMergeCounts: Equatable {
 /// cloudsync and the cloud half of rescan: identity-field merge, prune after
 /// missed syncs, rooms (bridge.py handle_cloudsync :2151, _merge_cloud_roster :1955).
 extension NativeBridge {
-    /// The account's devices, or the failure reply for a cloudsync/rescan caller.
-    func cloudRoster() async -> CloudOutcome<[TuyaDevice]> {
-        await cloud { try await $0.devices() }
-    }
-
     /// Merges the cloud's identity fields onto the roster and adds devices only
     /// the cloud knows. With `prune`, a device the cloud no longer lists is
     /// marked missed and dropped after `pruneAfterMissedSyncs` in a row; only
     /// cloudsync treats absence as authority (rescan must not drop a LAN-known
     /// device because the cloud did not list it). Locally discovered categories
     /// are exempt. One roster write for the whole merge.
-    func mergeCloudRoster(_ devices: [TuyaDevice], prune: Bool) throws -> CloudMergeCounts {
+    func mergeCloudRoster(_ devices: [CloudRosterDevice], prune: Bool) throws -> CloudMergeCounts {
         var counts = CloudMergeCounts()
         let bridge = config.bridge
         let list = try roster.update { fresh in
@@ -33,9 +28,9 @@ extension NativeBridge {
                 var index = fresh.firstIndex { $0.objectValue?["id"]?.stringValue == device.id }
                 if index == nil {
                     fresh.append(.pairs([
-                        ("id", .string(device.id)), ("name", .string(device.name)), ("ip", .string("")),
-                        ("version", .null), ("category", .string(device.category)), ("key", .string("")),
-                        ("cloud", .bool(true))
+                        ("id", .string(device.id)), ("name", .string(device.name.isEmpty ? device.id : device.name)),
+                        ("ip", .string("")), ("version", .null), ("category", .string(device.category)),
+                        ("key", .string("")), ("cloud", .bool(true))
                     ]))
                     index = fresh.count - 1
                     counts.added += 1
@@ -44,9 +39,9 @@ extension NativeBridge {
                 object["cloud"] = .bool(true)
                 object["missedSyncs"] = .int(0)
                 for field in bridge.cloudIdentityFields {
-                    guard let value = Self.identityValue(device, field), !value.isEmpty else { continue }
-                    if object[field] != .string(value) {
-                        object[field] = .string(value)
+                    guard let value = device.fields[field], !value.isNull, value != .string("") else { continue }
+                    if object[field] != value {
+                        object[field] = value
                         if field == Self.nameField { counts.renamed += 1 }
                     }
                 }
@@ -76,21 +71,6 @@ extension NativeBridge {
     /// The roster field that carries a device's display name.
     static let nameField = "name"
 
-    /// A cloud device's value for a roster identity field; nil for fields the
-    /// App API roster does not carry (model, product_name).
-    static func identityValue(_ device: TuyaDevice, _ field: String) -> String? {
-        switch field {
-        case "name": return device.name
-        case "key": return device.key
-        case "category": return device.category
-        case "mac": return device.mac
-        case "uuid": return device.uuid
-        case "product_id": return device.productId
-        case "icon": return device.icon
-        default: return nil
-        }
-    }
-
     /// Overwrites roster rooms from the cloud's map; devices the cloud does not
     /// place keep their local room. Returns how many entries changed.
     func applyCloudRooms(_ mapping: [String: String]) throws -> Int {
@@ -109,24 +89,41 @@ extension NativeBridge {
 
     // MARK: - cloudsync
 
+    /// The App API roster is the hot path when an account is configured; IoT Core
+    /// is the last resort when it cannot answer. Its failure is reported, but a
+    /// local credential problem (no key, error 909) is never retried on the App API.
     func handleCloudSync() async -> TuyaJSONObject {
-        switch await cloudRoster() {
-        case .failed(let code, let hint):
-            return Reply.failure(texts(.cloudRequestFailed) + code, hint: hint)
-        case .value(let devices):
-            guard !devices.isEmpty else { return Reply.failure(texts(.syncEmpty)) }
-            let counts: CloudMergeCounts
-            do { counts = try mergeCloudRoster(devices, prune: true) } catch { return writeFailure(error) }
-            // Rooms are additive metadata: a failed fetch never undoes the merge.
-            var rooms = 0
-            if case .value(let mapping) = await cloud({ try await $0.roomMap() }), !mapping.isEmpty {
-                rooms = (try? applyCloudRooms(mapping)) ?? 0
-            }
-            return Reply.ok([
-                ("source", .string(Self.cloudSource)), ("renamed", .int(counts.renamed)),
-                ("added", .int(counts.added)), ("pruned", .int(counts.pruned)),
-                ("total", .int(counts.total)), ("rooms", .int(rooms))
-            ])
+        var devices: [CloudRosterDevice] = []
+        var source: String?
+        if appAPI.isConfigured, let listed = await appRoster() {
+            devices = listed
+            source = Self.appAPISource
         }
+        if source == nil {
+            guard let client = iot.client() else { return cloudFailureReply(texts(.iotNotConfigured)) }
+            switch await iotRoster(client) {
+            case .value(let listed):
+                devices = listed
+                source = Self.iotSource
+            case .failure(let failure):
+                guard failure.allowsAppAPI, let listed = await appRoster() else {
+                    return cloudFailureReply(failure.detail)
+                }
+                devices = listed
+                source = Self.appAPISource
+            }
+        }
+        guard !devices.isEmpty else { return Reply.failure(texts(.syncEmpty)) }
+        let counts: CloudMergeCounts
+        do { counts = try mergeCloudRoster(devices, prune: true) } catch { return writeFailure(error) }
+        // Rooms are additive metadata: a failed fetch never undoes the merge.
+        var rooms = 0
+        let mapping = await roomMap(devices: devices, source: source ?? Self.appAPISource)
+        if !mapping.isEmpty { rooms = (try? applyCloudRooms(mapping)) ?? 0 }
+        return Reply.ok([
+            ("source", .string(source ?? Self.appAPISource)), ("renamed", .int(counts.renamed)),
+            ("added", .int(counts.added)), ("pruned", .int(counts.pruned)),
+            ("total", .int(counts.total)), ("rooms", .int(rooms))
+        ])
     }
 }

@@ -7,9 +7,22 @@ import TuyaCloud
 extension NativeBridge {
     // MARK: - Shared
 
-    /// A failed timer call: the bridge's one schedule error, with the sign-in hint.
-    func scheduleFailure(_ hint: String?) -> TuyaJSONObject {
-        Reply.failure(texts(.scheduleRequestFailed), hint: hint)
+    /// A failed timer call (bridge.py `_primary_error`): no usable IoT Core
+    /// credentials is the uniform cloud failure, an IoT Core exception reads as a
+    /// cloud request failure, and anything else is the one schedule error, each
+    /// with the sign-in hint when there is one.
+    func scheduleFailure(_ failure: RemoteFailure) -> TuyaJSONObject {
+        switch failure.cause {
+        case .noIoT(let detail):
+            return cloudFailureReply(detail)
+        case .iot(let iot):
+            if case .exception(let detail) = iot.kind {
+                return Reply.failure(texts(.cloudRequestFailed) + detail, hint: failure.hint)
+            }
+        case .appAPI:
+            break
+        }
+        return Reply.failure(texts(.scheduleRequestFailed), hint: failure.hint)
     }
 
     /// The spec declaration of a timer function. The App API keys functions by
@@ -60,12 +73,11 @@ extension NativeBridge {
         guard let id = request.string("id"), let device = entry(id) else {
             return Reply.failure(texts(.unknownDevice))
         }
-        switch await cloud({ try await $0.timerList(deviceId: id, category: nil) }) {
-        case .failed(_, let hint):
-            return scheduleFailure(hint)
-        case .value(let entries):
-            return Reply.ok([("schedules", .array(flatten(entries, device: device))),
-                             ("source", .string(Self.cloudSource))])
+        switch await timerList(id, category: nil) {
+        case .failed(let failure):
+            return scheduleFailure(failure)
+        case .value(let entries, let via):
+            return Reply.ok([("schedules", .array(flatten(entries, device: device))), ("source", .string(via))])
         }
     }
 
@@ -173,9 +185,9 @@ extension NativeBridge {
         let body = TuyaTimerBody(
             category: config.bridge.scheduleCategory, loops: loops, timeZone: timeZoneOffset(), aliasName: name,
             instruct: [TuyaTimerInstruct(time: clock, functions: [function])])
-        switch await cloud({ try await $0.timerAdd(deviceId: id, body: body) }) {
-        case .failed(_, let hint): return scheduleFailure(hint)
-        case .value(let groupId): return Reply.ok([("group_id", .string(groupId))])
+        switch await timerAdd(id, body: body) {
+        case .failed(let failure): return scheduleFailure(failure)
+        case .value(let groupId, _): return Reply.ok([("group_id", .string(groupId))])
         }
     }
 
@@ -187,8 +199,8 @@ extension NativeBridge {
         case .failure(let failure): return failure.reply
         case .success(let found): target = found
         }
-        switch await cloud({ try await $0.timerRemove(deviceId: target.device, category: target.category, groupId: target.group) }) {
-        case .failed(_, let hint): return scheduleFailure(hint)
+        switch await timerRemove(target.device, category: target.category, group: target.group) {
+        case .failed(let failure): return scheduleFailure(failure)
         case .value: return Reply.ok()
         }
     }

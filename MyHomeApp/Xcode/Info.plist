@@ -268,6 +268,77 @@
 				<key>sessionTTLSeconds</key>
 				<real>3600</real>
 			</dict>
+			<key>openAPI</key>
+			<dict>
+				<key>regionHosts</key>
+				<dict>
+					<key>us</key>
+					<string>openapi.tuyaus.com</string>
+					<key>az</key>
+					<string>openapi.tuyaus.com</string>
+					<key>us-e</key>
+					<string>openapi-ueaz.tuyaus.com</string>
+					<key>ue</key>
+					<string>openapi-ueaz.tuyaus.com</string>
+					<key>eu</key>
+					<string>openapi.tuyaeu.com</string>
+					<key>eu-w</key>
+					<string>openapi-weaz.tuyaeu.com</string>
+					<key>we</key>
+					<string>openapi-weaz.tuyaeu.com</string>
+					<key>in</key>
+					<string>openapi.tuyain.com</string>
+					<key>sg</key>
+					<string>openapi-sg.iotbing.com</string>
+				</dict>
+				<key>defaultHost</key>
+				<string>openapi.tuyacn.com</string>
+				<key>requestTimeoutSeconds</key>
+				<real>30</real>
+				<key>allDevicesPageSize</key>
+				<integer>50</integer>
+				<key>userDevicesPageSize</key>
+				<integer>75</integer>
+				<key>factoryInfoBatchSize</key>
+				<integer>50</integer>
+				<key>maxPages</key>
+				<integer>100</integer>
+				<key>errorMessages</key>
+				<dict>
+					<key>909</key>
+					<string>Missing Tuya Cloud Key and Secret</string>
+					<key>910</key>
+					<string>Invalid JSON Response from Cloud</string>
+					<key>911</key>
+					<string>Unable to Get Cloud Token</string>
+					<key>912</key>
+					<string>Missing Function Parameters</string>
+					<key>913</key>
+					<string>Error Response from Tuya Cloud</string>
+				</dict>
+				<key>rosterFields</key>
+				<array>
+					<string>category</string>
+					<string>product_name</string>
+					<string>product_id</string>
+					<string>biz_type</string>
+					<string>model</string>
+					<string>sub</string>
+					<string>icon</string>
+					<string>version</string>
+					<string>last_ip</string>
+					<string>uuid</string>
+					<string>node_id</string>
+					<string>sn</string>
+					<string>mapping</string>
+				</array>
+				<key>factoryInfoFields</key>
+				<array>
+					<string>mac</string>
+					<string>uuid</string>
+					<string>sn</string>
+				</array>
+			</dict>
 			<key>bridge</key>
 			<dict>
 				<key>credentialsFileName</key>
@@ -426,8 +497,16 @@
 				<string>appApiCountryCode must be digits</string>
 				<key>credentialsWriteFailed</key>
 				<string>credentials write failed: </string>
-				<key>iotUnavailable</key>
-				<string>Saved, but not tested: Tuya IoT Core validation is unavailable in the native backend.</string>
+				<key>iotNotConfigured</key>
+				<string>Tuya IoT Core credentials not configured</string>
+				<key>iotKeysRequired</key>
+				<string>apiKey and apiSecret required</string>
+				<key>authFailed</key>
+				<string>auth failed</string>
+				<key>cloudTestFailed</key>
+				<string>cloud test failed</string>
+				<key>noCloudCode</key>
+				<string>no cloud code for dp </string>
 				<key>scanFailed</key>
 				<string>scan failed</string>
 				<key>briturnUnknown</key>

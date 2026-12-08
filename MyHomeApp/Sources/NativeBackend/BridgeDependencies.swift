@@ -2,6 +2,7 @@ import BriturnLAN
 import Foundation
 import TuyaCloud
 import TuyaLocal
+import TuyaOpenAPI
 
 /// The Tuya App API calls the bridge commands use. `TuyaCloudClient` conforms;
 /// tests substitute a fake, so no command test ever reaches the cloud.
@@ -122,6 +123,9 @@ public struct NativeBridgeDependencies: Sendable {
     public var briturn: BriturnControlling
     public var scanner: TuyaScanning
     public var cloud: CloudAccountFactory
+    /// The HTTP path of Tuya IoT Core; required so a test never reaches Tuya by default.
+    public var openAPITransport: TuyaOpenAPITransport
+    public var openAPIClock: TuyaOpenAPIClock
     public var monotonicClock: @Sendable () -> TimeInterval
     public var now: @Sendable () -> Date
     public var timeZone: @Sendable () -> TimeZone
@@ -129,6 +133,7 @@ public struct NativeBridgeDependencies: Sendable {
 
     public init(makeDevice: @escaping LocalDeviceFactory, arp: ARPReading, sweeper: SubnetSweeping,
                 briturn: BriturnControlling, scanner: TuyaScanning, cloud: @escaping CloudAccountFactory,
+                openAPITransport: TuyaOpenAPITransport, openAPIClock: TuyaOpenAPIClock,
                 monotonicClock: @escaping @Sendable () -> TimeInterval, now: @escaping @Sendable () -> Date,
                 timeZone: @escaping @Sendable () -> TimeZone, environment: [String: String]) {
         self.makeDevice = makeDevice
@@ -137,6 +142,8 @@ public struct NativeBridgeDependencies: Sendable {
         self.briturn = briturn
         self.scanner = scanner
         self.cloud = cloud
+        self.openAPITransport = openAPITransport
+        self.openAPIClock = openAPIClock
         self.monotonicClock = monotonicClock
         self.now = now
         self.timeZone = timeZone
@@ -156,6 +163,8 @@ public struct NativeBridgeDependencies: Sendable {
             briturn: LiveBriturn(config: config.briturn),
             scanner: LiveTuyaScanner(),
             cloud: { cloudConfig, credentials in try TuyaCloudClient(config: cloudConfig, credentials: credentials) },
+            openAPITransport: TuyaOpenAPIURLSessionTransport(),
+            openAPIClock: TuyaOpenAPISystemClock(),
             monotonicClock: LocalExchange.monotonicClock,
             now: { Date() },
             timeZone: { TimeZone.current },

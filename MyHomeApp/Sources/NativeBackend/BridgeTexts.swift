@@ -17,7 +17,9 @@ public enum BridgeTextKey: String, CaseIterable, Sendable {
     case syncEmpty, cloudRequestFailed, appAPIUnavailable
     // Sign-in and config.
     case emailNotConfigured, stepInvalid, codeRequired, sessionWriteFailed
-    case fieldMustBeString, fieldRequired, countryDigits, credentialsWriteFailed, iotUnavailable
+    case fieldMustBeString, fieldRequired, countryDigits, credentialsWriteFailed
+    // Tuya IoT Core: no usable credentials, the setconfig test, and a set with no cloud code.
+    case iotNotConfigured, iotKeysRequired, authFailed, cloudTestFailed, noCloudCode
     // Rescan / scan.
     case scanFailed
     // Briturn.

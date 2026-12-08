@@ -16,6 +16,7 @@ public final class NativeBridge: @unchecked Sendable {
     let roster: DeviceRoster
     let credentialsFile: JSONFile
     let appAPI: AppAPISession
+    let iot: IoTCore
     let exchange: LocalExchange
     let recovery: LANRecovery
     let deps: NativeBridgeDependencies
@@ -38,6 +39,8 @@ public final class NativeBridge: @unchecked Sendable {
         self.credentialsFile = credentialsFile
         self.appAPI = AppAPISession(credentials: credentialsFile, session: sessionFile, config: config,
                                     factory: deps.cloud)
+        self.iot = IoTCore(credentials: credentialsFile, config: config.openAPI,
+                           transport: deps.openAPITransport, clock: deps.openAPIClock)
         self.recovery = recovery
         self.exchange = LocalExchange(
             config: config.backend, roster: roster, recovery: recovery,
@@ -79,7 +82,7 @@ public final class NativeBridge: @unchecked Sendable {
         case "schedtoggle": return await handleSchedToggle(request)
         case "dplast": return await handleDPLast(request)
         case "config": return handleConfig()
-        case "setconfig": return handleSetConfig(request)
+        case "setconfig": return await handleSetConfig(request)
         case "appapi_signin": return await handleSignIn(request)
         case "briturnscan": return await handleBriturnScan(request)
         case "briturnset": return await handleBriturnSet(request)

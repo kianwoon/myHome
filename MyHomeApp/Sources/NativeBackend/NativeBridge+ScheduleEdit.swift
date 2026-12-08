@@ -10,9 +10,9 @@ extension NativeBridge {
     private func locateGroup(_ target: (device: String, category: String, group: String)) async
         -> Result<TuyaTimerGroup, FailureReply> {
         for category in [Optional(target.category), nil] {
-            switch await cloud({ try await $0.timerList(deviceId: target.device, category: category) }) {
-            case .failed(_, let hint): return .failure(FailureReply(scheduleFailure(hint)))
-            case .value(let entries):
+            switch await timerList(target.device, category: category) {
+            case .failed(let failure): return .failure(FailureReply(scheduleFailure(failure)))
+            case .value(let entries, _):
                 if let group = entries.flatMap(\.groups).first(where: { $0.id == target.group }) { return .success(group) }
             }
         }
@@ -22,9 +22,9 @@ extension NativeBridge {
     /// The group as the cloud lists it now (category-scoped read).
     private func readBack(_ target: (device: String, category: String, group: String)) async
         -> Result<TuyaTimerGroup?, FailureReply> {
-        switch await cloud({ try await $0.timerList(deviceId: target.device, category: target.category) }) {
-        case .failed(_, let hint): return .failure(FailureReply(scheduleFailure(hint)))
-        case .value(let entries): return .success(entries.flatMap(\.groups).first { $0.id == target.group })
+        switch await timerList(target.device, category: target.category) {
+        case .failed(let failure): return .failure(FailureReply(scheduleFailure(failure)))
+        case .value(let entries, _): return .success(entries.flatMap(\.groups).first { $0.id == target.group })
         }
     }
 
@@ -87,10 +87,9 @@ extension NativeBridge {
         let body = TuyaTimerBody(
             category: target.category, loops: loops ?? (first.loops.isEmpty ? config.bridge.scheduleDefaultLoops : first.loops),
             timeZone: timeZoneOffset(), aliasName: name ?? first.aliasName, instruct: instruct)
-        if case .failed(_, let hint) = await cloud({
-            try await $0.timerUpdate(deviceId: target.device, groupId: target.group, category: target.category, body: body)
-        }) {
-            return scheduleFailure(hint)
+        if case .failed(let failure) = await timerUpdate(target.device, group: target.group, category: target.category,
+                                                          body: body, statuses: group.timers.map(\.status)) {
+            return scheduleFailure(failure)
         }
 
         // The update can switch a disabled timer back on; editing must not change it.
@@ -101,11 +100,9 @@ extension NativeBridge {
         case .success(let found): current = found
         }
         if let seen = current, Self.statuses(seen) != [original] {
-            if case .failed(_, let hint) = await cloud({
-                try await $0.timerStatusUpdate(deviceId: target.device, groupId: target.group,
-                                               category: target.category, enabled: original != 0)
-            }) {
-                return scheduleFailure(hint)
+            if case .failed(let failure) = await timerStatus(target.device, category: target.category,
+                                                              group: target.group, enabled: original != 0) {
+                return scheduleFailure(failure)
             }
             switch await readBack(target) {
             case .failure(let failure): return failure.reply
@@ -170,11 +167,9 @@ extension NativeBridge {
         case .failure(let failure): return failure.reply
         case .success: break
         }
-        if case .failed(_, let hint) = await cloud({
-            try await $0.timerStatusUpdate(deviceId: target.device, groupId: target.group,
-                                           category: target.category, enabled: enable)
-        }) {
-            return scheduleFailure(hint)
+        if case .failed(let failure) = await timerStatus(target.device, category: target.category,
+                                                          group: target.group, enabled: enable) {
+            return scheduleFailure(failure)
         }
         let wanted = enable ? 1 : 0
         switch await readBack(target) {

@@ -9,10 +9,10 @@ enum CloudOutcome<Value> {
 }
 
 extension NativeBridge {
-    /// Runs one App API operation. The App API is the only cloud path of the
-    /// native backend (Tuya IoT Core is not ported), so there is no primary to
-    /// try first and no fallback order to keep: a missing account or a failed
-    /// call is the end of the road, reported with the hint the UI can act on.
+    /// Runs one App API operation with no IoT Core path: the commands bridge.py
+    /// answers from the App API alone (dplast, sign-in). Every other cloud call
+    /// goes through `remote`. A missing account or a failed call is the end of
+    /// the road, reported with the hint the UI can act on.
     func cloud<Value>(request: TuyaJSONObject? = nil,
                       _ operation: (CloudAccount) async throws -> Value) async -> CloudOutcome<Value> {
         guard let account = await appAPI.account(request: request) else {
@@ -29,6 +29,7 @@ extension NativeBridge {
     /// Never the request, a key or a session.
     static func code(of error: Error) -> String {
         if let failure = error as? TuyaCloudError { return failure.code }
+        if let miss = error as? RemoteMiss { return miss.text }
         return String(describing: type(of: error))
     }
 

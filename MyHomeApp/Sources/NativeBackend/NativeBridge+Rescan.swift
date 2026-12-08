@@ -15,12 +15,11 @@ extension NativeBridge {
         var cloudOK = false
         var cloudAdded = 0
         var source: String?
-        if appAPI.isConfigured, case .value(let devices) = await cloudRoster(), !devices.isEmpty {
-            if let counts = try? mergeCloudRoster(devices, prune: false) {
-                cloudOK = true
-                cloudAdded = counts.added
-                source = Self.cloudSource
-            }
+        if let (devices, listedBy) = await rescanRoster(),
+           let counts = try? mergeCloudRoster(devices, prune: false) {
+            cloudOK = true
+            cloudAdded = counts.added
+            source = listedBy
         }
 
         // byID: the merge matches roster entries by device id.
@@ -69,6 +68,22 @@ extension NativeBridge {
 
     /// The `source` of a rescan no cloud path answered.
     static let noSource = "none"
+
+    /// The cloud roster a rescan merges, and the path that listed it (bridge.py
+    /// handle_rescan). With an App API account the app roster is primary and IoT
+    /// Core is the last resort, tried only when the account has a live session;
+    /// without one IoT Core is asked directly (the App API has nothing to add).
+    /// A failure or an empty roster means LAN-only.
+    private func rescanRoster() async -> ([CloudRosterDevice], String)? {
+        if appAPI.isConfigured {
+            if let listed = await appRoster() { return (listed, Self.appAPISource) }
+            guard appAPI.isSessionReady else { return nil }
+        }
+        guard let client = iot.client(), case .value(let listed) = await iotRoster(client), !listed.isEmpty else {
+            return nil
+        }
+        return (listed, Self.iotSource)
+    }
 
     /// The ARP table for a post-scan refresh, after one sweep when a device the
     /// scan missed has a MAC the table does not know (once per cooldown). Nil when

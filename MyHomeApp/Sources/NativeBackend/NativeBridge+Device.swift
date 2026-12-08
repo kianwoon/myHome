@@ -2,13 +2,14 @@ import Foundation
 import TuyaCloud
 import TuyaLocal
 
-/// status and set: the local exchange first, then the App API, with the
-/// bridge's reply rules (bridge.py handle_status :521, handle_set :596).
+/// status and set: the local exchange first, then the cloud, with the bridge's
+/// reply rules (bridge.py handle_status :521, handle_set :596).
 ///
-/// A local failure falls back to the cloud, but when the cloud cannot answer
-/// either, the reply carries the ORIGINAL local error. A cloud success adds
-/// `via`. A device whose local server is wedged (a recent 914) goes
-/// cloud-first, with backoff, and a cloud miss falls through to local.
+/// A local failure falls back to the cloud (IoT Core, then the App API; see
+/// `remote`), but when the cloud cannot answer either, the reply carries the
+/// ORIGINAL local error. A cloud success adds `via`. A device whose local
+/// server is wedged (a recent 914) goes cloud-first, with backoff, and a cloud
+/// miss falls through to local.
 extension NativeBridge {
     /// The `error_text` of a failed local exchange: "<text>: <code>[: <payload>]".
     func localErrorText(_ error: TuyaLocalError) -> String {
@@ -38,8 +39,8 @@ extension NativeBridge {
     func handleStatus(_ id: String) async -> TuyaJSONObject {
         guard let device = entry(id) else { return Reply.failure(texts(.unknownDevice)) }
         guard device.ip != nil else { return Reply.failure(texts(.noKnownIP)) }
-        if exchange.shouldSkipLocal(id), case .value(let dps) = await cloudStatus(id) {
-            return Reply.ok([("dps", .object(dps)), ("via", .string(Self.cloudSource))])
+        if exchange.shouldSkipLocal(id), case .served(let dps, let via) = await cloudStatus(device) {
+            return Reply.ok([("dps", .object(dps)), ("via", .string(via))])
         }
         let localError: String
         switch await exchange.status(id: id) {
@@ -50,21 +51,34 @@ extension NativeBridge {
         case .noLocalPath(let reason):
             localError = noPathText(reason)
         }
-        switch await cloudStatus(id) {
-        case .value(let dps):
-            return Reply.ok([("dps", .object(dps)), ("via", .string(Self.cloudSource))])
-        case .failed(_, let hint):
+        switch await cloudStatus(device) {
+        case .served(let dps, let via):
+            return Reply.ok([("dps", .object(dps)), ("via", .string(via))])
+        case .missed(let hint):
             return Reply.failure(localError, hint: hint)
         }
     }
 
-    /// dps keyed by dp id from the App API detail call.
-    private func cloudStatus(_ id: String) async -> CloudOutcome<TuyaJSONObject> {
-        await cloud { try await $0.deviceStatus(deviceId: id) }
+    /// What a cloud attempt for status / set came to: an answer and the path
+    /// that gave it, or a miss with the sign-in hint when there is one.
+    enum CloudServed<Value> {
+        case served(Value, via: String)
+        case missed(hint: String?)
     }
 
-    /// The `via` of a reply the App API answered (every cloud path is the App API).
-    static let cloudSource = "appapi"
+    /// dps keyed by dp id (bridge.py cloud_status_dps): IoT Core `getstatus`
+    /// re-keyed through the device's `codes`, or the App API detail call.
+    private func cloudStatus(_ device: RosterEntry) async -> CloudServed<TuyaJSONObject> {
+        guard let id = device.id else { return .missed(hint: nil) }
+        let codes = device.raw["codes"]?.objectValue
+        let outcome = await remote(
+            iot: { await self.iotStatus($0, id: id, codes: codes) },
+            appAPI: { try await $0.deviceStatus(deviceId: id) })
+        switch outcome {
+        case .value(let dps, let via): return .served(dps, via: via)
+        case .failed(let failure): return .missed(hint: failure.hint)
+        }
+    }
 
     // MARK: - set
 
@@ -74,8 +88,9 @@ extension NativeBridge {
         guard let dps = dps?.objectValue, !dps.isEmpty, let local = BridgeJSON.localDPS(dps) else {
             return Reply.failure(texts(.dpsRequired))
         }
-        if exchange.shouldSkipLocal(id), case .value = await cloudSet(id, dps) {
-            return Reply.ok([("via", .string(Self.cloudSource))])
+        if exchange.shouldSkipLocal(id), case .served(let reply, _) = await cloudSet(device, dps),
+           reply["ok"] != .bool(false) {
+            return reply
         }
         var localError = texts(.setFailed)
         switch await exchange.set(id: id, dps: local) {
@@ -89,16 +104,50 @@ extension NativeBridge {
         case .noLocalPath(let reason):
             localError = noPathText(reason)
         }
-        switch await cloudSet(id, dps) {
-        case .value:
-            return Reply.ok([("via", .string(Self.cloudSource))])
-        case .failed(_, let hint):
+        switch await cloudSet(device, dps) {
+        case .served(var reply, _):
+            if reply["ok"] == .bool(false) {
+                // Nothing went upstream: the LOCAL error decides whether the
+                // outcome is unknown (timeout) or a rejection, so it leads.
+                reply["error"] = .string(localError + " (" + (reply["error"]?.stringValue ?? "") + ")")
+            }
+            return reply
+        case .missed(let hint):
             return Reply.failure(localError, hint: hint)
         }
     }
 
-    /// Publishes the dps the way the app does, by dp id.
-    private func cloudSet(_ id: String, _ dps: TuyaJSONObject) async -> CloudOutcome<Void> {
-        await cloud { try await $0.publishDPS(deviceId: id, dps: dps) }
+    /// bridge.py cloud_set_dps: only the dps the `codes` map can name travel to
+    /// IoT Core; unmappable ones are reported, never silently dropped. With none
+    /// mappable the reply is a failure and nothing is sent anywhere. The App API
+    /// fallback publishes every dp by id.
+    private func cloudSet(_ device: RosterEntry, _ dps: TuyaJSONObject) async -> CloudServed<TuyaJSONObject> {
+        guard let id = device.id else { return .missed(hint: nil) }
+        var codeByDP: [String: String] = [:]
+        for member in device.raw["codes"]?.objectValue?.members ?? [] {
+            codeByDP[member.value.scalarText ?? ""] = member.key
+        }
+        var commands: [(code: String, value: TuyaJSON)] = []
+        var missing: [String] = []
+        for member in dps.members {
+            if let code = codeByDP[member.key] { commands.append((code, member.value)) } else { missing.append(member.key) }
+        }
+        let noCode = texts(.noCloudCode) + missing.joined(separator: ", ")
+        guard !commands.isEmpty else { return .served(Reply.failure(noCode), via: Self.iotSource) }
+        let outcome = await remote(
+            iot: { await self.iotSet($0, id: id, commands: commands) },
+            appAPI: { account -> TuyaJSONObject? in
+                try await account.publishDPS(deviceId: id, dps: dps)
+                return nil
+            })
+        switch outcome {
+        case .failed(let failure):
+            return .missed(hint: failure.hint)
+        case .value(let echo, let via):
+            var pairs: [(String, TuyaJSON)] = [("via", .string(via))]
+            if let echo = echo { pairs.append(("dps", .object(echo))) }
+            if !missing.isEmpty { pairs.append(("error", .string(noCode))) }
+            return .served(Reply.ok(pairs), via: via)
+        }
     }
 }

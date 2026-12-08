@@ -1,6 +1,7 @@
 import BriturnLAN
 import Foundation
 import TuyaCloud
+import TuyaOpenAPI
 
 /// Every value the native bridge needs beyond the protocol modules' own
 /// configs. Nothing here has a built-in default: the host decodes it from its
@@ -13,14 +14,18 @@ public struct NativeBridgeConfig: Sendable, Codable, Equatable {
     /// App API settings. `clientId`, `secret` and `region` are the fallback
     /// values; tinytuya.json's appApiClientId / appApiSecret / apiRegion win.
     public var cloud: TuyaCloudConfig
+    /// Tuya IoT Core (apiKey / apiSecret) settings: region hosts, request
+    /// tunables, error texts and roster fields (tinytuya's Cloud tables).
+    public var openAPI: TuyaOpenAPIConfig
     public var bridge: BridgeSettings
     public var texts: BridgeTexts
 
     public init(backend: NativeBackendConfig, briturn: BriturnLANConfig, cloud: TuyaCloudConfig,
-                bridge: BridgeSettings, texts: BridgeTexts) {
+                openAPI: TuyaOpenAPIConfig, bridge: BridgeSettings, texts: BridgeTexts) {
         self.backend = backend
         self.briturn = briturn
         self.cloud = cloud
+        self.openAPI = openAPI
         self.bridge = bridge
         self.texts = texts
     }

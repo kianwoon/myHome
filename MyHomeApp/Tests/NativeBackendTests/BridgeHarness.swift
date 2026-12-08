@@ -2,6 +2,7 @@ import BriturnLAN
 import Foundation
 import TuyaCloud
 import TuyaLocal
+import TuyaOpenAPI
 import XCTest
 @testable import NativeBackend
 @testable import TuyaCloud
@@ -170,6 +171,8 @@ final class BridgeRig {
     let directory: URL
     let wire = FakeWire()
     let cloud = FakeCloud()
+    /// The Tuya IoT Core wire; every test's requests land here, never on a real host.
+    let iot = FakeIoT()
     let briturn = FakeBriturn()
     let scanner = FakeScanner()
     let arp = FakeARP([])
@@ -187,6 +190,7 @@ final class BridgeRig {
         let deps = NativeBridgeDependencies(
             makeDevice: wire.factory, arp: arp, sweeper: FakeSweeper(), briturn: briturn, scanner: scanner,
             cloud: { _, _ in cloud },
+            openAPITransport: iot, openAPIClock: TuyaOpenAPISystemClock(),
             monotonicClock: TestClock().reader, now: { Date(timeIntervalSince1970: 1_700_000_000) },
             timeZone: { TimeZone(identifier: "UTC") ?? .current },
             environment: [config.backend.dataDirectory.overrideVariable: directory.path])
@@ -200,6 +204,14 @@ final class BridgeRig {
     func seedRoster(_ devices: [TuyaJSON]) throws {
         try DeviceRoster(directory: directory, fileName: config.backend.dataDirectory.rosterFileName)
             .update { $0 = devices }
+    }
+
+    /// Fake IoT Core project credentials (the make_cloud gate needs them for any cloud call).
+    static let iotKeys: [String: Any] = ["apiKey": "key-1234", "apiSecret": "secret-abcdefgh", "apiRegion": "eu"]
+
+    /// An App API account's tinytuya.json fields plus the fake IoT Core project credentials.
+    static func account(_ extra: [String: Any] = [:]) -> [String: Any] {
+        iotKeys.merging(["appApiEmail": "user@example.com"]) { $1 }.merging(extra) { $1 }
     }
 
     func writeCredentials(_ object: [String: Any]) throws {

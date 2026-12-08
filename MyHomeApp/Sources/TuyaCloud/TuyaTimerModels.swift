@@ -55,6 +55,15 @@ public struct TuyaTimer: Sendable, Codable, Equatable {
     public var aliasName: String
     public var functions: [TuyaTimerFunction]
 
+    /// For a host that reads timers from another source (the IoT Core REST shape).
+    public init(time: String, loops: String, status: TuyaJSON, aliasName: String, functions: [TuyaTimerFunction]) {
+        self.time = time
+        self.loops = loops
+        self.status = status
+        self.aliasName = aliasName
+        self.functions = functions
+    }
+
     private enum CodingKeys: String, CodingKey {
         case time, loops, status, functions
         case aliasName = "alias_name"
@@ -64,17 +73,32 @@ public struct TuyaTimer: Sendable, Codable, Equatable {
 public struct TuyaTimerGroup: Sendable, Codable, Equatable {
     public var id: String
     public var timers: [TuyaTimer]
+
+    public init(id: String, timers: [TuyaTimer]) {
+        self.id = id
+        self.timers = timers
+    }
 }
 
 public struct TuyaTimerCategory: Sendable, Codable, Equatable {
     public var category: TuyaJSON
     public var status: TuyaJSON
+
+    public init(category: TuyaJSON, status: TuyaJSON) {
+        self.category = category
+        self.status = status
+    }
 }
 
 /// One category with its timer groups.
 public struct TuyaTimerEntry: Sendable, Codable, Equatable {
     public var category: TuyaTimerCategory
     public var groups: [TuyaTimerGroup]
+
+    public init(category: TuyaTimerCategory, groups: [TuyaTimerGroup]) {
+        self.category = category
+        self.groups = groups
+    }
 
     /// Category name as text ("" when absent).
     public var categoryName: String { category.category.stringValue ?? "" }

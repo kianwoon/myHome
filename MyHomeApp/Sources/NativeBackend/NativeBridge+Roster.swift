@@ -57,11 +57,19 @@ extension NativeBridge {
         let limit = config.bridge.nameMaxLength
         if name.isEmpty || name.count > limit { return Reply.failure(texts.format(.nameLength, limit)) }
         guard entry(id) != nil else { return Reply.failure(texts(.unknownDevice)) }
-        switch await cloud({ try await $0.renameDevice(deviceId: id, name: name) }) {
-        case .failed(_, let hint):
-            return Reply.failure(texts(.cloudRenameFailed), hint: hint)
-        case .value:
-            break
+        let outcome: RemoteOutcome<Void> = await remote(
+            iot: { await self.iotRename($0, id: id, name: name) },
+            appAPI: { try await $0.renameDevice(deviceId: id, name: name) })
+        if case .failed(let failure) = outcome {
+            // An exception (no usable IoT Core credentials, or the HTTP layer raised)
+            // reads as a cloud request failure; any other miss is the rename's own.
+            switch failure.cause {
+            case .noIoT(let detail): return cloudFailureReply(detail)
+            case .iot(let iot):
+                if case .exception(let detail) = iot.kind { return cloudFailureReply(detail, hint: failure.hint) }
+            case .appAPI: break
+            }
+            return Reply.failure(texts(.cloudRenameFailed), hint: failure.hint)
         }
         do {
             try roster.merge(id: id, fields: ["name": .string(name)])
