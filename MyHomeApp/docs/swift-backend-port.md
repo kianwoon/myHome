@@ -85,7 +85,13 @@ only. Older versions are out of scope and go to the cloud.
   - Live check with status reads only. A real `set` needs the user to name the device.
   - Remove the Python runtime in a later build.
 
-## Open question for the user
+## Decisions (user, 2026-12-08)
 
-Keep Tuya IoT Core (OpenAPI with apiKey/apiSecret) as a fallback? There is no Swift client for it
-yet; `setconfig`/`config` and the Settings fields depend on it. Otherwise the fallback is the App API only.
+- **Local first:** "We can't solely rely on cloud." Local LAN control stays the primary path for
+  every Tuya and Briturn device that has one.
+- **IoT Core kept:** Tuya IoT Core (OpenAPI, apiKey/apiSecret) stays as a fallback, ported as the
+  `TuyaOpenAPI` target.
+- **Fallback order** (same as bridge.py):
+  1. Local LAN.
+  2. IoT Core.
+  3. Smart Life App API.
