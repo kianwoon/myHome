@@ -22,7 +22,11 @@ let package = Package(
         .library(name: "BriturnCloud", targets: ["BriturnCloud"]),
         // Tool-calling agent core (Foundation + FoundationModels only): transports,
         // the model-provider config and the loop. The host app supplies the tools.
-        .library(name: "HomeAgent", targets: ["HomeAgent"])
+        .library(name: "HomeAgent", targets: ["HomeAgent"]),
+        // Tuya LAN protocol 3.4/3.5 (Foundation + CryptoKit + Network only), replacing tinytuya.
+        .library(name: "TuyaLocal", targets: ["TuyaLocal"]),
+        // Briturn/Zengge LAN control (UDP discovery, TCP packets, timers), replacing bridge.py.
+        .library(name: "BriturnLAN", targets: ["BriturnLAN"])
     ],
     dependencies: [
         // Offline speech-to-text, the same engine stack the Pop app ships:
@@ -62,6 +66,24 @@ let package = Package(
         .target(
             name: "HomeAgent",
             path: "Sources/HomeAgent"
+        ),
+        .target(
+            name: "TuyaLocal",
+            path: "Sources/TuyaLocal"
+        ),
+        .target(
+            name: "BriturnLAN",
+            path: "Sources/BriturnLAN"
+        ),
+        .testTarget(
+            name: "TuyaLocalTests",
+            dependencies: ["TuyaLocal"],
+            path: "Tests/TuyaLocalTests"
+        ),
+        .testTarget(
+            name: "BriturnLANTests",
+            dependencies: ["BriturnLAN"],
+            path: "Tests/BriturnLANTests"
         ),
         .testTarget(
             name: "HomeAgentTests",
