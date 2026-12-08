@@ -36,7 +36,7 @@ struct RootView: View {
                 _ = await (tuya, lights)
             }
         } else if anyConnected && !showAccounts {
-            HomeView(session: session, briturn: briturn, onAccounts: { showAccounts = true })
+            MainTabView(session: session, briturn: briturn, onAccounts: { showAccounts = true })
         } else {
             AccountsView(session: session, briturn: briturn,
                          onDone: anyConnected ? { showAccounts = false } : nil)

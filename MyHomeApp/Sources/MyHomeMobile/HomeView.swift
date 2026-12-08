@@ -1,21 +1,23 @@
 import SwiftUI
 
-/// Home: one section group per connected account. Tuya rooms appear only
-/// while the Tuya session is signed in, Briturn lights only while Briturn is.
+/// Home tab: summary line, the "On now" strip (tap to turn off) and the
+/// favorites grid. The Accounts button stays here.
 struct HomeView: View {
-    @ObservedObject var session: SessionModel
-    @ObservedObject var briturn: BriturnModel
+    @ObservedObject var context: HomeContext
+    let layout: HomeLayout
     let onAccounts: () -> Void
-    /// Present while Tuya is connected; created and dropped with that state.
-    @State private var tuya: HomeModel?
 
     var body: some View {
         NavigationStack {
-            List {
-                BriturnSection(model: briturn)
-                if let tuya = tuya {
-                    TuyaSections(model: tuya, session: session)
+            ScrollView {
+                VStack(alignment: .leading, spacing: layout.gridSpacing) {
+                    Text(HomeText.devicesOn(context.onCount)).font(.title3.weight(.semibold))
+                    if !context.onNowItems.isEmpty { onNow }
+                    favorites
+                    ErrorLines(context: context)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(layout.gridSpacing)
             }
             .navigationTitle("home.title")
             .toolbar {
@@ -25,72 +27,41 @@ struct HomeView: View {
                     }
                 }
             }
-            .refreshable {
-                async let tuyaDone: Void = tuya?.refresh() ?? ()
-                async let lights: Void = briturn.refresh()
-                _ = await (tuyaDone, lights)
-            }
-            .task(id: isTuyaConnected) {
-                guard isTuyaConnected, let service = session.service, let settings = session.settings else {
-                    tuya = nil
-                    return
-                }
-                let model = tuya ?? HomeModel(
-                    service: service, settings: settings,
-                    onSessionExpired: { session.sessionExpired() },
-                    onSessionUsed: { await session.persistSession() })
-                tuya = model
-                await model.refresh()
-            }
+            .refreshable { await context.refresh() }
         }
     }
 
-    private var isTuyaConnected: Bool {
-        if case .signedIn = session.phase { return true }
-        return false
-    }
-}
-
-/// The Tuya device rooms.
-struct TuyaSections: View {
-    @ObservedObject var model: HomeModel
-    @ObservedObject var session: SessionModel
-
-    var body: some View {
-        if model.loading && model.groups.isEmpty {
-            Section { ProgressView() }
-        }
-        if let errorCode = model.errorCode {
-            Section { Text(errorCode).foregroundStyle(.red) }
-        }
-        ForEach(model.groups) { group in
-            Section(group.room ?? "Other") {
-                ForEach(group.rows) { row in
-                    NavigationLink {
-                        DeviceView(model: DeviceModel(
-                            row: row, service: model.service, settings: model.settings,
-                            onSessionExpired: { session.sessionExpired() },
-                            onSessionUsed: { await session.persistSession() }))
-                    } label: {
-                        DeviceRowView(row: row)
+    private var onNow: some View {
+        VStack(alignment: .leading) {
+            Text("home.onNow").font(.headline)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: layout.gridSpacing) {
+                    ForEach(context.onNowItems) { item in
+                        Button { Task { await context.setOn(item, false) } } label: {
+                            TileView(icon: layout.icon(for: item), title: item.title,
+                                     state: String(localized: "home.tapToTurnOff"), isOn: true,
+                                     busy: context.isBusy(item), layout: layout)
+                                .frame(width: layout.onNowChipWidth)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(context.isBusy(item))
                     }
                 }
             }
         }
     }
-}
 
-struct DeviceRowView: View {
-    let row: DeviceRow
-
-    var body: some View {
-        HStack {
-            Text(row.device.name)
-            Spacer()
-            if let online = row.online {
-                Image(systemName: online ? "circle.fill" : "circle")
-                    .foregroundStyle(online ? .green : .secondary)
-                    .accessibilityLabel(online ? "Online" : "Offline")
+    private var favorites: some View {
+        VStack(alignment: .leading) {
+            Text("home.favorites").font(.headline)
+            if context.favoriteItems.isEmpty {
+                Text("home.favorites.empty").font(.callout).foregroundStyle(.secondary)
+            } else {
+                LazyVGrid(columns: gridColumns(layout.tileGridColumns, layout), spacing: layout.gridSpacing) {
+                    ForEach(context.favoriteItems) { item in
+                        ItemTile(context: context, item: item, layout: layout)
+                    }
+                }
             }
         }
     }

@@ -1,29 +1,6 @@
 import BriturnCloud
 import SwiftUI
 
-/// The "Briturn lights" part of the home list. Rendered only while the
-/// Briturn account is connected (connect / sign-out live on the accounts
-/// screen); its own errors stay in its own section.
-struct BriturnSection: View {
-    @ObservedObject var model: BriturnModel
-    /// Ids of expanded groups; empty = all collapsed.
-    @State private var expanded: Set<String> = []
-
-    var body: some View {
-        if case .signedIn = model.phase {
-            Section("briturn.lights.header") {
-                ForEach(model.groups) { group in
-                    BriturnGroupView(model: model, group: group, expanded: $expanded)
-                }
-                if model.rows.isEmpty && !model.loading {
-                    Text("briturn.lights.none").foregroundStyle(.secondary)
-                }
-                if let code = model.errorCode { Text(code).foregroundStyle(.red) }
-            }
-        }
-    }
-}
-
 struct BriturnSignInView: View {
     @ObservedObject var model: BriturnModel
     @Environment(\.dismiss) private var dismiss

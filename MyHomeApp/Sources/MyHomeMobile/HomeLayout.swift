@@ -1,0 +1,43 @@
+import Foundation
+
+/// Layout numbers and icon tables for the Home / Rooms screens, read from the
+/// plist's `home` dictionary. Nothing is defaulted in code.
+struct HomeLayout: Decodable, Equatable, Sendable {
+    /// Columns of the Rooms tab's room-card grid.
+    let roomGridColumns: Int
+    /// Columns of every device-tile grid (room detail, favorites).
+    let tileGridColumns: Int
+    let tileMinHeight: Double
+    let gridSpacing: Double
+    let cornerRadius: Double
+    /// Width of one chip in the "On now" strip.
+    let onNowChipWidth: Double
+    /// SF Symbol for a device whose category and spec match nothing below.
+    let genericDeviceIcon: String
+    /// SF Symbol for a Briturn light group.
+    let lightGroupIcon: String
+    /// SF Symbol for a room with no device icon to borrow.
+    let roomIcon: String
+    /// Tuya product category code -> SF Symbol.
+    let categoryIcons: [String: String]
+    /// Product-spec dp code -> SF Symbol, consulted when the category has none.
+    let specCodeIcons: [String: String]
+
+    /// Throws the offending key name when a number is out of range.
+    func validate() throws {
+        let counts: [(CodingKeys, Int)] = [(.roomGridColumns, roomGridColumns), (.tileGridColumns, tileGridColumns)]
+        for (key, value) in counts where value < 1 { throw AppConfig.Failure.invalid(key.rawValue) }
+        let sizes: [(CodingKeys, Double)] = [
+            (.tileMinHeight, tileMinHeight), (.onNowChipWidth, onNowChipWidth),
+            (.gridSpacing, gridSpacing), (.cornerRadius, cornerRadius)]
+        for (key, value) in sizes where value < 0 { throw AppConfig.Failure.invalid(key.rawValue) }
+        let symbols: [(CodingKeys, String)] = [
+            (.genericDeviceIcon, genericDeviceIcon), (.lightGroupIcon, lightGroupIcon), (.roomIcon, roomIcon)]
+        for (key, value) in symbols where value.isEmpty { throw AppConfig.Failure.invalid(key.rawValue) }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case roomGridColumns, tileGridColumns, tileMinHeight, gridSpacing, cornerRadius, onNowChipWidth
+        case genericDeviceIcon, lightGroupIcon, roomIcon, categoryIcons, specCodeIcons
+    }
+}

@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import TuyaCloud
 
@@ -27,6 +28,10 @@ final class HomeModel: ObservableObject {
     let settings: AppSettings
     private let onSessionExpired: () -> Void
     private let onSessionUsed: () async -> Void
+    /// One DeviceModel per device, shared by tiles, room switches and
+    /// DeviceView so they all show the same confirmed state.
+    private var models: [String: DeviceModel] = [:]
+    private var forwards: [String: AnyCancellable] = [:]
     /// Last successfully loaded lookups, kept across failed refreshes.
     private var rooms: [String: String] = [:]
     private var online: [String: Bool] = [:]
@@ -59,14 +64,50 @@ final class HomeModel: ObservableObject {
                 DeviceRow(device: $0, online: online[$0.id], spec: specs[$0.productId])
             }
             groups = Self.group(rows, rooms: rooms)
+            syncModels(rows)
             if let decorationError = decorationError, ErrorText.isSession(decorationError) {
                 onSessionExpired()
                 return
             }
             errorCode = decorationError.map(ErrorText.code)
             await onSessionUsed()
+            await loadStates()
         } catch {
             if ErrorText.isSession(error) { onSessionExpired() } else { errorCode = ErrorText.code(error) }
+        }
+    }
+
+    /// The shared model for `row`; nil for a device the last refresh did not list.
+    func model(for row: DeviceRow) -> DeviceModel? { models[row.id] }
+
+    var allRows: [DeviceRow] { groups.flatMap(\.rows) }
+
+    /// Keeps a model per listed device, rebuilding one only when its device
+    /// or spec changed (its controls are fixed at init); drops vanished ones.
+    private func syncModels(_ rows: [DeviceRow]) {
+        for row in rows {
+            if let existing = models[row.id], existing.row.device == row.device, existing.row.spec == row.spec {
+                continue
+            }
+            let model = DeviceModel(row: row, service: service, settings: settings,
+                                    onSessionExpired: onSessionExpired, onSessionUsed: onSessionUsed)
+            models[row.id] = model
+            // Counts and the "On now" strip read these models' values.
+            forwards[row.id] = model.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        }
+        let listed = Set(rows.map(\.id))
+        for id in models.keys where !listed.contains(id) {
+            models[id] = nil
+            forwards[id] = nil
+        }
+    }
+
+    /// Reads the current power value of every switchable device. The cloud
+    /// has no bulk status call, so this is one request per such device.
+    private func loadStates() async {
+        let switchable = models.values.filter { $0.powerControl != nil }
+        await withTaskGroup(of: Void.self) { group in
+            for model in switchable { group.addTask { await model.load() } }
         }
     }
 

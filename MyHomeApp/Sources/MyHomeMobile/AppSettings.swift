@@ -11,10 +11,15 @@ struct AppSettings: Decodable, Equatable, Sendable {
     /// that share a name can be told apart.
     let briturnIdSuffixLength: Int
 
-    init(statusConfirmAttempts: Int, statusConfirmDelaySeconds: Double, briturnIdSuffixLength: Int) {
+    /// Layout numbers and icon tables for the Home and Rooms screens.
+    let home: HomeLayout
+
+    init(statusConfirmAttempts: Int, statusConfirmDelaySeconds: Double, briturnIdSuffixLength: Int,
+         home: HomeLayout) {
         self.statusConfirmAttempts = statusConfirmAttempts
         self.statusConfirmDelaySeconds = statusConfirmDelaySeconds
         self.briturnIdSuffixLength = briturnIdSuffixLength
+        self.home = home
     }
 
     /// A missing, mistyped or out-of-range key throws a config error naming
@@ -35,11 +40,12 @@ struct AppSettings: Decodable, Equatable, Sendable {
         guard settings.briturnIdSuffixLength > 0 else {
             throw AppConfig.Failure.invalid(CodingKeys.briturnIdSuffixLength.rawValue)
         }
+        try settings.home.validate()
         return settings
     }
 
     private enum CodingKeys: String, CodingKey {
-        case statusConfirmAttempts, statusConfirmDelaySeconds, briturnIdSuffixLength
+        case statusConfirmAttempts, statusConfirmDelaySeconds, briturnIdSuffixLength, home
     }
 
     private static func fieldName(of error: DecodingError) -> String {

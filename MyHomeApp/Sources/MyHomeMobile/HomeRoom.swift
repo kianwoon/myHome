@@ -1,0 +1,68 @@
+import Foundation
+
+/// Something with a tile: a Tuya device or a Briturn light group.
+enum HomeItem: Identifiable {
+    case device(DeviceRow)
+    case lights(BriturnGroup)
+
+    /// Kind-prefixed, so a device and a group never collide (favorites, ForEach).
+    var key: String {
+        switch self {
+        case .device(let row): return "tuya:" + row.id
+        case .lights(let group): return "briturn:" + group.id
+        }
+    }
+
+    var id: String { key }
+
+    var title: String {
+        switch self {
+        case .device(let row): return row.device.name
+        case .lights(let group): return group.title
+        }
+    }
+}
+
+/// One entry of the unified room list: a Tuya room (with any Briturn groups
+/// assigned to it) or a Briturn group standing alone.
+struct HomeRoom: Identifiable {
+    let id: String
+    /// Nil is the Tuya bucket of devices no room claims.
+    let name: String?
+    /// The Tuya room name a group can be assigned to; nil for the other two kinds.
+    let tuyaRoom: String?
+    let devices: [DeviceRow]
+    let groups: [BriturnGroup]
+
+    var displayName: String { name ?? String(localized: "rooms.other") }
+    var items: [HomeItem] { devices.map(HomeItem.device) + groups.map(HomeItem.lights) }
+
+    /// Builds the one list of rooms. A group joins a Tuya room only through
+    /// a stored assignment naming a room that exists right now; otherwise it
+    /// is its own room. No names are compared.
+    static func build(tuya: [RoomGroup], groups: [BriturnGroup], assignments: [String: String]) -> [HomeRoom] {
+        let tuyaNames = Set(tuya.compactMap(\.room))
+        var joined: [String: [BriturnGroup]] = [:]
+        var alone: [BriturnGroup] = []
+        for group in groups {
+            if let room = assignments[group.id], tuyaNames.contains(room) {
+                joined[room, default: []].append(group)
+            } else {
+                alone.append(group)
+            }
+        }
+        var named = tuya.compactMap { entry -> HomeRoom? in
+            guard let room = entry.room else { return nil }
+            return HomeRoom(id: "tuya:" + room, name: room, tuyaRoom: room, devices: entry.rows,
+                            groups: joined[room] ?? [])
+        }
+        named += alone.map {
+            HomeRoom(id: "briturn:" + $0.id, name: $0.title, tuyaRoom: nil, devices: [], groups: [$0])
+        }
+        named.sort { ($0.name ?? "").localizedStandardCompare($1.name ?? "") == .orderedAscending }
+        if let rest = tuya.first(where: { $0.room == nil }) {
+            named.append(HomeRoom(id: "tuya:", name: nil, tuyaRoom: nil, devices: rest.rows, groups: []))
+        }
+        return named
+    }
+}

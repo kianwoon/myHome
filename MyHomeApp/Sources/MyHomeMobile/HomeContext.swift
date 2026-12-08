@@ -1,0 +1,151 @@
+import Combine
+import Foundation
+
+/// Everything the Home and Rooms tabs share: the Tuya home (present while
+/// Tuya is signed in), the Briturn model, favorites and room assignments.
+/// It owns no network logic; it reads and drives the existing models.
+@MainActor
+final class HomeContext: ObservableObject {
+    let session: SessionModel
+    let briturn: BriturnModel
+    let favorites: FavoritesStore
+    let assignments: RoomAssignments
+    @Published private(set) var tuya: HomeModel?
+    private var upstream: [AnyCancellable] = []
+    private var tuyaForward: AnyCancellable?
+
+    init(session: SessionModel, briturn: BriturnModel, favorites: FavoritesStore, assignments: RoomAssignments) {
+        self.session = session
+        self.briturn = briturn
+        self.favorites = favorites
+        self.assignments = assignments
+        // Views observe only this object, so any upstream change republishes.
+        upstream = [briturn.objectWillChange.eraseToAnyPublisher(),
+                    favorites.objectWillChange.eraseToAnyPublisher(),
+                    assignments.objectWillChange.eraseToAnyPublisher()].map { publisher in
+            publisher.sink { [weak self] _ in self?.objectWillChange.send() }
+        }
+    }
+
+    var settings: AppSettings? { session.settings }
+
+    /// Creates the Tuya home when Tuya connects, drops it when it disconnects.
+    func syncTuya(connected: Bool) async {
+        guard connected, let service = session.service, let settings = session.settings else {
+            tuya = nil
+            tuyaForward = nil
+            return
+        }
+        if tuya == nil {
+            let model = HomeModel(
+                service: service, settings: settings,
+                onSessionExpired: { [session] in session.sessionExpired() },
+                onSessionUsed: { [session] in await session.persistSession() })
+            tuya = model
+            tuyaForward = model.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        }
+        await tuya?.refresh()
+    }
+
+    func refresh() async {
+        async let tuyaDone: Void = tuya?.refresh() ?? ()
+        async let lights: Void = briturn.refresh()
+        _ = await (tuyaDone, lights)
+    }
+
+    // MARK: - Rooms and items
+
+    var briturnGroups: [BriturnGroup] {
+        if case .signedIn = briturn.phase { return briturn.groups }
+        return []
+    }
+
+    var rooms: [HomeRoom] {
+        HomeRoom.build(tuya: tuya?.groups ?? [], groups: briturnGroups, assignments: assignments.byGroup)
+    }
+
+    /// Looked up live, so a detail screen follows refreshes and reassignments.
+    func room(id: String) -> HomeRoom? { rooms.first { $0.id == id } }
+
+    var allItems: [HomeItem] {
+        (tuya?.allRows ?? []).map(HomeItem.device) + briturnGroups.map(HomeItem.lights)
+    }
+
+    func item(key: String) -> HomeItem? { allItems.first { $0.key == key } }
+
+    var favoriteItems: [HomeItem] { allItems.filter { favorites.contains($0.key) } }
+
+    /// Names of the Tuya rooms a group can be assigned to.
+    var tuyaRoomNames: [String] { (tuya?.groups ?? []).compactMap(\.room) }
+
+    // MARK: - State
+
+    func deviceModel(_ row: DeviceRow) -> DeviceModel? { tuya?.model(for: row) }
+
+    /// Nil when the item has no on/off state (several controls, no spec,
+    /// not read yet, offline, or no controllable light).
+    func isOn(_ item: HomeItem) -> Bool? {
+        switch item {
+        case .device(let row):
+            guard row.online != false else { return nil }
+            return deviceModel(row)?.isOn
+        case .lights(let group):
+            return group.controllable.isEmpty ? nil : group.isOn
+        }
+    }
+
+    func isBusy(_ item: HomeItem) -> Bool {
+        switch item {
+        case .device(let row): return deviceModel(row)?.isBusy ?? false
+        case .lights: return briturn.busyID != nil
+        }
+    }
+
+    /// Tuya devices count 1 each; a Briturn group counts its lights.
+    func counts(_ items: [HomeItem]) -> (on: Int, total: Int) {
+        var on = 0, total = 0
+        for item in items {
+            switch item {
+            case .device:
+                if let state = isOn(item) { total += 1; if state { on += 1 } }
+            case .lights(let group):
+                total += group.rows.count
+                on += group.onCount
+            }
+        }
+        return (on, total)
+    }
+
+    var onNowItems: [HomeItem] { allItems.filter { isOn($0) == true } }
+
+    var onCount: Int { onNowItems.count }
+
+    // MARK: - Actions
+
+    func setOn(_ item: HomeItem, _ value: Bool) async {
+        switch item {
+        case .device(let row): await deviceModel(row)?.setPower(value)
+        case .lights(let group): await briturn.set(group, to: value)
+        }
+    }
+
+    /// One switch for a whole room: every switchable Tuya device that is not
+    /// already there, and each controllable group. Briturn ignores overlapping
+    /// sends, so groups go one after another while Tuya runs alongside.
+    func setRoom(_ room: HomeRoom, to value: Bool) async {
+        let devices = room.devices.map(HomeItem.device).filter { isOn($0) == !value }
+        async let tuyaDone: Void = withTaskGroup(of: Void.self) { group in
+            for item in devices { group.addTask { await self.setOn(item, value) } }
+        }
+        for group in room.groups where !group.controllable.isEmpty {
+            await briturn.set(briturn.groups.first { $0.id == group.id } ?? group, to: value)
+        }
+        await tuyaDone
+    }
+
+    func isOn(_ room: HomeRoom) -> Bool { counts(room.items).on > 0 }
+
+    func canSwitch(_ room: HomeRoom) -> Bool { counts(room.items).total > 0 }
+
+    func isBusy(_ room: HomeRoom) -> Bool { room.items.contains { isBusy($0) } }
+}

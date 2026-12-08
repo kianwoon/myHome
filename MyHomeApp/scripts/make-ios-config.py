@@ -34,6 +34,7 @@ def env_name(key):
 
 
 BRITURN_KEY = "briturn"
+HOME_KEY = "home"
 
 
 def briturn_env_name(key):
@@ -46,6 +47,8 @@ def main():
     # The nested Briturn dictionary is flattened to --briturn-<key> options
     # and MYHOME_BRITURN_<KEY> variables, then written back as a dict.
     briturn = values.pop(BRITURN_KEY, {})
+    # The "home" layout dictionary is copied through from the example as-is.
+    home = values.pop(HOME_KEY, {})
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     for key in values:
         parser.add_argument("--" + option_name(key), dest=key, help="or env " + env_name(key))
@@ -72,6 +75,7 @@ def main():
         sys.exit("missing required value(s): " + ", ".join(missing))
 
     values[BRITURN_KEY] = briturn
+    values[HOME_KEY] = home
     fd = os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "wb") as handle:
         plistlib.dump(values, handle)

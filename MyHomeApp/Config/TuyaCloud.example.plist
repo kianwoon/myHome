@@ -34,6 +34,46 @@
          same-named lights apart. -->
     <key>briturnIdSuffixLength</key>
     <integer>4</integer>
+    <!-- Home / Rooms screen layout and icons. Symbols are SF Symbol names;
+         categoryIcons maps a Tuya product category code, specCodeIcons a
+         product-spec dp code (used when the category has no entry). -->
+    <key>home</key>
+    <dict>
+        <key>roomGridColumns</key>
+        <integer>2</integer>
+        <key>tileGridColumns</key>
+        <integer>2</integer>
+        <key>tileMinHeight</key>
+        <real>96</real>
+        <key>gridSpacing</key>
+        <real>12</real>
+        <key>cornerRadius</key>
+        <real>16</real>
+        <key>onNowChipWidth</key>
+        <real>132</real>
+        <key>genericDeviceIcon</key>
+        <string>power</string>
+        <key>lightGroupIcon</key>
+        <string>lightbulb.2</string>
+        <key>roomIcon</key>
+        <string>square.grid.2x2</string>
+        <key>categoryIcons</key>
+        <dict>
+            <key>dj</key>
+            <string>lightbulb</string>
+            <key>fs</key>
+            <string>fan</string>
+            <key>cz</key>
+            <string>powerplug</string>
+            <key>cl</key>
+            <string>blinds.horizontal.closed</string>
+        </dict>
+        <key>specCodeIcons</key>
+        <dict>
+            <key>switch_led</key>
+            <string>lightbulb</string>
+        </dict>
+    </dict>
     <!-- Briturn lights (separate account). Optional: without real values the
          Briturn section shows a config code and Tuya is unaffected. -->
     <key>briturn</key>
