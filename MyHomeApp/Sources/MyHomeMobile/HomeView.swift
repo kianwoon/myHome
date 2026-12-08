@@ -15,7 +15,7 @@ struct HomeView: View {
                         ForEach(group.rows) { row in
                             NavigationLink {
                                 DeviceView(model: DeviceModel(
-                                    row: row, service: model.service,
+                                    row: row, service: model.service, settings: model.settings,
                                     onSessionExpired: { session.sessionExpired() },
                                     onSessionUsed: { await session.persistSession() }))
                             } label: {

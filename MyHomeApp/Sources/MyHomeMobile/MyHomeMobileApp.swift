@@ -27,9 +27,9 @@ struct RootView: View {
         case .signedOut:
             SignInView(session: session)
         case .signedIn:
-            if let service = session.service {
+            if let service = session.service, let settings = session.settings {
                 HomeView(model: HomeModel(
-                    service: service,
+                    service: service, settings: settings,
                     onSessionExpired: { session.sessionExpired() },
                     onSessionUsed: { await session.persistSession() }),
                          session: session)

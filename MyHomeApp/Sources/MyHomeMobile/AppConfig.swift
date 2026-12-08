@@ -16,15 +16,27 @@ enum AppConfig {
         case invalid(String)
     }
 
-    static func load(bundle: Bundle = .main) -> Result<TuyaCloudConfig, Failure> {
+    /// Everything the plist configures: the cloud client and the app's own knobs.
+    struct Loaded {
+        let cloud: TuyaCloudConfig
+        let settings: AppSettings
+    }
+
+    static func load(bundle: Bundle = .main) -> Result<Loaded, Failure> {
         guard let url = bundle.url(forResource: resourceName, withExtension: resourceExtension),
               let data = try? Data(contentsOf: url) else {
             return .failure(.missing)
         }
         do {
-            return .success(try TuyaCloudConfig.decode(plist: data))
+            // TuyaCloudConfig ignores keys it does not know, so the app's own
+            // settings are decoded separately from the same plist.
+            return .success(Loaded(
+                cloud: try TuyaCloudConfig.decode(plist: data),
+                settings: try AppSettings.decode(plist: data)))
         } catch let error as TuyaCloudError {
             return .failure(.invalid(error.code))
+        } catch let failure as Failure {
+            return .failure(failure)
         } catch {
             return .failure(.invalid("document"))
         }

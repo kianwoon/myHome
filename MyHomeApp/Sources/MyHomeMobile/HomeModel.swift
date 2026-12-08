@@ -24,12 +24,18 @@ final class HomeModel: ObservableObject {
     @Published private(set) var loading = false
 
     let service: CloudService
+    let settings: AppSettings
     private let onSessionExpired: () -> Void
     private let onSessionUsed: () async -> Void
+    /// Last successfully loaded lookups, kept across failed refreshes.
+    private var rooms: [String: String] = [:]
+    private var online: [String: Bool] = [:]
+    private var specs: [String: TuyaProductSpec] = [:]
 
-    init(service: CloudService, onSessionExpired: @escaping () -> Void,
+    init(service: CloudService, settings: AppSettings, onSessionExpired: @escaping () -> Void,
          onSessionUsed: @escaping () async -> Void) {
         self.service = service
+        self.settings = settings
         self.onSessionExpired = onSessionExpired
         self.onSessionUsed = onSessionUsed
     }
@@ -41,14 +47,23 @@ final class HomeModel: ObservableObject {
             let devices = try await service.devices()
             // Room, online and spec lookups only decorate the list: a failure
             // there must not hide the devices themselves.
-            let rooms = (try? await service.roomMap()) ?? [:]
-            let online = try? await service.deviceOnline()
-            let specs = (try? await service.productSpecs(productIds: devices.map { $0.productId })) ?? [:]
+            // A failed lookup keeps the last known values rather than wiping them.
+            var decorationError: Error?
+            do { rooms = try await service.roomMap() } catch { decorationError = error }
+            do { online = try await service.deviceOnline() } catch { decorationError = error }
+            do {
+                let fresh = try await service.productSpecs(productIds: devices.map { $0.productId })
+                specs.merge(fresh) { $1 }
+            } catch { decorationError = error }
             let rows = devices.map {
-                DeviceRow(device: $0, online: online?[$0.id], spec: specs[$0.productId])
+                DeviceRow(device: $0, online: online[$0.id], spec: specs[$0.productId])
             }
             groups = Self.group(rows, rooms: rooms)
-            errorCode = nil
+            if let decorationError = decorationError, ErrorText.isSession(decorationError) {
+                onSessionExpired()
+                return
+            }
+            errorCode = decorationError.map(ErrorText.code)
             await onSessionUsed()
         } catch {
             if ErrorText.isSession(error) { onSessionExpired() } else { errorCode = ErrorText.code(error) }

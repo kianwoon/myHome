@@ -10,6 +10,7 @@
 		1065F5DBB2F3C076CE8CFCBC /* AppServices+SceneScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = F35986061F0DA976BABCF434 /* AppServices+SceneScheduler.swift */; };
 		1EA72C65D2E9D27C87425826 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D57B2D95560A9393853ED0E /* HomeView.swift */; };
 		217CD027747DB3AFB632547E /* AppServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A40831232019FE17DFCE541 /* AppServices.swift */; };
+		262510AA4C8551313A92F3A7 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCE370A0D406B9D1ED7F60DA /* AppSettings.swift */; };
 		2B49520D4EAEFD2E65933483 /* CastSpeakerCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1333EAEEC3061CD7BBFC9BBB /* CastSpeakerCard.swift */; };
 		37221394CD1A05EDABBE74B8 /* DeviceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E259991F3D81DD342BAE9B17 /* DeviceView.swift */; };
 		3A4832F21A6E09C2B0866B02 /* SceneTriggersEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C078847084AB3B330437ACC /* SceneTriggersEditor.swift */; };
@@ -115,6 +116,7 @@
 		EC116BFBB8AB47D767CE420A /* AssistantSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantSettingsView.swift; sourceTree = "<group>"; };
 		F1E72525B7B501D3D2AC0806 /* SpeechEngineSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechEngineSettingsView.swift; sourceTree = "<group>"; };
 		F35986061F0DA976BABCF434 /* AppServices+SceneScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppServices+SceneScheduler.swift"; sourceTree = "<group>"; };
+		FCE370A0D406B9D1ED7F60DA /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -168,6 +170,7 @@
 			isa = PBXGroup;
 			children = (
 				1A9D42CB516C1DD6EC591DEA /* AppConfig.swift */,
+				FCE370A0D406B9D1ED7F60DA /* AppSettings.swift */,
 				3496177E7F93E418B7C4C8AD /* CloudService.swift */,
 				0754C7DB634D1CCFEBFB1185 /* ConfigMissingView.swift */,
 				C2A6905C6C4BCF54B7B4A5D6 /* DeviceModel.swift */,
@@ -402,6 +405,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E11545358E11372E5100AEC3 /* AppConfig.swift in Sources */,
+				262510AA4C8551313A92F3A7 /* AppSettings.swift in Sources */,
 				5EEA7BAA467612CBC6D1D156 /* CloudService.swift in Sources */,
 				99B92FC5D9AF3B57572E31A3 /* ConfigMissingView.swift in Sources */,
 				76B67FB792C572BCC01CC2E8 /* DeviceModel.swift in Sources */,

@@ -8,6 +8,9 @@ struct DeviceView: View {
             if let errorCode = model.errorCode {
                 Section { Text(errorCode).foregroundStyle(.red) }
             }
+            if model.controls.isEmpty {
+                Section { Text(model.emptyMessage).foregroundStyle(.secondary) }
+            }
             Section {
                 ForEach(model.controls) { control in
                     Toggle(control.code, isOn: binding(for: control))
@@ -20,7 +23,7 @@ struct DeviceView: View {
         .task { await model.load() }
     }
 
-    /// Reads the cloud value; a flip publishes and re-reads (no local guess).
+    /// A flip publishes, shows the sent value, then confirms against the cloud.
     private func binding(for control: BooleanControl) -> Binding<Bool> {
         Binding(
             get: { model.values[control.dpId] ?? false },

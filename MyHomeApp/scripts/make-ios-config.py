@@ -20,7 +20,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXAMPLE = os.path.join(ROOT, "Config", "TuyaCloud.example.plist")
 OUTPUT = os.path.join(ROOT, "Config", "TuyaCloud.plist")
 REQUIRED = ("clientId", "secret")
-NUMERIC = ("requestTimeoutSeconds", "sessionTTLSeconds")
+NUMERIC = ("requestTimeoutSeconds", "sessionTTLSeconds", "statusConfirmDelaySeconds")
+INTEGER = ("statusConfirmAttempts",)
 
 
 def option_name(key):
@@ -43,7 +44,10 @@ def main():
     for key in values:
         given = getattr(args, key) or os.environ.get(env_name(key))
         if given:
-            values[key] = float(given) if key in NUMERIC else given
+            if key in INTEGER:
+                values[key] = int(given)
+            else:
+                values[key] = float(given) if key in NUMERIC else given
     missing = [k for k in REQUIRED if values[k].startswith("REPLACE_WITH")]
     if missing:
         sys.exit("missing required value(s): " + ", ".join(missing))

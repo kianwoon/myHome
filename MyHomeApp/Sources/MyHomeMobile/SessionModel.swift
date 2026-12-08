@@ -25,16 +25,19 @@ final class SessionModel: ObservableObject {
 
     private(set) var service: CloudService?
     private var config: TuyaCloudConfig?
+    private(set) var settings: AppSettings?
     private var pending: (credentials: TuyaCloudCredentials, service: CloudService)?
     private let store: SecretStore
     private let factory: CloudServiceFactory
 
-    init(configResult: Result<TuyaCloudConfig, AppConfig.Failure>, store: SecretStore,
+    init(configResult: Result<AppConfig.Loaded, AppConfig.Failure>, store: SecretStore,
          factory: @escaping CloudServiceFactory) {
         self.store = store
         self.factory = factory
         switch configResult {
-        case .success(let config): self.config = config
+        case .success(let loaded):
+            self.config = loaded.cloud
+            self.settings = loaded.settings
         case .failure(let failure): phase = .configProblem(failure)
         }
     }

@@ -14,6 +14,8 @@ struct BooleanControl: Identifiable, Equatable {
 final class DeviceModel: ObservableObject {
     /// Spec type name the TuyaCloud library normalises booleans to.
     static let booleanType = "Boolean"
+    /// Shown when the cloud never reported the value that was sent.
+    static let notConfirmedCode = "STATE_NOT_CONFIRMED"
 
     @Published private(set) var values: [String: Bool] = [:]
     @Published private(set) var errorCode: String?
@@ -22,13 +24,15 @@ final class DeviceModel: ObservableObject {
     let row: DeviceRow
     let controls: [BooleanControl]
     private let service: CloudService
+    private let settings: AppSettings
     private let onSessionExpired: () -> Void
     private let onSessionUsed: () async -> Void
 
-    init(row: DeviceRow, service: CloudService, onSessionExpired: @escaping () -> Void,
-         onSessionUsed: @escaping () async -> Void) {
+    init(row: DeviceRow, service: CloudService, settings: AppSettings,
+         onSessionExpired: @escaping () -> Void, onSessionUsed: @escaping () async -> Void) {
         self.row = row
         self.service = service
+        self.settings = settings
         self.onSessionExpired = onSessionExpired
         self.onSessionUsed = onSessionUsed
         self.controls = Self.controls(from: row.spec)
@@ -42,6 +46,11 @@ final class DeviceModel: ObservableObject {
             .sorted { $0.dpId.localizedStandardCompare($1.dpId) == .orderedAscending }
     }
 
+    /// Why the control list is empty (spec not loaded vs. nothing switchable).
+    var emptyMessage: String {
+        row.spec == nil ? "Controls unavailable: product spec not loaded. Pull to refresh." : "No on/off controls for this device."
+    }
+
     func load() async {
         await readStatus()
     }
@@ -52,24 +61,53 @@ final class DeviceModel: ObservableObject {
         do {
             try await service.publishDPS(
                 deviceId: row.device.id, dps: TuyaJSONObject([(control.dpId, .bool(value))]))
-            errorCode = nil
         } catch {
             handle(error)
+            await readStatus()
+            return
         }
-        await readStatus()
+        errorCode = nil
+        // The cloud status lags a publish by a few seconds: show what was
+        // sent, then confirm against the cloud instead of snapping back.
+        values[control.dpId] = value
+        await confirm(control, value)
+    }
+
+    /// Re-reads status until the cloud shows `value`; gives up after the
+    /// configured attempts and shows the cloud's value with an error code.
+    private func confirm(_ control: BooleanControl, _ value: Bool) async {
+        var latest: [String: Bool]?
+        for _ in 0..<settings.statusConfirmAttempts {
+            do { try await Task.sleep(for: .seconds(settings.statusConfirmDelaySeconds)) } catch { return }
+            guard let read = await fetchValues() else { return }
+            latest = read
+            if read[control.dpId] == value {
+                values = read
+                return
+            }
+            values.merge(read.filter { $0.key != control.dpId }) { $1 }
+        }
+        if let latest = latest { values = latest }
+        errorCode = Self.notConfirmedCode
     }
 
     private func readStatus() async {
+        if let next = await fetchValues() { values = next }
+    }
+
+    /// Current boolean values from the cloud; nil (error recorded) on failure.
+    private func fetchValues() async -> [String: Bool]? {
         do {
             let status = try await service.deviceStatus(deviceId: row.device.id)
             var next: [String: Bool] = [:]
             for control in controls {
                 if let value = status[control.dpId]?.boolValue { next[control.dpId] = value }
             }
-            values = next
             await onSessionUsed()
+            return next
         } catch {
             handle(error)
+            return nil
         }
     }
 

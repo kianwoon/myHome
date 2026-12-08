@@ -26,5 +26,9 @@
     <real>15</real>
     <key>sessionTTLSeconds</key>
     <real>3600</real>
+    <key>statusConfirmAttempts</key>
+    <integer>5</integer>
+    <key>statusConfirmDelaySeconds</key>
+    <real>1.5</real>
 </dict>
 </plist>
