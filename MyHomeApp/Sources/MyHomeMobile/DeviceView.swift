@@ -18,6 +18,11 @@ struct DeviceView: View {
                     }
                 }
             }
+            Section {
+                NavigationLink("device.schedules") {
+                    ScheduleListView(model: model.makeScheduleModel(), actions: model.writableDatapoints)
+                }
+            }
             if !model.statusDatapoints.isEmpty {
                 Section("device.section.status") {
                     ForEach(model.statusDatapoints) { control in

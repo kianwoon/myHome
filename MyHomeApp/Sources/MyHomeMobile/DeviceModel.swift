@@ -70,6 +70,12 @@ final class DeviceModel: ObservableObject {
         await readStatus()
     }
 
+    /// A schedules model for this device, sharing its service and session handling.
+    func makeScheduleModel() -> ScheduleModel {
+        ScheduleModel(row: row, service: service, settings: settings,
+                      onSessionExpired: onSessionExpired, onSessionUsed: onSessionUsed)
+    }
+
     func set(_ control: BooleanControl, to value: Bool) async {
         await set(dpId: control.dpId, value: .bool(value))
     }

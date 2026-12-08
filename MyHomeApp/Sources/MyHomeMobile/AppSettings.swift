@@ -15,6 +15,9 @@ struct AppSettings: Decodable, Equatable, Sendable {
     /// that share a name can be told apart.
     let briturnIdSuffixLength: Int
 
+    /// Timer category new schedules are filed under (existing ones keep theirs).
+    let scheduleCategory: String
+
     /// Layout numbers and icon tables for the Home and Rooms screens.
     let home: HomeLayout
 
@@ -42,6 +45,9 @@ struct AppSettings: Decodable, Equatable, Sendable {
         guard settings.briturnIdSuffixLength > 0 else {
             throw AppConfig.Failure.invalid(CodingKeys.briturnIdSuffixLength.rawValue)
         }
+        guard !settings.scheduleCategory.trimmingCharacters(in: .whitespaces).isEmpty else {
+            throw AppConfig.Failure.invalid(CodingKeys.scheduleCategory.rawValue)
+        }
         try settings.home.validate()
         try settings.voice.validate()
         return settings
@@ -49,7 +55,7 @@ struct AppSettings: Decodable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case statusConfirmAttempts, statusConfirmDelaySeconds, segmentedPickerMaxOptions
-        case briturnIdSuffixLength, home, voice
+        case briturnIdSuffixLength, scheduleCategory, home, voice
     }
 
     private static func fieldName(of error: DecodingError) -> String {

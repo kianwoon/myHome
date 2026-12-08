@@ -15,6 +15,13 @@ protocol CloudService: Sendable {
     func productSpecs(productIds: [String]) async throws -> [String: TuyaProductSpec]
     func deviceStatus(deviceId: String) async throws -> TuyaJSONObject
     func publishDPS(deviceId: String, dps: TuyaJSONObject) async throws
+    func timerList(deviceId: String, category: String?) async throws -> [TuyaTimerEntry]
+    func timerAdd(deviceId: String, body: TuyaTimerBody) async throws -> String
+    @discardableResult func timerUpdate(deviceId: String, groupId: String, category: String,
+                                        body: TuyaTimerBody) async throws -> TuyaJSON
+    @discardableResult func timerRemove(deviceId: String, category: String, groupId: String) async throws -> TuyaJSON
+    @discardableResult func timerStatusUpdate(deviceId: String, groupId: String, category: String,
+                                              enabled: Bool) async throws -> TuyaJSON
 }
 
 extension TuyaCloudClient: CloudService {}
