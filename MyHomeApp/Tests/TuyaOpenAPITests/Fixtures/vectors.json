@@ -1,0 +1,6107 @@
+{
+ "apiKey": "fakeaccesskey0000000",
+ "apiSecret": "fakesecret000000000000000000000",
+ "token": "faketoken00000000000000000000",
+ "defaultHost": "openapi.tuyacn.com",
+ "regionHosts": {
+  "us": "openapi.tuyaus.com",
+  "az": "openapi.tuyaus.com",
+  "us-e": "openapi-ueaz.tuyaus.com",
+  "ue": "openapi-ueaz.tuyaus.com",
+  "eu": "openapi.tuyaeu.com",
+  "eu-w": "openapi-weaz.tuyaeu.com",
+  "we": "openapi-weaz.tuyaeu.com",
+  "in": "openapi.tuyain.com",
+  "sg": "openapi-sg.iotbing.com"
+ },
+ "regionLookups": {
+  "us": "openapi.tuyaus.com",
+  "az": "openapi.tuyaus.com",
+  "US": "openapi.tuyaus.com",
+  "us-e": "openapi-ueaz.tuyaus.com",
+  "ue": "openapi-ueaz.tuyaus.com",
+  "eu": "openapi.tuyaeu.com",
+  "eu-w": "openapi-weaz.tuyaeu.com",
+  "we": "openapi-weaz.tuyaeu.com",
+  "in": "openapi.tuyain.com",
+  "sg": "openapi-sg.iotbing.com",
+  "cn": "openapi.tuyacn.com",
+  "xx": "openapi.tuyacn.com",
+  "Eu": "openapi.tuyaeu.com"
+ },
+ "errorMessages": {
+  "900": "Invalid JSON Response from Device",
+  "901": "Network Error: Unable to Connect",
+  "902": "Timeout Waiting for Device",
+  "903": "Specified Value Out of Range",
+  "904": "Unexpected Payload from Device",
+  "905": "Network Error: Device Unreachable",
+  "906": "Device in Unknown State",
+  "907": "Function Not Supported by Device",
+  "908": "Device22 Detected: Retry Command",
+  "909": "Missing Tuya Cloud Key and Secret",
+  "910": "Invalid JSON Response from Cloud",
+  "911": "Unable to Get Cloud Token",
+  "912": "Missing Function Parameters",
+  "913": "Error Response from Tuya Cloud",
+  "914": "Check device key or version"
+ },
+ "rosterFields": [
+  "category",
+  "product_name",
+  "product_id",
+  "biz_type",
+  "model",
+  "sub",
+  "icon",
+  "version",
+  "last_ip",
+  "uuid",
+  "node_id",
+  "sn",
+  "mapping"
+ ],
+ "factoryInfoFields": [
+  "mac",
+  "uuid",
+  "sn"
+ ],
+ "cases": [
+  {
+   "name": "token_fetch",
+   "op": "connect",
+   "args": {},
+   "region": "us",
+   "initialToken": null,
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": {
+      "access_token": "faketoken00000000000000000000",
+      "expire_time": 7200,
+      "refresh_token": "r",
+      "uid": "u"
+     },
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/token?grant_type=1",
+     "headers": {
+      "secret": "fakesecret000000000000000000000",
+      "client_id": "fakeaccesskey0000000",
+      "sign": "5AEE98EF3D9CE0B2DFB62071087997F88D1B876CD599D3C601F66341072CE89D",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": "faketoken00000000000000000000"
+   }
+  },
+  {
+   "name": "token_fetch_failure",
+   "op": "connect",
+   "args": {},
+   "region": "us",
+   "initialToken": null,
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "success": false,
+     "code": 1004,
+     "msg": "clientId is invalid",
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/token?grant_type=1",
+     "headers": {
+      "secret": "fakesecret000000000000000000000",
+      "client_id": "fakeaccesskey0000000",
+      "sign": "5AEE98EF3D9CE0B2DFB62071087997F88D1B876CD599D3C601F66341072CE89D",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "error": {
+     "Error": "Unable to Get Cloud Token",
+     "Err": "911",
+     "Payload": "Cloud _gettoken() failed: 'clientId is invalid'"
+    }
+   }
+  },
+  {
+   "name": "token_fetch_bad_json",
+   "op": "connect",
+   "args": {},
+   "region": "us",
+   "initialToken": null,
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    "<html>502 it's down</html>"
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/token?grant_type=1",
+     "headers": {
+      "secret": "fakesecret000000000000000000000",
+      "client_id": "fakeaccesskey0000000",
+      "sign": "5AEE98EF3D9CE0B2DFB62071087997F88D1B876CD599D3C601F66341072CE89D",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "error": {
+     "Error": "Unable to Get Cloud Token",
+     "Err": "911",
+     "Payload": "Cloud _gettoken() failed: None"
+    }
+   }
+  },
+  {
+   "name": "token_fetch_eu_other_time",
+   "op": "connect",
+   "args": {},
+   "region": "eu",
+   "initialToken": null,
+   "deviceID": null,
+   "timeMs": 1700000321000,
+   "responses": [
+    {
+     "result": {
+      "access_token": "faketoken00000000000000000000",
+      "expire_time": 7200,
+      "refresh_token": "r",
+      "uid": "u"
+     },
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaeu.com/v1.0/token?grant_type=1",
+     "headers": {
+      "secret": "fakesecret000000000000000000000",
+      "client_id": "fakeaccesskey0000000",
+      "sign": "BD539827342681295093E2F98B9E7844A2F6C8714205AC99B7FFCDE02B307A86",
+      "t": "1700000321000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": "faketoken00000000000000000000"
+   }
+  },
+  {
+   "name": "getstatus",
+   "op": "getstatus",
+   "args": {
+    "id": "dev001"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": [
+      {
+       "code": "switch_1",
+       "value": true
+      },
+      {
+       "code": "bright",
+       "value": 3.5
+      }
+     ],
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/iot-03/devices/dev001/status",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "D95630322E71324CC03924FF2B7F1E5C0296BDD12D94D66778207FFB9B198B0B",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": {
+     "result": [
+      {
+       "code": "switch_1",
+       "value": true
+      },
+      {
+       "code": "bright",
+       "value": 3.5
+      }
+     ],
+     "success": true,
+     "t": 1700000000123
+    }
+   }
+  },
+  {
+   "name": "getstatus_failure",
+   "op": "getstatus",
+   "args": {
+    "id": "dev001"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "success": false,
+     "code": 1106,
+     "msg": "permission deny's here",
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/iot-03/devices/dev001/status",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "D95630322E71324CC03924FF2B7F1E5C0296BDD12D94D66778207FFB9B198B0B",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "error": {
+     "Error": "Error Response from Tuya Cloud",
+     "Err": "913",
+     "Payload": "Error from Tuya Cloud: \"permission deny's here\""
+    }
+   }
+  },
+  {
+   "name": "getstatus_quota",
+   "op": "getstatus",
+   "args": {
+    "id": "dev001"
+   },
+   "region": "eu",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "code": 28841004,
+     "msg": "Trial quota exhausted",
+     "success": false,
+     "t": 1
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaeu.com/v1.0/iot-03/devices/dev001/status",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "D95630322E71324CC03924FF2B7F1E5C0296BDD12D94D66778207FFB9B198B0B",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "error": {
+     "Error": "Error Response from Tuya Cloud",
+     "Err": "913",
+     "Payload": "Error from Tuya Cloud: 'Trial quota exhausted'"
+    }
+   }
+  },
+  {
+   "name": "sendcommand",
+   "op": "sendcommand",
+   "args": {
+    "id": "dev001",
+    "commands": {
+     "commands": [
+      {
+       "code": "switch_1",
+       "value": true
+      },
+      {
+       "code": "colour",
+       "value": "caf\u00e9 \"x\" \ud83d\ude00"
+      },
+      {
+       "code": "bright",
+       "value": 12.5
+      },
+      {
+       "code": "n",
+       "value": null
+      }
+     ]
+    }
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": true,
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "https://openapi.tuyaus.com/v1.0/iot-03/devices/dev001/commands",
+     "headers": {
+      "Content-type": "application/json",
+      "Signature-Headers": "Content-type",
+      "client_id": "fakeaccesskey0000000",
+      "sign": "83A11501A7D37AA87CCE6636CC3D506961C17914D6FEA83B338875F9938F6387",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": "{\"commands\": [{\"code\": \"switch_1\", \"value\": true}, {\"code\": \"colour\", \"value\": \"caf\\u00e9 \\\"x\\\" \\ud83d\\ude00\"}, {\"code\": \"bright\", \"value\": 12.5}, {\"code\": \"n\", \"value\": null}]}"
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": {
+     "result": true,
+     "success": true,
+     "t": 1700000000123
+    }
+   }
+  },
+  {
+   "name": "sendcommand_list_body",
+   "op": "sendcommand",
+   "args": {
+    "id": "dev001",
+    "commands": [
+     {
+      "code": "switch_led",
+      "value": false
+     }
+    ]
+   },
+   "region": "eu",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": true,
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "https://openapi.tuyaeu.com/v1.0/iot-03/devices/dev001/commands",
+     "headers": {
+      "Content-type": "application/json",
+      "Signature-Headers": "Content-type",
+      "client_id": "fakeaccesskey0000000",
+      "sign": "87F0EE0D9E529C8C72BF138F4E053C9C84438641E08C2FE3C9DDCE47DD6B10F8",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": "[{\"code\": \"switch_led\", \"value\": false}]"
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": {
+     "result": true,
+     "success": true,
+     "t": 1700000000123
+    }
+   }
+  },
+  {
+   "name": "lazy_token_getstatus",
+   "op": "getstatus",
+   "args": {
+    "id": "dev001"
+   },
+   "region": "us",
+   "initialToken": null,
+   "deviceID": null,
+   "timeMs": 1700000321000,
+   "responses": [
+    {
+     "result": {
+      "access_token": "faketoken00000000000000000000",
+      "expire_time": 7200,
+      "refresh_token": "r",
+      "uid": "u"
+     },
+     "success": true,
+     "t": 1700000000123
+    },
+    {
+     "result": [
+      {
+       "code": "switch_1",
+       "value": true
+      }
+     ],
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/token?grant_type=1",
+     "headers": {
+      "secret": "fakesecret000000000000000000000",
+      "client_id": "fakeaccesskey0000000",
+      "sign": "BD539827342681295093E2F98B9E7844A2F6C8714205AC99B7FFCDE02B307A86",
+      "t": "1700000321000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/iot-03/devices/dev001/status",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "E9D298C505D60D3A706E43034CB989DCDC9D78FEEAB3E7A55CE197CABC73276B",
+      "t": "1700000321000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": {
+     "result": [
+      {
+       "code": "switch_1",
+       "value": true
+      }
+     ],
+     "success": true,
+     "t": 1700000000123
+    }
+   }
+  },
+  {
+   "name": "lazy_token_cloudrequest",
+   "op": "cloudrequest",
+   "args": {
+    "url": "/v1.0/devices/dev001",
+    "action": "GET"
+   },
+   "region": "us",
+   "initialToken": null,
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": {
+      "access_token": "faketoken00000000000000000000",
+      "expire_time": 7200,
+      "refresh_token": "r",
+      "uid": "u"
+     },
+     "success": true,
+     "t": 1700000000123
+    },
+    {
+     "result": {
+      "uid": "u1"
+     },
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/token?grant_type=1",
+     "headers": {
+      "secret": "fakesecret000000000000000000000",
+      "client_id": "fakeaccesskey0000000",
+      "sign": "5AEE98EF3D9CE0B2DFB62071087997F88D1B876CD599D3C601F66341072CE89D",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "00BEADE6227A25149F4D786D18C268AFCAC33768C5A370E42F21E930BF489C87",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": {
+     "result": {
+      "uid": "u1"
+     },
+     "success": true,
+     "t": 1700000000123
+    }
+   }
+  },
+  {
+   "name": "sendcommand_failure",
+   "op": "sendcommand",
+   "args": {
+    "id": "dev001",
+    "commands": {
+     "commands": [
+      {
+       "code": "switch_1",
+       "value": true
+      },
+      {
+       "code": "colour",
+       "value": "caf\u00e9 \"x\" \ud83d\ude00"
+      },
+      {
+       "code": "bright",
+       "value": 12.5
+      },
+      {
+       "code": "n",
+       "value": null
+      }
+     ]
+    }
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "success": false,
+     "code": 2008,
+     "msg": "command or value not support",
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "https://openapi.tuyaus.com/v1.0/iot-03/devices/dev001/commands",
+     "headers": {
+      "Content-type": "application/json",
+      "Signature-Headers": "Content-type",
+      "client_id": "fakeaccesskey0000000",
+      "sign": "83A11501A7D37AA87CCE6636CC3D506961C17914D6FEA83B338875F9938F6387",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": "{\"commands\": [{\"code\": \"switch_1\", \"value\": true}, {\"code\": \"colour\", \"value\": \"caf\\u00e9 \\\"x\\\" \\ud83d\\ude00\"}, {\"code\": \"bright\", \"value\": 12.5}, {\"code\": \"n\", \"value\": null}]}"
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "error": {
+     "Error": "Error Response from Tuya Cloud",
+     "Err": "913",
+     "Payload": "Error from Tuya Cloud: 'command or value not support'"
+    }
+   }
+  },
+  {
+   "name": "getconnectstatus_online",
+   "op": "getconnectstatus",
+   "args": {
+    "id": "dev001"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": {
+      "online": true,
+      "uid": "u"
+     },
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "00BEADE6227A25149F4D786D18C268AFCAC33768C5A370E42F21E930BF489C87",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": true
+   }
+  },
+  {
+   "name": "getconnectstatus_offline",
+   "op": "getconnectstatus",
+   "args": {
+    "id": "dev001"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": {
+      "online": false
+     },
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "00BEADE6227A25149F4D786D18C268AFCAC33768C5A370E42F21E930BF489C87",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": false
+   }
+  },
+  {
+   "name": "getconnectstatus_failure",
+   "op": "getconnectstatus",
+   "args": {
+    "id": "dev001"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "success": false,
+     "code": 1106,
+     "msg": "device is not exist",
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "00BEADE6227A25149F4D786D18C268AFCAC33768C5A370E42F21E930BF489C87",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "error": {
+     "Error": "Error Response from Tuya Cloud",
+     "Err": "913",
+     "Payload": "Error from Tuya Cloud: 'device is not exist'"
+    }
+   }
+  },
+  {
+   "name": "getconnectstatus_malformed",
+   "op": "getconnectstatus",
+   "args": {
+    "id": "dev001"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": {
+      "uid": "u"
+     },
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "00BEADE6227A25149F4D786D18C268AFCAC33768C5A370E42F21E930BF489C87",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "raises": "KeyError"
+  },
+  {
+   "name": "rename",
+   "op": "cloudrequest",
+   "args": {
+    "url": "/v1.0/devices/dev001",
+    "action": "PUT",
+    "post": {
+     "name": "Kitchen \u00e9"
+    }
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": true,
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "PUT",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "5518BB2D261534D7DCC3B5CFE8E1F373B543058AB4F64DAAD357244B1B3866F6",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": "{\"name\": \"Kitchen \\u00e9\"}"
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": {
+     "result": true,
+     "success": true,
+     "t": 1700000000123
+    }
+   }
+  },
+  {
+   "name": "specifications",
+   "op": "cloudrequest",
+   "args": {
+    "url": "/v1.1/devices/dev001/specifications",
+    "action": "GET"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": {
+      "category": "dj",
+      "functions": [
+       {
+        "code": "switch_led",
+        "dp_id": 20,
+        "type": "Boolean",
+        "values": "{}"
+       }
+      ],
+      "status": [
+       {
+        "code": "switch_led",
+        "dp_id": 20,
+        "type": "Boolean",
+        "values": "{}"
+       },
+       {
+        "code": "battery_percentage",
+        "dp_id": 4,
+        "type": "Integer",
+        "values": "{\"unit\":\"%\",\"min\":0,\"max\":100,\"scale\":0,\"step\":1}"
+       }
+      ]
+     },
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.1/devices/dev001/specifications",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "B4A5724F537E9DA2CC02A6E7250AA734D970EDD15B1CEEDB86A22FF7D98F18B7",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": {
+     "result": {
+      "category": "dj",
+      "functions": [
+       {
+        "code": "switch_led",
+        "dp_id": 20,
+        "type": "Boolean",
+        "values": "{}"
+       }
+      ],
+      "status": [
+       {
+        "code": "switch_led",
+        "dp_id": 20,
+        "type": "Boolean",
+        "values": "{}"
+       },
+       {
+        "code": "battery_percentage",
+        "dp_id": 4,
+        "type": "Integer",
+        "values": "{\"unit\":\"%\",\"min\":0,\"max\":100,\"scale\":0,\"step\":1}"
+       }
+      ]
+     },
+     "success": true,
+     "t": 1700000000123
+    }
+   }
+  },
+  {
+   "name": "getdps",
+   "op": "getdps",
+   "args": {
+    "id": "dev001"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": {
+      "category": "dj",
+      "functions": [
+       {
+        "code": "switch_led",
+        "dp_id": 20,
+        "type": "Boolean",
+        "values": "{}"
+       }
+      ],
+      "status": [
+       {
+        "code": "switch_led",
+        "dp_id": 20,
+        "type": "Boolean",
+        "values": "{}"
+       },
+       {
+        "code": "battery_percentage",
+        "dp_id": 4,
+        "type": "Integer",
+        "values": "{\"unit\":\"%\",\"min\":0,\"max\":100,\"scale\":0,\"step\":1}"
+       }
+      ]
+     },
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.1/devices/dev001/specifications",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "B4A5724F537E9DA2CC02A6E7250AA734D970EDD15B1CEEDB86A22FF7D98F18B7",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": {
+     "result": {
+      "category": "dj",
+      "functions": [
+       {
+        "code": "switch_led",
+        "dp_id": 20,
+        "type": "Boolean",
+        "values": "{}"
+       }
+      ],
+      "status": [
+       {
+        "code": "switch_led",
+        "dp_id": 20,
+        "type": "Boolean",
+        "values": "{}"
+       },
+       {
+        "code": "battery_percentage",
+        "dp_id": 4,
+        "type": "Integer",
+        "values": "{\"unit\":\"%\",\"min\":0,\"max\":100,\"scale\":0,\"step\":1}"
+       }
+      ]
+     },
+     "success": true,
+     "t": 1700000000123
+    }
+   }
+  },
+  {
+   "name": "getfunctions",
+   "op": "getfunctions",
+   "args": {
+    "id": "dev001"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": {
+      "category": "dj",
+      "functions": [
+       {
+        "code": "switch_led",
+        "dp_id": 20,
+        "type": "Boolean",
+        "values": "{}"
+       }
+      ],
+      "status": [
+       {
+        "code": "switch_led",
+        "dp_id": 20,
+        "type": "Boolean",
+        "values": "{}"
+       },
+       {
+        "code": "battery_percentage",
+        "dp_id": 4,
+        "type": "Integer",
+        "values": "{\"unit\":\"%\",\"min\":0,\"max\":100,\"scale\":0,\"step\":1}"
+       }
+      ]
+     },
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/iot-03/devices/dev001/functions",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "7589A9A5F6B37ACF4B4446B9EF94B3F23611DE3784E2FDAA22D298F180436734",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": {
+     "result": {
+      "category": "dj",
+      "functions": [
+       {
+        "code": "switch_led",
+        "dp_id": 20,
+        "type": "Boolean",
+        "values": "{}"
+       }
+      ],
+      "status": [
+       {
+        "code": "switch_led",
+        "dp_id": 20,
+        "type": "Boolean",
+        "values": "{}"
+       },
+       {
+        "code": "battery_percentage",
+        "dp_id": 4,
+        "type": "Integer",
+        "values": "{\"unit\":\"%\",\"min\":0,\"max\":100,\"scale\":0,\"step\":1}"
+       }
+      ]
+     },
+     "success": true,
+     "t": 1700000000123
+    }
+   }
+  },
+  {
+   "name": "getproperties",
+   "op": "getproperties",
+   "args": {
+    "id": "dev001"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": {
+      "category": "dj",
+      "functions": [
+       {
+        "code": "switch_led",
+        "dp_id": 20,
+        "type": "Boolean",
+        "values": "{}"
+       }
+      ],
+      "status": [
+       {
+        "code": "switch_led",
+        "dp_id": 20,
+        "type": "Boolean",
+        "values": "{}"
+       },
+       {
+        "code": "battery_percentage",
+        "dp_id": 4,
+        "type": "Integer",
+        "values": "{\"unit\":\"%\",\"min\":0,\"max\":100,\"scale\":0,\"step\":1}"
+       }
+      ]
+     },
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/iot-03/devices/dev001/specification",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "F4BA77A27107F2C31AFE96234E5602D34C6F172AD53094CA5749B2EEC73B893A",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": {
+     "result": {
+      "category": "dj",
+      "functions": [
+       {
+        "code": "switch_led",
+        "dp_id": 20,
+        "type": "Boolean",
+        "values": "{}"
+       }
+      ],
+      "status": [
+       {
+        "code": "switch_led",
+        "dp_id": 20,
+        "type": "Boolean",
+        "values": "{}"
+       },
+       {
+        "code": "battery_percentage",
+        "dp_id": 4,
+        "type": "Integer",
+        "values": "{\"unit\":\"%\",\"min\":0,\"max\":100,\"scale\":0,\"step\":1}"
+       }
+      ]
+     },
+     "success": true,
+     "t": 1700000000123
+    }
+   }
+  },
+  {
+   "name": "fetchspec_parse",
+   "op": "fetchspec",
+   "args": {
+    "id": "dev001"
+   },
+   "response": {
+    "result": {
+     "category": "dj",
+     "functions": [
+      {
+       "code": "switch_led",
+       "dp_id": 20,
+       "type": "Boolean",
+       "values": "{}"
+      }
+     ],
+     "status": [
+      {
+       "code": "switch_led",
+       "dp_id": 20,
+       "type": "Boolean",
+       "values": "{}"
+      },
+      {
+       "code": "battery_percentage",
+       "dp_id": 4,
+       "type": "Integer",
+       "values": "{\"unit\":\"%\",\"min\":0,\"max\":100,\"scale\":0,\"step\":1}"
+      }
+     ]
+    },
+    "success": true,
+    "t": 1700000000123
+   },
+   "expect": {
+    "result": {
+     "spec": {
+      "20": {
+       "code": "switch_led",
+       "type": "Boolean",
+       "values": {}
+      }
+     },
+     "codes": {
+      "switch_led": "20",
+      "battery_percentage": "4"
+     }
+    }
+   },
+   "requests": [],
+   "responses": []
+  },
+  {
+   "name": "fetchspec_none",
+   "op": "fetchspec",
+   "args": {
+    "id": "dev001"
+   },
+   "response": {
+    "success": false,
+    "code": 1106,
+    "msg": "nope",
+    "t": 1700000000123
+   },
+   "expect": {
+    "result": null
+   },
+   "requests": [],
+   "responses": []
+  },
+  {
+   "name": "room_detail",
+   "op": "room_detail",
+   "args": {
+    "id": "dev001"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": {
+      "uid": "u1",
+      "name": "Lamp"
+     },
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "00BEADE6227A25149F4D786D18C268AFCAC33768C5A370E42F21E930BF489C87",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": {
+     "uid": "u1",
+     "name": "Lamp"
+    }
+   }
+  },
+  {
+   "name": "room_detail_failure",
+   "op": "room_detail",
+   "args": {
+    "id": "dev001"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "success": false,
+     "code": 2001,
+     "msg": "home not found",
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "00BEADE6227A25149F4D786D18C268AFCAC33768C5A370E42F21E930BF489C87",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": null
+   }
+  },
+  {
+   "name": "room_homes",
+   "op": "room_homes",
+   "args": {
+    "uid": "u1"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": [
+      {
+       "home_id": 5,
+       "name": "Home"
+      }
+     ],
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/users/u1/homes",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "29538481F2F89CE0ED35F220CCF9D6F027A763685C9B92A340AF9BEC659FDCB1",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": [
+     {
+      "home_id": 5,
+      "name": "Home"
+     }
+    ]
+   }
+  },
+  {
+   "name": "room_homes_failure",
+   "op": "room_homes",
+   "args": {
+    "uid": "u1"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "success": false,
+     "code": 2001,
+     "msg": "home not found",
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/users/u1/homes",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "29538481F2F89CE0ED35F220CCF9D6F027A763685C9B92A340AF9BEC659FDCB1",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": null
+   }
+  },
+  {
+   "name": "room_rooms",
+   "op": "room_rooms",
+   "args": {
+    "home": "5"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": {
+      "rooms": [
+       {
+        "room_id": 9,
+        "name": "Kitchen"
+       }
+      ]
+     },
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/homes/5/rooms",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "8F86C5F73423E8F96A15BCD1CB1BF827D0F30129520B938578D47199187202A1",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": {
+     "rooms": [
+      {
+       "room_id": 9,
+       "name": "Kitchen"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "room_rooms_failure",
+   "op": "room_rooms",
+   "args": {
+    "home": "5"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "success": false,
+     "code": 2001,
+     "msg": "home not found",
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/homes/5/rooms",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "8F86C5F73423E8F96A15BCD1CB1BF827D0F30129520B938578D47199187202A1",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": null
+   }
+  },
+  {
+   "name": "room_devices",
+   "op": "room_devices",
+   "args": {
+    "home": "5",
+    "room": "9"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": [
+      {
+       "id": "dev001"
+      }
+     ],
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/homes/5/rooms/9/devices",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "DD4715B4396B57D4838E9EB39F1D0F4022C8DA0AABA9EEA7DC8643AC8820582C",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": [
+     {
+      "id": "dev001"
+     }
+    ]
+   }
+  },
+  {
+   "name": "room_devices_failure",
+   "op": "room_devices",
+   "args": {
+    "home": "5",
+    "room": "9"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "success": false,
+     "code": 2001,
+     "msg": "home not found",
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/homes/5/rooms/9/devices",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "DD4715B4396B57D4838E9EB39F1D0F4022C8DA0AABA9EEA7DC8643AC8820582C",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": null
+   }
+  },
+  {
+   "name": "cloudrequest_query_dict",
+   "op": "cloudrequest",
+   "args": {
+    "url": "/v1.0/devices/dev001/logs",
+    "query": {
+     "type": "1,7",
+     "size": "100",
+     "name": "a b/c\u00e9&~"
+    }
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": {
+      "logs": []
+     },
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001/logs?name=a+b%2Fc%C3%A9%26~&size=100&type=1%2C7",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "82CFB6470B50A0109C17702C5D1B95E15E6015FF9E6352C80F88A25CE305E171",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": {
+     "result": {
+      "logs": []
+     },
+     "success": true,
+     "t": 1700000000123
+    }
+   }
+  },
+  {
+   "name": "cloudrequest_query_string",
+   "op": "cloudrequest",
+   "args": {
+    "url": "/v1.0/devices",
+    "query_string": "?a=1&b=2"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": [],
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices?a=1&b=2",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "1C403C9C721249B59382B1F3FB7AD40B48371C356EA66261E38EA36B2E2D3124",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": {
+     "result": [],
+     "success": true,
+     "t": 1700000000123
+    }
+   }
+  },
+  {
+   "name": "cloudrequest_post_default",
+   "op": "cloudrequest",
+   "args": {
+    "url": "/v1.0/x",
+    "post": {
+     "a": [
+      1,
+      2,
+      {
+       "b": null
+      }
+     ]
+    }
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": 1,
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "https://openapi.tuyaus.com/v1.0/x",
+     "headers": {
+      "Content-type": "application/json",
+      "Signature-Headers": "Content-type",
+      "client_id": "fakeaccesskey0000000",
+      "sign": "B3CAA8035D0D3B26C5A6792A3860B5E370A1D9B597AFF1119B1DD701308A8BF3",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": "{\"a\": [1, 2, {\"b\": null}]}"
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": {
+     "result": 1,
+     "success": true,
+     "t": 1700000000123
+    }
+   }
+  },
+  {
+   "name": "cloudrequest_post_empty_is_get",
+   "op": "cloudrequest",
+   "args": {
+    "url": "/v1.0/x",
+    "post": {}
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": 1,
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/x",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "4DF090D8778D481F2342816B38090B4B8FA365215C5E7BC7788C745A45C0D12C",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": {
+     "result": 1,
+     "success": true,
+     "t": 1700000000123
+    }
+   }
+  },
+  {
+   "name": "cloudrequest_lowercase_put",
+   "op": "cloudrequest",
+   "args": {
+    "url": "/v1.0/x",
+    "action": "put",
+    "post": {
+     "a": 1
+    }
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": 1,
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "https://openapi.tuyaus.com/v1.0/x",
+     "headers": {
+      "Content-type": "application/json",
+      "Signature-Headers": "Content-type",
+      "client_id": "fakeaccesskey0000000",
+      "sign": "3F2F67CE43CD65D75CD458B413815C0F2272D609F40EAEF87CD785F1BCC9CC4D",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": "{\"a\": 1}"
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": {
+     "result": 1,
+     "success": true,
+     "t": 1700000000123
+    }
+   }
+  },
+  {
+   "name": "cloudrequest_delete",
+   "op": "cloudrequest",
+   "args": {
+    "url": "/v1.0/x",
+    "action": "DELETE"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": 1,
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "DELETE",
+     "url": "https://openapi.tuyaus.com/v1.0/x",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "B7D31D4762A9599FEFE95FEDF33E1D9CC128CC4C2A2F036B46FF924A7E63923D",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": {
+     "result": 1,
+     "success": true,
+     "t": 1700000000123
+    }
+   }
+  },
+  {
+   "name": "cloudrequest_invalid_json",
+   "op": "cloudrequest",
+   "args": {
+    "url": "/v1.0/x"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    "not json \u00e9 'q'\n"
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/x",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "E2DF96B065271FE3AC1CBC5821DBA654386FB113353FD5AC173BD42BDDDBEC1C",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "error": {
+     "Error": "Missing Tuya Cloud Key and Secret",
+     "Err": "909",
+     "Payload": "Cloud _tuyaplatform() invalid response: b\"not json \\xc3\\xa9 'q'\\n\""
+    }
+   }
+  },
+  {
+   "name": "token_invalid_then_renewed",
+   "op": "getstatus",
+   "args": {
+    "id": "dev001"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "code": 1010,
+     "msg": "token invalid",
+     "success": false,
+     "t": 1
+    },
+    {
+     "result": {
+      "access_token": "fakerenewedtoken0000000000",
+      "expire_time": 7200
+     },
+     "success": true,
+     "t": 1700000000123
+    },
+    {
+     "result": [
+      {
+       "code": "switch_1",
+       "value": false
+      }
+     ],
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/iot-03/devices/dev001/status",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "D95630322E71324CC03924FF2B7F1E5C0296BDD12D94D66778207FFB9B198B0B",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/token?grant_type=1",
+     "headers": {
+      "secret": "fakesecret000000000000000000000",
+      "client_id": "fakeaccesskey0000000",
+      "sign": "5AEE98EF3D9CE0B2DFB62071087997F88D1B876CD599D3C601F66341072CE89D",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/iot-03/devices/dev001/status",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "0A50A68583A308AFF0997D8DBAEFFAA8FA0A64DBA5CC4EE0FF33AD949481095E",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "fakerenewedtoken0000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": {
+     "result": [
+      {
+       "code": "switch_1",
+       "value": false
+      }
+     ],
+     "success": true,
+     "t": 1700000000123
+    }
+   }
+  },
+  {
+   "name": "token_invalid_twice",
+   "op": "getstatus",
+   "args": {
+    "id": "dev001"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "code": 1010,
+     "msg": "token invalid",
+     "success": false,
+     "t": 1
+    },
+    {
+     "result": {
+      "access_token": "faketoken00000000000000000000",
+      "expire_time": 7200,
+      "refresh_token": "r",
+      "uid": "u"
+     },
+     "success": true,
+     "t": 1700000000123
+    },
+    {
+     "code": 1010,
+     "msg": "token invalid",
+     "success": false,
+     "t": 1
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/iot-03/devices/dev001/status",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "D95630322E71324CC03924FF2B7F1E5C0296BDD12D94D66778207FFB9B198B0B",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/token?grant_type=1",
+     "headers": {
+      "secret": "fakesecret000000000000000000000",
+      "client_id": "fakeaccesskey0000000",
+      "sign": "5AEE98EF3D9CE0B2DFB62071087997F88D1B876CD599D3C601F66341072CE89D",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/iot-03/devices/dev001/status",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "D95630322E71324CC03924FF2B7F1E5C0296BDD12D94D66778207FFB9B198B0B",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "error": {
+     "Error": "Error Response from Tuya Cloud",
+     "Err": "913",
+     "Payload": "Error from Tuya Cloud: 'no response'"
+    }
+   }
+  },
+  {
+   "name": "token_invalid_renew_fails",
+   "op": "getstatus",
+   "args": {
+    "id": "dev001"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "code": 1010,
+     "msg": "token invalid",
+     "success": false,
+     "t": 1
+    },
+    {
+     "success": false,
+     "code": 1004,
+     "msg": "sign invalid",
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/iot-03/devices/dev001/status",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "D95630322E71324CC03924FF2B7F1E5C0296BDD12D94D66778207FFB9B198B0B",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/token?grant_type=1",
+     "headers": {
+      "secret": "fakesecret000000000000000000000",
+      "client_id": "fakeaccesskey0000000",
+      "sign": "5AEE98EF3D9CE0B2DFB62071087997F88D1B876CD599D3C601F66341072CE89D",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "error": {
+     "Error": "Error Response from Tuya Cloud",
+     "Err": "913",
+     "Payload": "Error from Tuya Cloud: 'no response'"
+    }
+   }
+  },
+  {
+   "name": "timers_list",
+   "op": "timers_list",
+   "args": {
+    "id": "dev001"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": [
+      {
+       "category": "cat1",
+       "groups": [
+        {
+         "group_id": "g1",
+         "timers": [
+          {
+           "time": "08:00",
+           "status": 1
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001/timers",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "9F889518BF8F093BA8831EB5BC81D1588302ED99A1981AAA267045D9B2F6E95A",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": [
+     {
+      "category": "cat1",
+      "groups": [
+       {
+        "group_id": "g1",
+        "timers": [
+         {
+          "time": "08:00",
+          "status": 1
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "timers_list_failure",
+   "op": "timers_list",
+   "args": {
+    "id": "dev001"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "success": false,
+     "code": 1106,
+     "msg": "no permission",
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001/timers",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "9F889518BF8F093BA8831EB5BC81D1588302ED99A1981AAA267045D9B2F6E95A",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "failed": true
+   }
+  },
+  {
+   "name": "timers_category",
+   "op": "timers_category",
+   "args": {
+    "id": "dev001",
+    "category": "cat1"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": [
+      {
+       "category": "cat1",
+       "groups": [
+        {
+         "group_id": "g1",
+         "timers": [
+          {
+           "time": "08:00",
+           "status": 1
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001/timers/categories/cat1",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "1BFA1BAD1F1D63337BCAAB425DAE3821DD026F238A1417ACB50C90E614E6637E",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": [
+     {
+      "category": "cat1",
+      "groups": [
+       {
+        "group_id": "g1",
+        "timers": [
+         {
+          "time": "08:00",
+          "status": 1
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "timers_category_failure",
+   "op": "timers_category",
+   "args": {
+    "id": "dev001",
+    "category": "cat1"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "success": false,
+     "code": 1106,
+     "msg": "no permission",
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001/timers/categories/cat1",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "1BFA1BAD1F1D63337BCAAB425DAE3821DD026F238A1417ACB50C90E614E6637E",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "failed": true
+   }
+  },
+  {
+   "name": "timers_add",
+   "op": "timers_add",
+   "args": {
+    "id": "dev001",
+    "body": {
+     "category": "app",
+     "groups": [
+      {
+       "loops": "1111100",
+       "timers": [
+        {
+         "time": "08:00",
+         "functions": [
+          {
+           "code": "switch_1",
+           "value": true
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "alias_name": "Morning"
+    }
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": {
+      "group_id": "77"
+     },
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001/timers",
+     "headers": {
+      "Content-type": "application/json",
+      "Signature-Headers": "Content-type",
+      "client_id": "fakeaccesskey0000000",
+      "sign": "872E867601FF3367DC19A8C5797A98BC34F4CDD5EAC2A5B390F41DB34AEC2B53",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": "{\"category\": \"app\", \"groups\": [{\"loops\": \"1111100\", \"timers\": [{\"time\": \"08:00\", \"functions\": [{\"code\": \"switch_1\", \"value\": true}]}]}], \"alias_name\": \"Morning\"}"
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": {
+     "group_id": "77"
+    }
+   }
+  },
+  {
+   "name": "timers_add_failure",
+   "op": "timers_add",
+   "args": {
+    "id": "dev001",
+    "body": {
+     "category": "app",
+     "groups": [
+      {
+       "loops": "1111100",
+       "timers": [
+        {
+         "time": "08:00",
+         "functions": [
+          {
+           "code": "switch_1",
+           "value": true
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "alias_name": "Morning"
+    }
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "success": false,
+     "code": 1106,
+     "msg": "no permission",
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001/timers",
+     "headers": {
+      "Content-type": "application/json",
+      "Signature-Headers": "Content-type",
+      "client_id": "fakeaccesskey0000000",
+      "sign": "872E867601FF3367DC19A8C5797A98BC34F4CDD5EAC2A5B390F41DB34AEC2B53",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": "{\"category\": \"app\", \"groups\": [{\"loops\": \"1111100\", \"timers\": [{\"time\": \"08:00\", \"functions\": [{\"code\": \"switch_1\", \"value\": true}]}]}], \"alias_name\": \"Morning\"}"
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "failed": true
+   }
+  },
+  {
+   "name": "timers_update",
+   "op": "timers_update",
+   "args": {
+    "id": "dev001",
+    "group": "77",
+    "body": {
+     "category": "app",
+     "groups": [
+      {
+       "loops": "1111100",
+       "timers": [
+        {
+         "time": "08:00",
+         "functions": [
+          {
+           "code": "switch_1",
+           "value": true
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "alias_name": "Morning"
+    }
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": true,
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "PUT",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001/timers/groups/77",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "5D129CB848BFFDBA4B39380EEF8E7F0BD67865FA01D073CCDE2F30BB6EBBA3E8",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": "{\"category\": \"app\", \"groups\": [{\"loops\": \"1111100\", \"timers\": [{\"time\": \"08:00\", \"functions\": [{\"code\": \"switch_1\", \"value\": true}]}]}], \"alias_name\": \"Morning\"}"
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": true
+   }
+  },
+  {
+   "name": "timers_update_failure",
+   "op": "timers_update",
+   "args": {
+    "id": "dev001",
+    "group": "77",
+    "body": {
+     "category": "app",
+     "groups": [
+      {
+       "loops": "1111100",
+       "timers": [
+        {
+         "time": "08:00",
+         "functions": [
+          {
+           "code": "switch_1",
+           "value": true
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "alias_name": "Morning"
+    }
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "success": false,
+     "code": 1106,
+     "msg": "no permission",
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "PUT",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001/timers/groups/77",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "5D129CB848BFFDBA4B39380EEF8E7F0BD67865FA01D073CCDE2F30BB6EBBA3E8",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": "{\"category\": \"app\", \"groups\": [{\"loops\": \"1111100\", \"timers\": [{\"time\": \"08:00\", \"functions\": [{\"code\": \"switch_1\", \"value\": true}]}]}], \"alias_name\": \"Morning\"}"
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "failed": true
+   }
+  },
+  {
+   "name": "timers_delete",
+   "op": "timers_delete",
+   "args": {
+    "id": "dev001",
+    "category": "cat1",
+    "group": "77"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": true,
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "DELETE",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001/timers/categories/cat1/groups/77",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "89543490BAD9779F9799519639EB40B73C5E74B0EA3C3330D5EAF8B2AF9EC011",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": true
+   }
+  },
+  {
+   "name": "timers_delete_failure",
+   "op": "timers_delete",
+   "args": {
+    "id": "dev001",
+    "category": "cat1",
+    "group": "77"
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "success": false,
+     "code": 1106,
+     "msg": "no permission",
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "DELETE",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001/timers/categories/cat1/groups/77",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "89543490BAD9779F9799519639EB40B73C5E74B0EA3C3330D5EAF8B2AF9EC011",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "failed": true
+   }
+  },
+  {
+   "name": "timers_status",
+   "op": "timers_status",
+   "args": {
+    "id": "dev001",
+    "category": "cat1",
+    "group": "77",
+    "status": 0
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": true,
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "PUT",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001/timers/categories/cat1/groups/77/status",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "98E53052E3E31E282F0A1C7C7AD5A8D3AA16B89190AE1A7683B024CC774A4FAA",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": "{\"status\": 0}"
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": true
+   }
+  },
+  {
+   "name": "timers_status_failure",
+   "op": "timers_status",
+   "args": {
+    "id": "dev001",
+    "category": "cat1",
+    "group": "77",
+    "status": 0
+   },
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "success": false,
+     "code": 1106,
+     "msg": "no permission",
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "PUT",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/dev001/timers/categories/cat1/groups/77/status",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "98E53052E3E31E282F0A1C7C7AD5A8D3AA16B89190AE1A7683B024CC774A4FAA",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": "{\"status\": 0}"
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "failed": true
+   }
+  },
+  {
+   "name": "getdevices_by_device_id",
+   "op": "getdevices",
+   "args": {},
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": "devX, devY ,devZ",
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": {
+      "uid": "uid-A"
+     },
+     "success": true,
+     "t": 1700000000123
+    },
+    {
+     "result": {
+      "uid": "uid-A"
+     },
+     "success": true,
+     "t": 1700000000123
+    },
+    {
+     "result": {
+      "uid": "uid-B"
+     },
+     "success": true,
+     "t": 1700000000123
+    },
+    {
+     "result": [
+      {
+       "id": "dev000",
+       "name": " Lamp 0 ",
+       "uid": "uid-A",
+       "category": "dj",
+       "product_id": "pid0",
+       "product_name": "Lamp",
+       "model": "M1",
+       "icon": "smart/icon/0.png",
+       "biz_type": 18,
+       "sub": false,
+       "online": true,
+       "ip": "203.0.113.0",
+       "local_key": "key000",
+       "gateway_id": "gw000"
+      },
+      {
+       "id": "dev001",
+       "name": " Lamp 1 ",
+       "uid": "uid-A",
+       "category": "dj",
+       "product_id": "pid1",
+       "product_name": "Lamp",
+       "model": "M1",
+       "icon": "smart/icon/1.png",
+       "biz_type": 18,
+       "sub": false,
+       "online": true,
+       "ip": "203.0.113.1",
+       "local_key": "key001",
+       "gateway_id": "gw001"
+      }
+     ],
+     "success": true,
+     "t": 1700000000123
+    },
+    {
+     "result": [
+      {
+       "id": "dev005",
+       "name": " Lamp 5 ",
+       "uid": "uid-B",
+       "category": "dj",
+       "product_id": "pid2",
+       "product_name": "Lamp",
+       "model": "M1",
+       "icon": "smart/icon/5.png",
+       "biz_type": 18,
+       "sub": false,
+       "online": true,
+       "ip": "203.0.113.5",
+       "local_key": "key005",
+       "gateway_id": "gw005"
+      }
+     ],
+     "success": true,
+     "t": 1700000000123
+    },
+    {
+     "result": [
+      {
+       "id": "dev000",
+       "mac": "aa:bb:cc:00:00:00",
+       "uuid": "uuid-dev000",
+       "sn": "sn0"
+      },
+      {
+       "id": "dev001",
+       "mac": "aa:bb:cc:00:00:01",
+       "uuid": "uuid-dev001",
+       "sn": "sn1"
+      },
+      {
+       "id": "dev005",
+       "mac": "aa:bb:cc:00:00:02",
+       "uuid": "uuid-dev005",
+       "sn": "sn2"
+      }
+     ],
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/devX",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "4F47D5293BBA24FE2E48E97359CF1DCDE06914E0B73C8914E6AEA7F79D8872A0",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/devY",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "1EE95B869286EFE67A6C9CB5BAA4216B12CF45649FACFF46D81C6C3F81793D1A",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/devZ",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "0BF066952E509E1E4A5EDA863AEDDE6BC610AFD4A1CCD2D8FCAD995E5B8CBF67",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/users/uid-A/devices",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "14206F7FD7D8B1371CB740936CBC3628ACC20A5B3225793B703AC3FA0596E38D",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/users/uid-B/devices",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "A852C79F4E80FE38523EDFC2658A4EC6B244209CE140ED0256442E7C9E2CAD0D",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/factory-infos?device_ids=dev000,dev001,dev005",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "6786613CCB5E25E791EC801C267A2E8312ECA442B560B0CD945045225AF2C23B",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": [
+     {
+      "name": "Lamp 0",
+      "id": "dev000",
+      "key": "key000",
+      "mac": "aa:bb:cc:00:00:00",
+      "uuid": "uuid-dev000",
+      "sn": "sn0",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid0",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/0.png",
+      "gateway_id": "gw000"
+     },
+     {
+      "name": "Lamp 1",
+      "id": "dev001",
+      "key": "key001",
+      "mac": "aa:bb:cc:00:00:01",
+      "uuid": "uuid-dev001",
+      "sn": "sn1",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid1",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/1.png",
+      "gateway_id": "gw001"
+     },
+     {
+      "name": "Lamp 5",
+      "id": "dev005",
+      "key": "key005",
+      "mac": "aa:bb:cc:00:00:02",
+      "uuid": "uuid-dev005",
+      "sn": "sn2",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid2",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/5.png",
+      "gateway_id": "gw005"
+     }
+    ]
+   }
+  },
+  {
+   "name": "getdevices_uid_failure",
+   "op": "getdevices",
+   "args": {},
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": "devX",
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "success": false,
+     "code": 1106,
+     "msg": "no such device",
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/devX",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "4F47D5293BBA24FE2E48E97359CF1DCDE06914E0B73C8914E6AEA7F79D8872A0",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "error": {
+     "Error": "Error Response from Tuya Cloud",
+     "Err": "913",
+     "Payload": "Error from Tuya Cloud: Code 1106: 'no such device'"
+    }
+   }
+  },
+  {
+   "name": "getdevices_no_uid",
+   "op": "getdevices",
+   "args": {},
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": "devX",
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": {},
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/devX",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "4F47D5293BBA24FE2E48E97359CF1DCDE06914E0B73C8914E6AEA7F79D8872A0",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "raises": "KeyError"
+  },
+  {
+   "name": "getdevices_all_paged",
+   "op": "getdevices",
+   "args": {},
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": {
+      "devices": [
+       {
+        "id": "dev000",
+        "name": " Lamp 0 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/0.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.0"
+       },
+       {
+        "id": "dev001",
+        "name": " Lamp 1 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/1.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.1"
+       },
+       {
+        "id": "dev002",
+        "name": " Lamp 2 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/2.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.2"
+       },
+       {
+        "id": "dev003",
+        "name": " Lamp 3 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/3.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.3"
+       },
+       {
+        "id": "dev004",
+        "name": " Lamp 4 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/4.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.4"
+       },
+       {
+        "id": "dev005",
+        "name": " Lamp 5 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/5.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.5"
+       },
+       {
+        "id": "dev006",
+        "name": " Lamp 6 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/6.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.6"
+       },
+       {
+        "id": "dev007",
+        "name": " Lamp 7 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/7.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.7"
+       },
+       {
+        "id": "dev008",
+        "name": " Lamp 8 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/8.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.8"
+       },
+       {
+        "id": "dev009",
+        "name": " Lamp 9 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/9.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.9"
+       },
+       {
+        "id": "dev010",
+        "name": " Lamp 10 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/10.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.10"
+       },
+       {
+        "id": "dev011",
+        "name": " Lamp 11 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/11.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.11"
+       },
+       {
+        "id": "dev012",
+        "name": " Lamp 12 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/12.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.12"
+       },
+       {
+        "id": "dev013",
+        "name": " Lamp 13 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/13.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.13"
+       },
+       {
+        "id": "dev014",
+        "name": " Lamp 14 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/14.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.14"
+       },
+       {
+        "id": "dev015",
+        "name": " Lamp 15 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/15.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.15"
+       },
+       {
+        "id": "dev016",
+        "name": " Lamp 16 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/16.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.16"
+       },
+       {
+        "id": "dev017",
+        "name": " Lamp 17 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/17.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.17"
+       },
+       {
+        "id": "dev018",
+        "name": " Lamp 18 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/18.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.18"
+       },
+       {
+        "id": "dev019",
+        "name": " Lamp 19 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/19.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.19"
+       },
+       {
+        "id": "dev020",
+        "name": " Lamp 20 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/20.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.20"
+       },
+       {
+        "id": "dev021",
+        "name": " Lamp 21 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/21.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.21"
+       },
+       {
+        "id": "dev022",
+        "name": " Lamp 22 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/22.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.22"
+       },
+       {
+        "id": "dev023",
+        "name": " Lamp 23 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/23.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.23"
+       },
+       {
+        "id": "dev024",
+        "name": " Lamp 24 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/24.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.24"
+       },
+       {
+        "id": "dev025",
+        "name": " Lamp 25 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/25.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.25"
+       },
+       {
+        "id": "dev026",
+        "name": " Lamp 26 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/26.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.26"
+       },
+       {
+        "id": "dev027",
+        "name": " Lamp 27 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/27.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.27"
+       },
+       {
+        "id": "dev028",
+        "name": " Lamp 28 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/28.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.28"
+       },
+       {
+        "id": "dev029",
+        "name": " Lamp 29 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/29.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.29"
+       }
+      ],
+      "has_more": true,
+      "last_row_key": "rk 1/=",
+      "total": 51
+     },
+     "success": true,
+     "t": 1700000000123
+    },
+    {
+     "result": {
+      "devices": [
+       {
+        "id": "dev030",
+        "name": " Lamp 30 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/30.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.30"
+       },
+       {
+        "id": "dev031",
+        "name": " Lamp 31 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/31.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.31"
+       },
+       {
+        "id": "dev032",
+        "name": " Lamp 32 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/32.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.32"
+       },
+       {
+        "id": "dev033",
+        "name": " Lamp 33 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/33.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.33"
+       },
+       {
+        "id": "dev034",
+        "name": " Lamp 34 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/34.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.34"
+       },
+       {
+        "id": "dev035",
+        "name": " Lamp 35 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/35.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.35"
+       },
+       {
+        "id": "dev036",
+        "name": " Lamp 36 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/36.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.36"
+       },
+       {
+        "id": "dev037",
+        "name": " Lamp 37 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/37.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.37"
+       },
+       {
+        "id": "dev038",
+        "name": " Lamp 38 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/38.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.38"
+       },
+       {
+        "id": "dev039",
+        "name": " Lamp 39 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/39.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.39"
+       },
+       {
+        "id": "dev040",
+        "name": " Lamp 40 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/40.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.40"
+       },
+       {
+        "id": "dev041",
+        "name": " Lamp 41 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/41.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.41"
+       },
+       {
+        "id": "dev042",
+        "name": " Lamp 42 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/42.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.42"
+       },
+       {
+        "id": "dev043",
+        "name": " Lamp 43 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/43.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.43"
+       },
+       {
+        "id": "dev044",
+        "name": " Lamp 44 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/44.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.44"
+       },
+       {
+        "id": "dev045",
+        "name": " Lamp 45 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/45.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.45"
+       },
+       {
+        "id": "dev046",
+        "name": " Lamp 46 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/46.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.46"
+       },
+       {
+        "id": "dev047",
+        "name": " Lamp 47 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/47.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.47"
+       },
+       {
+        "id": "dev048",
+        "name": " Lamp 48 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/48.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.48"
+       },
+       {
+        "id": "dev049",
+        "name": " Lamp 49 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/49.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.49"
+       },
+       {
+        "id": "dev050",
+        "name": " Lamp 50 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/50.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.50"
+       }
+      ],
+      "has_more": false,
+      "total": 51
+     },
+     "success": true,
+     "t": 1700000000123
+    },
+    {
+     "result": {
+      "list": [
+       {
+        "id": "dev000",
+        "name": " Lamp 0 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/0.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.0",
+        "local_key": "key000",
+        "gateway_id": "gw000"
+       },
+       {
+        "id": "dev001",
+        "name": " Lamp 1 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/1.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.1",
+        "local_key": "key001",
+        "gateway_id": "gw001"
+       },
+       {
+        "id": "dev002",
+        "name": " Lamp 2 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/2.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.2",
+        "local_key": "key002",
+        "gateway_id": "gw002"
+       },
+       {
+        "id": "dev003",
+        "name": " Lamp 3 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/3.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.3",
+        "local_key": "key003",
+        "gateway_id": "gw003"
+       },
+       {
+        "id": "dev004",
+        "name": " Lamp 4 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/4.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.4",
+        "local_key": "key004",
+        "gateway_id": "gw004"
+       },
+       {
+        "id": "dev005",
+        "name": " Lamp 5 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/5.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.5",
+        "local_key": "key005",
+        "gateway_id": "gw005"
+       },
+       {
+        "id": "dev006",
+        "name": " Lamp 6 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/6.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.6",
+        "local_key": "key006",
+        "gateway_id": "gw006"
+       },
+       {
+        "id": "dev007",
+        "name": " Lamp 7 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/7.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.7",
+        "local_key": "key007",
+        "gateway_id": "gw007"
+       },
+       {
+        "id": "dev008",
+        "name": " Lamp 8 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/8.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.8",
+        "local_key": "key008",
+        "gateway_id": "gw008"
+       },
+       {
+        "id": "dev009",
+        "name": " Lamp 9 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/9.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.9",
+        "local_key": "key009",
+        "gateway_id": "gw009"
+       },
+       {
+        "id": "dev010",
+        "name": " Lamp 10 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/10.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.10",
+        "local_key": "key010",
+        "gateway_id": "gw010"
+       },
+       {
+        "id": "dev011",
+        "name": " Lamp 11 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/11.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.11",
+        "local_key": "key011",
+        "gateway_id": "gw011"
+       },
+       {
+        "id": "dev012",
+        "name": " Lamp 12 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/12.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.12",
+        "local_key": "key012",
+        "gateway_id": "gw012"
+       },
+       {
+        "id": "dev013",
+        "name": " Lamp 13 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/13.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.13",
+        "local_key": "key013",
+        "gateway_id": "gw013"
+       },
+       {
+        "id": "dev014",
+        "name": " Lamp 14 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/14.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.14",
+        "local_key": "key014",
+        "gateway_id": "gw014"
+       },
+       {
+        "id": "dev015",
+        "name": " Lamp 15 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/15.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.15",
+        "local_key": "key015",
+        "gateway_id": "gw015"
+       },
+       {
+        "id": "dev016",
+        "name": " Lamp 16 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/16.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.16",
+        "local_key": "key016",
+        "gateway_id": "gw016"
+       },
+       {
+        "id": "dev017",
+        "name": " Lamp 17 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/17.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.17",
+        "local_key": "key017",
+        "gateway_id": "gw017"
+       },
+       {
+        "id": "dev018",
+        "name": " Lamp 18 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/18.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.18",
+        "local_key": "key018",
+        "gateway_id": "gw018"
+       },
+       {
+        "id": "dev019",
+        "name": " Lamp 19 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/19.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.19",
+        "local_key": "key019",
+        "gateway_id": "gw019"
+       },
+       {
+        "id": "dev020",
+        "name": " Lamp 20 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/20.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.20",
+        "local_key": "key020",
+        "gateway_id": "gw020"
+       },
+       {
+        "id": "dev021",
+        "name": " Lamp 21 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/21.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.21",
+        "local_key": "key021",
+        "gateway_id": "gw021"
+       },
+       {
+        "id": "dev022",
+        "name": " Lamp 22 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/22.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.22",
+        "local_key": "key022",
+        "gateway_id": "gw022"
+       },
+       {
+        "id": "dev023",
+        "name": " Lamp 23 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/23.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.23",
+        "local_key": "key023",
+        "gateway_id": "gw023"
+       },
+       {
+        "id": "dev024",
+        "name": " Lamp 24 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/24.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.24",
+        "local_key": "key024",
+        "gateway_id": "gw024"
+       },
+       {
+        "id": "dev025",
+        "name": " Lamp 25 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/25.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.25",
+        "local_key": "key025",
+        "gateway_id": "gw025"
+       },
+       {
+        "id": "dev026",
+        "name": " Lamp 26 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/26.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.26",
+        "local_key": "key026",
+        "gateway_id": "gw026"
+       },
+       {
+        "id": "dev027",
+        "name": " Lamp 27 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/27.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.27",
+        "local_key": "key027",
+        "gateway_id": "gw027"
+       },
+       {
+        "id": "dev028",
+        "name": " Lamp 28 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/28.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.28",
+        "local_key": "key028",
+        "gateway_id": "gw028"
+       },
+       {
+        "id": "dev029",
+        "name": " Lamp 29 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/29.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.29",
+        "local_key": "key029",
+        "gateway_id": "gw029"
+       },
+       {
+        "id": "dev030",
+        "name": " Lamp 30 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/30.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.30",
+        "local_key": "key030",
+        "gateway_id": "gw030"
+       },
+       {
+        "id": "dev031",
+        "name": " Lamp 31 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/31.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.31",
+        "local_key": "key031",
+        "gateway_id": "gw031"
+       },
+       {
+        "id": "dev032",
+        "name": " Lamp 32 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/32.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.32",
+        "local_key": "key032",
+        "gateway_id": "gw032"
+       },
+       {
+        "id": "dev033",
+        "name": " Lamp 33 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/33.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.33",
+        "local_key": "key033",
+        "gateway_id": "gw033"
+       },
+       {
+        "id": "dev034",
+        "name": " Lamp 34 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/34.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.34",
+        "local_key": "key034",
+        "gateway_id": "gw034"
+       },
+       {
+        "id": "dev035",
+        "name": " Lamp 35 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/35.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.35",
+        "local_key": "key035",
+        "gateway_id": "gw035"
+       },
+       {
+        "id": "dev036",
+        "name": " Lamp 36 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/36.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.36",
+        "local_key": "key036",
+        "gateway_id": "gw036"
+       },
+       {
+        "id": "dev037",
+        "name": " Lamp 37 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/37.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.37",
+        "local_key": "key037",
+        "gateway_id": "gw037"
+       },
+       {
+        "id": "dev038",
+        "name": " Lamp 38 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/38.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.38",
+        "local_key": "key038",
+        "gateway_id": "gw038"
+       },
+       {
+        "id": "dev039",
+        "name": " Lamp 39 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/39.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.39",
+        "local_key": "key039",
+        "gateway_id": "gw039"
+       },
+       {
+        "id": "dev040",
+        "name": " Lamp 40 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/40.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.40",
+        "local_key": "key040",
+        "gateway_id": "gw040"
+       },
+       {
+        "id": "dev041",
+        "name": " Lamp 41 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/41.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.41",
+        "local_key": "key041",
+        "gateway_id": "gw041"
+       },
+       {
+        "id": "dev042",
+        "name": " Lamp 42 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/42.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.42",
+        "local_key": "key042",
+        "gateway_id": "gw042"
+       },
+       {
+        "id": "dev043",
+        "name": " Lamp 43 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/43.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.43",
+        "local_key": "key043",
+        "gateway_id": "gw043"
+       },
+       {
+        "id": "dev044",
+        "name": " Lamp 44 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/44.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.44",
+        "local_key": "key044",
+        "gateway_id": "gw044"
+       },
+       {
+        "id": "dev045",
+        "name": " Lamp 45 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/45.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.45",
+        "local_key": "key045",
+        "gateway_id": "gw045"
+       },
+       {
+        "id": "dev046",
+        "name": " Lamp 46 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/46.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.46",
+        "local_key": "key046",
+        "gateway_id": "gw046"
+       },
+       {
+        "id": "dev047",
+        "name": " Lamp 47 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/47.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.47",
+        "local_key": "key047",
+        "gateway_id": "gw047"
+       },
+       {
+        "id": "dev048",
+        "name": " Lamp 48 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/48.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.48",
+        "local_key": "key048",
+        "gateway_id": "gw048"
+       },
+       {
+        "id": "dev049",
+        "name": " Lamp 49 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid1",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/49.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.49",
+        "local_key": "key049",
+        "gateway_id": "gw049"
+       },
+       {
+        "id": "dev050",
+        "name": " Lamp 50 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid2",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/50.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.50",
+        "local_key": "key050",
+        "gateway_id": "gw050"
+       }
+      ],
+      "has_more": false,
+      "total": 51
+     },
+     "success": true,
+     "t": 1700000000123
+    },
+    {
+     "result": [
+      {
+       "id": "dev000",
+       "mac": "aa:bb:cc:00:00:00",
+       "uuid": "uuid-dev000",
+       "sn": "sn0"
+      },
+      {
+       "id": "dev001",
+       "mac": "aa:bb:cc:00:00:01",
+       "uuid": "uuid-dev001",
+       "sn": "sn1"
+      },
+      {
+       "id": "dev002",
+       "mac": "aa:bb:cc:00:00:02",
+       "uuid": "uuid-dev002",
+       "sn": "sn2"
+      },
+      {
+       "id": "dev003",
+       "mac": "aa:bb:cc:00:00:03",
+       "uuid": "uuid-dev003",
+       "sn": "sn3"
+      },
+      {
+       "id": "dev004",
+       "mac": "aa:bb:cc:00:00:04",
+       "uuid": "uuid-dev004",
+       "sn": "sn4"
+      },
+      {
+       "id": "dev005",
+       "mac": "aa:bb:cc:00:00:05",
+       "uuid": "uuid-dev005",
+       "sn": "sn5"
+      },
+      {
+       "id": "dev006",
+       "mac": "aa:bb:cc:00:00:06",
+       "uuid": "uuid-dev006",
+       "sn": "sn6"
+      },
+      {
+       "id": "dev007",
+       "mac": "aa:bb:cc:00:00:07",
+       "uuid": "uuid-dev007",
+       "sn": "sn7"
+      },
+      {
+       "id": "dev008",
+       "mac": "aa:bb:cc:00:00:08",
+       "uuid": "uuid-dev008",
+       "sn": "sn8"
+      },
+      {
+       "id": "dev009",
+       "mac": "aa:bb:cc:00:00:09",
+       "uuid": "uuid-dev009",
+       "sn": "sn9"
+      },
+      {
+       "id": "dev010",
+       "mac": "aa:bb:cc:00:00:0a",
+       "uuid": "uuid-dev010",
+       "sn": "sn10"
+      },
+      {
+       "id": "dev011",
+       "mac": "aa:bb:cc:00:00:0b",
+       "uuid": "uuid-dev011",
+       "sn": "sn11"
+      },
+      {
+       "id": "dev012",
+       "mac": "aa:bb:cc:00:00:0c",
+       "uuid": "uuid-dev012",
+       "sn": "sn12"
+      },
+      {
+       "id": "dev013",
+       "mac": "aa:bb:cc:00:00:0d",
+       "uuid": "uuid-dev013",
+       "sn": "sn13"
+      },
+      {
+       "id": "dev014",
+       "mac": "aa:bb:cc:00:00:0e",
+       "uuid": "uuid-dev014",
+       "sn": "sn14"
+      },
+      {
+       "id": "dev015",
+       "mac": "aa:bb:cc:00:00:0f",
+       "uuid": "uuid-dev015",
+       "sn": "sn15"
+      },
+      {
+       "id": "dev016",
+       "mac": "aa:bb:cc:00:00:10",
+       "uuid": "uuid-dev016",
+       "sn": "sn16"
+      },
+      {
+       "id": "dev017",
+       "mac": "aa:bb:cc:00:00:11",
+       "uuid": "uuid-dev017",
+       "sn": "sn17"
+      },
+      {
+       "id": "dev018",
+       "mac": "aa:bb:cc:00:00:12",
+       "uuid": "uuid-dev018",
+       "sn": "sn18"
+      },
+      {
+       "id": "dev019",
+       "mac": "aa:bb:cc:00:00:13",
+       "uuid": "uuid-dev019",
+       "sn": "sn19"
+      },
+      {
+       "id": "dev020",
+       "mac": "aa:bb:cc:00:00:14",
+       "uuid": "uuid-dev020",
+       "sn": "sn20"
+      },
+      {
+       "id": "dev021",
+       "mac": "aa:bb:cc:00:00:15",
+       "uuid": "uuid-dev021",
+       "sn": "sn21"
+      },
+      {
+       "id": "dev022",
+       "mac": "aa:bb:cc:00:00:16",
+       "uuid": "uuid-dev022",
+       "sn": "sn22"
+      },
+      {
+       "id": "dev023",
+       "mac": "aa:bb:cc:00:00:17",
+       "uuid": "uuid-dev023",
+       "sn": "sn23"
+      },
+      {
+       "id": "dev024",
+       "mac": "aa:bb:cc:00:00:18",
+       "uuid": "uuid-dev024",
+       "sn": "sn24"
+      },
+      {
+       "id": "dev025",
+       "mac": "aa:bb:cc:00:00:19",
+       "uuid": "uuid-dev025",
+       "sn": "sn25"
+      },
+      {
+       "id": "dev026",
+       "mac": "aa:bb:cc:00:00:1a",
+       "uuid": "uuid-dev026",
+       "sn": "sn26"
+      },
+      {
+       "id": "dev027",
+       "mac": "aa:bb:cc:00:00:1b",
+       "uuid": "uuid-dev027",
+       "sn": "sn27"
+      },
+      {
+       "id": "dev028",
+       "mac": "aa:bb:cc:00:00:1c",
+       "uuid": "uuid-dev028",
+       "sn": "sn28"
+      },
+      {
+       "id": "dev029",
+       "mac": "aa:bb:cc:00:00:1d",
+       "uuid": "uuid-dev029",
+       "sn": "sn29"
+      },
+      {
+       "id": "dev030",
+       "mac": "aa:bb:cc:00:00:1e",
+       "uuid": "uuid-dev030",
+       "sn": "sn30"
+      },
+      {
+       "id": "dev031",
+       "mac": "aa:bb:cc:00:00:1f",
+       "uuid": "uuid-dev031",
+       "sn": "sn31"
+      },
+      {
+       "id": "dev032",
+       "mac": "aa:bb:cc:00:00:20",
+       "uuid": "uuid-dev032",
+       "sn": "sn32"
+      },
+      {
+       "id": "dev033",
+       "mac": "aa:bb:cc:00:00:21",
+       "uuid": "uuid-dev033",
+       "sn": "sn33"
+      },
+      {
+       "id": "dev034",
+       "mac": "aa:bb:cc:00:00:22",
+       "uuid": "uuid-dev034",
+       "sn": "sn34"
+      },
+      {
+       "id": "dev035",
+       "mac": "aa:bb:cc:00:00:23",
+       "uuid": "uuid-dev035",
+       "sn": "sn35"
+      },
+      {
+       "id": "dev036",
+       "mac": "aa:bb:cc:00:00:24",
+       "uuid": "uuid-dev036",
+       "sn": "sn36"
+      },
+      {
+       "id": "dev037",
+       "mac": "aa:bb:cc:00:00:25",
+       "uuid": "uuid-dev037",
+       "sn": "sn37"
+      },
+      {
+       "id": "dev038",
+       "mac": "aa:bb:cc:00:00:26",
+       "uuid": "uuid-dev038",
+       "sn": "sn38"
+      },
+      {
+       "id": "dev039",
+       "mac": "aa:bb:cc:00:00:27",
+       "uuid": "uuid-dev039",
+       "sn": "sn39"
+      },
+      {
+       "id": "dev040",
+       "mac": "aa:bb:cc:00:00:28",
+       "uuid": "uuid-dev040",
+       "sn": "sn40"
+      },
+      {
+       "id": "dev041",
+       "mac": "aa:bb:cc:00:00:29",
+       "uuid": "uuid-dev041",
+       "sn": "sn41"
+      },
+      {
+       "id": "dev042",
+       "mac": "aa:bb:cc:00:00:2a",
+       "uuid": "uuid-dev042",
+       "sn": "sn42"
+      },
+      {
+       "id": "dev043",
+       "mac": "aa:bb:cc:00:00:2b",
+       "uuid": "uuid-dev043",
+       "sn": "sn43"
+      },
+      {
+       "id": "dev044",
+       "mac": "aa:bb:cc:00:00:2c",
+       "uuid": "uuid-dev044",
+       "sn": "sn44"
+      },
+      {
+       "id": "dev045",
+       "mac": "aa:bb:cc:00:00:2d",
+       "uuid": "uuid-dev045",
+       "sn": "sn45"
+      },
+      {
+       "id": "dev046",
+       "mac": "aa:bb:cc:00:00:2e",
+       "uuid": "uuid-dev046",
+       "sn": "sn46"
+      },
+      {
+       "id": "dev047",
+       "mac": "aa:bb:cc:00:00:2f",
+       "uuid": "uuid-dev047",
+       "sn": "sn47"
+      },
+      {
+       "id": "dev048",
+       "mac": "aa:bb:cc:00:00:30",
+       "uuid": "uuid-dev048",
+       "sn": "sn48"
+      },
+      {
+       "id": "dev049",
+       "mac": "aa:bb:cc:00:00:31",
+       "uuid": "uuid-dev049",
+       "sn": "sn49"
+      }
+     ],
+     "success": true,
+     "t": 1700000000123
+    },
+    {
+     "result": [
+      {
+       "id": "dev050",
+       "mac": "aa:bb:cc:00:00:00",
+       "uuid": "uuid-dev050",
+       "sn": "sn0"
+      }
+     ],
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/iot-01/associated-users/devices?size=50",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "4CED11DAEEF9D50B020B50CD2C951282708E2769129E35C84F5D5C81145A7A35",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/iot-01/associated-users/devices?last_row_key=rk+1%2F%3D&size=50",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "60322E9E100592011673499340E456252406684D4F3330C650826EBDAC4AD0F4",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.3/iot-03/devices?page_size=75&source_id=uid-A&source_type=tuyaUser",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "D13E0856449EFE4D969148D52C7EAE92DDE51F261AD762D703E9DB12E73F10CE",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/factory-infos?device_ids=dev000,dev001,dev002,dev003,dev004,dev005,dev006,dev007,dev008,dev009,dev010,dev011,dev012,dev013,dev014,dev015,dev016,dev017,dev018,dev019,dev020,dev021,dev022,dev023,dev024,dev025,dev026,dev027,dev028,dev029,dev030,dev031,dev032,dev033,dev034,dev035,dev036,dev037,dev038,dev039,dev040,dev041,dev042,dev043,dev044,dev045,dev046,dev047,dev048,dev049",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "EEA0AC33234B0965A5A83DFBF7E7685E9273420BF03DC83E0D7157CB03CC8B34",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/devices/factory-infos?device_ids=dev050",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "5B0FA61F7A6665D3BD99C2957938B39CA3A7468EDA9E6632D2FE072EB91B181B",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": [
+     {
+      "name": "Lamp 0",
+      "id": "dev000",
+      "key": "key000",
+      "mac": "aa:bb:cc:00:00:00",
+      "uuid": "uuid-dev000",
+      "sn": "sn0",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid0",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/0.png",
+      "gateway_id": "gw000"
+     },
+     {
+      "name": "Lamp 1",
+      "id": "dev001",
+      "key": "key001",
+      "mac": "aa:bb:cc:00:00:01",
+      "uuid": "uuid-dev001",
+      "sn": "sn1",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid1",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/1.png",
+      "gateway_id": "gw001"
+     },
+     {
+      "name": "Lamp 2",
+      "id": "dev002",
+      "key": "key002",
+      "mac": "aa:bb:cc:00:00:02",
+      "uuid": "uuid-dev002",
+      "sn": "sn2",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid2",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/2.png",
+      "gateway_id": "gw002"
+     },
+     {
+      "name": "Lamp 3",
+      "id": "dev003",
+      "key": "key003",
+      "mac": "aa:bb:cc:00:00:03",
+      "uuid": "uuid-dev003",
+      "sn": "sn3",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid0",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/3.png",
+      "gateway_id": "gw003"
+     },
+     {
+      "name": "Lamp 4",
+      "id": "dev004",
+      "key": "key004",
+      "mac": "aa:bb:cc:00:00:04",
+      "uuid": "uuid-dev004",
+      "sn": "sn4",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid1",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/4.png",
+      "gateway_id": "gw004"
+     },
+     {
+      "name": "Lamp 5",
+      "id": "dev005",
+      "key": "key005",
+      "mac": "aa:bb:cc:00:00:05",
+      "uuid": "uuid-dev005",
+      "sn": "sn5",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid2",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/5.png",
+      "gateway_id": "gw005"
+     },
+     {
+      "name": "Lamp 6",
+      "id": "dev006",
+      "key": "key006",
+      "mac": "aa:bb:cc:00:00:06",
+      "uuid": "uuid-dev006",
+      "sn": "sn6",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid0",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/6.png",
+      "gateway_id": "gw006"
+     },
+     {
+      "name": "Lamp 7",
+      "id": "dev007",
+      "key": "key007",
+      "mac": "aa:bb:cc:00:00:07",
+      "uuid": "uuid-dev007",
+      "sn": "sn7",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid1",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/7.png",
+      "gateway_id": "gw007"
+     },
+     {
+      "name": "Lamp 8",
+      "id": "dev008",
+      "key": "key008",
+      "mac": "aa:bb:cc:00:00:08",
+      "uuid": "uuid-dev008",
+      "sn": "sn8",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid2",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/8.png",
+      "gateway_id": "gw008"
+     },
+     {
+      "name": "Lamp 9",
+      "id": "dev009",
+      "key": "key009",
+      "mac": "aa:bb:cc:00:00:09",
+      "uuid": "uuid-dev009",
+      "sn": "sn9",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid0",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/9.png",
+      "gateway_id": "gw009"
+     },
+     {
+      "name": "Lamp 10",
+      "id": "dev010",
+      "key": "key010",
+      "mac": "aa:bb:cc:00:00:0a",
+      "uuid": "uuid-dev010",
+      "sn": "sn10",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid1",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/10.png",
+      "gateway_id": "gw010"
+     },
+     {
+      "name": "Lamp 11",
+      "id": "dev011",
+      "key": "key011",
+      "mac": "aa:bb:cc:00:00:0b",
+      "uuid": "uuid-dev011",
+      "sn": "sn11",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid2",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/11.png",
+      "gateway_id": "gw011"
+     },
+     {
+      "name": "Lamp 12",
+      "id": "dev012",
+      "key": "key012",
+      "mac": "aa:bb:cc:00:00:0c",
+      "uuid": "uuid-dev012",
+      "sn": "sn12",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid0",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/12.png",
+      "gateway_id": "gw012"
+     },
+     {
+      "name": "Lamp 13",
+      "id": "dev013",
+      "key": "key013",
+      "mac": "aa:bb:cc:00:00:0d",
+      "uuid": "uuid-dev013",
+      "sn": "sn13",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid1",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/13.png",
+      "gateway_id": "gw013"
+     },
+     {
+      "name": "Lamp 14",
+      "id": "dev014",
+      "key": "key014",
+      "mac": "aa:bb:cc:00:00:0e",
+      "uuid": "uuid-dev014",
+      "sn": "sn14",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid2",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/14.png",
+      "gateway_id": "gw014"
+     },
+     {
+      "name": "Lamp 15",
+      "id": "dev015",
+      "key": "key015",
+      "mac": "aa:bb:cc:00:00:0f",
+      "uuid": "uuid-dev015",
+      "sn": "sn15",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid0",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/15.png",
+      "gateway_id": "gw015"
+     },
+     {
+      "name": "Lamp 16",
+      "id": "dev016",
+      "key": "key016",
+      "mac": "aa:bb:cc:00:00:10",
+      "uuid": "uuid-dev016",
+      "sn": "sn16",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid1",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/16.png",
+      "gateway_id": "gw016"
+     },
+     {
+      "name": "Lamp 17",
+      "id": "dev017",
+      "key": "key017",
+      "mac": "aa:bb:cc:00:00:11",
+      "uuid": "uuid-dev017",
+      "sn": "sn17",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid2",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/17.png",
+      "gateway_id": "gw017"
+     },
+     {
+      "name": "Lamp 18",
+      "id": "dev018",
+      "key": "key018",
+      "mac": "aa:bb:cc:00:00:12",
+      "uuid": "uuid-dev018",
+      "sn": "sn18",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid0",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/18.png",
+      "gateway_id": "gw018"
+     },
+     {
+      "name": "Lamp 19",
+      "id": "dev019",
+      "key": "key019",
+      "mac": "aa:bb:cc:00:00:13",
+      "uuid": "uuid-dev019",
+      "sn": "sn19",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid1",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/19.png",
+      "gateway_id": "gw019"
+     },
+     {
+      "name": "Lamp 20",
+      "id": "dev020",
+      "key": "key020",
+      "mac": "aa:bb:cc:00:00:14",
+      "uuid": "uuid-dev020",
+      "sn": "sn20",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid2",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/20.png",
+      "gateway_id": "gw020"
+     },
+     {
+      "name": "Lamp 21",
+      "id": "dev021",
+      "key": "key021",
+      "mac": "aa:bb:cc:00:00:15",
+      "uuid": "uuid-dev021",
+      "sn": "sn21",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid0",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/21.png",
+      "gateway_id": "gw021"
+     },
+     {
+      "name": "Lamp 22",
+      "id": "dev022",
+      "key": "key022",
+      "mac": "aa:bb:cc:00:00:16",
+      "uuid": "uuid-dev022",
+      "sn": "sn22",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid1",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/22.png",
+      "gateway_id": "gw022"
+     },
+     {
+      "name": "Lamp 23",
+      "id": "dev023",
+      "key": "key023",
+      "mac": "aa:bb:cc:00:00:17",
+      "uuid": "uuid-dev023",
+      "sn": "sn23",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid2",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/23.png",
+      "gateway_id": "gw023"
+     },
+     {
+      "name": "Lamp 24",
+      "id": "dev024",
+      "key": "key024",
+      "mac": "aa:bb:cc:00:00:18",
+      "uuid": "uuid-dev024",
+      "sn": "sn24",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid0",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/24.png",
+      "gateway_id": "gw024"
+     },
+     {
+      "name": "Lamp 25",
+      "id": "dev025",
+      "key": "key025",
+      "mac": "aa:bb:cc:00:00:19",
+      "uuid": "uuid-dev025",
+      "sn": "sn25",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid1",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/25.png",
+      "gateway_id": "gw025"
+     },
+     {
+      "name": "Lamp 26",
+      "id": "dev026",
+      "key": "key026",
+      "mac": "aa:bb:cc:00:00:1a",
+      "uuid": "uuid-dev026",
+      "sn": "sn26",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid2",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/26.png",
+      "gateway_id": "gw026"
+     },
+     {
+      "name": "Lamp 27",
+      "id": "dev027",
+      "key": "key027",
+      "mac": "aa:bb:cc:00:00:1b",
+      "uuid": "uuid-dev027",
+      "sn": "sn27",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid0",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/27.png",
+      "gateway_id": "gw027"
+     },
+     {
+      "name": "Lamp 28",
+      "id": "dev028",
+      "key": "key028",
+      "mac": "aa:bb:cc:00:00:1c",
+      "uuid": "uuid-dev028",
+      "sn": "sn28",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid1",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/28.png",
+      "gateway_id": "gw028"
+     },
+     {
+      "name": "Lamp 29",
+      "id": "dev029",
+      "key": "key029",
+      "mac": "aa:bb:cc:00:00:1d",
+      "uuid": "uuid-dev029",
+      "sn": "sn29",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid2",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/29.png",
+      "gateway_id": "gw029"
+     },
+     {
+      "name": "Lamp 30",
+      "id": "dev030",
+      "key": "key030",
+      "mac": "aa:bb:cc:00:00:1e",
+      "uuid": "uuid-dev030",
+      "sn": "sn30",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid0",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/30.png",
+      "gateway_id": "gw030"
+     },
+     {
+      "name": "Lamp 31",
+      "id": "dev031",
+      "key": "key031",
+      "mac": "aa:bb:cc:00:00:1f",
+      "uuid": "uuid-dev031",
+      "sn": "sn31",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid1",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/31.png",
+      "gateway_id": "gw031"
+     },
+     {
+      "name": "Lamp 32",
+      "id": "dev032",
+      "key": "key032",
+      "mac": "aa:bb:cc:00:00:20",
+      "uuid": "uuid-dev032",
+      "sn": "sn32",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid2",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/32.png",
+      "gateway_id": "gw032"
+     },
+     {
+      "name": "Lamp 33",
+      "id": "dev033",
+      "key": "key033",
+      "mac": "aa:bb:cc:00:00:21",
+      "uuid": "uuid-dev033",
+      "sn": "sn33",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid0",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/33.png",
+      "gateway_id": "gw033"
+     },
+     {
+      "name": "Lamp 34",
+      "id": "dev034",
+      "key": "key034",
+      "mac": "aa:bb:cc:00:00:22",
+      "uuid": "uuid-dev034",
+      "sn": "sn34",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid1",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/34.png",
+      "gateway_id": "gw034"
+     },
+     {
+      "name": "Lamp 35",
+      "id": "dev035",
+      "key": "key035",
+      "mac": "aa:bb:cc:00:00:23",
+      "uuid": "uuid-dev035",
+      "sn": "sn35",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid2",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/35.png",
+      "gateway_id": "gw035"
+     },
+     {
+      "name": "Lamp 36",
+      "id": "dev036",
+      "key": "key036",
+      "mac": "aa:bb:cc:00:00:24",
+      "uuid": "uuid-dev036",
+      "sn": "sn36",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid0",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/36.png",
+      "gateway_id": "gw036"
+     },
+     {
+      "name": "Lamp 37",
+      "id": "dev037",
+      "key": "key037",
+      "mac": "aa:bb:cc:00:00:25",
+      "uuid": "uuid-dev037",
+      "sn": "sn37",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid1",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/37.png",
+      "gateway_id": "gw037"
+     },
+     {
+      "name": "Lamp 38",
+      "id": "dev038",
+      "key": "key038",
+      "mac": "aa:bb:cc:00:00:26",
+      "uuid": "uuid-dev038",
+      "sn": "sn38",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid2",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/38.png",
+      "gateway_id": "gw038"
+     },
+     {
+      "name": "Lamp 39",
+      "id": "dev039",
+      "key": "key039",
+      "mac": "aa:bb:cc:00:00:27",
+      "uuid": "uuid-dev039",
+      "sn": "sn39",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid0",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/39.png",
+      "gateway_id": "gw039"
+     },
+     {
+      "name": "Lamp 40",
+      "id": "dev040",
+      "key": "key040",
+      "mac": "aa:bb:cc:00:00:28",
+      "uuid": "uuid-dev040",
+      "sn": "sn40",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid1",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/40.png",
+      "gateway_id": "gw040"
+     },
+     {
+      "name": "Lamp 41",
+      "id": "dev041",
+      "key": "key041",
+      "mac": "aa:bb:cc:00:00:29",
+      "uuid": "uuid-dev041",
+      "sn": "sn41",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid2",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/41.png",
+      "gateway_id": "gw041"
+     },
+     {
+      "name": "Lamp 42",
+      "id": "dev042",
+      "key": "key042",
+      "mac": "aa:bb:cc:00:00:2a",
+      "uuid": "uuid-dev042",
+      "sn": "sn42",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid0",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/42.png",
+      "gateway_id": "gw042"
+     },
+     {
+      "name": "Lamp 43",
+      "id": "dev043",
+      "key": "key043",
+      "mac": "aa:bb:cc:00:00:2b",
+      "uuid": "uuid-dev043",
+      "sn": "sn43",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid1",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/43.png",
+      "gateway_id": "gw043"
+     },
+     {
+      "name": "Lamp 44",
+      "id": "dev044",
+      "key": "key044",
+      "mac": "aa:bb:cc:00:00:2c",
+      "uuid": "uuid-dev044",
+      "sn": "sn44",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid2",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/44.png",
+      "gateway_id": "gw044"
+     },
+     {
+      "name": "Lamp 45",
+      "id": "dev045",
+      "key": "key045",
+      "mac": "aa:bb:cc:00:00:2d",
+      "uuid": "uuid-dev045",
+      "sn": "sn45",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid0",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/45.png",
+      "gateway_id": "gw045"
+     },
+     {
+      "name": "Lamp 46",
+      "id": "dev046",
+      "key": "key046",
+      "mac": "aa:bb:cc:00:00:2e",
+      "uuid": "uuid-dev046",
+      "sn": "sn46",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid1",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/46.png",
+      "gateway_id": "gw046"
+     },
+     {
+      "name": "Lamp 47",
+      "id": "dev047",
+      "key": "key047",
+      "mac": "aa:bb:cc:00:00:2f",
+      "uuid": "uuid-dev047",
+      "sn": "sn47",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid2",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/47.png",
+      "gateway_id": "gw047"
+     },
+     {
+      "name": "Lamp 48",
+      "id": "dev048",
+      "key": "key048",
+      "mac": "aa:bb:cc:00:00:30",
+      "uuid": "uuid-dev048",
+      "sn": "sn48",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid0",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/48.png",
+      "gateway_id": "gw048"
+     },
+     {
+      "name": "Lamp 49",
+      "id": "dev049",
+      "key": "key049",
+      "mac": "aa:bb:cc:00:00:31",
+      "uuid": "uuid-dev049",
+      "sn": "sn49",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid1",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/49.png",
+      "gateway_id": "gw049"
+     },
+     {
+      "name": "Lamp 50",
+      "id": "dev050",
+      "key": "key050",
+      "mac": "aa:bb:cc:00:00:00",
+      "uuid": "uuid-dev050",
+      "sn": "sn0",
+      "category": "dj",
+      "product_name": "Lamp",
+      "product_id": "pid2",
+      "biz_type": 18,
+      "model": "M1",
+      "sub": false,
+      "icon": "https://images.tuyaus.com/smart/icon/50.png",
+      "gateway_id": "gw050"
+     }
+    ]
+   }
+  },
+  {
+   "name": "getdevices_all_quota",
+   "op": "getdevices",
+   "args": {},
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "code": 28841004,
+     "msg": "Trial quota exhausted",
+     "success": false,
+     "t": 1
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/iot-01/associated-users/devices?size=50",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "4CED11DAEEF9D50B020B50CD2C951282708E2769129E35C84F5D5C81145A7A35",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "error": {
+     "code": 28841004,
+     "msg": "Trial quota exhausted",
+     "success": false,
+     "t": 1
+    }
+   }
+  },
+  {
+   "name": "getdevices_all_no_users",
+   "op": "getdevices",
+   "args": {},
+   "region": "in",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": {
+      "devices": [
+       {
+        "id": "lone",
+        "name": "Lone"
+       }
+      ],
+      "has_more": false
+     },
+     "success": true,
+     "t": 1700000000123
+    },
+    {
+     "result": [
+      {
+       "id": "lone",
+       "mac": "aa:bb:cc:00:00:00",
+       "uuid": "uuid-lone",
+       "sn": "sn0"
+      }
+     ],
+     "success": true,
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyain.com/v1.0/iot-01/associated-users/devices?size=50",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "4CED11DAEEF9D50B020B50CD2C951282708E2769129E35C84F5D5C81145A7A35",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyain.com/v1.0/devices/factory-infos?device_ids=lone",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "C71D2AADA0725967D0295C279A11B1BAD1E0072124492E3E2CDC1CC0B83C061C",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "expect": {
+    "result": [
+     {
+      "name": "Lone",
+      "id": "lone",
+      "key": "",
+      "mac": "aa:bb:cc:00:00:00",
+      "uuid": "uuid-lone",
+      "sn": "sn0"
+     }
+    ]
+   }
+  },
+  {
+   "name": "getdevices_user_page_failure",
+   "op": "getdevices",
+   "args": {},
+   "region": "us",
+   "initialToken": "faketoken00000000000000000000",
+   "deviceID": null,
+   "timeMs": 1700000000000,
+   "responses": [
+    {
+     "result": {
+      "devices": [
+       {
+        "id": "dev000",
+        "name": " Lamp 0 ",
+        "uid": "uid-A",
+        "category": "dj",
+        "product_id": "pid0",
+        "product_name": "Lamp",
+        "model": "M1",
+        "icon": "smart/icon/0.png",
+        "biz_type": 18,
+        "sub": false,
+        "online": true,
+        "ip": "203.0.113.0"
+       }
+      ],
+      "has_more": false
+     },
+     "success": true,
+     "t": 1700000000123
+    },
+    {
+     "success": false,
+     "code": 28841004,
+     "msg": "quota",
+     "t": 1700000000123
+    }
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.0/iot-01/associated-users/devices?size=50",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "4CED11DAEEF9D50B020B50CD2C951282708E2769129E35C84F5D5C81145A7A35",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "url": "https://openapi.tuyaus.com/v1.3/iot-03/devices?page_size=75&source_id=uid-A&source_type=tuyaUser",
+     "headers": {
+      "client_id": "fakeaccesskey0000000",
+      "sign": "D13E0856449EFE4D969148D52C7EAE92DDE51F261AD762D703E9DB12E73F10CE",
+      "t": "1700000000000",
+      "sign_method": "HMAC-SHA256",
+      "mode": "cors",
+      "access_token": "faketoken00000000000000000000"
+     },
+     "body": ""
+    }
+   ],
+   "unusedResponses": 0,
+   "raises": "KeyError"
+  }
+ ]
+}
