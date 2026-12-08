@@ -47,6 +47,440 @@
 		<key>apiVersion</key>
 		<string>1</string>
 	</dict>
+	<key>NativeBackend</key>
+	<dict>
+		<key>enabled</key>
+		<false/>
+		<key>config</key>
+		<dict>
+			<key>backend</key>
+			<dict>
+				<key>dataDirectory</key>
+				<dict>
+					<key>overrideVariable</key>
+					<string>MYHOME_DATA_DIR</string>
+					<key>homeRelativeComponents</key>
+					<array>
+						<string>Library</string>
+						<string>Application Support</string>
+						<string>MyHome</string>
+					</array>
+					<key>rosterFileName</key>
+					<string>devices.json</string>
+				</dict>
+				<key>exchange</key>
+				<dict>
+					<key>maxConcurrentExchanges</key>
+					<integer>8</integer>
+				</dict>
+				<key>local</key>
+				<dict>
+					<key>port</key>
+					<integer>6668</integer>
+					<key>connectTimeoutSeconds</key>
+					<real>5</real>
+					<key>readTimeoutSeconds</key>
+					<real>5</real>
+					<key>maxPayloadBytes</key>
+					<integer>1440</integer>
+					<key>emptyReplyRetries</key>
+					<integer>5</integer>
+					<key>negotiationReadAttempts</key>
+					<integer>2</integer>
+					<key>sendWaitSeconds</key>
+					<real>0.01</real>
+					<key>errorTexts</key>
+					<dict>
+						<key>900</key>
+						<string>Invalid JSON Response from Device</string>
+						<key>901</key>
+						<string>Network Error: Unable to Connect</string>
+						<key>902</key>
+						<string>Timeout Waiting for Device</string>
+						<key>903</key>
+						<string>Specified Value Out of Range</string>
+						<key>904</key>
+						<string>Unexpected Payload from Device</string>
+						<key>905</key>
+						<string>Network Error: Device Unreachable</string>
+						<key>906</key>
+						<string>Device in Unknown State</string>
+						<key>907</key>
+						<string>Function Not Supported by Device</string>
+						<key>908</key>
+						<string>Device22 Detected: Retry Command</string>
+						<key>909</key>
+						<string>Missing Tuya Cloud Key and Secret</string>
+						<key>910</key>
+						<string>Invalid JSON Response from Cloud</string>
+						<key>911</key>
+						<string>Unable to Get Cloud Token</string>
+						<key>912</key>
+						<string>Missing Function Parameters</string>
+						<key>913</key>
+						<string>Error Response from Tuya Cloud</string>
+						<key>914</key>
+						<string>Check device key or version</string>
+					</dict>
+				</dict>
+				<key>recovery</key>
+				<dict>
+					<key>connectErrors</key>
+					<array>
+						<string>901</string>
+						<string>905</string>
+					</array>
+					<key>commandLauncher</key>
+					<string>/usr/bin/env</string>
+					<key>arpCommand</key>
+					<array>
+						<string>arp</string>
+						<string>-an</string>
+					</array>
+					<key>ifconfigCommand</key>
+					<array>
+						<string>ifconfig</string>
+					</array>
+					<key>commandTimeoutSeconds</key>
+					<real>5</real>
+					<key>retryBudgetSeconds</key>
+					<real>3</real>
+					<key>sweepCooldownSeconds</key>
+					<real>300</real>
+					<key>sweepMaxHosts</key>
+					<integer>1024</integer>
+					<key>sweepIntervalSeconds</key>
+					<real>0.004</real>
+					<key>sweepSettleSeconds</key>
+					<real>2</real>
+					<key>sweepPort</key>
+					<integer>9</integer>
+				</dict>
+				<key>health</key>
+				<dict>
+					<key>enabled</key>
+					<true/>
+					<key>codes</key>
+					<array>
+						<string>914</string>
+					</array>
+					<key>backoffSeconds</key>
+					<real>300</real>
+					<key>maxBackoffSeconds</key>
+					<real>3600</real>
+				</dict>
+				<key>discovery</key>
+				<dict>
+					<key>ports</key>
+					<array>
+						<integer>6666</integer>
+						<integer>6667</integer>
+						<integer>7000</integer>
+					</array>
+					<key>windowSeconds</key>
+					<real>18</real>
+					<key>maxDatagramBytes</key>
+					<integer>4048</integer>
+					<key>probe</key>
+					<dict>
+						<key>port</key>
+						<integer>7000</integer>
+						<key>intervalSeconds</key>
+						<real>6</real>
+					</dict>
+				</dict>
+			</dict>
+			<key>briturn</key>
+			<dict>
+				<key>discoveryPort</key>
+				<integer>48899</integer>
+				<key>discoveryProbe</key>
+				<string>HF-A11ASSISTHREAD</string>
+				<key>broadcastAddresses</key>
+				<array>
+					<string>255.255.255.255</string>
+					<string>192.168.4.255</string>
+					<string>192.168.5.255</string>
+				</array>
+				<key>discoveryWindow</key>
+				<real>4</real>
+				<key>discoveryReprobeInterval</key>
+				<real>1</real>
+				<key>discoveryPollInterval</key>
+				<real>0.5</real>
+				<key>discoveryReceiveBytes</key>
+				<integer>1024</integer>
+				<key>tcpPort</key>
+				<integer>5577</integer>
+				<key>exchangeAttempts</key>
+				<integer>2</integer>
+				<key>exchangeTimeout</key>
+				<real>3</real>
+				<key>stateReceiveBytes</key>
+				<integer>64</integer>
+				<key>firmwareReadAttempts</key>
+				<integer>1</integer>
+				<key>firmwareReadTimeout</key>
+				<real>2</real>
+				<key>readbackDelay</key>
+				<real>0.8</real>
+				<key>timerConnectTimeout</key>
+				<real>3</real>
+				<key>timerReceiveTimeout</key>
+				<real>1.2</real>
+				<key>timerReadWindow</key>
+				<real>2.5</real>
+				<key>timerReceiveBytes</key>
+				<integer>160</integer>
+				<key>timerFrameGap</key>
+				<real>0.2</real>
+				<key>timerSettleDelay</key>
+				<real>0.5</real>
+				<key>scheduleReadAttempts</key>
+				<integer>5</integer>
+				<key>scheduleRetryGap</key>
+				<real>0.5</real>
+				<key>groupChunkSize</key>
+				<integer>6</integer>
+				<key>groupRetryDelay</key>
+				<real>0.3</real>
+			</dict>
+			<key>cloud</key>
+			<dict>
+				<key>clientId</key>
+				<string>ekmnwp9f5pnh3trdtpgy</string>
+				<key>secret</key>
+				<string>0F:C3:61:99:9C:C0:C3:5B:A8:AC:A5:7D:AA:55:93:A2:0C:F5:57:27:70:2E:A8:5A:D7:B3:22:89:49:F8:88:FE_jfg5rs5kkmrj5mxahugvucrsvw43t48x_r3me7ghmxjevrvnpemwmhw3fxtacphyg</string>
+				<key>region</key>
+				<string>eu</string>
+				<key>endpointTemplate</key>
+				<string>https://a1.tuya%s.com/api.json</string>
+				<key>userAgent</key>
+				<string>TY-UA=APP/Android/1.1.6/SDK/null</string>
+				<key>apiVersion</key>
+				<string>1.0</string>
+				<key>timerVersion</key>
+				<string>3.0</string>
+				<key>timerType</key>
+				<string>device</string>
+				<key>requestTimeoutSeconds</key>
+				<real>20</real>
+				<key>sessionTTLSeconds</key>
+				<real>3600</real>
+			</dict>
+			<key>bridge</key>
+			<dict>
+				<key>credentialsFileName</key>
+				<string>tinytuya.json</string>
+				<key>sessionFileName</key>
+				<string>appapi-session.json</string>
+				<key>rescanWindow</key>
+				<dict>
+					<key>minimum</key>
+					<real>15</real>
+					<key>maximum</key>
+					<real>60</real>
+					<key>fallback</key>
+					<real>35</real>
+				</dict>
+				<key>briturnScanTimeout</key>
+				<dict>
+					<key>minimum</key>
+					<real>1</real>
+					<key>maximum</key>
+					<real>15</real>
+					<key>fallback</key>
+					<real>4</real>
+				</dict>
+				<key>nameMaxLength</key>
+				<integer>50</integer>
+				<key>roomMaxLength</key>
+				<integer>40</integer>
+				<key>groupMaxLength</key>
+				<integer>64</integer>
+				<key>pruneAfterMissedSyncs</key>
+				<integer>2</integer>
+				<key>cloudIdentityFields</key>
+				<array>
+					<string>name</string>
+					<string>key</string>
+					<string>category</string>
+					<string>mac</string>
+					<string>uuid</string>
+					<string>model</string>
+					<string>product_id</string>
+					<string>product_name</string>
+					<string>icon</string>
+				</array>
+				<key>sourceOwnedCategories</key>
+				<array>
+					<string>briturn</string>
+				</array>
+				<key>briturnCategory</key>
+				<string>briturn</string>
+				<key>briturnNamePrefix</key>
+				<string>Briturn Light </string>
+				<key>briturnNameSuffixLength</key>
+				<integer>4</integer>
+				<key>scheduleCategory</key>
+				<string>myhomeapp</string>
+				<key>scheduleDefaultLoops</key>
+				<string>1111111</string>
+				<key>dpLogLookbackSeconds</key>
+				<integer>172800</integer>
+				<key>dpLogLimit</key>
+				<integer>1</integer>
+				<key>defaultDPId</key>
+				<string>1</string>
+				<key>fallbackPowerCode</key>
+				<string>switch</string>
+				<key>enumOnValue</key>
+				<string>open</string>
+				<key>enumOffValue</key>
+				<string>close</string>
+				<key>scheduleEnumLabels</key>
+				<array>
+					<string>open</string>
+					<string>close</string>
+					<string>continue</string>
+				</array>
+				<key>secretMask</key>
+				<dict>
+					<key>shortLimit</key>
+					<integer>8</integer>
+					<key>headLength</key>
+					<integer>4</integer>
+					<key>tailLength</key>
+					<integer>3</integer>
+					<key>ellipsis</key>
+					<string>…</string>
+				</dict>
+				<key>pollNotes</key>
+				<string>Poll interval and scan window are app-side settings (Control tab). The native backend does not auto-heal addresses in the background; Rescan refreshes them.</string>
+				<key>defaultRegion</key>
+				<string>eu</string>
+			</dict>
+			<key>texts</key>
+			<dict>
+				<key>unknownCommand</key>
+				<string>unknown command</string>
+				<key>unknownDevice</key>
+				<string>unknown device id</string>
+				<key>missingDeviceId</key>
+				<string>missing device id</string>
+				<key>noKnownIP</key>
+				<string>device has no known ip</string>
+				<key>badDeviceId</key>
+				<string>bad device id</string>
+				<key>requestFailed</key>
+				<string>request failed</string>
+				<key>dpsRequired</key>
+				<string>dps must be a non-empty object</string>
+				<key>statusFailed</key>
+				<string>status failed</string>
+				<key>setFailed</key>
+				<string>set failed</string>
+				<key>missingName</key>
+				<string>missing name</string>
+				<key>nameLength</key>
+				<string>name must be 1-%d characters</string>
+				<key>missingRoom</key>
+				<string>missing room</string>
+				<key>roomEmptyRejected</key>
+				<string>room must be 1-%d characters (empty clears)</string>
+				<key>roomLength</key>
+				<string>room must be 1-%d characters</string>
+				<key>devicesWriteFailed</key>
+				<string>devices write failed: </string>
+				<key>cloudRenameFailed</key>
+				<string>cloud rename failed</string>
+				<key>signinRequired</key>
+				<string>signin_required</string>
+				<key>appAPINotConfigured</key>
+				<string>app api not configured</string>
+				<key>badResponse</key>
+				<string>bad response</string>
+				<key>cloudStatusFailed</key>
+				<string>cloud status failed</string>
+				<key>specFetchFailed</key>
+				<string>spec fetch failed</string>
+				<key>syncEmpty</key>
+				<string>cloud sync failed: empty or unexpected response</string>
+				<key>cloudRequestFailed</key>
+				<string>cloud request failed: </string>
+				<key>appAPIUnavailable</key>
+				<string>app api unavailable</string>
+				<key>emailNotConfigured</key>
+				<string>appApiEmail not configured</string>
+				<key>stepInvalid</key>
+				<string>step must be send or verify</string>
+				<key>codeRequired</key>
+				<string>code required</string>
+				<key>sessionWriteFailed</key>
+				<string>session write failed: </string>
+				<key>fieldMustBeString</key>
+				<string>%@ must be a string</string>
+				<key>fieldRequired</key>
+				<string>%@ required</string>
+				<key>countryDigits</key>
+				<string>appApiCountryCode must be digits</string>
+				<key>credentialsWriteFailed</key>
+				<string>credentials write failed: </string>
+				<key>iotUnavailable</key>
+				<string>Saved, but not tested: Tuya IoT Core validation is unavailable in the native backend.</string>
+				<key>scanFailed</key>
+				<string>scan failed</string>
+				<key>briturnUnknown</key>
+				<string>unknown briturn device id</string>
+				<key>briturnNothingToSet</key>
+				<string>nothing to set: pass 'on', r/g/b, cct and/or brightness</string>
+				<key>briturnBrightness</key>
+				<string>brightness must be 0-100</string>
+				<key>briturnCctNumbers</key>
+				<string>cct and brightness must be numbers 0-100</string>
+				<key>briturnGroupType</key>
+				<string>group must be a string (empty clears)</string>
+				<key>briturnGroupRequired</key>
+				<string>group name required</string>
+				<key>briturnTimersList</key>
+				<string>timers must be a list of at most 6 entries</string>
+				<key>briturnTimersRequired</key>
+				<string>timers list required</string>
+				<key>scheduleRequestFailed</key>
+				<string>schedule request failed</string>
+				<key>daysInvalid</key>
+				<string>days must be 7 entries (Mon..Sun)</string>
+				<key>timeInvalid</key>
+				<string>time must be HH:MM</string>
+				<key>badName</key>
+				<string>bad name</string>
+				<key>missingCategory</key>
+				<string>missing category</string>
+				<key>missingGroupId</key>
+				<string>missing group id</string>
+				<key>scheduleNotFound</key>
+				<string>schedule not found</string>
+				<key>nothingToEdit</key>
+				<string>nothing to edit</string>
+				<key>onInvalid</key>
+				<string>on must be true or false</string>
+				<key>noInstructions</key>
+				<string>schedule has no instructions</string>
+				<key>editNotApplied</key>
+				<string>edit did not take effect</string>
+				<key>enableInvalid</key>
+				<string>enable must be true or false</string>
+				<key>toggleNotApplied</key>
+				<string>toggle did not take effect</string>
+				<key>badDP</key>
+				<string>bad dp id</string>
+				<key>dpLogFailed</key>
+				<string>dp log failed</string>
+				<key>noLocalVersion</key>
+				<string>device protocol version is not supported by the native backend</string>
+			</dict>
+		</dict>
+	</dict>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>LSUIElement</key>

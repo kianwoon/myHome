@@ -1,0 +1,164 @@
+import BriturnLAN
+import Foundation
+import TuyaCloud
+import TuyaLocal
+
+/// The Tuya App API calls the bridge commands use. `TuyaCloudClient` conforms;
+/// tests substitute a fake, so no command test ever reaches the cloud.
+public protocol CloudAccount: Sendable {
+    func devices() async throws -> [TuyaDevice]
+    func roomMap() async throws -> [String: String]
+    func deviceStatus(deviceId: String) async throws -> TuyaJSONObject
+    func publishDPS(deviceId: String, dps: TuyaJSONObject) async throws
+    func renameDevice(deviceId: String, name: String) async throws
+    func deviceOnline() async throws -> [String: Bool]
+    func productSpecs(productIds: [String]) async throws -> [String: TuyaProductSpec]
+    func dpLastChange(deviceId: String, dpId: String, lookbackSeconds: Int, limit: Int) async throws -> TuyaDPChange
+    func timerList(deviceId: String, category: String?) async throws -> [TuyaTimerEntry]
+    func timerAdd(deviceId: String, body: TuyaTimerBody) async throws -> String
+    func timerUpdate(deviceId: String, groupId: String, category: String, body: TuyaTimerBody) async throws
+    func timerRemove(deviceId: String, category: String, groupId: String) async throws
+    func timerStatusUpdate(deviceId: String, groupId: String, category: String, enabled: Bool) async throws
+    func sendEmailCode() async throws
+    func login(withCode code: String) async throws
+    func sessionState() async -> TuyaSessionState?
+    /// Adopts a persisted session so a restart does not need a new emailed code.
+    func restoreSession(sid: String, at: String?, savedAt: TimeInterval?) async -> Bool
+}
+
+extension TuyaCloudClient: CloudAccount {
+    public func timerUpdate(deviceId: String, groupId: String, category: String, body: TuyaTimerBody) async throws {
+        _ = try await timerUpdate(deviceId: deviceId, groupId: groupId, category: category, body: body) as TuyaJSON
+    }
+
+    public func timerRemove(deviceId: String, category: String, groupId: String) async throws {
+        _ = try await timerRemove(deviceId: deviceId, category: category, groupId: groupId) as TuyaJSON
+    }
+
+    public func timerStatusUpdate(deviceId: String, groupId: String, category: String, enabled: Bool) async throws {
+        _ = try await timerStatusUpdate(deviceId: deviceId, groupId: groupId, category: category,
+                                        enabled: enabled) as TuyaJSON
+    }
+}
+
+/// Builds the App API client for one account; production wraps `TuyaCloudClient`.
+public typealias CloudAccountFactory = @Sendable (TuyaCloudConfig, TuyaCloudCredentials) throws -> CloudAccount
+
+/// The Briturn LAN calls the bridge commands use. The live adapter wraps
+/// `BriturnLANClient`; tests substitute a fake, so no command test opens a socket.
+public protocol BriturnControlling: Sendable {
+    /// Broadcast discovery for `window` seconds (the configured window when nil).
+    func discover(window: TimeInterval?) async -> [BriturnDiscovered]
+    func state(ip: String) async throws -> BriturnStatus
+    func set(ip: String, on: Bool?, rgb: (r: Int, g: Int, b: Int)?, cct: Double?, brightness: Double?,
+             white: Int?) async throws -> BriturnSetResult
+    func setGroup(members: [BriturnGroupMember], on: Bool?, rgb: (r: Int, g: Int, b: Int)?, cct: Double?,
+                  brightness: Double?, white: Int?) async throws -> [String: Bool]
+    func timers(ip: String) async throws -> BriturnTimersResult
+    func setTimers(ip: String, _ entries: [BriturnTimerEntry]) async throws -> BriturnTimersResult
+    /// Runs `work` over the members the way a group set does (chunked, concurrent).
+    func fanOut(members: [BriturnGroupMember], work: @escaping @Sendable (BriturnGroupMember) async -> Bool) async -> [String: Bool]
+}
+
+/// Production Briturn control over real sockets.
+public struct LiveBriturn: BriturnControlling {
+    private let config: BriturnLANConfig
+    private let client: BriturnLANClient
+
+    public init(config: BriturnLANConfig) {
+        self.config = config
+        self.client = BriturnLANClient(config: config)
+    }
+
+    public func discover(window: TimeInterval?) async -> [BriturnDiscovered] {
+        guard let window = window else { return await client.discover() }
+        var scoped = config
+        scoped.discoveryWindow = window
+        return await BriturnLANClient(config: scoped).discover()
+    }
+
+    public func state(ip: String) async throws -> BriturnStatus { try await client.state(ip: ip) }
+
+    public func set(ip: String, on: Bool?, rgb: (r: Int, g: Int, b: Int)?, cct: Double?, brightness: Double?,
+                    white: Int?) async throws -> BriturnSetResult {
+        try await client.set(ip: ip, on: on, rgb: rgb, cct: cct, brightness: brightness, white: white)
+    }
+
+    public func setGroup(members: [BriturnGroupMember], on: Bool?, rgb: (r: Int, g: Int, b: Int)?, cct: Double?,
+                         brightness: Double?, white: Int?) async throws -> [String: Bool] {
+        try await client.setGroup(members: members, on: on, rgb: rgb, cct: cct, brightness: brightness, white: white)
+    }
+
+    public func timers(ip: String) async throws -> BriturnTimersResult { try await client.timers(ip: ip) }
+
+    public func setTimers(ip: String, _ entries: [BriturnTimerEntry]) async throws -> BriturnTimersResult {
+        try await client.setTimers(ip: ip, entries)
+    }
+
+    public func fanOut(members: [BriturnGroupMember],
+                       work: @escaping @Sendable (BriturnGroupMember) async -> Bool) async -> [String: Bool] {
+        await client.fanOut(members: members, retryFailed: false, work: work)
+    }
+}
+
+/// One discovery scan of the Tuya broadcast ports.
+public protocol TuyaScanning: Sendable {
+    func scan(config: TuyaDiscoveryConfig) async -> [TuyaDiscoveredDevice]
+}
+
+public struct LiveTuyaScanner: TuyaScanning {
+    public init() {}
+
+    public func scan(config: TuyaDiscoveryConfig) async -> [TuyaDiscoveredDevice] {
+        await TuyaDiscovery.scan(config: config, listener: TuyaPOSIXUDPListener(), prober: TuyaProbeSender())
+    }
+}
+
+/// Everything the bridge reaches outside itself, so tests can replace each one.
+public struct NativeBridgeDependencies: Sendable {
+    public var makeDevice: LocalDeviceFactory
+    public var arp: ARPReading
+    public var sweeper: SubnetSweeping
+    public var briturn: BriturnControlling
+    public var scanner: TuyaScanning
+    public var cloud: CloudAccountFactory
+    public var monotonicClock: @Sendable () -> TimeInterval
+    public var now: @Sendable () -> Date
+    public var timeZone: @Sendable () -> TimeZone
+    public var environment: [String: String]
+
+    public init(makeDevice: @escaping LocalDeviceFactory, arp: ARPReading, sweeper: SubnetSweeping,
+                briturn: BriturnControlling, scanner: TuyaScanning, cloud: @escaping CloudAccountFactory,
+                monotonicClock: @escaping @Sendable () -> TimeInterval, now: @escaping @Sendable () -> Date,
+                timeZone: @escaping @Sendable () -> TimeZone, environment: [String: String]) {
+        self.makeDevice = makeDevice
+        self.arp = arp
+        self.sweeper = sweeper
+        self.briturn = briturn
+        self.scanner = scanner
+        self.cloud = cloud
+        self.monotonicClock = monotonicClock
+        self.now = now
+        self.timeZone = timeZone
+        self.environment = environment
+    }
+
+    /// Real sockets, processes and cloud.
+    public static func live(_ config: NativeBridgeConfig,
+                            environment: [String: String] = ProcessInfo.processInfo.environment) -> NativeBridgeDependencies {
+        let runner = ProcessCommandRunner(launcher: config.backend.recovery.commandLauncher)
+        let recovery = config.backend.recovery
+        return NativeBridgeDependencies(
+            makeDevice: LocalExchange.liveFactory(config: config.backend.local),
+            arp: CommandARPReader(runner: runner, command: recovery.arpCommand,
+                                  timeoutSeconds: recovery.commandTimeoutSeconds),
+            sweeper: UDPSubnetSweeper(config: recovery, runner: runner),
+            briturn: LiveBriturn(config: config.briturn),
+            scanner: LiveTuyaScanner(),
+            cloud: { cloudConfig, credentials in try TuyaCloudClient(config: cloudConfig, credentials: credentials) },
+            monotonicClock: LocalExchange.monotonicClock,
+            now: { Date() },
+            timeZone: { TimeZone.current },
+            environment: environment)
+    }
+}

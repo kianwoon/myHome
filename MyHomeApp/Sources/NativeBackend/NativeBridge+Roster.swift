@@ -1,0 +1,78 @@
+import Foundation
+import TuyaCloud
+
+/// list, setroom, rename: the commands that read or edit the roster alone
+/// (bridge.py handle_list :756, handle_setroom :716, handle_rename :658).
+extension NativeBridge {
+    /// The app's view of the persisted roster: every field the UI reads,
+    /// including capability metadata.
+    func handleList() -> TuyaJSONObject {
+        let devices = entries().map { entry -> TuyaJSON in
+            let raw = entry.raw
+            return .pairs([
+                ("id", raw["id"] ?? .null),
+                ("name", raw["name"] ?? .null),
+                ("ip", raw["ip"] ?? .string("")),
+                ("version", raw["version"] ?? .null),
+                ("category", raw["category"] ?? .null),
+                ("group", raw["group"] ?? .null),
+                ("room", raw["room"] ?? .null),
+                ("online", .bool(raw["ip"]?.isTruthy ?? false)),
+                ("spec", raw["spec"] ?? .null),
+                ("codes", raw["codes"] ?? .null)
+            ])
+        }
+        return Reply.ok([("devices", .array(devices))])
+    }
+
+    /// Free-text room metadata for any roster device; empty clears it.
+    func handleSetRoom(_ request: TuyaJSONObject) -> TuyaJSONObject {
+        guard let id = request.string("id"), !id.isEmpty else { return Reply.failure(texts(.missingDeviceId)) }
+        guard let room = request.string("room") else { return Reply.failure(texts(.missingRoom)) }
+        let stripped = room.trimmingCharacters(in: .whitespacesAndNewlines)
+        let limit = config.bridge.roomMaxLength
+        if stripped.isEmpty && !room.isEmpty { return Reply.failure(texts.format(.roomEmptyRejected, limit)) }
+        if stripped.count > limit { return Reply.failure(texts.format(.roomLength, limit)) }
+        guard entry(id) != nil else { return Reply.failure(texts(.unknownDevice)) }
+        do {
+            try roster.update { list in
+                for index in list.indices {
+                    guard case .object(var object) = list[index], object["id"]?.stringValue == id else { continue }
+                    object["room"] = stripped.isEmpty ? nil : .string(stripped)
+                    list[index] = .object(object)
+                }
+            }
+        } catch {
+            return writeFailure(error)
+        }
+        return Reply.ok([("id", .string(id)), ("room", .string(stripped))])
+    }
+
+    /// Renames upstream first (the cloud owns names), then mirrors the accepted
+    /// name into the roster so the next cloudsync does not undo it.
+    func handleRename(_ request: TuyaJSONObject) async -> TuyaJSONObject {
+        guard let id = request.string("id"), !id.isEmpty else { return Reply.failure(texts(.missingDeviceId)) }
+        guard let raw = request.string("name") else { return Reply.failure(texts(.missingName)) }
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let limit = config.bridge.nameMaxLength
+        if name.isEmpty || name.count > limit { return Reply.failure(texts.format(.nameLength, limit)) }
+        guard entry(id) != nil else { return Reply.failure(texts(.unknownDevice)) }
+        switch await cloud({ try await $0.renameDevice(deviceId: id, name: name) }) {
+        case .failed(_, let hint):
+            return Reply.failure(texts(.cloudRenameFailed), hint: hint)
+        case .value:
+            break
+        }
+        do {
+            try roster.merge(id: id, fields: ["name": .string(name)])
+        } catch {
+            return writeFailure(error)
+        }
+        return Reply.ok([("name", .string(name))])
+    }
+
+    /// `devices write failed: <error type>` (never the path or the content).
+    func writeFailure(_ error: Error) -> TuyaJSONObject {
+        Reply.failure(texts(.devicesWriteFailed) + String(describing: type(of: error)))
+    }
+}

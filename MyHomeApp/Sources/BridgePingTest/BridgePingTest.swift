@@ -93,7 +93,7 @@ struct BridgePingTest {
         }
 
         do {
-            let reply = try await BridgeClient.shared.request(["cmd": "ping"])
+            let reply = try await HomeBridgeFactory.shared.request(["cmd": "ping"])
             let data = try JSONSerialization.data(withJSONObject: reply, options: [.sortedKeys])
             let text = String(data: data, encoding: .utf8) ?? "<unreadable>"
             print("PING_REPLY \(text)")
@@ -111,7 +111,7 @@ struct BridgePingTest {
 
     private static func fetchStatus(id: String) async {
         do {
-            let reply = try await BridgeClient.shared.request(["cmd": "status", "id": id])
+            let reply = try await HomeBridgeFactory.shared.request(["cmd": "status", "id": id])
             guard reply["ok"] as? Bool == true else {
                 print("STATUS_ERROR \(reply["error"] ?? "unknown")")
                 exit(1)

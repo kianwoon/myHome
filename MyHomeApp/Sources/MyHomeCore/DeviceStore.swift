@@ -213,7 +213,7 @@ public final class DeviceStore: ObservableObject {
     /// General rule: behavior-tuning values are user settings, not hard-coded
     /// constants. The constants below are the DEFAULTS; the Settings screen
     /// writes UserDefaults and this initializer snapshots them once.
-    public init(bridge: any BridgeSending = BridgeClient.shared, defaults: UserDefaults = .standard,
+    public init(bridge: any BridgeSending = HomeBridgeFactory.shared, defaults: UserDefaults = .standard,
                 briturnCloud: BriturnCloudClient = .shared) {
         self.briturnCloud = briturnCloud
         self.bridge = bridge

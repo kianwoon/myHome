@@ -32,6 +32,18 @@ public struct BriturnTimerSlot: Equatable, Sendable {
     public var g: Int?
     public var b: Int?
 
+    public init(active: Bool, paused: Bool?, time: String?, days: [String], action: String?,
+                r: Int?, g: Int?, b: Int?) {
+        self.active = active
+        self.paused = paused
+        self.time = time
+        self.days = days
+        self.action = action
+        self.r = r
+        self.g = g
+        self.b = b
+    }
+
     static let empty = BriturnTimerSlot(active: false, paused: nil, time: nil, days: [],
                                         action: nil, r: nil, g: nil, b: nil)
 }
@@ -48,6 +60,12 @@ public struct BriturnTimersResult: Equatable, Sendable {
     public let format: BriturnTimerFormat
     /// True when a save would destroy slots this client cannot re-encode.
     public let readonly: Bool
+
+    public init(timers: [BriturnTimerSlot], format: BriturnTimerFormat, readonly: Bool) {
+        self.timers = timers
+        self.format = format
+        self.readonly = readonly
+    }
 }
 
 /// Timer slot parse/encode (`_briturn_parse_e0_timers`, `_briturn_e0_slot_frame`, legacy slots).

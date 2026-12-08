@@ -156,6 +156,13 @@ public struct BriturnDiscovered: Equatable, Sendable {
     public let mac: String
     public let ip: String
     public let version: String
+
+    public init(id: String, mac: String, ip: String, version: String) {
+        self.id = id
+        self.mac = mac
+        self.ip = ip
+        self.version = version
+    }
 }
 
 /// A parsed state frame (bridge `briturnstatus` reply).
@@ -169,6 +176,18 @@ public struct BriturnStatus: Equatable, Sendable {
     public let r: Int
     public let g: Int
     public let b: Int
+
+    public init(on: Bool, rawPower: Int, mode: Int, w: Int, cool: Int, firmware: Int, r: Int, g: Int, b: Int) {
+        self.on = on
+        self.rawPower = rawPower
+        self.mode = mode
+        self.w = w
+        self.cool = cool
+        self.firmware = firmware
+        self.r = r
+        self.g = g
+        self.b = b
+    }
 }
 
 /// What `set` returns: packets sent and the readback (nil, with the reason, when it failed).
@@ -176,6 +195,12 @@ public struct BriturnSetResult: Equatable, Sendable {
     public let packets: Int
     public let status: BriturnStatus?
     public let statusError: String?
+
+    public init(packets: Int, status: BriturnStatus?, statusError: String?) {
+        self.packets = packets
+        self.status = status
+        self.statusError = statusError
+    }
 }
 
 /// One member of a fan-out group.

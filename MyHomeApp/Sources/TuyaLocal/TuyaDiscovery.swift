@@ -11,11 +11,15 @@ public struct TuyaDiscoveryConfig: Sendable, Codable, Equatable {
     public var windowSeconds: Double
     /// Largest datagram read (tinytuya recvfrom size).
     public var maxDatagramBytes: Int
+    /// Active request for v3.5 devices (they only announce when asked); nil
+    /// listens passively.
+    public var probe: TuyaProbeConfig?
 
-    public init(ports: [Int], windowSeconds: Double, maxDatagramBytes: Int) {
+    public init(ports: [Int], windowSeconds: Double, maxDatagramBytes: Int, probe: TuyaProbeConfig? = nil) {
         self.ports = ports
         self.windowSeconds = windowSeconds
         self.maxDatagramBytes = maxDatagramBytes
+        self.probe = probe
     }
 }
 
@@ -69,10 +73,24 @@ public enum TuyaDiscovery {
 
     /// Listens for the configured window and returns one device per source
     /// address (the first broadcast from it wins, as in tinytuya).
+    ///
+    /// With a `prober` and `config.probe`, a discovery request goes out at the
+    /// start of the window and again every interval, as tinytuya's scanner does.
     public static func scan(config: TuyaDiscoveryConfig,
-                            listener: TuyaUDPListening = TuyaPOSIXUDPListener()) async -> [TuyaDiscoveredDevice] {
+                            listener: TuyaUDPListening = TuyaPOSIXUDPListener(),
+                            prober: TuyaDiscoveryProbing? = nil) async -> [TuyaDiscoveredDevice] {
+        var probing: Task<Void, Never>?
+        if let prober = prober, let probe = config.probe {
+            probing = Task {
+                while !Task.isCancelled {
+                    await prober.sendRound(port: probe.port)
+                    try? await Task.sleep(nanoseconds: UInt64(max(probe.intervalSeconds, 0) * 1_000_000_000))
+                }
+            }
+        }
         let datagrams = await listener.collect(ports: config.ports, windowSeconds: config.windowSeconds,
                                                maxDatagramBytes: config.maxDatagramBytes)
+        probing?.cancel()
         var seen = Set<String>()
         var found: [TuyaDiscoveredDevice] = []
         for datagram in datagrams where !seen.contains(datagram.sender) {

@@ -1,0 +1,215 @@
+import Foundation
+import TuyaCloud
+import TuyaLocal
+import XCTest
+@testable import NativeBackend
+
+/// config, setconfig, appapi_signin, cloudsync, rescan, cloudstatus, specs,
+/// dplast and the schedule commands.
+final class BridgeCloudCommandTests: XCTestCase {
+    private func signedInRig(devices: [TuyaJSON] = [Fixture.device(id: "dev1")]) throws -> BridgeRig {
+        let rig = try BridgeRig(self)
+        try rig.seedRoster(devices)
+        try rig.writeCredentials(["appApiEmail": "user@example.com", "apiKey": "key-1234", "apiSecret": "secret-abcdefgh",
+                                  "apiRegion": "eu"])
+        try rig.writeSession(["email": "user@example.com", "countryCode": "44", "sid": "sid-1", "at": "a", "savedAt": 1])
+        return rig
+    }
+
+    private func cloudDevice(_ id: String, name: String = "Cloud Name") -> TuyaDevice {
+        TuyaDevice(name: name, id: id, key: "k-" + id, mac: "aa:bb:cc:dd:ee:ff", uuid: "u-" + id,
+                   category: "dj", productId: "p1", sub: false, icon: "icon")
+    }
+
+    // MARK: - config / setconfig
+
+    func testConfigIsMasked() async throws {
+        let rig = try signedInRig()
+        let reply = try await rig.send(["cmd": "config"])
+        assertKeys(reply, ["ok", "config"])
+        let config = try XCTUnwrap(reply["config"] as? [String: Any])
+        assertKeys(config, ["apiKey", "apiSecretMasked", "apiRegion", "appApiEmail", "appApiCountryCode", "appApiSignedIn",
+                            "appApiEmailMasked", "devicesPath", "pollNotes"])
+        XCTAssertEqual(config["apiSecretMasked"] as? String, "secr\u{2026}fgh")
+        XCTAssertEqual(config["appApiSignedIn"] as? Bool, true)
+        XCTAssertEqual(config["appApiEmailMasked"] as? String, "u\u{2026}@example.com")
+        XCTAssertEqual(config["appApiCountryCode"] as? String, "44")
+        XCTAssertFalse(String(describing: config).contains("secret-abcdefgh"))
+    }
+
+    func testSetConfigAppFieldsSavesAndIoTFieldsReportUnavailable() async throws {
+        let rig = try signedInRig()
+        let app = try await rig.send(["cmd": "setconfig", "appApiEmail": "other@example.com", "appApiCountryCode": "1"])
+        assertKeys(app, ["ok", "tested", "source"])
+        XCTAssertEqual(app["tested"] as? Bool, false)
+        let iot = try await rig.send(["cmd": "setconfig", "apiKey": "newkey", "apiSecret": "newsecret", "apiRegion": "us"])
+        XCTAssertEqual(iot["ok"] as? Bool, false)
+        XCTAssertTrue((iot["error"] as? String ?? "").contains("not tested"))
+        let saved = try JSONSerialization.jsonObject(with: Data(contentsOf: rig.credentialsURL)) as? [String: Any]
+        XCTAssertEqual(saved?["apiKey"] as? String, "newkey")
+        XCTAssertEqual(saved?["appApiEmail"] as? String, "other@example.com")
+        let bad = try await rig.send(["cmd": "setconfig", "appApiCountryCode": "4x"])
+        XCTAssertEqual(bad["error"] as? String, "appApiCountryCode must be digits")
+    }
+
+    // MARK: - appapi_signin and session reuse
+
+    func testSignInSendAndVerifyWriteTheSessionFile() async throws {
+        let rig = try BridgeRig(self)
+        try rig.writeCredentials(["appApiEmail": "user@example.com"])
+        let step = try await rig.send(["cmd": "appapi_signin", "step": "send"])
+        assertKeys(step, ["ok", "step", "email"])
+        XCTAssertEqual(step["step"] as? String, "sent")
+        let verify = try await rig.send(["cmd": "appapi_signin", "step": "verify", "code": "123456"])
+        assertKeys(verify, ["ok", "step", "devices"])
+        XCTAssertEqual(verify["devices"] as? Int, 0)
+        let saved = try JSONSerialization.jsonObject(with: Data(contentsOf: rig.sessionURL)) as? [String: Any]
+        XCTAssertEqual(saved?["sid"] as? String, "sid-new")
+        XCTAssertEqual(saved?["email"] as? String, "user@example.com")
+        let permissions = try FileManager.default.attributesOfItem(atPath: rig.sessionURL.path)[.posixPermissions] as? Int
+        XCTAssertEqual(permissions, 0o600)
+        let invalid = try await rig.send(["cmd": "appapi_signin", "step": "x"])
+        XCTAssertEqual(invalid["error"] as? String, "step must be send or verify")
+        let noCode = try await rig.send(["cmd": "appapi_signin", "step": "verify"])
+        XCTAssertEqual(noCode["error"] as? String, "code required")
+    }
+
+    func testExistingSessionFileIsRestoredWithoutSignIn() async throws {
+        let rig = try signedInRig()
+        _ = try await rig.send(["cmd": "cloudstatus"])
+        XCTAssertEqual(rig.cloud.restored, ["sid-1"])
+        XCTAssertFalse(rig.cloud.calls.contains("sendEmailCode"))
+    }
+
+    func testSessionOfAnotherEmailIsNotRestored() async throws {
+        let rig = try signedInRig()
+        try rig.writeSession(["email": "someone@else.org", "sid": "sid-x", "at": "a", "savedAt": 1])
+        _ = try await rig.send(["cmd": "cloudstatus"])
+        XCTAssertEqual(rig.cloud.restored, [])
+        let config = try await rig.send(["cmd": "config"])
+        XCTAssertEqual((config["config"] as? [String: Any])?["appApiSignedIn"] as? Bool, false)
+    }
+
+    func testNoAccountMeansAppAPINotConfigured() async throws {
+        let rig = try BridgeRig(self)
+        try rig.seedRoster([Fixture.device(id: "dev1")])
+        let reply = try await rig.send(["cmd": "cloudsync"])
+        XCTAssertEqual(reply["ok"] as? Bool, false)
+        XCTAssertEqual(reply["error"] as? String, "cloud request failed: app api not configured")
+    }
+
+    // MARK: - cloudsync
+
+    func testCloudSyncMergesAndPrunesAfterTwoMisses() async throws {
+        let rig = try signedInRig(devices: [Fixture.device(id: "dev1"), Fixture.device(id: "gone", ip: "192.0.2.50")])
+        rig.cloud.deviceList = [cloudDevice("dev1"), cloudDevice("new1")]
+        rig.cloud.rooms = ["dev1": "Hall"]
+        let first = try await rig.send(["cmd": "cloudsync"])
+        assertKeys(first, ["ok", "source", "renamed", "added", "pruned", "total", "rooms"])
+        XCTAssertEqual(first["source"] as? String, "appapi")
+        XCTAssertEqual(first["added"] as? Int, 1)
+        XCTAssertEqual(first["renamed"] as? Int, 1)
+        XCTAssertEqual(first["pruned"] as? Int, 0)
+        XCTAssertEqual(first["total"] as? Int, 3)
+        XCTAssertEqual(first["rooms"] as? Int, 1)
+        let second = try await rig.send(["cmd": "cloudsync"])
+        XCTAssertEqual(second["pruned"] as? Int, 1)
+        XCTAssertEqual(second["total"] as? Int, 2)
+    }
+
+    func testCloudSyncEmptyListIsAnError() async throws {
+        let rig = try signedInRig()
+        let reply = try await rig.send(["cmd": "cloudsync"])
+        XCTAssertEqual(reply["error"] as? String, "cloud sync failed: empty or unexpected response")
+    }
+
+    // MARK: - rescan
+
+    func testRescanMergesLANAndCloud() async throws {
+        let rig = try signedInRig(devices: [Fixture.device(id: "dev1", ip: "192.0.2.10")])
+        rig.cloud.deviceList = [cloudDevice("dev1"), cloudDevice("new1")]
+        rig.scanner.found = [TuyaDiscoveredDevice(id: "dev1", ip: "192.0.2.99", version: "3.4", productKey: nil)]
+        let reply = try await rig.send(["cmd": "rescan", "window": 20])
+        assertKeys(reply, ["ok", "merged", "cloud", "source", "added"])
+        XCTAssertEqual(reply["cloud"] as? Bool, true)
+        XCTAssertEqual(reply["added"] as? Int, 1)
+        XCTAssertEqual(reply["source"] as? String, "appapi")
+        XCTAssertGreaterThanOrEqual(reply["merged"] as? Int ?? 0, 1)
+        XCTAssertEqual(rig.scanner.windows, [20])
+        let listed = try await rig.send(["cmd": "list"])
+        let first = try XCTUnwrap((listed["devices"] as? [[String: Any]])?.first { $0["id"] as? String == "dev1" })
+        XCTAssertEqual(first["ip"] as? String, "192.0.2.99")
+        XCTAssertEqual(first["version"] as? String, "3.4")
+    }
+
+    func testRescanWithoutAccountIsLANOnly() async throws {
+        let rig = try BridgeRig(self)
+        try rig.seedRoster([Fixture.device(id: "dev1")])
+        let reply = try await rig.send(["cmd": "rescan", "window": 1])
+        XCTAssertEqual(reply["cloud"] as? Bool, false)
+        XCTAssertEqual(reply["source"] as? String, "none")
+        XCTAssertEqual(rig.scanner.windows, [rig.config.bridge.rescanWindow.minimum], "window is clamped to the config range")
+    }
+
+    func testRescanRefreshesAddressByMAC() async throws {
+        let rig = try BridgeRig(self)
+        try rig.seedRoster([Fixture.device(id: "dev1", ip: "192.0.2.10", mac: "aa:bb:cc:00:11:22")])
+        rig.arp.setTable([ARPEntry(ip: "192.0.2.77", mac: "aa:bb:cc:00:11:22")])
+        let reply = try await rig.send(["cmd": "rescan"])
+        XCTAssertEqual(reply["merged"] as? Int, 1)
+        let listed = try await rig.send(["cmd": "list"])
+        XCTAssertEqual((listed["devices"] as? [[String: Any]])?.first?["ip"] as? String, "192.0.2.77")
+    }
+
+    // MARK: - cloudstatus, specs, dplast
+
+    func testCloudStatusShape() async throws {
+        let rig = try signedInRig()
+        rig.cloud.online = ["dev1": true]
+        let reply = try await rig.send(["cmd": "cloudstatus"])
+        assertKeys(reply, ["ok", "status"])
+        XCTAssertEqual((reply["status"] as? [String: Any])?["dev1"] as? Bool, true)
+        let unknown = try await rig.send(["cmd": "cloudstatus", "id": "zzz"])
+        XCTAssertEqual(unknown["error"] as? String, "unknown device id")
+    }
+
+    func testSpecsAndCodemapAnswerForTheDevice() async throws {
+        let rig = try signedInRig()
+        let specs = try await rig.send(["cmd": "specs", "id": "dev1"])
+        XCTAssertNotNil(specs["ok"] as? Bool)
+        let codemap = try await rig.send(["cmd": "codemap", "id": "dev1"])
+        XCTAssertNotNil(codemap["ok"] as? Bool)
+        let unknown = try await rig.send(["cmd": "specs", "id": "zzz"])
+        XCTAssertEqual(unknown["error"] as? String, "unknown device id")
+    }
+
+    func testDPLastFailureShape() async throws {
+        let rig = try signedInRig()
+        let reply = try await rig.send(["cmd": "dplast", "id": "dev1", "dp": "1"])
+        XCTAssertEqual(reply["ok"] as? Bool, false)
+        XCTAssertNotNil(reply["error"] as? String)
+    }
+
+    // MARK: - schedules
+
+    func testSchedulesListEmpty() async throws {
+        let rig = try signedInRig()
+        let reply = try await rig.send(["cmd": "schedules", "id": "dev1"])
+        XCTAssertEqual(reply["ok"] as? Bool, true)
+        XCTAssertEqual((reply["schedules"] as? [Any])?.count, 0)
+        let unknown = try await rig.send(["cmd": "schedules", "id": "zzz"])
+        XCTAssertEqual(unknown["error"] as? String, "unknown device id")
+    }
+
+    func testScheduleValidation() async throws {
+        let rig = try signedInRig()
+        let days = try await rig.send(["cmd": "schedadd", "id": "dev1", "time": "07:30", "days": [1, 0], "on": true])
+        XCTAssertEqual(days["error"] as? String, "days must be 7 entries (Mon..Sun)")
+        let time = try await rig.send(["cmd": "schedadd", "id": "dev1", "time": "7pm", "days": [1, 1, 1, 1, 1, 1, 1], "on": true])
+        XCTAssertEqual(time["error"] as? String, "time must be HH:MM")
+        let edit = try await rig.send(["cmd": "schededit", "id": "dev1", "group_id": "g1", "on": "maybe"])
+        XCTAssertEqual(edit["ok"] as? Bool, false)
+        let toggle = try await rig.send(["cmd": "schedtoggle", "id": "dev1", "group_id": "g1", "category": "c", "enable": "x"])
+        XCTAssertEqual(toggle["error"] as? String, "enable must be true or false")
+    }
+}

@@ -54,6 +54,8 @@ let package = Package(
             dependencies: [
                 "BriturnCloud",
                 "HomeAgent",
+                // The Swift bridge behind the one config switch (HomeBridgeFactory).
+                "NativeBackend",
                 .product(name: "sherpa-onnx", package: "sherpa-onnx"),
                 .product(name: "SwiftCast", package: "SwiftCast"),
                 .product(name: "MLXAudioSTT", package: "mlx-audio-swift"),
@@ -99,7 +101,7 @@ let package = Package(
         ),
         .testTarget(
             name: "NativeBackendTests",
-            dependencies: ["NativeBackend", "TuyaLocal", "TuyaCloud"],
+            dependencies: ["NativeBackend", "TuyaLocal", "TuyaCloud", "BriturnLAN"],
             path: "Tests/NativeBackendTests",
             // devices.json written by Python json.dump (fake ids and keys only).
             resources: [.copy("Fixtures")]
@@ -137,7 +139,7 @@ let package = Package(
         ),
         .testTarget(
             name: "MyHomeCoreTests",
-            dependencies: ["MyHomeCore", "BriturnCloud"],
+            dependencies: ["MyHomeCore", "BriturnCloud", "NativeBackend", "TuyaLocal"],
             path: "Tests/MyHomeCoreTests",
             // Jev decision envelopes (shapes from Pop's fixtures, fake ids only).
             resources: [.copy("Fixtures")]
