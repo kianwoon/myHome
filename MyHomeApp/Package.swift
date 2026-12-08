@@ -78,7 +78,9 @@ let package = Package(
         .testTarget(
             name: "TuyaLocalTests",
             dependencies: ["TuyaLocal"],
-            path: "Tests/TuyaLocalTests"
+            path: "Tests/TuyaLocalTests",
+            // Golden vectors generated from tinytuya (fake keys only).
+            resources: [.copy("Fixtures")]
         ),
         .testTarget(
             name: "BriturnLANTests",
