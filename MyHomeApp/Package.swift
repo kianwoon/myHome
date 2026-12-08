@@ -83,7 +83,9 @@ let package = Package(
         .testTarget(
             name: "BriturnLANTests",
             dependencies: ["BriturnLAN"],
-            path: "Tests/BriturnLANTests"
+            path: "Tests/BriturnLANTests",
+            // Golden vectors generated from bridge.py (fake MACs and IPs only).
+            resources: [.copy("Fixtures")]
         ),
         .testTarget(
             name: "HomeAgentTests",
