@@ -1,0 +1,41 @@
+import BriturnCloud
+import Foundation
+
+extension BriturnLightPage {
+    /// The group or light the page controls, read fresh from the model.
+    struct Subject {
+        let title: String
+        let supportsBrightness: Bool
+        let supportsWhite: Bool
+        let supportsColour: Bool
+        /// Whether any targeted light is online and lit.
+        let isLit: Bool
+        let isOn: Bool
+        let canPower: Bool
+        let state: BriturnState?
+        let power: (Bool) async -> Void
+        /// Returns whether the change was accepted.
+        let send: (BriturnAdjustment) async -> Bool
+    }
+
+    var subject: Subject? {
+        switch target {
+        case .group(let id):
+            guard let group = model.groups.first(where: { $0.id == id }) else { return nil }
+            return Subject(title: group.title, supportsBrightness: group.supportsBrightness,
+                           supportsWhite: group.supportsWhite, supportsColour: group.supportsColour,
+                           isLit: group.isOn, isOn: group.isOn, canPower: !group.controllable.isEmpty,
+                           state: group.representativeState,
+                           power: { [model] in await model.set(group, to: $0) },
+                           send: { [model] in await model.adjust(group, $0) })
+        case .row(let id):
+            guard let row = model.rows.first(where: { $0.id == id }) else { return nil }
+            return Subject(title: row.device.name, supportsBrightness: row.supportsBrightness,
+                           supportsWhite: row.supportsWhite, supportsColour: row.supportsColour,
+                           isLit: row.isControllable && row.isOn == true, isOn: row.isOn == true,
+                           canPower: row.canSwitch && row.isOn != nil, state: row.state,
+                           power: { [model] in await model.set(row, to: $0) },
+                           send: { [model] in await model.adjust(row, $0) })
+        }
+    }
+}

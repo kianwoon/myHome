@@ -19,6 +19,14 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     let briturnHueSteps: Int
     /// Opacity of the Briturn controls while disabled (busy, off or offline).
     let briturnDisabledOpacity: Double
+    /// Briturn brightness bar: width, height and corner radius.
+    let briturnBarWidth: Double
+    let briturnBarHeight: Double
+    let briturnBarCornerRadius: Double
+    /// Seconds a light control waits after the last touch before sending.
+    let briturnSendDebounceSeconds: Double
+    /// Brightness change (percent) between haptic ticks while dragging the bar.
+    let briturnHapticStepPercent: Int
     /// SF Symbol for a device whose category and spec match nothing below.
     let genericDeviceIcon: String
     /// SF Symbol for a Briturn light group.
@@ -40,8 +48,12 @@ struct HomeLayout: Decodable, Equatable, Sendable {
         if !(0...1).contains(briturnDisabledOpacity) {
             throw AppConfig.Failure.invalid(CodingKeys.briturnDisabledOpacity.rawValue)
         }
+        if briturnHapticStepPercent < 1 { throw AppConfig.Failure.invalid(CodingKeys.briturnHapticStepPercent.rawValue) }
         let sizes: [(CodingKeys, Double)] = [
             (.briturnWheelSize, briturnWheelSize), (.briturnKnobSize, briturnKnobSize),
+            (.briturnBarWidth, briturnBarWidth), (.briturnBarHeight, briturnBarHeight),
+            (.briturnBarCornerRadius, briturnBarCornerRadius),
+            (.briturnSendDebounceSeconds, briturnSendDebounceSeconds),
             (.tileMinHeight, tileMinHeight), (.onNowChipWidth, onNowChipWidth),
             (.gridSpacing, gridSpacing), (.cornerRadius, cornerRadius)]
         for (key, value) in sizes where value < 0 { throw AppConfig.Failure.invalid(key.rawValue) }
@@ -53,6 +65,8 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case roomGridColumns, tileGridColumns, tileMinHeight, gridSpacing, cornerRadius, onNowChipWidth
         case briturnWheelSize, briturnKnobSize, briturnHueSteps, briturnDisabledOpacity
+        case briturnBarWidth, briturnBarHeight, briturnBarCornerRadius
+        case briturnSendDebounceSeconds, briturnHapticStepPercent
         case genericDeviceIcon, lightGroupIcon, roomIcon, categoryIcons, specCodeIcons
         case primaryPowerRule
     }

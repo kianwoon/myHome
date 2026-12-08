@@ -76,6 +76,19 @@
         <integer>12</integer>
         <key>briturnDisabledOpacity</key>
         <real>0.5</real>
+        <!-- Briturn brightness bar size and corner radius, seconds a control
+             waits after the last touch before sending, and the brightness
+             step (percent) between haptic ticks while dragging. -->
+        <key>briturnBarWidth</key>
+        <real>120</real>
+        <key>briturnBarHeight</key>
+        <real>320</real>
+        <key>briturnBarCornerRadius</key>
+        <real>28</real>
+        <key>briturnSendDebounceSeconds</key>
+        <real>0.25</real>
+        <key>briturnHapticStepPercent</key>
+        <integer>10</integer>
         <key>genericDeviceIcon</key>
         <string>power</string>
         <key>lightGroupIcon</key>

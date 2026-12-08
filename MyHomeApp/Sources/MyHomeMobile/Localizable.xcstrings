@@ -18,6 +18,8 @@
     "briturn.control.brightness" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Brightness" } } } },
     "briturn.control.colour" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Colour" } } } },
     "briturn.control.cool" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Cool" } } } },
+    "briturn.control.group" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Group brightness and colour" } } } },
+    "briturn.control.power" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Power" } } } },
     "briturn.control.open" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Light controls" } } } },
     "briturn.control.temperature" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "White temperature" } } } },
     "briturn.control.warm" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Warm" } } } },

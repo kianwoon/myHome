@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A tile for one device or light group. Tap toggles a switchable item (a
 /// device with a power control, see `PrimaryPowerRule`); a device without one
-/// opens its DeviceView. Long-press opens a menu: favorite, a device's full
+/// opens its DeviceView, and a light group opens its BriturnLightPage. Long-press opens a menu: favorite, a device's full
 /// controls, and for a light group the light list and Room.
 struct ItemTile: View {
     @ObservedObject var context: HomeContext
@@ -10,10 +10,16 @@ struct ItemTile: View {
     let layout: HomeLayout
     @State private var showLights = false
     @State private var showControls = false
+    @State private var showPage = false
 
     var body: some View {
         content
             .contextMenu { menu }
+            .sheet(isPresented: $showPage) {
+                if case .lights(let group) = item {
+                    BriturnLightPage(model: context.briturn, target: .group(group.id))
+                }
+            }
             .sheet(isPresented: $showLights) {
                 if case .lights(let group) = item { GroupLightsSheet(context: context, groupID: group.id) }
             }
@@ -38,7 +44,7 @@ struct ItemTile: View {
                 toggleButton
             }
         case .lights:
-            toggleButton
+            Button { showPage = true } label: { tile }.buttonStyle(.plain)
         }
     }
 
@@ -100,18 +106,15 @@ struct GroupLightsSheet: View {
     @ObservedObject var context: HomeContext
     let groupID: String
     @Environment(\.dismiss) private var dismiss
+    @State private var showGroupPage = false
 
     var body: some View {
         NavigationStack {
             List {
                 if let group = context.briturn.groups.first(where: { $0.id == groupID }) {
                     if group.supportsBrightness {
-                        Section {
-                            BriturnControlsView(model: context.briturn, title: group.title,
-                                                supportsBrightness: group.supportsBrightness,
-                                                supportsWhite: group.supportsWhite, supportsColour: group.supportsColour,
-                                                isLit: group.isOn, state: group.representativeState,
-                                                send: { await context.briturn.adjust(group, $0) })
+                        Button { showGroupPage = true } label: {
+                            Label("briturn.control.group", systemImage: "slider.horizontal.3")
                         }
                     }
                     ForEach(group.rows) { row in
@@ -125,6 +128,9 @@ struct GroupLightsSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("accounts.done") { dismiss() }
                 }
+            }
+            .sheet(isPresented: $showGroupPage) {
+                BriturnLightPage(model: context.briturn, target: .group(groupID))
             }
         }
     }

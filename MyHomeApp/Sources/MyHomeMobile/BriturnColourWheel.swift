@@ -13,6 +13,8 @@ struct BriturnColourWheel: View {
     let hueSteps: Int
     /// Called when a drag starts, so the owner stops mirroring light state.
     var onBegin: () -> Void = {}
+    /// Called when the drag lifts, so the owner can send the picked colour.
+    var onEnd: () -> Void = {}
 
     private var hueStops: [Gradient.Stop] {
         (0...hueSteps).map { step in
@@ -49,7 +51,8 @@ struct BriturnColourWheel: View {
                                                              radius: Double(radius))
                     hue = picked.hue
                     saturation = picked.saturation
-                })
+                }
+                .onEnded { _ in onEnd() })
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityElement()
