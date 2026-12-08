@@ -6,13 +6,17 @@ import PackageDescription
 let package = Package(
     name: "MyHomeApp",
     platforms: [
-        .macOS(.v14)
+        .macOS(.v14),
+        .iOS(.v17)
     ],
     products: [
         .executable(name: "MyHomeApp", targets: ["MyHomeApp"]),
         // Library product so the Xcode app target (MyHome.xcodeproj, generated
         // from project.yml) can depend on the same core the SwiftPM app uses.
-        .library(name: "MyHomeCore", targets: ["MyHomeCore"])
+        .library(name: "MyHomeCore", targets: ["MyHomeCore"]),
+        // Dependency-free Tuya mobile App API client (Foundation + CryptoKit +
+        // Security only) so an iOS app can control devices without the bridge.
+        .library(name: "TuyaCloud", targets: ["TuyaCloud"])
     ],
     dependencies: [
         // Offline speech-to-text, the same engine stack the Pop app ships:
@@ -38,6 +42,17 @@ let package = Package(
                 .product(name: "MLXAudioCore", package: "mlx-audio-swift")
             ],
             path: "Sources/MyHomeCore"
+        ),
+        .target(
+            name: "TuyaCloud",
+            path: "Sources/TuyaCloud"
+        ),
+        .testTarget(
+            name: "TuyaCloudTests",
+            dependencies: ["TuyaCloud"],
+            path: "Tests/TuyaCloudTests",
+            // Golden vectors generated from appapi.py (fake credentials only).
+            resources: [.copy("Fixtures")]
         ),
         .executableTarget(
             name: "MyHomeApp",

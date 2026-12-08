@@ -1,0 +1,177 @@
+import Foundation
+
+extension TuyaCloudClient {
+    // MARK: - Roster
+
+    /// The account's devices in tinytuya devices.json shape. Logs in first
+    /// when there is no session, or when a password session is older than the
+    /// configured TTL; retries once after a server-side expiry.
+    public func devices() async throws -> [TuyaDevice] {
+        if sid == nil || (hasPassword && clock.now() - sidTime > config.sessionTTLSeconds) {
+            guard hasPassword else { throw TuyaCloudError.session("NO_SESSION") }
+            try await login()
+        }
+        do {
+            return try await listDevices()
+        } catch let error as TuyaCloudError where error.isSession {
+            // A passwordless session cannot be refreshed without a new
+            // emailed code, so report the expiry instead.
+            sid = nil
+            guard hasPassword else { throw error }
+            try await login()
+            return try await listDevices()
+        }
+    }
+
+    private func listDevices() async throws -> [TuyaDevice] {
+        try await rawDevices().compactMap { TuyaDevice.map($0) }
+    }
+
+    /// Every raw app device across the account's homes (unmapped).
+    func rawDevices() async throws -> [TuyaJSONObject] {
+        var devices: [TuyaJSONObject] = []
+        let groups = try await api(TuyaCall("tuya.m.location.list", version: config.apiVersion))
+        guard let homes = groups.arrayValue else { throw TuyaCloudError.badResponse() }
+        for home in homes {
+            guard let groupId = home.objectValue?["groupId"], groupId.isTruthy else { continue }
+            let found = try await api(TuyaCall(
+                "tuya.m.my.group.device.list", version: config.apiVersion,
+                extraParams: [("gid", groupId)]))
+            for device in found.arrayValue ?? [] {
+                if let object = device.objectValue, object["devId"]?.isTruthy == true {
+                    devices.append(object)
+                }
+            }
+        }
+        return devices
+    }
+
+    /// {device id: online} for the whole account from one list call.
+    public func deviceOnline() async throws -> [String: Bool] {
+        let devices = try await withSessionRetry { try await rawDevices() }
+        var mapping: [String: Bool] = [:]
+        for device in devices {
+            guard let id = device["devId"]?.stringValue, !id.isEmpty,
+                  let modules = device["moduleMap"]?.objectValue else { continue }
+            let states = modules.members.compactMap { member -> TuyaJSON? in
+                member.value.objectValue?["isOnline"]
+            }
+            if !states.isEmpty {
+                mapping[id] = states.contains(.bool(true))
+            }
+        }
+        return mapping
+    }
+
+    /// {device id: room name} from the home and room list calls. A failing
+    /// room is skipped (as in Python); only the home list can throw.
+    public func roomMap() async throws -> [String: String] {
+        let locations = try await deviceCall(TuyaCall("tuya.m.location.list", version: config.apiVersion))
+        guard let homes = locations.arrayValue else { throw TuyaCloudError.badResponse() }
+        var mapping: [String: String] = [:]
+        for home in homes {
+            guard let groupId = home.objectValue?["groupId"], groupId.isTruthy else { continue }
+            let roomList = try? await deviceCall(TuyaCall(
+                "thing.m.room.list", version: Self.roomListVersion,
+                payload: ["gid": groupId]))
+            for room in roomList?.arrayValue ?? [] {
+                guard let object = room.objectValue, let roomId = object["id"], !roomId.isNull,
+                      let roomName = object["name"]?.stringValue, !roomName.isEmpty else { continue }
+                let data = try? await deviceCall(TuyaCall(
+                    "m.life.app.room.data.list", version: Self.roomDataVersion,
+                    payload: ["roomId": roomId, "gid": groupId]))
+                for member in data?.objectValue?["deviceSortList"]?.arrayValue ?? [] {
+                    guard let entry = member.objectValue, entry["bizType"] == .int(Self.roomDeviceBizType),
+                          let deviceId = entry["bizId"]?.stringValue, !deviceId.isEmpty else { continue }
+                    mapping[deviceId] = roomName
+                }
+            }
+        }
+        return mapping
+    }
+
+    // MARK: - Device actions
+
+    /// Dps keyed by dp id from the device detail call.
+    public func deviceStatus(deviceId: String) async throws -> TuyaJSONObject {
+        let result = try await deviceCall(TuyaCall(
+            "thing.m.device.get", version: Self.deviceDetailVersion,
+            payload: ["devId": .string(deviceId)]))
+        guard let dps = result.objectValue?["dataPointInfo"]?.objectValue?["dps"]?.objectValue else {
+            throw TuyaCloudError(code: "BAD_RESPONSE", number: TuyaErrorNumber.cloud)
+        }
+        return dps
+    }
+
+    /// Publishes dp values exactly like the app (dps serialised compactly
+    /// into a string field).
+    public func publishDPS(deviceId: String, dps: TuyaJSONObject) async throws {
+        let result = try await deviceCall(TuyaCall(
+            "thing.m.device.dp.publish", version: config.apiVersion,
+            payload: ["devId": .string(deviceId), "dps": .string(TuyaJSON.object(dps).compactString())]))
+        if result == .bool(false) { throw TuyaCloudError(code: "DP_PUBLISH_FAILED") }
+    }
+
+    /// Renames one device upstream.
+    public func renameDevice(deviceId: String, name: String) async throws {
+        let result = try await deviceCall(TuyaCall(
+            "thing.m.device.name.update", version: config.apiVersion,
+            payload: ["devId": .string(deviceId), "name": .string(name)]))
+        if result == .bool(false) { throw TuyaCloudError(code: "NAME_UPDATE_FAILED") }
+    }
+
+    /// Newest logged change of one dp from the cloud dp history. `limit` and
+    /// `lookbackSeconds` come from the caller.
+    public func dpLastChange(deviceId: String, dpId: String, lookbackSeconds: Int,
+                             limit: Int) async throws -> TuyaDPChange {
+        let nowMs = Int(clock.now() * 1000)
+        let payload: TuyaJSON = [
+            "devId": .string(deviceId),
+            "dpIds": .string(dpId),
+            "offset": 0,
+            "limit": .int(limit),
+            "startTime": .string(String(nowMs - lookbackSeconds * 1000)),
+            "endTime": .string(String(nowMs)),
+            "sortType": "DESC"
+        ]
+        let result = try await deviceCall(TuyaCall(
+            "tuya.m.smart.operate.all.log", version: config.apiVersion, payload: payload))
+        guard let events = result.objectValue?["dps"]?.arrayValue else {
+            throw TuyaCloudError.badResponse()
+        }
+        var newest: (stamp: Double, value: TuyaJSON?)?
+        for event in events {
+            guard let object = event.objectValue, let stamp = Self.number(object["timeStamp"]) else { continue }
+            if newest == nil || stamp > newest!.stamp { newest = (stamp, object["value"]) }
+        }
+        let empty = TuyaDPChange(dpId: dpId, value: nil, at: nil)
+        guard let latest = newest else { return empty }
+        let flag: Bool
+        switch latest.value {
+        case .bool(let value)?: flag = value
+        case .string(let text)?:
+            switch text.lowercased() {
+            case "true": flag = true
+            case "false": flag = false
+            default: return empty
+            }
+        default: return empty
+        }
+        return TuyaDPChange(dpId: dpId, value: flag, at: Int(latest.stamp))
+    }
+
+    private static func number(_ value: TuyaJSON?) -> Double? {
+        switch value {
+        case .int(let number)?: return Double(number)
+        case .double(let number)?: return number
+        default: return nil
+        }
+    }
+
+    // Per-action protocol versions the app sends (not configurable).
+    static let deviceDetailVersion = "4.1"
+    static let roomListVersion = "3.0"
+    static let roomDataVersion = "2.1"
+    /// bizType of a device entry in a room's sort list.
+    static let roomDeviceBizType = 6
+}
