@@ -21,8 +21,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXAMPLE = os.path.join(ROOT, "Config", "TuyaCloud.example.plist")
 OUTPUT = os.path.join(ROOT, "Config", "TuyaCloud.plist")
 REQUIRED = ("clientId", "secret")
-NUMERIC = ("requestTimeoutSeconds", "sessionTTLSeconds", "statusConfirmDelaySeconds")
-INTEGER = ("statusConfirmAttempts", "briturnIdSuffixLength")
+NUMERIC = ("requestTimeoutSeconds", "sessionTTLSeconds", "statusConfirmDelaySeconds", "statusPollSeconds")
+INTEGER = ("statusConfirmAttempts", "briturnIdSuffixLength", "deviceSyncEveryPolls")
 
 
 def option_name(key):

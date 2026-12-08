@@ -144,9 +144,37 @@ final class BriturnModel: ObservableObject {
         // Publish the list first so a failed state read still shows the lights.
         let known = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         rows = devices.map { BriturnRow(device: $0, isOn: known[$0.canonicalID]?.isOn, state: known[$0.canonicalID]?.state) }
+        await readStates(client: client)
+    }
+
+    /// Re-reads the states of the listed lights only (no device sync), as the
+    /// desktop's status poll does. Skipped while a command is in flight.
+    func pollStates() async {
+        guard case .signedIn = phase, let client = client, busyID == nil, !loading, !rows.isEmpty else { return }
+        await readStates(client: client)
+    }
+
+    /// When each light was last commanded from here.
+    private var lastWriteAt: [String: Date] = [:]
+
+    /// Paints fresh states. A read that started before, or lands within the
+    /// readback lag of, a command to a light is dropped for that light: the
+    /// cloud can still report the old value then. A queried light that sent
+    /// no state is offline (as on the desktop): its power reads unknown, so
+    /// it no longer counts as on.
+    private func readStates(client: BriturnCloudClient) async {
+        let startedAt = Date()
         do {
+            let devices = rows.map(\.device)
             let states = try await client.queryStates(devices: devices)
-            rows = devices.map { BriturnRow(device: $0, isOn: states[$0.canonicalID]?.on, state: states[$0.canonicalID]) }
+            let now = Date()
+            for device in devices where device.supportsLighting {
+                let id = device.canonicalID
+                if let wrote = lastWriteAt[id], wrote > startedAt || now.timeIntervalSince(wrote) < readbackHoldOff {
+                    continue
+                }
+                if let state = states[id] { apply(state, to: id) } else { update(id, nil) }
+            }
             errorCode = nil
         } catch {
             handle(error)
@@ -203,7 +231,8 @@ final class BriturnModel: ObservableObject {
         let capable = targets.filter { $0.isControllable && change.isSupported(by: $0) }
         guard let client = client, busyID == nil, !capable.isEmpty else { return false }
         busyID = busy
-        defer { busyID = nil }
+        markWritten(capable)
+        defer { busyID = nil; markWritten(capable) }
         do {
             let states: [String: BriturnState]
             let devices = capable.map(\.device)
@@ -234,7 +263,8 @@ final class BriturnModel: ObservableObject {
     private func set(_ targets: [BriturnRow], to value: Bool, busy: String) async {
         guard let client = client, let settings = settings, busyID == nil, !targets.isEmpty else { return }
         busyID = busy
-        defer { busyID = nil }
+        markWritten(targets)
+        defer { busyID = nil; markWritten(targets) }
         let previousByID = Dictionary(targets.map { target in (target.id, rows.first { $0.id == target.id }?.isOn) },
                                       uniquingKeysWith: { first, _ in first })
         for target in targets { update(target.id, value) }
@@ -285,6 +315,13 @@ final class BriturnModel: ObservableObject {
         }
         restoreUnconfirmed()
         errorCode = Self.code(BriturnCloudError.commandUnconfirmed)
+    }
+
+    /// Stamped when a command starts (drops reads already in flight) and
+    /// again when it finishes (the hold-off covers the lag after the last send).
+    private func markWritten(_ targets: [BriturnRow]) {
+        let now = Date()
+        for target in targets { lastWriteAt[target.id] = now }
     }
 
     private func update(_ id: String, _ value: Bool?) {

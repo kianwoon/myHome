@@ -7,6 +7,9 @@ struct MainTabView: View {
     let services: HomeServices
     @ObservedObject var session: SessionModel
     @ObservedObject private var context: HomeContext
+    @Environment(\.scenePhase) private var scenePhase
+    /// False until the first activation, whose states the launch load reads.
+    @State private var returningToForeground = false
     let onAccounts: () -> Void
 
     init(services: HomeServices, session: SessionModel, onAccounts: @escaping () -> Void) {
@@ -31,6 +34,14 @@ struct MainTabView: View {
                 await context.syncTuya(connected: isTuyaConnected)
                 // Siri learns the current device and room names as phrase values.
                 MyHomeShortcuts.updateAppShortcutParameters()
+            }
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { return }
+                // Back in front: what changed meanwhile shows at once, then
+                // the regular poll takes over until the app leaves again.
+                if returningToForeground { await context.briturn.pollStates() }
+                returningToForeground = true
+                await context.pollWhileActive()
             }
         }
     }

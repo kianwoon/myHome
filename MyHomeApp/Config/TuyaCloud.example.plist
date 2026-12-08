@@ -30,6 +30,13 @@
     <integer>5</integer>
     <key>statusConfirmDelaySeconds</key>
     <real>1.5</real>
+    <!-- While the app is open, re-read light/device state this often (the
+         desktop's default poll interval), and reload the device lists every
+         this-many polls (the desktop's cloud sync cycle). -->
+    <key>statusPollSeconds</key>
+    <real>10</real>
+    <key>deviceSyncEveryPolls</key>
+    <integer>30</integer>
     <!-- Device page: an enum datapoint with at most this many options is a
          segmented picker; more options use a menu. 0 = always a menu. -->
     <key>segmentedPickerMaxOptions</key>

@@ -7,6 +7,12 @@ struct AppSettings: Decodable, Equatable, Sendable {
     /// Pause before each of those reads (the cloud status lags a publish).
     let statusConfirmDelaySeconds: Double
 
+    /// While the app is in front, how often light/device state is re-read
+    /// (the desktop polls on the same cycle).
+    let statusPollSeconds: Double
+    /// Every this-many polls the device lists are reloaded too.
+    let deviceSyncEveryPolls: Int
+
     /// An enum datapoint with at most this many options renders as a
     /// segmented picker on the device page; more options use a menu.
     let segmentedPickerMaxOptions: Int
@@ -39,6 +45,12 @@ struct AppSettings: Decodable, Equatable, Sendable {
         guard settings.statusConfirmDelaySeconds >= 0 else {
             throw AppConfig.Failure.invalid(CodingKeys.statusConfirmDelaySeconds.rawValue)
         }
+        guard settings.statusPollSeconds > 0 else {
+            throw AppConfig.Failure.invalid(CodingKeys.statusPollSeconds.rawValue)
+        }
+        guard settings.deviceSyncEveryPolls > 0 else {
+            throw AppConfig.Failure.invalid(CodingKeys.deviceSyncEveryPolls.rawValue)
+        }
         guard settings.segmentedPickerMaxOptions >= 0 else {
             throw AppConfig.Failure.invalid(CodingKeys.segmentedPickerMaxOptions.rawValue)
         }
@@ -54,7 +66,8 @@ struct AppSettings: Decodable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case statusConfirmAttempts, statusConfirmDelaySeconds, segmentedPickerMaxOptions
+        case statusConfirmAttempts, statusConfirmDelaySeconds, statusPollSeconds, deviceSyncEveryPolls
+        case segmentedPickerMaxOptions
         case briturnIdSuffixLength, scheduleCategory, home, voice
     }
 
