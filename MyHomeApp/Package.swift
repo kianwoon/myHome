@@ -29,7 +29,10 @@ let package = Package(
         .library(name: "BriturnLAN", targets: ["BriturnLAN"]),
         // Native replacement for bridge.py's store, discovery and local exchange rules.
         // Depends on the protocol targets only (never MyHomeCore).
-        .library(name: "NativeBackend", targets: ["NativeBackend"])
+        .library(name: "NativeBackend", targets: ["NativeBackend"]),
+        // Tuya IoT Core (OpenAPI, apiKey/apiSecret) client, port of tinytuya's Cloud
+        // (Foundation + CryptoKit only); the fallback when the app API cannot answer.
+        .library(name: "TuyaOpenAPI", targets: ["TuyaOpenAPI"])
     ],
     dependencies: [
         // Offline speech-to-text, the same engine stack the Pop app ships:
@@ -77,6 +80,17 @@ let package = Package(
         .target(
             name: "BriturnLAN",
             path: "Sources/BriturnLAN"
+        ),
+        .target(
+            name: "TuyaOpenAPI",
+            path: "Sources/TuyaOpenAPI"
+        ),
+        .testTarget(
+            name: "TuyaOpenAPITests",
+            dependencies: ["TuyaOpenAPI"],
+            path: "Tests/TuyaOpenAPITests",
+            // Golden vectors generated from tinytuya's Cloud (fake credentials only).
+            resources: [.copy("Fixtures")]
         ),
         .target(
             name: "NativeBackend",
