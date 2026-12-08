@@ -60,6 +60,8 @@
     "rooms.gone" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "This room is no longer available" } } } },
     "rooms.none" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No rooms found." } } } },
     "rooms.other" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Other" } } } },
+    "rooms.search" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Search rooms and devices" } } } },
+    "rooms.search.devices" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Devices" } } } },
     "rooms.section.lights" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Light groups" } } } },
     "rooms.section.unassigned" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not in a room" } } } },
     "rooms.summary %lld %lld" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$lld of %2$lld on" } } } },
