@@ -10,8 +10,8 @@ struct BooleanControl: Identifiable, Equatable {
     var id: String { dpId }
 }
 
-/// Controls and live values for one device. Which dps are controls comes only
-/// from the product spec (every boolean-type dp); nothing is named here.
+/// Controls and live values for one device. Which dps are controls, and what
+/// kind, comes only from the product spec; nothing is named here.
 @MainActor
 final class DeviceModel: ObservableObject {
     /// Spec type name the TuyaCloud library normalises booleans to.
@@ -19,14 +19,19 @@ final class DeviceModel: ObservableObject {
     /// Shown when the cloud never reported the value that was sent.
     static let notConfirmedCode = "STATE_NOT_CONFIRMED"
 
-    @Published private(set) var values: [String: Bool] = [:]
+    /// Latest value of every shown datapoint, by dp id.
+    @Published private(set) var dpValues: [String: TuyaJSON] = [:]
     @Published private(set) var errorCode: String?
     @Published private(set) var busyDp: String?
 
     let row: DeviceRow
+    /// Every shown datapoint (boolean, enum, value, read-only text), by dp id.
+    let datapoints: [DatapointControl]
     let controls: [BooleanControl]
     /// The control that means "power" under the configured rule; nil when there is none.
     let powerControl: BooleanControl?
+    /// Enum pickers with at most this many options render segmented.
+    let segmentedPickerMaxOptions: Int
     private let service: CloudService
     private let settings: AppSettings
     private let onSessionExpired: () -> Void
@@ -39,6 +44,8 @@ final class DeviceModel: ObservableObject {
         self.settings = settings
         self.onSessionExpired = onSessionExpired
         self.onSessionUsed = onSessionUsed
+        self.datapoints = DatapointControl.datapoints(from: row.spec)
+        self.segmentedPickerMaxOptions = settings.segmentedPickerMaxOptions
         self.controls = Self.controls(from: row.spec)
         self.powerControl = settings.home.primaryPowerRule.pick(from: controls)
     }
@@ -51,9 +58,12 @@ final class DeviceModel: ObservableObject {
             .sorted { $0.dpId.localizedStandardCompare($1.dpId) == .orderedAscending }
     }
 
-    /// Why the control list is empty (spec not loaded vs. nothing switchable).
+    /// Boolean values by dp id: the bool view of `dpValues` for the power path.
+    var values: [String: Bool] { dpValues.compactMapValues(\.boolValue) }
+
+    /// Why the control list is empty (spec not loaded vs. nothing to show).
     var emptyMessage: String {
-        row.spec == nil ? "Controls unavailable: product spec not loaded. Pull to refresh." : "No on/off controls for this device."
+        String(localized: row.spec == nil ? "device.empty.nospec" : "device.empty.nocontrols")
     }
 
     func load() async {
@@ -61,52 +71,55 @@ final class DeviceModel: ObservableObject {
     }
 
     func set(_ control: BooleanControl, to value: Bool) async {
-        busyDp = control.dpId
+        await set(dpId: control.dpId, value: .bool(value))
+    }
+
+    /// Publishes one writable dp, shows the sent value, then confirms it
+    /// against the cloud (whose status lags a publish by a few seconds).
+    func set(dpId: String, value: TuyaJSON) async {
+        busyDp = dpId
         defer { busyDp = nil }
         do {
-            try await service.publishDPS(
-                deviceId: row.device.id, dps: TuyaJSONObject([(control.dpId, .bool(value))]))
+            try await service.publishDPS(deviceId: row.device.id, dps: TuyaJSONObject([(dpId, value)]))
         } catch {
             handle(error)
             await readStatus()
             return
         }
         errorCode = nil
-        // The cloud status lags a publish by a few seconds: show what was
-        // sent, then confirm against the cloud instead of snapping back.
-        values[control.dpId] = value
-        await confirm(control, value)
+        dpValues[dpId] = value
+        await confirm(dpId, value)
     }
 
     /// Re-reads status until the cloud shows `value`; gives up after the
     /// configured attempts and shows the cloud's value with an error code.
-    private func confirm(_ control: BooleanControl, _ value: Bool) async {
-        var latest: [String: Bool]?
+    private func confirm(_ dpId: String, _ value: TuyaJSON) async {
+        var latest: [String: TuyaJSON]?
         for _ in 0..<settings.statusConfirmAttempts {
             do { try await Task.sleep(for: .seconds(settings.statusConfirmDelaySeconds)) } catch { return }
             guard let read = await fetchValues() else { return }
             latest = read
-            if read[control.dpId] == value {
-                values = read
+            if let current = read[dpId], current.sameValue(as: value) {
+                dpValues = read
                 return
             }
-            values.merge(read.filter { $0.key != control.dpId }) { $1 }
+            dpValues.merge(read.filter { $0.key != dpId }) { $1 }
         }
-        if let latest = latest { values = latest }
+        if let latest = latest { dpValues = latest }
         errorCode = Self.notConfirmedCode
     }
 
     private func readStatus() async {
-        if let next = await fetchValues() { values = next }
+        if let next = await fetchValues() { dpValues = next }
     }
 
-    /// Current boolean values from the cloud; nil (error recorded) on failure.
-    private func fetchValues() async -> [String: Bool]? {
+    /// Current values of the shown datapoints from the cloud; nil (error recorded) on failure.
+    private func fetchValues() async -> [String: TuyaJSON]? {
         do {
             let status = try await service.deviceStatus(deviceId: row.device.id)
-            var next: [String: Bool] = [:]
-            for control in controls {
-                if let value = status[control.dpId]?.boolValue { next[control.dpId] = value }
+            var next: [String: TuyaJSON] = [:]
+            for datapoint in datapoints {
+                if let value = status[datapoint.dpId], !value.isNull { next[datapoint.dpId] = value }
             }
             await onSessionUsed()
             return next

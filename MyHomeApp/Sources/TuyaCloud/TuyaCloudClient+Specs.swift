@@ -9,6 +9,8 @@ public struct TuyaDPSpec: Sendable, Codable, Equatable {
     public var values: TuyaJSON
     /// The schema's access mode as the cloud reports it ("rw", "ro", "wr"); nil when it did not say.
     public var access: String?
+    /// The schema's human name for the dp ("name"), when it carries one.
+    public var name: String?
 
     /// Writable unless the schema says it is read-only (no "w" in a stated mode).
     public var isWritable: Bool { access.map { $0.lowercased().contains("w") } ?? true }
@@ -48,7 +50,8 @@ public struct TuyaProductSpec: Sendable, Codable, Equatable {
                 code: code,
                 type: typeNames[rawType] ?? (object["type"]?.pythonString ?? ""),
                 values: .object(values),
-                access: object["mode"]?.stringValue)
+                access: object["mode"]?.stringValue,
+                name: TuyaDPSpec.cleanName(object["name"]?.stringValue))
             codes[code] = dpKey
         }
         return TuyaProductSpec(spec: spec, codes: codes)

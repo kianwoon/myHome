@@ -7,6 +7,10 @@ struct AppSettings: Decodable, Equatable, Sendable {
     /// Pause before each of those reads (the cloud status lags a publish).
     let statusConfirmDelaySeconds: Double
 
+    /// An enum datapoint with at most this many options renders as a
+    /// segmented picker on the device page; more options use a menu.
+    let segmentedPickerMaxOptions: Int
+
     /// Trailing MAC hex chars shown beside a Briturn light's name so lights
     /// that share a name can be told apart.
     let briturnIdSuffixLength: Int
@@ -32,6 +36,9 @@ struct AppSettings: Decodable, Equatable, Sendable {
         guard settings.statusConfirmDelaySeconds >= 0 else {
             throw AppConfig.Failure.invalid(CodingKeys.statusConfirmDelaySeconds.rawValue)
         }
+        guard settings.segmentedPickerMaxOptions >= 0 else {
+            throw AppConfig.Failure.invalid(CodingKeys.segmentedPickerMaxOptions.rawValue)
+        }
         guard settings.briturnIdSuffixLength > 0 else {
             throw AppConfig.Failure.invalid(CodingKeys.briturnIdSuffixLength.rawValue)
         }
@@ -41,7 +48,8 @@ struct AppSettings: Decodable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case statusConfirmAttempts, statusConfirmDelaySeconds, briturnIdSuffixLength, home, voice
+        case statusConfirmAttempts, statusConfirmDelaySeconds, segmentedPickerMaxOptions
+        case briturnIdSuffixLength, home, voice
     }
 
     private static func fieldName(of error: DecodingError) -> String {

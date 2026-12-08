@@ -1,0 +1,49 @@
+import Foundation
+import TuyaCloud
+
+/// One datapoint of a device as the page shows it, derived purely from the
+/// product spec: its type decides the control, its access mode decides whether
+/// the control is editable. Nothing is keyed on a code, device or product.
+struct DatapointControl: Identifiable, Equatable {
+    enum Kind: Equatable {
+        case boolean
+        /// Raw enum strings, in schema order.
+        case choice([String])
+        case number(TuyaValueRange)
+        /// String, bitmap and anything the page cannot edit: shown read-only.
+        case text
+    }
+
+    let dpId: String
+    let code: String
+    let label: String
+    let kind: Kind
+    let writable: Bool
+    var id: String { dpId }
+
+    /// Spec type names the TuyaCloud library normalises to.
+    private static let enumType = "Enum"
+    private static let valueType = "Value"
+    private static let rawType = "Raw"
+
+    /// Every datapoint the page can show, ordered by dp id. Raw dps hold
+    /// opaque bytes and are left out; an enum without options or a value
+    /// without a usable range falls back to a read-only text row.
+    static func datapoints(from spec: TuyaProductSpec?) -> [DatapointControl] {
+        guard let spec = spec else { return [] }
+        return spec.spec.compactMap { dpId, dp -> DatapointControl? in
+            func make(_ kind: Kind, writable: Bool) -> DatapointControl {
+                DatapointControl(dpId: dpId, code: dp.code, label: dp.label, kind: kind, writable: writable)
+            }
+            func matches(_ name: String) -> Bool { dp.type.caseInsensitiveCompare(name) == .orderedSame }
+            if matches(DeviceModel.booleanType) { return make(.boolean, writable: dp.isWritable) }
+            if matches(rawType) { return nil }
+            if matches(enumType), !dp.enumOptions.isEmpty {
+                return make(.choice(dp.enumOptions), writable: dp.isWritable)
+            }
+            if matches(valueType), let range = dp.valueRange { return make(.number(range), writable: dp.isWritable) }
+            return make(.text, writable: false)
+        }
+        .sorted { $0.dpId.localizedStandardCompare($1.dpId) == .orderedAscending }
+    }
+}

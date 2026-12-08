@@ -30,6 +30,10 @@
     <integer>5</integer>
     <key>statusConfirmDelaySeconds</key>
     <real>1.5</real>
+    <!-- Device page: an enum datapoint with at most this many options is a
+         segmented picker; more options use a menu. 0 = always a menu. -->
+    <key>segmentedPickerMaxOptions</key>
+    <integer>4</integer>
     <!-- Trailing hex chars of a Briturn MAC shown beside a light's name to tell
          same-named lights apart. -->
     <key>briturnIdSuffixLength</key>
