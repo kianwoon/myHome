@@ -24,6 +24,17 @@ struct BriturnGroup: Identifiable, Equatable {
     var isOn: Bool { controllable.contains { $0.isOn == true } }
     var summary: String { "\(onCount) of \(rows.count) on" }
 
+    var supportsColour: Bool { controllable.contains(where: \.supportsColour) }
+    var supportsWhite: Bool { controllable.contains(where: \.supportsWhite) }
+    var supportsBrightness: Bool { controllable.contains(where: \.supportsBrightness) }
+
+    /// The state the group's controls mirror: the first lit member showing a
+    /// colour, else the first lit member, else the first with any state.
+    var representativeState: BriturnState? {
+        let states = controllable.compactMap(\.state)
+        return states.first { $0.on && $0.hasColour } ?? states.first { $0.on } ?? states.first
+    }
+
     /// Whether `row`'s name occurs more than once in this group.
     func hasDuplicateName(_ row: BriturnRow) -> Bool {
         rows.filter { Self.key($0.device.name) == Self.key(row.device.name) }.count > 1

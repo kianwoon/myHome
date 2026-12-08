@@ -65,15 +65,16 @@ enum BriturnCloudPackets {
     private static func packet(_ bytes: [UInt8]) -> [UInt8] {
         bytes + [UInt8(bytes.reduce(0, { $0 + Int($1) }) & 255)]
     }
-    private static func percent(_ value: Int) -> UInt8 { UInt8(min(max(value, 0), 100)) }
+    private static func percent(_ value: Int) -> UInt8 { UInt8(min(max(value, BriturnControlRange.percent.lowerBound), BriturnControlRange.percent.upperBound)) }
 
     static func commands(state: BriturnState, functions: Set<String>, on: Bool?,
                          color: (red: Int, green: Int, blue: Int)?, brightness: Int?, white: Bool, cct: Int?) throws -> [[UInt8]] {
         guard state.firmware >= 10,
               on == nil || functions.contains("POWER"),
-              color == nil || functions.contains("RGB"),
-              !(white || cct != nil) || functions.contains("CCT"),
-              brightness == nil || functions.contains("RGB") || functions.contains("CCT") else {
+              color == nil || functions.contains(BriturnControlRange.colourFunction),
+              !(white || cct != nil) || functions.contains(BriturnControlRange.whiteFunction),
+              brightness == nil || functions.contains(BriturnControlRange.colourFunction)
+                  || functions.contains(BriturnControlRange.whiteFunction) else {
             throw BriturnCloudError.unsupportedDevice
         }
         var result: [[UInt8]] = []
