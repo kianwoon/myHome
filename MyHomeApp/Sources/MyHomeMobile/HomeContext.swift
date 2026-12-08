@@ -53,6 +53,25 @@ final class HomeContext: ObservableObject {
         _ = await (tuyaDone, lights)
     }
 
+    /// Keeps state current while the app is in front, like the desktop's
+    /// poll: light states every `statusPollSeconds`, and a full reload (device
+    /// lists and every state) every `deviceSyncEveryPolls` polls. Returns when
+    /// the calling task is cancelled (the app left the foreground).
+    func pollWhileActive() async {
+        guard let settings = settings else { return }
+        var polls = 0
+        while !Task.isCancelled {
+            do { try await Task.sleep(for: .seconds(settings.statusPollSeconds)) } catch { return }
+            polls += 1
+            if polls >= settings.deviceSyncEveryPolls {
+                polls = 0
+                await refresh()
+            } else {
+                await briturn.pollStates()
+            }
+        }
+    }
+
     // MARK: - Rooms and items
 
     var briturnGroups: [BriturnGroup] {
