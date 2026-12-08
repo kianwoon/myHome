@@ -26,7 +26,10 @@ let package = Package(
         // Tuya LAN protocol 3.4/3.5 (Foundation + CryptoKit + Network only), replacing tinytuya.
         .library(name: "TuyaLocal", targets: ["TuyaLocal"]),
         // Briturn/Zengge LAN control (UDP discovery, TCP packets, timers), replacing bridge.py.
-        .library(name: "BriturnLAN", targets: ["BriturnLAN"])
+        .library(name: "BriturnLAN", targets: ["BriturnLAN"]),
+        // Native replacement for bridge.py's store, discovery and local exchange rules.
+        // Depends on the protocol targets only (never MyHomeCore).
+        .library(name: "NativeBackend", targets: ["NativeBackend"])
     ],
     dependencies: [
         // Offline speech-to-text, the same engine stack the Pop app ships:
@@ -74,6 +77,18 @@ let package = Package(
         .target(
             name: "BriturnLAN",
             path: "Sources/BriturnLAN"
+        ),
+        .target(
+            name: "NativeBackend",
+            dependencies: ["TuyaLocal", "BriturnLAN", "TuyaCloud"],
+            path: "Sources/NativeBackend"
+        ),
+        .testTarget(
+            name: "NativeBackendTests",
+            dependencies: ["NativeBackend", "TuyaLocal", "TuyaCloud"],
+            path: "Tests/NativeBackendTests",
+            // devices.json written by Python json.dump (fake ids and keys only).
+            resources: [.copy("Fixtures")]
         ),
         .testTarget(
             name: "TuyaLocalTests",
