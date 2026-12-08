@@ -1,51 +1,68 @@
 import SwiftUI
 
+/// Tuya / Smart Life sign-in, pushed from the accounts screen (the nav bar's
+/// back button is the way out). Leaves itself once the session is signed in.
 struct SignInView: View {
     @ObservedObject var session: SessionModel
+    @Environment(\.dismiss) private var dismiss
     @State private var email = ""
     @State private var password = ""
     @State private var country = ""
     @State private var code = ""
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Account") {
-                    TextField("Email", text: $email)
-                        .textContentType(.username)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    TextField("Country code", text: $country)
-                        .keyboardType(.numberPad)
-                }
-                if session.codeSent {
-                    codeSection
-                } else {
-                    passwordSection
-                }
-                if let errorCode = session.errorCode {
-                    Section { Text(errorCode).foregroundStyle(.red) }
-                }
+        Form {
+            Section {
+                Text("tuya.signin.explain").foregroundStyle(.secondary)
             }
-            .navigationTitle("Sign in")
-            .disabled(session.busy)
-            .onAppear {
-                if email.isEmpty { email = session.knownEmail }
-                if country.isEmpty { country = session.knownCountry }
+            Section("tuya.signin.account") {
+                TextField("common.email", text: $email)
+                    .textContentType(.username)
+                    .keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                TextField("tuya.signin.country", text: $country)
+                    .keyboardType(.numberPad)
+            }
+            if session.codeSent {
+                codeSection
+            } else {
+                passwordSection
+            }
+            if let errorCode = session.errorCode {
+                Section { Text(errorCode).foregroundStyle(.red) }
+            }
+        }
+        .navigationTitle("tuya.signin.title")
+        .navigationBarTitleDisplayMode(.inline)
+        .disabled(session.busy)
+        .onAppear {
+            if email.isEmpty { email = session.knownEmail }
+            if country.isEmpty { country = session.knownCountry }
+        }
+        .onDisappear { session.cancelCode() }
+        .onChange(of: isSignedIn) { _, signedIn in
+            if signedIn {
+                password = ""
+                dismiss()
             }
         }
     }
 
+    private var isSignedIn: Bool {
+        if case .signedIn = session.phase { return true }
+        return false
+    }
+
     private var passwordSection: some View {
         Section {
-            SecureField("Password", text: $password)
+            SecureField("common.password", text: $password)
                 .textContentType(.password)
-            Button("Sign in") {
+            Button("common.signIn") {
                 Task { await session.signIn(email: email, password: password, country: country) }
             }
             .disabled(email.trimmed.isEmpty || password.isEmpty)
-            Button("Email me a code") {
+            Button("tuya.signin.emailCode") {
                 Task { await session.requestCode(email: email, country: country) }
             }
             .disabled(email.trimmed.isEmpty)
@@ -53,15 +70,15 @@ struct SignInView: View {
     }
 
     private var codeSection: some View {
-        Section("Code from your email") {
-            TextField("Code", text: $code)
+        Section("tuya.signin.codeHeader") {
+            TextField("tuya.signin.code", text: $code)
                 .keyboardType(.numberPad)
                 .textContentType(.oneTimeCode)
-            Button("Verify") {
+            Button("tuya.signin.verify") {
                 Task { await session.signIn(code: code) }
             }
             .disabled(code.trimmed.isEmpty)
-            Button("Back", role: .cancel) { session.cancelCode() }
+            Button("tuya.signin.back", role: .cancel) { session.cancelCode() }
         }
     }
 }

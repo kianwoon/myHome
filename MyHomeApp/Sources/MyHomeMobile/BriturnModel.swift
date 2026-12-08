@@ -58,7 +58,9 @@ final class BriturnModel: ObservableObject {
         do {
             if let account = try await client.savedAccount() {
                 phase = .signedIn(maskedEmail: account.maskedEmail)
-                await refresh()
+                // Not awaited: start() runs in the launch spinner's task, which
+                // SwiftUI cancels as soon as Home replaces the spinner.
+                Task { await refresh() }
             } else {
                 phase = .signedOut
             }
@@ -182,7 +184,7 @@ final class BriturnModel: ObservableObject {
             }
         }
         restoreUnconfirmed()
-        errorCode = BriturnCloudError.commandUnconfirmed.code
+        errorCode = Self.code(BriturnCloudError.commandUnconfirmed)
     }
 
     private func update(_ id: String, _ value: Bool?) {
@@ -192,6 +194,8 @@ final class BriturnModel: ObservableObject {
 
     /// A rejected session is dropped by the client; mirror that here.
     private func handle(_ error: Error) {
+        // A cancelled view task is not a failure worth showing.
+        if Task.isCancelled || error is CancellationError { return }
         errorCode = Self.code(error)
         if case BriturnCloudError.unauthorized = error {
             rows = []
@@ -199,7 +203,8 @@ final class BriturnModel: ObservableObject {
         }
     }
 
+    /// What the user reads: the client's plain-language description, not its code.
     static func code(_ error: Error) -> String {
-        (error as? BriturnCloudError)?.code ?? "UNKNOWN"
+        (error as? BriturnCloudError)?.errorDescription ?? error.localizedDescription
     }
 }

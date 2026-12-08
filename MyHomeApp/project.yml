@@ -71,6 +71,7 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: Sources/MyHomeMobile
+        # Localizable.xcstrings (user-visible strings) is picked up here as a resource.
     # Xcode fails on a missing resource file even when marked optional, so
     # the gitignored plist is copied in by a script that tolerates absence.
     postCompileScripts:

@@ -23,22 +23,41 @@ struct RootView: View {
     @ObservedObject var session: SessionModel
     @ObservedObject var briturn: BriturnModel
 
+    /// True while the user asked for the accounts screen from Home.
+    @State private var showAccounts = false
+
     var body: some View {
-        switch session.phase {
-        case .configProblem(let failure):
+        if case .configProblem(let failure) = session.phase {
             ConfigMissingView(failure: failure)
-        case .restoring:
-            ProgressView().task { await session.restore() }
-        case .signedOut:
-            SignInView(session: session)
-        case .signedIn:
-            if let service = session.service, let settings = session.settings {
-                HomeView(model: HomeModel(
-                    service: service, settings: settings,
-                    onSessionExpired: { session.sessionExpired() },
-                    onSessionUsed: { await session.persistSession() }),
-                         session: session, briturn: briturn)
+        } else if isRestoring {
+            ProgressView().task {
+                async let tuya: Void = session.restore()
+                async let lights: Void = briturn.start()
+                _ = await (tuya, lights)
             }
+        } else if anyConnected && !showAccounts {
+            HomeView(session: session, briturn: briturn, onAccounts: { showAccounts = true })
+        } else {
+            AccountsView(session: session, briturn: briturn,
+                         onDone: anyConnected ? { showAccounts = false } : nil)
         }
+    }
+
+    private var isRestoring: Bool {
+        if case .restoring = session.phase { return true }
+        if case .restoring = briturn.phase { return true }
+        return false
+    }
+
+    private var anyConnected: Bool { isTuyaConnected || isBriturnConnected }
+
+    private var isTuyaConnected: Bool {
+        if case .signedIn = session.phase { return true }
+        return false
+    }
+
+    private var isBriturnConnected: Bool {
+        if case .signedIn = briturn.phase { return true }
+        return false
     }
 }
