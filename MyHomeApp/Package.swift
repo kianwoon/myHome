@@ -54,7 +54,7 @@ let package = Package(
             dependencies: [
                 "BriturnCloud",
                 "HomeAgent",
-                // The Swift bridge behind the one config switch (HomeBridgeFactory).
+                // The Swift bridge, the app's only backend (HomeBridgeFactory).
                 "NativeBackend",
                 .product(name: "sherpa-onnx", package: "sherpa-onnx"),
                 .product(name: "SwiftCast", package: "SwiftCast"),

@@ -49,17 +49,14 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Xcode/Info.plist
         CODE_SIGN_ENTITLEMENTS: Xcode/MyHome.entitlements
-        # Hardened Runtime, not App Sandbox: the app spawns the Python bridge
-        # and reaches devices over LAN/BLE, which the sandbox would block.
+        # Hardened Runtime, not App Sandbox: the app reaches devices over
+        # LAN/BLE, which the sandbox would block.
         ENABLE_HARDENED_RUNTIME: YES
         ENABLE_APP_SANDBOX: NO
         COMBINE_HIDPI_IMAGES: YES
         SWIFT_STRICT_CONCURRENCY: minimal
     scheme:
       testTargets: []
-      environmentVariables:
-        # Dev runs from DerivedData: point the bridge at this checkout.
-        MYHOME_BRIDGE_DIR: "$(SRCROOT)/.."
 
   # iPhone app (Phase 0): depends ONLY on the dependency-free TuyaCloud and
   # BriturnCloud products, never MyHomeCore (macOS-only binaries). Config comes from the

@@ -3,16 +3,14 @@ import Combine
 import Foundation
 import SwiftUI
 
-/// Minimal seam over the stdio bridge so write paths can be unit-tested with a
+/// Minimal seam over the backend bridge so write paths can be unit-tested with a
 /// canned `set` reply instead of real hardware.
 public protocol BridgeSending: Sendable {
     func request(_ payload: [String: Any], timeout: TimeInterval) async throws -> [String: Any]
 }
 
-extension BridgeClient: BridgeSending {}
-
 public extension BridgeSending {
-    /// Matches BridgeClient's default per-request timeout.
+    /// The default per-request timeout.
     func request(_ payload: [String: Any]) async throws -> [String: Any] {
         try await request(payload, timeout: 6)
     }
@@ -151,10 +149,9 @@ public final class DeviceStore: ObservableObject {
     /// "time left" readout, which the device does not report).
     @Published public internal(set) var powerOnTracker = PowerOnTracker()
     @Published public internal(set) var cloudOnline: [String: Bool] = [:]
-    /// True when the bridge itself cannot reach the Tuya cloud (e.g. it was
-    /// launched with a python env missing `requests`). Distinct from per-device
-    /// cloud offline: nothing cloud-backed (schedules, sync) can work until the
-    /// app is relaunched so the bridge picks up the venv interpreter.
+    /// True when the bridge itself cannot reach the Tuya cloud (its cloud client
+    /// is unavailable). Distinct from per-device cloud offline: nothing
+    /// cloud-backed (schedules, sync) can work until the app is relaunched.
     @Published public private(set) var cloudEnvBroken = false
     @Published public internal(set) var statusLoading: Set<String> = []
     @Published public internal(set) var statusErrors: [String: String] = [:]
@@ -460,7 +457,7 @@ public final class DeviceStore: ObservableObject {
         briturnProbeDone = true
         do {
             let raw = try await briturnCloud.probeGroups()
-            guard !raw.isEmpty, let directory = BridgeClient.bundledDataDirectory() else { return }
+            guard !raw.isEmpty, let directory = AppDataDirectory.current else { return }
             let data = try JSONSerialization.data(withJSONObject: Self.strippingSensitiveKeys(raw),
                                                   options: [.prettyPrinted, .sortedKeys])
             let url = directory.appendingPathComponent(Self.briturnProbeFileName)

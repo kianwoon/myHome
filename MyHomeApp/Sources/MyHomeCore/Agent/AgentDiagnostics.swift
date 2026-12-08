@@ -80,7 +80,7 @@ public struct LastReplyRecord: Equatable, Codable, Sendable {
 
 public enum LastReplyStore {
     public static func defaultURL() -> URL? {
-        BridgeClient.bundledDataDirectory()?.appendingPathComponent(AppSettings.lastReplyFileName)
+        AppDataDirectory.current?.appendingPathComponent(AppSettings.lastReplyFileName)
     }
 
     @discardableResult

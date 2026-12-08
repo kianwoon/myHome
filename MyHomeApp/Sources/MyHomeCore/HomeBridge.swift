@@ -1,21 +1,32 @@
 import Foundation
 import NativeBackend
 
-/// The command seam between the app and whichever backend runs it: the Python
-/// bridge subprocess (`BridgeClient`) or the Swift one (`NativeBridgeAdapter`).
-/// `BridgeSending` is the request half the store already tests against; this
-/// adds the lifecycle the app needs on quit.
-public protocol HomeBridge: BridgeSending {
-    /// Releases what the backend holds (the Python process); a no-op when it holds nothing.
-    func stop()
+public enum BridgeError: LocalizedError {
+    case timeout
+    case badResponse(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .timeout:
+            return "The bridge did not reply in time."
+        case .badResponse(let message):
+            return "Bad bridge response: \(message)"
+        }
+    }
 }
 
-extension BridgeClient: HomeBridge {}
+/// The command seam between the app and its backend, the Swift one
+/// (`NativeBridgeAdapter`). `BridgeSending` is the request half the store
+/// already tests against; this adds the lifecycle the app needs on quit.
+public protocol HomeBridge: BridgeSending {
+    /// Releases what the backend holds; a no-op when it holds nothing.
+    func stop()
+}
 
 /// `NativeBridge` behind the seam. The native bridge has no per-request
 /// timeout of its own, so this adds the caller's: a request that outlives it
 /// fails with `BridgeError.timeout` for that request only, while the work it
-/// started finishes on its own, as a Python worker would.
+/// started finishes on its own.
 public final class NativeBridgeAdapter: HomeBridge, @unchecked Sendable {
     private let backend: NativeBridge
 
