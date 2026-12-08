@@ -50,7 +50,7 @@
 	<key>NativeBackend</key>
 	<dict>
 		<key>enabled</key>
-		<false/>
+		<true/>
 		<key>config</key>
 		<dict>
 			<key>backend</key>
