@@ -33,12 +33,19 @@ final class HomeModel: ObservableObject {
     private var models: [String: DeviceModel] = [:]
     private var forwards: [String: AnyCancellable] = [:]
     /// Last successfully loaded lookups, kept across failed refreshes.
-    private var rooms: [String: String] = [:]
+    /// {device id: room name}, kept across launches. Each fresh room map is
+    /// merged over it: the cloud call skips any room whose own request fails,
+    /// and those devices must not fall into "Other" for that refresh.
+    private var rooms: [String: String]
     private var online: [String: Bool] = [:]
     private var specs: [String: TuyaProductSpec] = [:]
+    static let roomsDefaultsKey = "myhome.tuyaRoomMap"
+    private let defaults: UserDefaults
 
     init(service: CloudService, settings: AppSettings, onSessionExpired: @escaping () -> Void,
-         onSessionUsed: @escaping () async -> Void) {
+         onSessionUsed: @escaping () async -> Void, defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        rooms = defaults.dictionary(forKey: Self.roomsDefaultsKey) as? [String: String] ?? [:]
         self.service = service
         self.settings = settings
         self.onSessionExpired = onSessionExpired
@@ -66,7 +73,10 @@ final class HomeModel: ObservableObject {
             // there must not hide the devices themselves.
             // A failed lookup keeps the last known values rather than wiping them.
             var decorationError: Error?
-            do { rooms = try await service.roomMap() } catch { decorationError = error }
+            do {
+                rooms.merge(try await service.roomMap()) { $1 }
+                defaults.set(rooms, forKey: Self.roomsDefaultsKey)
+            } catch { decorationError = error }
             do { online = try await service.deviceOnline() } catch { decorationError = error }
             do {
                 let fresh = try await service.productSpecs(productIds: devices.map { $0.productId })

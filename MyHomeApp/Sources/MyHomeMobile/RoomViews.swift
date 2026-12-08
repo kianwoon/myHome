@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Rooms tab: a grid of room cards, one list for Tuya rooms and Briturn
-/// groups. A card opens the room; its switch drives the whole room.
+/// Rooms tab, arranged like the desktop: Tuya rooms, then Briturn light
+/// groups, then devices in no room, each under its own header. A card opens
+/// the room; its switch drives the whole room.
 struct RoomsTab: View {
     @ObservedObject var context: HomeContext
     let layout: HomeLayout
@@ -9,9 +10,18 @@ struct RoomsTab: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVGrid(columns: gridColumns(layout.roomGridColumns, layout), spacing: layout.gridSpacing) {
-                    ForEach(context.rooms) { room in
-                        RoomCard(context: context, room: room, layout: layout)
+                LazyVStack(alignment: .leading, spacing: layout.gridSpacing) {
+                    ForEach(HomeRoom.Section.allCases, id: \.self) { section in
+                        let rooms = context.rooms.filter { $0.section == section }
+                        if !rooms.isEmpty {
+                            Text(Self.header(section)).font(.title3.weight(.semibold))
+                            LazyVGrid(columns: gridColumns(layout.roomGridColumns, layout),
+                                      spacing: layout.gridSpacing) {
+                                ForEach(rooms) { room in
+                                    RoomCard(context: context, room: room, layout: layout)
+                                }
+                            }
+                        }
                     }
                 }
                 .padding(layout.gridSpacing)
@@ -24,11 +34,21 @@ struct RoomsTab: View {
                 }
                 ErrorLines(context: context)
             }
-            .navigationTitle("rooms.title")
+            .navigationTitle("tab.rooms")
             .navigationDestination(for: String.self) { id in
                 RoomDetailView(context: context, roomID: id, layout: layout)
             }
             .refreshable { await context.refresh() }
+        }
+    }
+}
+
+extension RoomsTab {
+    static func header(_ section: HomeRoom.Section) -> LocalizedStringKey {
+        switch section {
+        case .rooms: return "rooms.title"
+        case .lights: return "rooms.section.lights"
+        case .unassigned: return "rooms.section.unassigned"
         }
     }
 }

@@ -35,6 +35,14 @@ struct HomeRoom: Identifiable {
     let groups: [BriturnGroup]
 
     var displayName: String { name ?? String(localized: "rooms.other") }
+
+    /// Where the Rooms tab lists it, as on the desktop: Tuya rooms first,
+    /// then Briturn light groups, then devices no room claims.
+    enum Section: Int, CaseIterable { case rooms, lights, unassigned }
+    var section: Section {
+        if tuyaRoom != nil { return .rooms }
+        return name == nil ? .unassigned : .lights
+    }
     var items: [HomeItem] { devices.map(HomeItem.device) + groups.map(HomeItem.lights) }
 
     /// Builds the one list of rooms. A group joins a Tuya room only through
