@@ -228,6 +228,29 @@ final class BriturnModel: ObservableObject {
     /// optimistic: `control` re-reads the lights itself, and its returned
     /// states are what the rows show.
     private func adjust(_ targets: [BriturnRow], _ change: BriturnAdjustment, busy: String) async -> Bool {
+        if busyID != nil {
+            // Another adjustment is still on its way: keep only the newest
+            // change and send it when that one lands, so a quick second drag
+            // is not lost. A power command in flight still refuses it.
+            guard adjusting else { return false }
+            queuedAdjustment = (targets, change, busy)
+            return true
+        }
+        adjusting = true
+        defer { adjusting = false }
+        var accepted = await sendAdjustment(targets, change, busy: busy)
+        while let next = queuedAdjustment {
+            queuedAdjustment = nil
+            accepted = await sendAdjustment(next.targets, next.change, busy: next.busy)
+        }
+        return accepted
+    }
+
+    /// Set while adjustments are being sent; the newest one waiting to go.
+    private var adjusting = false
+    private var queuedAdjustment: (targets: [BriturnRow], change: BriturnAdjustment, busy: String)?
+
+    private func sendAdjustment(_ targets: [BriturnRow], _ change: BriturnAdjustment, busy: String) async -> Bool {
         let capable = targets.filter { $0.isControllable && change.isSupported(by: $0) }
         guard let client = client, busyID == nil, !capable.isEmpty else { return false }
         busyID = busy

@@ -16,6 +16,8 @@ struct BriturnBrightnessBar: View {
     let hapticStep: Int
     var onBegin: () -> Void = {}
     var onEnd: () -> Void = {}
+    /// A touch that lifted without changing the level (a tap): nothing to send.
+    var onCancel: () -> Void = {}
 
     @State private var dragStartLevel: Double?
     @State private var lastTick = 0
@@ -42,8 +44,9 @@ struct BriturnBrightnessBar: View {
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { value in drag(value.translation.height, barHeight: geo.size.height) }
                 .onEnded { _ in
+                    let moved = dragStartLevel.map { Int($0.rounded()) != Int(level.rounded()) } ?? false
                     dragStartLevel = nil
-                    onEnd()
+                    if moved { onEnd() } else { onCancel() }
                 })
         }
         .frame(width: width)

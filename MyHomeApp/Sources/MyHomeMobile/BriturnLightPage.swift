@@ -63,7 +63,8 @@ struct BriturnLightPage: View {
     }
 
     private func content(_ subject: Subject) -> some View {
-        let enabled = subject.isLit && model.busyID == nil
+        // Not gated on a send in flight: the model queues the newest change.
+        let enabled = subject.isLit
         let dimmed = model.layout?.briturnDisabledOpacity ?? 1
         return VStack(spacing: 16) {
             powerButton(subject)
@@ -73,7 +74,8 @@ struct BriturnLightPage: View {
                                          height: layout.briturnBarHeight,
                                          cornerRadius: layout.briturnBarCornerRadius,
                                          hapticStep: layout.briturnHapticStepPercent,
-                                         onBegin: begin, onEnd: { release(tone: false) })
+                                         onBegin: begin, onEnd: { release(tone: false) },
+                                         onCancel: { touching = false })
                     tone(subject, layout)
                 }
                 .disabled(!enabled)
