@@ -7,9 +7,14 @@ struct AppSettings: Decodable, Equatable, Sendable {
     /// Pause before each of those reads (the cloud status lags a publish).
     let statusConfirmDelaySeconds: Double
 
-    init(statusConfirmAttempts: Int, statusConfirmDelaySeconds: Double) {
+    /// Trailing MAC hex chars shown beside a Briturn light's name so lights
+    /// that share a name can be told apart.
+    let briturnIdSuffixLength: Int
+
+    init(statusConfirmAttempts: Int, statusConfirmDelaySeconds: Double, briturnIdSuffixLength: Int) {
         self.statusConfirmAttempts = statusConfirmAttempts
         self.statusConfirmDelaySeconds = statusConfirmDelaySeconds
+        self.briturnIdSuffixLength = briturnIdSuffixLength
     }
 
     /// A missing, mistyped or out-of-range key throws a config error naming
@@ -27,11 +32,14 @@ struct AppSettings: Decodable, Equatable, Sendable {
         guard settings.statusConfirmDelaySeconds >= 0 else {
             throw AppConfig.Failure.invalid(CodingKeys.statusConfirmDelaySeconds.rawValue)
         }
+        guard settings.briturnIdSuffixLength > 0 else {
+            throw AppConfig.Failure.invalid(CodingKeys.briturnIdSuffixLength.rawValue)
+        }
         return settings
     }
 
     private enum CodingKeys: String, CodingKey {
-        case statusConfirmAttempts, statusConfirmDelaySeconds
+        case statusConfirmAttempts, statusConfirmDelaySeconds, briturnIdSuffixLength
     }
 
     private static func fieldName(of error: DecodingError) -> String {

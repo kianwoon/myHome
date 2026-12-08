@@ -30,6 +30,10 @@
     <integer>5</integer>
     <key>statusConfirmDelaySeconds</key>
     <real>1.5</real>
+    <!-- Trailing hex chars of a Briturn MAC shown beside a light's name to tell
+         same-named lights apart. -->
+    <key>briturnIdSuffixLength</key>
+    <integer>4</integer>
     <!-- Briturn lights (separate account). Optional: without real values the
          Briturn section shows a config code and Tuya is unaffected. -->
     <key>briturn</key>

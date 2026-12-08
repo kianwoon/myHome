@@ -1,0 +1,61 @@
+import BriturnCloud
+import Foundation
+
+/// A Briturn light is "controllable" when it can be switched and is online.
+extension BriturnRow {
+    var isControllable: Bool { canSwitch && device.online }
+
+    /// Trailing `length` hex chars of the MAC, uppercased ("Downlight8A35"
+    /// convention); empty when the light has no MAC.
+    func idSuffix(length: Int) -> String {
+        String(device.macAddress.suffix(max(length, 0))).uppercased()
+    }
+}
+
+/// Lights that share a cloud group (or, failing that, a name).
+struct BriturnGroup: Identifiable, Equatable {
+    let title: String
+    let rows: [BriturnRow]
+    var id: String { Self.key(title) }
+
+    var controllable: [BriturnRow] { rows.filter(\.isControllable) }
+    var onCount: Int { rows.filter { $0.isOn == true }.count }
+    /// Group power reads "on" when any controllable light is on.
+    var isOn: Bool { controllable.contains { $0.isOn == true } }
+    var summary: String { "\(onCount) of \(rows.count) on" }
+
+    /// Whether `row`'s name occurs more than once in this group.
+    func hasDuplicateName(_ row: BriturnRow) -> Bool {
+        rows.filter { Self.key($0.device.name) == Self.key(row.device.name) }.count > 1
+    }
+
+    /// Case- and whitespace-insensitive grouping key.
+    static func key(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    /// Groups by cloud group name, falling back to the light's own name.
+    /// Groups sort by title, rows by name then MAC (localized standard compare).
+    static func make(from rows: [BriturnRow]) -> [BriturnGroup] {
+        var order: [String] = []
+        var titles: [String: String] = [:]
+        var members: [String: [BriturnRow]] = [:]
+        for row in rows {
+            let group = row.device.groupName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let title = group.isEmpty ? row.device.name : group
+            let key = Self.key(title)
+            if titles[key] == nil { titles[key] = title; order.append(key) }
+            members[key, default: []].append(row)
+        }
+        return order.map { key in
+            BriturnGroup(title: titles[key] ?? key, rows: (members[key] ?? []).sorted(by: rowOrder))
+        }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
+    private static func rowOrder(_ lhs: BriturnRow, _ rhs: BriturnRow) -> Bool {
+        let byName = lhs.device.name.localizedStandardCompare(rhs.device.name)
+        if byName != .orderedSame { return byName == .orderedAscending }
+        if lhs.device.macAddress != rhs.device.macAddress { return lhs.device.macAddress < rhs.device.macAddress }
+        return lhs.device.deviceID < rhs.device.deviceID
+    }
+}

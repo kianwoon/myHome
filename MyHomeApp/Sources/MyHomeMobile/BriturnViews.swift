@@ -5,6 +5,8 @@ import SwiftUI
 /// is doing; its own errors stay in its own section.
 struct BriturnSection: View {
     @ObservedObject var model: BriturnModel
+    /// Ids of expanded groups; empty = all collapsed.
+    @State private var expanded: Set<String> = []
 
     var body: some View {
         Section("Briturn lights") {
@@ -17,7 +19,9 @@ struct BriturnSection: View {
                 NavigationLink("Sign in to Briturn") { BriturnSignInView(model: model) }
                 if let code = model.errorCode { Text(code).foregroundStyle(.red) }
             case .signedIn(let maskedEmail):
-                ForEach(model.rows) { row in BriturnRowView(model: model, row: row) }
+                ForEach(model.groups) { group in
+                    BriturnGroupView(model: model, group: group, expanded: $expanded)
+                }
                 if model.rows.isEmpty && !model.loading {
                     Text("No Briturn lights found.").foregroundStyle(.secondary)
                 }
@@ -28,31 +32,6 @@ struct BriturnSection: View {
             }
         }
         .task { await model.start() }
-    }
-}
-
-struct BriturnRowView: View {
-    @ObservedObject var model: BriturnModel
-    let row: BriturnRow
-
-    var body: some View {
-        HStack {
-            Text(row.device.name)
-            Spacer()
-            Image(systemName: row.device.online ? "circle.fill" : "circle")
-                .foregroundStyle(row.device.online ? .green : .secondary)
-                .accessibilityLabel(row.device.online ? "Online" : "Offline")
-            if row.canSwitch {
-                Toggle(row.device.name, isOn: binding)
-                    .labelsHidden()
-                    .disabled(model.busyID != nil || row.isOn == nil)
-            }
-        }
-    }
-
-    private var binding: Binding<Bool> {
-        Binding(get: { row.isOn ?? false },
-                set: { value in Task { await model.set(row, to: value) } })
     }
 }
 

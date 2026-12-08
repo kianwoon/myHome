@@ -115,49 +115,73 @@ final class BriturnModel: ObservableObject {
         }
     }
 
+    /// Lights grouped by cloud group (else by name), for the grouped section.
+    var groups: [BriturnGroup] { BriturnGroup.make(from: rows) }
+
+    /// Digits of the MAC shown beside a name; 0 when settings are unusable.
+    var idSuffixLength: Int { settings?.briturnIdSuffixLength ?? 0 }
+
     func set(_ row: BriturnRow, to value: Bool) async {
-        guard let client = client, let settings = settings, busyID == nil else { return }
-        busyID = row.id
+        await set([row], to: value, busy: row.id)
+    }
+
+    /// One `control` call for every controllable light in the group.
+    func set(_ group: BriturnGroup, to value: Bool) async {
+        await set(group.controllable, to: value, busy: group.id)
+    }
+
+    /// Optimistic update, one send for all `targets`, then confirm.
+    private func set(_ targets: [BriturnRow], to value: Bool, busy: String) async {
+        guard let client = client, let settings = settings, busyID == nil, !targets.isEmpty else { return }
+        busyID = busy
         defer { busyID = nil }
-        let previous = rows.first { $0.id == row.id }?.isOn
-        update(row.id, value)
+        let previousByID = Dictionary(targets.map { target in (target.id, rows.first { $0.id == target.id }?.isOn) },
+                                      uniquingKeysWith: { first, _ in first })
+        for target in targets { update(target.id, value) }
         do {
             // control() sends, then re-reads once itself.
-            let confirmed = try await client.control(devices: [row.device], on: value)
-            update(row.id, confirmed[row.id]?.on ?? value)
+            let confirmed = try await client.control(devices: targets.map(\.device), on: value)
+            for target in targets { update(target.id, confirmed[target.id]?.on ?? value) }
             errorCode = nil
         } catch BriturnCloudError.commandUnconfirmed {
-            await confirm(row, value, previous: previous, client: client, settings: settings)
+            await confirm(targets, value, previous: previousByID, client: client, settings: settings)
         } catch {
             handle(error)
-            update(row.id, previous)
+            for target in targets { update(target.id, previousByID[target.id] ?? nil) }
         }
     }
 
-    /// The cloud state lags a command: re-read (never re-send) until it shows
-    /// `value`, up to the configured attempts, then show the code.
-    private func confirm(_ row: BriturnRow, _ value: Bool, previous: Bool?, client: BriturnCloudClient,
-                         settings: AppSettings) async {
-        var lastRead: Bool?
+    /// The cloud state lags a command: re-read (never re-send) until every
+    /// light shows `value`, up to the configured attempts, then show the code.
+    private func confirm(_ targets: [BriturnRow], _ value: Bool, previous: [String: Bool?],
+                         client: BriturnCloudClient, settings: AppSettings) async {
+        var lastRead: [String: Bool] = [:]
+        func restoreUnconfirmed() {
+            for target in targets where lastRead[target.id] != value {
+                update(target.id, lastRead[target.id] ?? previous[target.id] ?? nil)
+            }
+        }
         for _ in 0..<settings.statusConfirmAttempts {
             do { try await Task.sleep(for: .seconds(settings.statusConfirmDelaySeconds)) } catch {
-                update(row.id, lastRead ?? previous)
+                restoreUnconfirmed()
                 return
             }
             do {
-                let states = try await client.queryStates(devices: [row.device])
-                if let read = states[row.id]?.on {
-                    lastRead = read
-                    update(row.id, read)
-                    if read == value { errorCode = nil; return }
+                let states = try await client.queryStates(devices: targets.map(\.device))
+                for target in targets {
+                    if let read = states[target.id]?.on {
+                        lastRead[target.id] = read
+                        update(target.id, read)
+                    }
                 }
+                if targets.allSatisfy({ lastRead[$0.id] == value }) { errorCode = nil; return }
             } catch {
                 handle(error)
-                update(row.id, lastRead ?? previous)
+                restoreUnconfirmed()
                 return
             }
         }
-        update(row.id, lastRead ?? previous)
+        restoreUnconfirmed()
         errorCode = BriturnCloudError.commandUnconfirmed.code
     }
 
