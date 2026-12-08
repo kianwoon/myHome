@@ -17,7 +17,7 @@ final class BridgeScheduleSpecTests: XCTestCase {
     private func signedInRig() throws -> BridgeRig {
         let rig = try BridgeRig(self)
         try rig.seedRoster([device()])
-        try rig.writeCredentials(["appApiEmail": "user@example.com"])
+        try rig.writeCredentials(BridgeRig.account())
         try rig.writeSession(["email": "user@example.com", "sid": "sid-1", "at": "a", "savedAt": 1])
         return rig
     }
@@ -25,7 +25,7 @@ final class BridgeScheduleSpecTests: XCTestCase {
     private func sessionlessRig() throws -> BridgeRig {
         let rig = try BridgeRig(self)
         try rig.seedRoster([device()])
-        try rig.writeCredentials(["appApiEmail": "user@example.com"])
+        try rig.writeCredentials(BridgeRig.account())
         return rig
     }
 

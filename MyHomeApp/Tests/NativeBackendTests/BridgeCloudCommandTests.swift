@@ -37,17 +37,17 @@ final class BridgeCloudCommandTests: XCTestCase {
         XCTAssertFalse(String(describing: config).contains("secret-abcdefgh"))
     }
 
-    func testSetConfigAppFieldsSavesAndIoTFieldsReportUnavailable() async throws {
+    /// A live App API session is the cloud test's answer: saved, with no IoT Core request.
+    func testSetConfigWithLiveSessionSavesWithoutTestingIoT() async throws {
         let rig = try signedInRig()
         let app = try await rig.send(["cmd": "setconfig", "appApiEmail": "other@example.com", "appApiCountryCode": "1"])
         assertKeys(app, ["ok", "tested", "source"])
-        XCTAssertEqual(app["tested"] as? Bool, false)
-        let iot = try await rig.send(["cmd": "setconfig", "apiKey": "newkey", "apiSecret": "newsecret", "apiRegion": "us"])
-        XCTAssertEqual(iot["ok"] as? Bool, false)
-        XCTAssertTrue((iot["error"] as? String ?? "").contains("not tested"))
+        XCTAssertEqual(app["tested"] as? Bool, true)
+        XCTAssertEqual(app["source"] as? String, "appapi")
         let saved = try JSONSerialization.jsonObject(with: Data(contentsOf: rig.credentialsURL)) as? [String: Any]
-        XCTAssertEqual(saved?["apiKey"] as? String, "newkey")
         XCTAssertEqual(saved?["appApiEmail"] as? String, "other@example.com")
+        XCTAssertEqual(saved?["apiKey"] as? String, "key-1234", "other fields are preserved")
+        XCTAssertTrue(rig.iot.calls.isEmpty)
         let bad = try await rig.send(["cmd": "setconfig", "appApiCountryCode": "4x"])
         XCTAssertEqual(bad["error"] as? String, "appApiCountryCode must be digits")
     }
@@ -90,12 +90,15 @@ final class BridgeCloudCommandTests: XCTestCase {
         XCTAssertEqual((config["config"] as? [String: Any])?["appApiSignedIn"] as? Bool, false)
     }
 
-    func testNoAccountMeansAppAPINotConfigured() async throws {
+    /// No tinytuya.json at all: bridge.py's make_cloud() raises, so the cloud commands fail uniformly.
+    func testNoCredentialsIsTheUniformCloudFailure() async throws {
         let rig = try BridgeRig(self)
         try rig.seedRoster([Fixture.device(id: "dev1")])
         let reply = try await rig.send(["cmd": "cloudsync"])
-        XCTAssertEqual(reply["ok"] as? Bool, false)
-        XCTAssertEqual(reply["error"] as? String, "cloud request failed: app api not configured")
+        assertKeys(reply, ["ok", "error", "cloud_capable"])
+        XCTAssertEqual(reply["error"] as? String, "cloud request failed: Tuya IoT Core credentials not configured")
+        XCTAssertEqual(reply["cloud_capable"] as? Bool, true)
+        XCTAssertTrue(rig.iot.calls.isEmpty)
     }
 
     // MARK: - cloudsync
@@ -119,6 +122,7 @@ final class BridgeCloudCommandTests: XCTestCase {
 
     func testCloudSyncEmptyListIsAnError() async throws {
         let rig = try signedInRig()
+        rig.iot.route("GET", "associated-users/devices", #"{"success": true, "result": {"devices": [], "has_more": false}}"#)
         let reply = try await rig.send(["cmd": "cloudsync"])
         XCTAssertEqual(reply["error"] as? String, "cloud sync failed: empty or unexpected response")
     }

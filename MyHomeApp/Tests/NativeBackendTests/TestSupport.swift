@@ -45,8 +45,10 @@ enum Fixture {
 
     /// A roster record: the fields the exchange reads.
     static func device(id: String, ip: String? = "192.0.2.10", key: String? = "0123456789abcdef",
-                       version: String? = "3.5", mac: String? = "aa:bb:cc:00:11:22") -> TuyaJSON {
+                       version: String? = "3.5", mac: String? = "aa:bb:cc:00:11:22",
+                       codes: [(code: String, dp: String)]? = nil) -> TuyaJSON {
         var pairs: [(String, TuyaJSON)] = [("id", .string(id)), ("name", .string("Device " + id))]
+        if let codes = codes { pairs.append(("codes", .object(TuyaJSONObject(codes.map { ($0.code, .string($0.dp)) })))) }
         if let ip = ip { pairs.append(("ip", .string(ip))) }
         if let key = key { pairs.append(("key", .string(key))) }
         if let version = version { pairs.append(("version", .string(version))) }

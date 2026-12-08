@@ -11,7 +11,7 @@ final class BridgeCoreCommandTests: XCTestCase {
         let rig = try BridgeRig(self)
         try rig.seedRoster(devices)
         if signedIn {
-            try rig.writeCredentials(["appApiEmail": "user@example.com"])
+            try rig.writeCredentials(BridgeRig.account())
             try rig.writeSession(["email": "user@example.com", "sid": "sid-1", "at": "a", "savedAt": 1])
         }
         return rig
@@ -105,7 +105,7 @@ final class BridgeCoreCommandTests: XCTestCase {
     }
 
     func testSetFallsBackToAppAPI() async throws {
-        let rig = try rig(signedIn: true)
+        let rig = try rig(devices: [Fixture.device(id: "dev1", codes: [("switch_1", "1")])], signedIn: true)
         rig.wire.script(set: "192.0.2.10", [.failure(TuyaLocalError(code: 901, message: "Network Error: Unable to Connect"))])
         let reply = try await rig.send(["cmd": "set", "id": "dev1", "dps": ["1": true]])
         assertKeys(reply, ["ok", "via"])
@@ -114,7 +114,7 @@ final class BridgeCoreCommandTests: XCTestCase {
     }
 
     func testSetTotalFailureKeepsOriginalLocalError() async throws {
-        let rig = try rig(signedIn: true)
+        let rig = try rig(devices: [Fixture.device(id: "dev1", codes: [("switch_1", "1")])], signedIn: true)
         rig.cloud.publishFails = true
         rig.wire.script(set: "192.0.2.10", [.failure(TuyaLocalError(code: 901, message: "Network Error: Unable to Connect"))])
         let reply = try await rig.send(["cmd": "set", "id": "dev1", "dps": ["1": true]])
