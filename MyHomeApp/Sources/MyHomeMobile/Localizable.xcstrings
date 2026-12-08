@@ -39,6 +39,8 @@
     "home.title" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Home" } } } },
     "home.favorites" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Favorites" } } } },
     "home.favorites.empty" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Touch and hold a device or light group, then choose Favorite to pin it here." } } } },
+    "home.allOff" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn all off" } } } },
+    "home.allOff.confirm" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn off everything that is on?" } } } },
     "home.onNow" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "On now" } } } },
     "home.summary.none" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing is on" } } } },
     "home.summary.on %lld" : { "localizations" : { "en" : { "variations" : { "plural" : {

@@ -6,6 +6,7 @@ struct HomeView: View {
     @ObservedObject var context: HomeContext
     let layout: HomeLayout
     let onAccounts: () -> Void
+    @State private var confirmAllOff = false
 
     var body: some View {
         NavigationStack {
@@ -31,24 +32,60 @@ struct HomeView: View {
         }
     }
 
+    /// Everything that is on, one row each with its own switch, and one
+    /// button (confirmed first) that turns them all off.
     private var onNow: some View {
-        VStack(alignment: .leading) {
-            Text("home.onNow").font(.headline)
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: layout.gridSpacing) {
-                    ForEach(context.onNowItems) { item in
-                        Button { Task { await context.setOn(item, false) } } label: {
-                            TileView(icon: layout.icon(for: item), title: item.title,
-                                     state: String(localized: "home.tapToTurnOff"), isOn: true,
-                                     busy: context.isBusy(item), layout: layout)
-                                .frame(width: layout.onNowChipWidth)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(context.isBusy(item))
-                    }
+        VStack(alignment: .leading, spacing: layout.gridSpacing / 2) {
+            HStack {
+                Text("home.onNow").font(.headline)
+                Spacer()
+                Button("home.allOff", role: .destructive) { confirmAllOff = true }
+                    .buttonStyle(.bordered)
+                    .disabled(context.onNowItems.allSatisfy { context.isBusy($0) })
+            }
+            VStack(spacing: 0) {
+                ForEach(context.onNowItems) { item in
+                    onRow(item)
+                    if item.id != context.onNowItems.last?.id { Divider() }
                 }
             }
+            .padding(.horizontal, layout.gridSpacing)
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: layout.cornerRadius))
         }
+        .confirmationDialog("home.allOff.confirm", isPresented: $confirmAllOff, titleVisibility: .visible) {
+            Button("home.allOff", role: .destructive) {
+                let items = context.onNowItems
+                Task { for item in items { await context.setOn(item, false) } }
+            }
+        }
+    }
+
+    private func onRow(_ item: HomeItem) -> some View {
+        HStack {
+            Image(systemName: layout.icon(for: item)).frame(width: layout.gridSpacing * 2)
+            VStack(alignment: .leading) {
+                Text(item.title).lineLimit(1)
+                if let detail = detail(item) {
+                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer()
+            if context.isBusy(item) { ProgressView() }
+            Toggle(item.title, isOn: Binding(get: { context.isOn(item) == true },
+                                             set: { value in Task { await context.setOn(item, value) } }))
+                .labelsHidden()
+                .disabled(context.isBusy(item))
+        }
+        .padding(.vertical, layout.gridSpacing / 2)
+    }
+
+    /// The room it is in, and for a light group how many of its lights are on.
+    private func detail(_ item: HomeItem) -> String? {
+        let room = context.rooms.first { $0.items.contains { $0.key == item.key } }?.displayName
+        var parts = [String]()
+        if let room = room, room != item.title { parts.append(room) }
+        if case .lights(let group) = item { parts.append(group.summary) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private var favorites: some View {
