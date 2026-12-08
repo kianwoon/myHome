@@ -3,23 +3,18 @@ import TuyaCloud
 
 @main
 struct MyHomeMobileApp: App {
-    @StateObject private var session = SessionModel(
-        configResult: AppConfig.load(),
-        store: KeychainStore(),
-        factory: { config, credentials in try TuyaCloudClient(config: config, credentials: credentials) })
-
-    @StateObject private var briturn = BriturnModel(
-        configResult: AppConfig.loadBriturn(),
-        settings: try? AppConfig.load().get().settings)
+    /// The same instance the Siri intents use, so both share one set of sessions.
+    private let services = HomeServices.shared
 
     var body: some Scene {
         WindowGroup {
-            RootView(session: session, briturn: briturn)
+            RootView(services: services, session: services.session, briturn: services.briturn)
         }
     }
 }
 
 struct RootView: View {
+    let services: HomeServices
     @ObservedObject var session: SessionModel
     @ObservedObject var briturn: BriturnModel
 
@@ -30,15 +25,11 @@ struct RootView: View {
         if case .configProblem(let failure) = session.phase {
             ConfigMissingView(failure: failure)
         } else if isRestoring {
-            ProgressView().task {
-                async let tuya: Void = session.restore()
-                async let lights: Void = briturn.start()
-                _ = await (tuya, lights)
-            }
+            ProgressView().task { await services.ready() }
         } else if anyConnected && !showAccounts {
-            MainTabView(session: session, briturn: briturn, onAccounts: { showAccounts = true })
+            MainTabView(services: services, session: session, onAccounts: { showAccounts = true })
         } else {
-            AccountsView(session: session, briturn: briturn,
+            AccountsView(session: session, briturn: briturn, models: services.models,
                          onDone: anyConnected ? { showAccounts = false } : nil)
         }
     }

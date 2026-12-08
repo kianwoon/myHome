@@ -5,6 +5,8 @@ import TuyaCloud
 struct BooleanControl: Identifiable, Equatable {
     let dpId: String
     let code: String
+    /// False only when the product spec marks the dp read-only.
+    let writable: Bool
     var id: String { dpId }
 }
 
@@ -23,6 +25,8 @@ final class DeviceModel: ObservableObject {
 
     let row: DeviceRow
     let controls: [BooleanControl]
+    /// The control that means "power" under the configured rule; nil when there is none.
+    let powerControl: BooleanControl?
     private let service: CloudService
     private let settings: AppSettings
     private let onSessionExpired: () -> Void
@@ -36,13 +40,14 @@ final class DeviceModel: ObservableObject {
         self.onSessionExpired = onSessionExpired
         self.onSessionUsed = onSessionUsed
         self.controls = Self.controls(from: row.spec)
+        self.powerControl = settings.home.primaryPowerRule.pick(from: controls)
     }
 
     static func controls(from spec: TuyaProductSpec?) -> [BooleanControl] {
         guard let spec = spec else { return [] }
         return spec.spec
             .filter { $0.value.type.caseInsensitiveCompare(booleanType) == .orderedSame }
-            .map { BooleanControl(dpId: $0.key, code: $0.value.code) }
+            .map { BooleanControl(dpId: $0.key, code: $0.value.code, writable: $0.value.isWritable) }
             .sorted { $0.dpId.localizedStandardCompare($1.dpId) == .orderedAscending }
     }
 

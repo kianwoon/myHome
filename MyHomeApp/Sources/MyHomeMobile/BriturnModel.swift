@@ -33,6 +33,7 @@ final class BriturnModel: ObservableObject {
     let defaultRegion: BriturnCloudRegion?
     private let client: BriturnCloudClient?
     private let settings: AppSettings?
+    private var initialRefresh: Task<Void, Never>?
 
     init(configResult: Result<BriturnCloudConfig, AppConfig.Failure>, settings: AppSettings?) {
         self.settings = settings
@@ -60,7 +61,7 @@ final class BriturnModel: ObservableObject {
                 phase = .signedIn(maskedEmail: account.maskedEmail)
                 // Not awaited: start() runs in the launch spinner's task, which
                 // SwiftUI cancels as soon as Home replaces the spinner.
-                Task { await refresh() }
+                initialRefresh = Task { await refresh() }
             } else {
                 phase = .signedOut
             }
@@ -69,6 +70,10 @@ final class BriturnModel: ObservableObject {
             errorCode = Self.code(error)
         }
     }
+
+    /// Waits for the refresh `start()` began (immediately when there was none),
+    /// for callers that need the lights loaded, such as a Siri request.
+    func settled() async { await initialRefresh?.value }
 
     func signIn(email: String, password: String, region: BriturnCloudRegion) async {
         guard let client = client else { return }

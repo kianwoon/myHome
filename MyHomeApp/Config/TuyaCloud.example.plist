@@ -73,6 +73,40 @@
             <key>switch_led</key>
             <string>lightbulb</string>
         </dict>
+        <!-- Which boolean dp is "power" on a device with several: lowestBooleanDp
+             (the writable boolean with the lowest dp id, Tuya's standard-instruction
+             convention) or none (only a device with exactly one boolean switches). -->
+        <key>primaryPowerRule</key>
+        <string>lowestBooleanDp</string>
+    </dict>
+    <!-- Voice tab and Siri. voiceIdentifier (an AVSpeechSynthesisVoice id) and
+         speechRate (0...1) are optional: leave them out for the system default.
+         toolDescriptions is what the model reads about each app tool. -->
+    <key>voice</key>
+    <dict>
+        <key>speechLocale</key>
+        <string>en-US</string>
+        <key>requiresOnDeviceRecognition</key>
+        <false/>
+        <key>historyTurns</key>
+        <integer>4</integer>
+        <key>keychainService</key>
+        <string>com.myhome.mobile.agent</string>
+        <key>providersDefaultsKey</key>
+        <string>agent.modelProviders</string>
+        <key>toolDescriptions</key>
+        <dict>
+            <key>list_rooms</key>
+            <string>List the rooms of the home, each with how many of its devices are on.</string>
+            <key>list_devices</key>
+            <string>List every device and light group with its room, whether it is on (when known) and whether it is online.</string>
+            <key>set_power</key>
+            <string>Turn a device, a light group or a whole room on or off. If several things share the name the result lists the candidates: ask which one the user means.</string>
+            <key>set_power.target</key>
+            <string>Name of the device, light group or room, as list_devices or list_rooms shows it.</string>
+            <key>set_power.on</key>
+            <string>true to turn on, false to turn off.</string>
+        </dict>
     </dict>
     <!-- HomeAgent (the in-app assistant). Every value is read at runtime; the
          code carries no prompt, limit, URL or model id. `presets` are providers

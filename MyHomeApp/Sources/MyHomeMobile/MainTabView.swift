@@ -1,17 +1,19 @@
 import SwiftUI
 
 /// The signed-in app: Home, Rooms and Voice tabs over one shared HomeContext.
-/// The Tuya home is created here (not per tab) so both tabs show the same state.
+/// The context belongs to `HomeServices` (not to a tab or this view), so the
+/// tabs and the Siri intents all see the same state.
 struct MainTabView: View {
+    let services: HomeServices
     @ObservedObject var session: SessionModel
-    @StateObject private var context: HomeContext
+    @ObservedObject private var context: HomeContext
     let onAccounts: () -> Void
 
-    init(session: SessionModel, briturn: BriturnModel, onAccounts: @escaping () -> Void) {
+    init(services: HomeServices, session: SessionModel, onAccounts: @escaping () -> Void) {
+        self.services = services
         self.session = session
         self.onAccounts = onAccounts
-        _context = StateObject(wrappedValue: HomeContext(
-            session: session, briturn: briturn, favorites: FavoritesStore(), assignments: RoomAssignments()))
+        _context = ObservedObject(wrappedValue: services.context)
     }
 
     var body: some View {
@@ -22,10 +24,14 @@ struct MainTabView: View {
                     .tabItem { Label("tab.home", systemImage: "house") }
                 RoomsTab(context: context, layout: layout)
                     .tabItem { Label("tab.rooms", systemImage: "square.grid.2x2") }
-                VoiceTabPlaceholder()
+                VoiceView(services: services)
                     .tabItem { Label("tab.voice", systemImage: "mic") }
             }
-            .task(id: isTuyaConnected) { await context.syncTuya(connected: isTuyaConnected) }
+            .task(id: isTuyaConnected) {
+                await context.syncTuya(connected: isTuyaConnected)
+                // Siri learns the current device and room names as phrase values.
+                MyHomeShortcuts.updateAppShortcutParameters()
+            }
         }
     }
 

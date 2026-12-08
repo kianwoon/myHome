@@ -38,12 +38,14 @@ public final class HomeAgentRunner {
         self.init(engine: TransportLoopEngine(transport: transport), settings: settings, tools: tools)
     }
 
-    /// Runs one request. Throws `HomeAgentError`, `ProviderFailure` or `AgentTransportError`.
-    public func run(_ utterance: String) async throws -> AgentReply {
+    /// Runs one request. `history` is the earlier exchanges (user and assistant
+    /// messages, oldest first) the model sees as context; the runner keeps none itself.
+    /// Throws `HomeAgentError`, `ProviderFailure` or `AgentTransportError`.
+    public func run(_ utterance: String, history: [AgentMessage] = []) async throws -> AgentReply {
         let executor = AgentToolExecutor(tools: tools, maxToolCalls: settings.maxToolCalls, messages: settings.toolMessages)
         let limits = AgentLimits(maxSteps: settings.maxSteps, requestTimeout: settings.requestTimeoutSeconds)
-        let text = try await engine.respond(to: utterance, systemPrompt: settings.systemPrompt, tools: tools,
-                                            executor: executor, limits: limits)
+        let text = try await engine.respond(to: utterance, history: history, systemPrompt: settings.systemPrompt,
+                                            tools: tools, executor: executor, limits: limits)
         let records = await executor.records
         let used = await executor.callsUsed
         let lines = records.map { "\($0.call.name): \($0.content)" }

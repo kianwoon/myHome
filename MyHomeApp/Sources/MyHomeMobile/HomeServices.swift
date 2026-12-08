@@ -1,0 +1,95 @@
+import Foundation
+import HomeAgent
+import TuyaCloud
+
+/// The one bootstrap of the app's models, used by the UI (`RootView`) and by
+/// the Siri intents alike: both sessions are restored from the Keychain exactly
+/// once, with no UI, and everyone then shares the same models and Keychain
+/// items. The cloud and agent code lives in the models; this only wires them.
+@MainActor
+final class HomeServices {
+    static let shared = HomeServices()
+
+    enum AgentFailure: Error {
+        /// The config's voice or agent section is missing or invalid.
+        case notConfigured
+    }
+
+    let session: SessionModel
+    let briturn: BriturnModel
+    let context: HomeContext
+    /// Nil when the plist has no usable settings (the config screen shows instead).
+    let models: ModelSettingsStore?
+    private let agentSettings: Result<HomeAgentSettings, AppConfig.Failure>
+    private var restoring: Task<Void, Never>?
+    private var loading: Task<Void, Never>?
+
+    init() {
+        let config = AppConfig.load()
+        session = SessionModel(
+            configResult: config, store: KeychainStore(),
+            factory: { config, credentials in try TuyaCloudClient(config: config, credentials: credentials) })
+        briturn = BriturnModel(configResult: AppConfig.loadBriturn(), settings: try? config.get().settings)
+        context = HomeContext(session: session, briturn: briturn, favorites: FavoritesStore(), assignments: RoomAssignments())
+        agentSettings = AppConfig.loadAgent()
+        if let settings = try? config.get().settings {
+            models = ModelSettingsStore(voice: settings.voice, presets: (try? agentSettings.get().presets) ?? [])
+        } else {
+            models = nil
+        }
+    }
+
+    /// Restores the Tuya session and the Briturn account from the Keychain.
+    /// Single flight: every caller awaits the same restore.
+    func ready() async {
+        if restoring == nil {
+            restoring = Task {
+                async let tuya: Void = self.session.restore()
+                async let lights: Void = self.briturn.start()
+                _ = await (tuya, lights)
+            }
+        }
+        await restoring?.value
+    }
+
+    /// `ready()`, then the device lists a request needs (the UI loads them
+    /// itself as its tabs appear). The first call loads; later calls refresh
+    /// unless `refresh` is false (a lookup that only needs names).
+    func prepareForRequest(refresh: Bool = true) async {
+        await ready()
+        if let loading = loading {
+            await loading.value
+            if refresh { await context.refresh() }
+            return
+        }
+        let first = Task {
+            await self.context.syncTuya(connected: self.isTuyaConnected)
+            await self.briturn.settled()
+        }
+        loading = first
+        await first.value
+    }
+
+    var isTuyaConnected: Bool {
+        if case .signedIn = session.phase { return true }
+        return false
+    }
+
+    var voice: VoiceConfig? { session.settings?.voice }
+
+    /// A runner for the selected model with the home tools; throws what the
+    /// factory throws (Apple unavailable, missing key, ...) or `AgentFailure`.
+    func makeRunner() throws -> HomeAgentRunner {
+        guard let models = models, let voice = voice, let settings = try? agentSettings.get() else {
+            throw AgentFailure.notConfigured
+        }
+        return try AgentEngineFactory.makeRunner(
+            config: models.config, settings: settings, tools: HomeAgentTools.make(context: context, voice: voice),
+            keys: models.keys, session: .shared)
+    }
+
+    /// Earlier exchanges as the messages the runner takes, newest `limit` turns only.
+    static func history(_ turns: [(request: String, reply: String)], limit: Int) -> [AgentMessage] {
+        turns.suffix(max(limit, 0)).flatMap { [AgentMessage.user($0.request), AgentMessage.assistant($0.reply)] }
+    }
+}

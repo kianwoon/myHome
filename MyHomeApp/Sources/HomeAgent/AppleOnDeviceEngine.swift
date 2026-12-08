@@ -43,11 +43,12 @@ public final class AppleOnDeviceEngine: AgentEngine {
 
     /// The session runs on the device, so `limits.requestTimeout` does not apply;
     /// the call budget of the executor bounds the tool use.
-    public func respond(to utterance: String, systemPrompt: String, tools: [AgentTool], executor: AgentToolExecutor,
-                        limits: AgentLimits) async throws -> String {
+    public func respond(to utterance: String, history: [AgentMessage], systemPrompt: String, tools: [AgentTool],
+                        executor: AgentToolExecutor, limits: AgentLimits) async throws -> String {
         if let reason = AppleOnDeviceAvailability.check() { throw HomeAgentError.modelUnavailable(reason) }
         let bridges = try tools.map { try AppleToolBridge(definition: $0.definition, executor: executor) }
-        let session = LanguageModelSession(model: .default, tools: bridges, instructions: systemPrompt)
+        let session = LanguageModelSession(model: .default, tools: bridges,
+                                           transcript: Self.transcript(systemPrompt: systemPrompt, bridges: bridges, history: history))
         do {
             let text = try await session.respond(to: utterance).content.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { throw HomeAgentError.emptyReply }
@@ -58,6 +59,22 @@ public final class AppleOnDeviceEngine: AgentEngine {
         } catch is CancellationError {
             throw HomeAgentError.cancelled
         }
+    }
+
+    /// The instructions entry (system prompt and tool definitions) followed by
+    /// the earlier user / assistant exchanges as prompt and response entries.
+    static func transcript(systemPrompt: String, bridges: [AppleToolBridge], history: [AgentMessage]) -> Transcript {
+        func text(_ content: String) -> [Transcript.Segment] { [.text(.init(content: content))] }
+        var entries: [Transcript.Entry] = [
+            .instructions(.init(segments: text(systemPrompt), toolDefinitions: bridges.map { .init(tool: $0) }))]
+        for message in history {
+            switch message {
+            case .user(let content): entries.append(.prompt(.init(segments: text(content))))
+            case .assistant(let content, _, _): entries.append(.response(.init(assetIDs: [], segments: text(content))))
+            case .system, .tool: continue
+            }
+        }
+        return Transcript(entries: entries)
     }
 }
 

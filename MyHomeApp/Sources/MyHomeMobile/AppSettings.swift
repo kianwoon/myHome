@@ -14,13 +14,8 @@ struct AppSettings: Decodable, Equatable, Sendable {
     /// Layout numbers and icon tables for the Home and Rooms screens.
     let home: HomeLayout
 
-    init(statusConfirmAttempts: Int, statusConfirmDelaySeconds: Double, briturnIdSuffixLength: Int,
-         home: HomeLayout) {
-        self.statusConfirmAttempts = statusConfirmAttempts
-        self.statusConfirmDelaySeconds = statusConfirmDelaySeconds
-        self.briturnIdSuffixLength = briturnIdSuffixLength
-        self.home = home
-    }
+    /// Speech, history and model-settings knobs for the Voice tab and Siri.
+    let voice: VoiceConfig
 
     /// A missing, mistyped or out-of-range key throws a config error naming
     /// the key only.
@@ -41,11 +36,12 @@ struct AppSettings: Decodable, Equatable, Sendable {
             throw AppConfig.Failure.invalid(CodingKeys.briturnIdSuffixLength.rawValue)
         }
         try settings.home.validate()
+        try settings.voice.validate()
         return settings
     }
 
     private enum CodingKeys: String, CodingKey {
-        case statusConfirmAttempts, statusConfirmDelaySeconds, briturnIdSuffixLength, home
+        case statusConfirmAttempts, statusConfirmDelaySeconds, briturnIdSuffixLength, home, voice
     }
 
     private static func fieldName(of error: DecodingError) -> String {

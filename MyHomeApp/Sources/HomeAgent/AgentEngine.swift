@@ -19,9 +19,10 @@ public struct AgentLimits: Equatable, Sendable {
 
 @MainActor
 public protocol AgentEngine: AnyObject {
-    /// The model's final text for `utterance`. Tool calls go through `executor`.
-    func respond(to utterance: String, systemPrompt: String, tools: [AgentTool], executor: AgentToolExecutor,
-                 limits: AgentLimits) async throws -> String
+    /// The model's final text for `utterance`, given the earlier exchanges in `history`
+    /// (user and plain assistant messages, oldest first). Tool calls go through `executor`.
+    func respond(to utterance: String, history: [AgentMessage], systemPrompt: String, tools: [AgentTool],
+                 executor: AgentToolExecutor, limits: AgentLimits) async throws -> String
 }
 
 /// The loop: model turn → tool calls (executed) → results back → … until the model answers in text.
@@ -33,11 +34,11 @@ public final class TransportLoopEngine: AgentEngine {
         self.transport = transport
     }
 
-    public func respond(to utterance: String, systemPrompt: String, tools: [AgentTool], executor: AgentToolExecutor,
-                        limits: AgentLimits) async throws -> String {
+    public func respond(to utterance: String, history: [AgentMessage], systemPrompt: String, tools: [AgentTool],
+                        executor: AgentToolExecutor, limits: AgentLimits) async throws -> String {
         if let reason = transport.unavailableReason { throw AgentTransportError.unavailable(reason) }
         let definitions = tools.map(\.definition)
-        var messages: [AgentMessage] = [.system(systemPrompt), .user(utterance)]
+        var messages: [AgentMessage] = [.system(systemPrompt)] + history + [.user(utterance)]
         for _ in 0..<max(limits.maxSteps, 1) {
             if Task.isCancelled { throw HomeAgentError.cancelled }
             transport.requestTimeout = limits.requestTimeout

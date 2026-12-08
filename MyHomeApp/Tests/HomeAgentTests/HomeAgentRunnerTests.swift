@@ -22,6 +22,21 @@ final class HomeAgentRunnerTests: XCTestCase {
         XCTAssertEqual(transport.requestTimeout, 9)
     }
 
+    func testHistoryGoesBetweenSystemPromptAndUtterance() async throws {
+        let transport = ScriptedTransport([AgentTurn(text: "Yes, those too.")])
+        let runner = HomeAgentRunner(transport: transport, settings: Fixtures.settings(), tools: [])
+        let history: [AgentMessage] = [.user("lights on"), .assistant("Lights are on.")]
+
+        _ = try await runner.run("and the fan?", history: history)
+
+        XCTAssertEqual(transport.seen[0], [.system("system prompt"), .user("lights on"), .assistant("Lights are on."),
+                                           .user("and the fan?")])
+        // Without history the request is just prompt and utterance.
+        let bare = ScriptedTransport([AgentTurn(text: "Ok.")])
+        _ = try await HomeAgentRunner(transport: bare, settings: Fixtures.settings(), tools: []).run("hi")
+        XCTAssertEqual(bare.seen[0], [.system("system prompt"), .user("hi")])
+    }
+
     func testFailedToolIsReportedToTheModelNotThrown() async throws {
         let tool = RecordingTool(name: "lights", outcome: .failure(ToolBoom()))
         let transport = ScriptedTransport([

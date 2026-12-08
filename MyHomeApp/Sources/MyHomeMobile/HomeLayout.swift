@@ -22,6 +22,8 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     let categoryIcons: [String: String]
     /// Product-spec dp code -> SF Symbol, consulted when the category has none.
     let specCodeIcons: [String: String]
+    /// How a device with several boolean controls picks its power control.
+    let primaryPowerRule: PrimaryPowerRule
 
     /// Throws the offending key name when a number is out of range.
     func validate() throws {
@@ -39,5 +41,6 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case roomGridColumns, tileGridColumns, tileMinHeight, gridSpacing, cornerRadius, onNowChipWidth
         case genericDeviceIcon, lightGroupIcon, roomIcon, categoryIcons, specCodeIcons
+        case primaryPowerRule
     }
 }

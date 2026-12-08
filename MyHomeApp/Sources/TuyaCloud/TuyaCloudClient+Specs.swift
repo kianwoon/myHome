@@ -7,6 +7,11 @@ public struct TuyaDPSpec: Sendable, Codable, Equatable {
     public var type: String
     /// Enum: {"range": [...]}; Value: any of min/max/scale/step/unit.
     public var values: TuyaJSON
+    /// The schema's access mode as the cloud reports it ("rw", "ro", "wr"); nil when it did not say.
+    public var access: String?
+
+    /// Writable unless the schema says it is read-only (no "w" in a stated mode).
+    public var isWritable: Bool { access.map { $0.lowercased().contains("w") } ?? true }
 }
 
 /// A product's schema: specs by dp id plus the code -> dp id index.
@@ -42,7 +47,8 @@ public struct TuyaProductSpec: Sendable, Codable, Equatable {
             spec[dpKey] = TuyaDPSpec(
                 code: code,
                 type: typeNames[rawType] ?? (object["type"]?.pythonString ?? ""),
-                values: .object(values))
+                values: .object(values),
+                access: object["mode"]?.stringValue)
             codes[code] = dpKey
         }
         return TuyaProductSpec(spec: spec, codes: codes)

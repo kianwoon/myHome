@@ -1,19 +1,26 @@
 import SwiftUI
 
-/// A tile for one device or light group. Tap toggles a switchable item;
-/// a Tuya device with several controls opens its DeviceView. Long-press
-/// opens a menu: favorite, and for a light group the light list and Room.
+/// A tile for one device or light group. Tap toggles a switchable item (a
+/// device with a power control, see `PrimaryPowerRule`); a device without one
+/// opens its DeviceView. Long-press opens a menu: favorite, a device's full
+/// controls, and for a light group the light list and Room.
 struct ItemTile: View {
     @ObservedObject var context: HomeContext
     let item: HomeItem
     let layout: HomeLayout
     @State private var showLights = false
+    @State private var showControls = false
 
     var body: some View {
         content
             .contextMenu { menu }
             .sheet(isPresented: $showLights) {
                 if case .lights(let group) = item { GroupLightsSheet(context: context, groupID: group.id) }
+            }
+            .sheet(isPresented: $showControls) {
+                if case .device(let row) = item, let model = context.deviceModel(row) {
+                    NavigationStack { DeviceView(model: model) }
+                }
             }
     }
 
@@ -65,6 +72,9 @@ struct ItemTile: View {
             } else {
                 Label("menu.favorite", systemImage: "star")
             }
+        }
+        if case .device(let row) = item, context.deviceModel(row) != nil {
+            Button { showControls = true } label: { Label("menu.controls", systemImage: "slider.horizontal.3") }
         }
         if case .lights(let group) = item {
             Button { showLights = true } label: { Label("menu.lights", systemImage: "list.bullet") }

@@ -6,6 +6,8 @@ import SwiftUI
 struct AccountsView: View {
     @ObservedObject var session: SessionModel
     @ObservedObject var briturn: BriturnModel
+    /// The assistant's model settings; nil when the app config has none.
+    let models: ModelSettingsStore?
     let onDone: (() -> Void)?
 
     var body: some View {
@@ -15,6 +17,14 @@ struct AccountsView: View {
                     header
                     tuyaCard
                     briturnCard
+                    if let models = models {
+                        NavigationLink {
+                            ModelSettingsView(store: models, standalone: false)
+                        } label: {
+                            Label("accounts.model", systemImage: "cpu").frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .buttonStyle(.bordered)
+                    }
                     Text("accounts.privacy")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
