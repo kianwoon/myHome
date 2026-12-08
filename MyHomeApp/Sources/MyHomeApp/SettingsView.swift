@@ -268,7 +268,7 @@ private struct CloudSettingsView: View {
 
     private func loadConfig() async {
         do {
-            let reply = try await BridgeClient.shared.request(["cmd": "config"])
+            let reply = try await HomeBridgeFactory.shared.request(["cmd": "config"])
             guard reply["ok"] as? Bool == true,
                   let config = reply["config"] as? [String: Any] else {
                 throw BridgeError.badResponse("missing config")
@@ -302,7 +302,7 @@ private struct CloudSettingsView: View {
                     "email": email
                 ]
                 if !country.isEmpty { payload["countryCode"] = country }
-                let reply = try await BridgeClient.shared.request(payload, timeout: 30)
+                let reply = try await HomeBridgeFactory.shared.request(payload, timeout: 30)
                 if reply["ok"] as? Bool == true {
                     if let masked = reply["email"] as? String, !masked.isEmpty {
                         accountMasked = masked
@@ -330,7 +330,7 @@ private struct CloudSettingsView: View {
         accountMessage = .working
         Task {
             do {
-                let reply = try await BridgeClient.shared.request([
+                let reply = try await HomeBridgeFactory.shared.request([
                     "cmd": "appapi_signin", "step": "verify", "code": trimmed
                 ], timeout: 30)
                 if reply["ok"] as? Bool == true {
@@ -391,7 +391,7 @@ private struct CloudSettingsView: View {
 
         Task {
             do {
-                let reply = try await BridgeClient.shared.request(payload, timeout: 30)
+                let reply = try await HomeBridgeFactory.shared.request(payload, timeout: 30)
                 if reply["ok"] as? Bool == true {
                     apiSecret = ""
                     status = .success("Connection verified — credentials saved.")

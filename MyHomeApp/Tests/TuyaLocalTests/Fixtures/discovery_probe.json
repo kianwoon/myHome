@@ -1,0 +1,6 @@
+{
+  "address": "192.0.2.5",
+  "ivHex": "ba9c736f19e7f60b7f6764ad",
+  "payload": "{\"from\": \"app\", \"ip\": \"192.0.2.5\"}",
+  "frameHex": "00006699000000000000000000250000003eba9c736f19e7f60b7f6764ad64018707adad71511eadc13e426c64d81028776126327975dff9e24ca0d2eaa37eb2e14ed251736ceeb8d0bb1adbc3c5d8ad00009966"
+}

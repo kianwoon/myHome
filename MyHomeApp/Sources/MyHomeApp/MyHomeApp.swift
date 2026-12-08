@@ -77,7 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         AppServices.shared.restoreAudioOutput()
-        BridgeClient.shared.stop()
+        HomeBridgeFactory.shared.stop()
     }
 }
 

@@ -107,28 +107,8 @@ public final class DeviceRoster: @unchecked Sendable {
     }
 
     private func write(_ list: [TuyaJSON]) throws {
-        let directory = fileURL.deletingLastPathComponent()
-        try DataDirectory.ensureExists(directory)
         let text = RosterJSON.pretty(.array(list)) + "\n"
-        let tempPath = directory.appendingPathComponent(tempPrefix + UUID().uuidString + tempSuffix).path
-        let descriptor = open(tempPath, O_WRONLY | O_CREAT | O_EXCL, DataDirectory.fileMode)
-        guard descriptor >= 0 else { throw RosterError.writeFailed(code: errno) }
-        var failure: Int32 = 0
-        let bytes = Array(text.utf8)
-        var offset = 0
-        while offset < bytes.count && failure == 0 {
-            let written = bytes[offset...].withUnsafeBytes { Darwin.write(descriptor, $0.baseAddress, $0.count) }
-            if written < 0 { if errno != EINTR { failure = errno } } else { offset += written }
-        }
-        // O_CREAT honours the umask; make the mode exact.
-        if failure == 0 && fchmod(descriptor, DataDirectory.fileMode) != 0 { failure = errno }
-        if failure == 0 && fsync(descriptor) != 0 { failure = errno }
-        if close(descriptor) != 0 && failure == 0 { failure = errno }
-        if failure == 0 && rename(tempPath, fileURL.path) != 0 { failure = errno }
-        if failure != 0 {
-            unlink(tempPath)
-            throw RosterError.writeFailed(code: failure)
-        }
+        try AtomicFile.write(text, to: fileURL, tempPrefix: tempPrefix, tempSuffix: tempSuffix)
     }
 }
 
