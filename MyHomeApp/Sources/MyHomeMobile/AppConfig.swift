@@ -30,8 +30,11 @@ enum AppConfig {
         do {
             // TuyaCloudConfig ignores keys it does not know, so the app's own
             // settings are decoded separately from the same plist.
+            var cloud = try TuyaCloudConfig.decode(plist: data)
+            // Device names, schema names and enum labels follow the phone's language.
+            cloud.language = Locale.Language.reader.languageCode?.identifier
             return .success(Loaded(
-                cloud: try TuyaCloudConfig.decode(plist: data),
+                cloud: cloud,
                 settings: try AppSettings.decode(plist: data)))
         } catch let error as TuyaCloudError {
             return .failure(.invalid(error.code))

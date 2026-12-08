@@ -25,11 +25,21 @@ final class TuyaDPDisplayTests: XCTestCase {
          {"id": 2, "code": "fan_speed_pct", "property": {"type": "bool"}},
          {"id": 3, "code": "__odd__code", "property": {"type": "bool"}}]
         """)
-        XCTAssertEqual(product.spec["1"]?.label, "Speed")
-        XCTAssertEqual(product.spec["2"]?.label, "Fan speed pct")
-        XCTAssertEqual(product.spec["3"]?.label, "Odd code")
+        let english = Locale.Language(identifier: "en")
+        XCTAssertEqual(product.spec["1"]?.label(readerLanguage: english), "Speed")
+        XCTAssertEqual(product.spec["2"]?.label(readerLanguage: english), "Fan speed pct")
+        XCTAssertEqual(product.spec["3"]?.label(readerLanguage: english), "Odd code")
         XCTAssertEqual(TuyaDPSpec.readable("low_power"), "Low power")
         XCTAssertEqual(TuyaDPSpec.readable("___"), "___")
+    }
+
+    func testNameInAnotherScriptFallsBackToReadableCode() throws {
+        let product = try spec("""
+        [{"id": 1, "code": "percent_control", "name": "开启百分比控制", "property": {"type": "bool"}}]
+        """)
+        let dp = try XCTUnwrap(product.spec["1"])
+        XCTAssertEqual(dp.label(readerLanguage: Locale.Language(identifier: "en")), "Percent control")
+        XCTAssertEqual(dp.label(readerLanguage: Locale.Language(identifier: "zh-Hans")), "开启百分比控制")
     }
 
     func testEnumOptionsKeepRawStrings() throws {

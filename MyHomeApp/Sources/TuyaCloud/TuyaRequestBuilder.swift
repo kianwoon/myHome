@@ -43,6 +43,9 @@ struct TuyaRequestBuilder: Sendable {
             ("v", call.version),
             ("time", String(Int(now.rounded(.down))))
         ]
+        if let language = config.language, !language.isEmpty {
+            params.append(("lang", language))
+        }
         for (key, value) in call.extraParams {
             guard let text = value.pythonString else { throw TuyaCloudError.badResponse() }
             if let index = params.firstIndex(where: { $0.0 == key }) {

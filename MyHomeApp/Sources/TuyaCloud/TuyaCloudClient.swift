@@ -13,6 +13,8 @@ public actor TuyaCloudClient {
     let builder: TuyaRequestBuilder
     let transport: TuyaHTTPTransport
     let clock: TuyaClock
+    /// A fresh signed requestId per call (nil sends none: the appapi.py shape).
+    let requestIdSource: @Sendable () -> String?
 
     var sid: String?
     var accessToken: String?
@@ -21,7 +23,8 @@ public actor TuyaCloudClient {
     /// Throws a config error when the config or the account email is unusable.
     public init(config: TuyaCloudConfig, credentials: TuyaCloudCredentials,
                 transport: TuyaHTTPTransport = TuyaURLSessionTransport(),
-                clock: TuyaClock = TuyaSystemClock()) throws {
+                clock: TuyaClock = TuyaSystemClock(),
+                requestIdSource: @escaping @Sendable () -> String? = { UUID().uuidString.lowercased() }) throws {
         try config.validate()
         guard !credentials.email.trimmingCharacters(in: .whitespaces).isEmpty else {
             throw TuyaCloudError.config("email")
@@ -31,6 +34,7 @@ public actor TuyaCloudClient {
         self.builder = try TuyaRequestBuilder(config: config)
         self.transport = transport
         self.clock = clock
+        self.requestIdSource = requestIdSource
     }
 
     // MARK: - Session state
@@ -72,7 +76,7 @@ public actor TuyaCloudClient {
     /// server-side failure (login calls use the token class).
     func api(_ call: TuyaCall, errorNumber: Int = TuyaErrorNumber.cloud) async throws -> TuyaJSON {
         let request = try builder.build(call, sid: sid, now: clock.now(),
-                                        requestId: UUID().uuidString.lowercased())
+                                        requestId: requestIdSource())
         let data = try await transport.send(request)
         let body: TuyaJSON
         do {

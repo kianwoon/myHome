@@ -93,5 +93,6 @@ func makeClient(password: String = "", transport: TuyaHTTPTransport,
             email: Vectors.document["email"].text, password: password,
             countryCode: Vectors.document["country"].text),
         transport: transport,
-        clock: FixedClock(time: Vectors.fixedTime))
+        clock: FixedClock(time: Vectors.fixedTime),
+        requestIdSource: { nil })
 }

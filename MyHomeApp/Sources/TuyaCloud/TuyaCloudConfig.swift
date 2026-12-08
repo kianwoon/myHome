@@ -20,6 +20,9 @@ public struct TuyaCloudConfig: Sendable, Codable, Equatable {
     public var requestTimeoutSeconds: Double
     /// A password session older than this is refreshed before the roster call.
     public var sessionTTLSeconds: Double
+    /// Sent (signed) as "lang" so schema names come back in this language;
+    /// nil sends nothing and the server picks its regional default.
+    public var language: String?
 
     public init(clientId: String, secret: String, region: String, endpointTemplate: String,
                 userAgent: String, apiVersion: String, timerVersion: String, timerType: String,

@@ -1,4 +1,18 @@
 import Foundation
+import NaturalLanguage
+
+extension Locale.Language {
+    /// The phone's first preferred language (Settings > Language), not the
+    /// app's resolved localisation, which falls back when the app lacks it.
+    public static var reader: Locale.Language {
+        Locale.preferredLanguages.first.map(Locale.Language.init(identifier:)) ?? Locale.current.language
+    }
+
+    /// The script of this language's likely full form ("en" -> Latn, "zh" -> Hans).
+    var maximalIdentifierScript: Locale.Script? {
+        Locale.Language(identifier: maximalIdentifier).script
+    }
+}
 
 /// Presentation helpers derived only from a dp's schema entry: a readable
 /// label, enum options and a numeric range. Nothing here names a device,
@@ -19,8 +33,29 @@ extension TuyaDPSpec {
         return first.uppercased() + spaced.dropFirst()
     }
 
-    /// The schema's name when it has one, else the code made readable.
-    public var label: String { Self.cleanName(name) ?? Self.readable(code) }
+    /// The schema's name when the reader can read it, else the code made
+    /// readable. Schema names are the maker's own text and the cloud does not
+    /// translate them, so a name written in another script than the reader's
+    /// language (e.g. a Chinese name for an English reader) falls back.
+    public var label: String { label(readerLanguage: .reader) }
+
+    public func label(readerLanguage: Locale.Language) -> String {
+        guard let name = Self.cleanName(name), Self.isReadable(name, by: readerLanguage) else {
+            return Self.readable(code)
+        }
+        return name
+    }
+
+    /// True when the text's detected script is the reader's script, or when
+    /// either script is unknown (nothing to judge by).
+    static func isReadable(_ text: String, by reader: Locale.Language) -> Bool {
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(text)
+        guard let detected = recognizer.dominantLanguage,
+              let textScript = Locale.Language(identifier: detected.rawValue).maximalIdentifierScript,
+              let readerScript = reader.maximalIdentifierScript else { return true }
+        return textScript == readerScript
+    }
 
     /// Enum range as the raw strings the cloud accepts; empty for other types.
     public var enumOptions: [String] {
