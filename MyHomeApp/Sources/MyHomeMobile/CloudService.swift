@@ -1,0 +1,34 @@
+import Foundation
+import TuyaCloud
+
+/// The slice of TuyaCloudClient the app uses, so view models can be tested
+/// with a fake. TuyaCloudClient conforms as-is.
+protocol CloudService: Sendable {
+    func login() async throws
+    func sendEmailCode() async throws
+    func login(withCode code: String) async throws
+    func sessionState() async -> TuyaSessionState?
+    @discardableResult func restoreSession(_ state: TuyaSessionState) async -> Bool
+    func devices() async throws -> [TuyaDevice]
+    func deviceOnline() async throws -> [String: Bool]
+    func roomMap() async throws -> [String: String]
+    func productSpecs(productIds: [String]) async throws -> [String: TuyaProductSpec]
+    func deviceStatus(deviceId: String) async throws -> TuyaJSONObject
+    func publishDPS(deviceId: String, dps: TuyaJSONObject) async throws
+}
+
+extension TuyaCloudClient: CloudService {}
+
+/// Builds a service for the given account; the real one wraps TuyaCloudClient.
+typealias CloudServiceFactory = @Sendable (TuyaCloudConfig, TuyaCloudCredentials) throws -> CloudService
+
+enum ErrorText {
+    /// Only the TuyaCloudError code is ever shown or logged.
+    static func code(_ error: Error) -> String {
+        (error as? TuyaCloudError)?.code ?? "UNKNOWN"
+    }
+
+    static func isSession(_ error: Error) -> Bool {
+        (error as? TuyaCloudError)?.isSession ?? false
+    }
+}

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Placeholder config for the MyHomeMobile iOS app. Every value below is a
+  fake. Generate the real, gitignored MyHomeApp/Config/TuyaCloud.plist with
+  MyHomeApp/scripts/make-ios-config.py (do not commit it).
+-->
+<plist version="1.0">
+<dict>
+    <key>clientId</key>
+    <string>REPLACE_WITH_CLIENT_ID</string>
+    <key>secret</key>
+    <string>REPLACE_WITH_SECRET</string>
+    <key>region</key>
+    <string>REPLACE_WITH_REGION</string>
+    <key>endpointTemplate</key>
+    <string>https://REPLACE_WITH_HOST_FOR_%s/api.json</string>
+    <key>userAgent</key>
+    <string>REPLACE_WITH_USER_AGENT</string>
+    <key>apiVersion</key>
+    <string>REPLACE_WITH_API_VERSION</string>
+    <key>timerVersion</key>
+    <string>REPLACE_WITH_TIMER_VERSION</string>
+    <key>timerType</key>
+    <string>REPLACE_WITH_TIMER_TYPE</string>
+    <key>requestTimeoutSeconds</key>
+    <real>15</real>
+    <key>sessionTTLSeconds</key>
+    <real>3600</real>
+</dict>
+</plist>

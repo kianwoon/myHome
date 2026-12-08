@@ -60,3 +60,41 @@ targets:
       environmentVariables:
         # Dev runs from DerivedData: point the bridge at this checkout.
         MYHOME_BRIDGE_DIR: "$(SRCROOT)/.."
+
+  # iPhone app (Phase 0): depends ONLY on the dependency-free TuyaCloud
+  # product, never MyHomeCore (macOS-only binaries). Config comes from the
+  # gitignored Config/TuyaCloud.plist (make it with scripts/make-ios-config.py);
+  # without it the app shows a "config missing" screen.
+  MyHomeMobile:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Sources/MyHomeMobile
+    # Xcode fails on a missing resource file even when marked optional, so
+    # the gitignored plist is copied in by a script that tolerates absence.
+    postCompileScripts:
+      - name: Bundle TuyaCloud.plist if present
+        basedOnDependencyAnalysis: false
+        script: |
+          src="${SRCROOT}/Config/TuyaCloud.plist"
+          dest="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/TuyaCloud.plist"
+          mkdir -p "$(dirname "$dest")"
+          if [ -f "$src" ]; then cp "$src" "$dest"; else rm -f "$dest"; fi
+    dependencies:
+      - package: MyHomeCore
+        product: TuyaCloud
+    settings:
+      base:
+        PRODUCT_NAME: MyHomeMobile
+        PRODUCT_BUNDLE_IDENTIFIER: com.myhome.mobile
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_CFBundleDisplayName: MyHome
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        SWIFT_STRICT_CONCURRENCY: minimal
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+    scheme:
+      testTargets: []
