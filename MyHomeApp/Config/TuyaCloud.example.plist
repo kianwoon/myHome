@@ -34,6 +34,56 @@
          same-named lights apart. -->
     <key>briturnIdSuffixLength</key>
     <integer>4</integer>
+    <!-- HomeAgent (the in-app assistant). Every value is read at runtime; the
+         code carries no prompt, limit, URL or model id. `presets` are providers
+         the user can add in Settings (the API key is typed in the app and kept
+         in the Keychain, never here). Apple on-device is built in and the
+         default; the entries below are examples with placeholder model ids. -->
+    <key>agent</key>
+    <dict>
+        <key>systemPrompt</key>
+        <string>You are the household assistant. Use the tools to answer questions about the home and to control it. Reply with ONE short sentence that says what was done or the answer, and mention anything you could not do. Never invent tool results.</string>
+        <key>maxSteps</key>
+        <integer>6</integer>
+        <key>maxToolCalls</key>
+        <integer>12</integer>
+        <key>requestTimeoutSeconds</key>
+        <real>30</real>
+        <key>spokenMaxCharacters</key>
+        <integer>200</integer>
+        <key>toolMessages</key>
+        <dict>
+            <key>budgetReached</key>
+            <string>tool-call budget reached; answer now with what was done</string>
+            <key>unknownTool</key>
+            <string>there is no tool named</string>
+            <key>errorPrefix</key>
+            <string>ERROR: </string>
+        </dict>
+        <key>presets</key>
+        <array>
+            <dict>
+                <key>displayName</key>
+                <string>OpenRouter</string>
+                <key>kind</key>
+                <string>openAICompatible</string>
+                <key>baseURL</key>
+                <string>https://openrouter.ai/api/v1</string>
+                <key>modelID</key>
+                <string>deepseek/REPLACE_WITH_MODEL</string>
+            </dict>
+            <dict>
+                <key>displayName</key>
+                <string>Other OpenAI-compatible host</string>
+                <key>kind</key>
+                <string>openAICompatible</string>
+                <key>baseURL</key>
+                <string>https://REPLACE_WITH_HOST/v1</string>
+                <key>modelID</key>
+                <string>REPLACE_WITH_MODEL</string>
+            </dict>
+        </array>
+    </dict>
     <!-- Briturn lights (separate account). Optional: without real values the
          Briturn section shows a config code and Tuya is unaffected. -->
     <key>briturn</key>

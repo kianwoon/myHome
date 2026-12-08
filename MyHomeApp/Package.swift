@@ -19,7 +19,10 @@ let package = Package(
         .library(name: "TuyaCloud", targets: ["TuyaCloud"]),
         // Briturn cloud lights client (Foundation + CryptoKit + Security only),
         // shared by the Mac core and the iOS app. Config is injected by the host.
-        .library(name: "BriturnCloud", targets: ["BriturnCloud"])
+        .library(name: "BriturnCloud", targets: ["BriturnCloud"]),
+        // Tool-calling agent core (Foundation + FoundationModels only): transports,
+        // the model-provider config and the loop. The host app supplies the tools.
+        .library(name: "HomeAgent", targets: ["HomeAgent"])
     ],
     dependencies: [
         // Offline speech-to-text, the same engine stack the Pop app ships:
@@ -40,6 +43,7 @@ let package = Package(
             name: "MyHomeCore",
             dependencies: [
                 "BriturnCloud",
+                "HomeAgent",
                 .product(name: "sherpa-onnx", package: "sherpa-onnx"),
                 .product(name: "SwiftCast", package: "SwiftCast"),
                 .product(name: "MLXAudioSTT", package: "mlx-audio-swift"),
@@ -54,6 +58,15 @@ let package = Package(
         .target(
             name: "BriturnCloud",
             path: "Sources/BriturnCloud"
+        ),
+        .target(
+            name: "HomeAgent",
+            path: "Sources/HomeAgent"
+        ),
+        .testTarget(
+            name: "HomeAgentTests",
+            dependencies: ["HomeAgent"],
+            path: "Tests/HomeAgentTests"
         ),
         .testTarget(
             name: "TuyaCloudTests",

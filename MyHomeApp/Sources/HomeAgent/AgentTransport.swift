@@ -64,7 +64,7 @@ public enum JSONValue: Equatable, Hashable, Sendable {
         switch self {
         case .bool(let bool): return bool
         case .number(let number): return number != 0
-        case .string(let string): return DPSValue.string(string).boolValue
+        case .string(let string): return Bool(string.lowercased())
         default: return nil
         }
     }

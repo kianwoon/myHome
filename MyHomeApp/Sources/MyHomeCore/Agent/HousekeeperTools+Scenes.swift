@@ -150,7 +150,7 @@ extension HousekeeperTools {
     private func createScene(_ arguments: [String: JSONValue]) -> Outcome {
         guard let name = arguments["name"]?.stringValue else { return .error("create_scene needs a name") }
         var actions: [(String, DeviceCommand)] = []
-        if arguments["from_last_actions"]?.boolValue == true {
+        if arguments["from_last_actions"]?.looseBool == true {
             actions = sceneAssistant.recentActions.map { ($0.targetId, $0.command) }
         }
         if let number = arguments["from_routine"]?.doubleValue.map({ Int($0.rounded()) }) {

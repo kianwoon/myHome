@@ -87,6 +87,8 @@ targets:
         product: TuyaCloud
       - package: MyHomeCore
         product: BriturnCloud
+      - package: MyHomeCore
+        product: HomeAgent
     settings:
       base:
         PRODUCT_NAME: MyHomeMobile
