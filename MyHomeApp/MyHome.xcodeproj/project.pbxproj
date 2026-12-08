@@ -53,6 +53,7 @@
 		A071BAA0A521BCDD8D8212CF /* EqualHeightCardGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2083CF5AB4D550BF8AB53208 /* EqualHeightCardGrid.swift */; };
 		A092594ECDDFB1FD8C4C7C43 /* SceneButtonsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA6EFD33BECE7057D260B8F4 /* SceneButtonsView.swift */; };
 		A5BDF03AF432737BC561A804 /* HomeRoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200666AA9562ABB540A93BF /* HomeRoom.swift */; };
+		ABAB92A1BBCEF00556989A4A /* HomeAgent in Frameworks */ = {isa = PBXBuildFile; productRef = A43CC522EB706F7BAFDE5D5E /* HomeAgent */; };
 		ACC5ED7F84C30A6C6CD0B40B /* KEFSpeakerDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6101481FA52B5CDCCA15597 /* KEFSpeakerDetailView.swift */; };
 		AEBCACE0FD578481BE57E315 /* AccountsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 696753BB67D8E4E45C9489BE /* AccountsView.swift */; };
 		AF08B4612C3CF088E4F2742D /* DiagnosticLaunch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BE7DF252AF7843C9815291A /* DiagnosticLaunch.swift */; };
@@ -173,6 +174,7 @@
 			files = (
 				8F17915CBCC11A6A0D470EB3 /* TuyaCloud in Frameworks */,
 				426837FD7872C1A3162376D4 /* BriturnCloud in Frameworks */,
+				ABAB92A1BBCEF00556989A4A /* HomeAgent in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -326,6 +328,7 @@
 			packageProductDependencies = (
 				661A006B14398BBA2A1B4F26 /* TuyaCloud */,
 				EF82370C420786B85961AB11 /* BriturnCloud */,
+				A43CC522EB706F7BAFDE5D5E /* HomeAgent */,
 			);
 			productName = MyHomeMobile;
 			productReference = CDB38CF60ED2D1D33C25EFBF /* MyHomeMobile.app */;
@@ -776,6 +779,10 @@
 		661A006B14398BBA2A1B4F26 /* TuyaCloud */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = TuyaCloud;
+		};
+		A43CC522EB706F7BAFDE5D5E /* HomeAgent */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HomeAgent;
 		};
 		EF82370C420786B85961AB11 /* BriturnCloud */ = {
 			isa = XCSwiftPackageProductDependency;
