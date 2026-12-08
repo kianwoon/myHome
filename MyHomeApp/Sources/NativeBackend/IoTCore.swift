@@ -31,7 +31,10 @@ struct IoTFailure: Equatable {
         case .tinytuya:
             return IoTFailure(kind: .reply(failure), allowsAppAPI: failure.number != TuyaOpenAPIErrorNumber.cloudKey)
         case .rawBody:
-            return IoTFailure(kind: .reply(failure), allowsAppAPI: true)
+            // A reply that was not JSON arrives as tinytuya's 909 dict: a local
+            // problem like a missing key, so not retried (`_appapi_allowed`).
+            let invalid = failure.body?["Err"]?.stringValue == String(TuyaOpenAPIErrorNumber.cloudKey)
+            return IoTFailure(kind: .reply(failure), allowsAppAPI: wrapped || !invalid)
         case .noResponse:
             return IoTFailure(kind: .reply(failure), allowsAppAPI: wrapped)
         case .transport, .malformed:

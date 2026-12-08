@@ -44,6 +44,8 @@ final class FakeCloud: CloudAccount, @unchecked Sendable {
     var specs: [String: TuyaProductSpec] = [:]
     var dpChange: TuyaDPChange?
     var failing = false
+    var renameFails = false
+    var timersFail = false
     var holdSeconds: Double = 0
     private var inFlight = 0
     private(set) var maxInFlight = 0
@@ -77,6 +79,7 @@ final class FakeCloud: CloudAccount, @unchecked Sendable {
     }
     func renameDevice(deviceId: String, name: String) async throws {
         log("renameDevice")
+        if renameFails { throw Failure() }
         lock.lock(); renamed.append(name); lock.unlock()
     }
     func deviceOnline() async throws -> [String: Bool] {
@@ -97,6 +100,7 @@ final class FakeCloud: CloudAccount, @unchecked Sendable {
     }
     func timerList(deviceId: String, category: String?) async throws -> [TuyaTimerEntry] {
         log("timerList")
+        if timersFail { throw Failure() }
         lock.lock(); defer { lock.unlock() }
         guard !timerQueue.isEmpty else { return [] }
         return timerQueue.count > 1 ? timerQueue.removeFirst() : timerQueue[0]

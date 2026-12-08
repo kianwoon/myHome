@@ -63,7 +63,9 @@ extension NativeBridge {
     func iotRename(_ client: TuyaOpenAPIClient, id: String, name: String) async -> IoTAttempt<Void> {
         do {
             let reply = try await client.renameDevice(id, name: name)
-            return client.renameSucceeded(reply) ? .value(()) : unusable()
+            if client.renameSucceeded(reply) { return .value(()) }
+            // The reply as it came: a failure body, or tinytuya's 909 dict for a non-JSON answer.
+            return iotFailure(TuyaOpenAPIError(kind: .rawBody, body: reply))
         } catch {
             return iotFailure(error)
         }
