@@ -2,11 +2,13 @@ import SwiftUI
 import TuyaCloud
 
 /// The editable row for one writable datapoint: the control follows the
-/// datapoint's kind. A flip or a pick publishes at once; a slider publishes
-/// only when it is released.
+/// datapoint's kind. A flip or a pick publishes at once; a lone-option action
+/// asks first; a value is read-only here and set from a sheet, so scrolling
+/// the page can never move it.
 struct DatapointRow: View {
     @ObservedObject var model: DeviceModel
     let control: DatapointControl
+    @State private var confirmAction = false
 
     private var current: TuyaJSON? { model.dpValues[control.dpId] }
     private var disabled: Bool { model.busyDp != nil || current == nil }
@@ -21,8 +23,8 @@ struct DatapointRow: View {
         case .choice(let options):
             choice(options)
         case .number(let range):
-            ValueSliderRow(label: control.label, range: range,
-                           raw: current?.numberValue.map { Int($0.rounded()) }, disabled: disabled) { raw in
+            ValueSetRow(label: control.label, range: range,
+                        raw: current?.numberValue.map { Int($0.rounded()) }, disabled: disabled) { raw in
                 Task { await model.set(dpId: control.dpId, value: .int(raw)) }
             }
         case .text:
@@ -34,7 +36,20 @@ struct DatapointRow: View {
         let selection = Binding<String>(
             get: { current?.stringValue ?? "" },
             set: { value in Task { await model.set(dpId: control.dpId, value: .string(value)) } })
-        if options.count <= model.segmentedPickerMaxOptions {
+        if options.count == 1, let only = options.first {
+            // A lone option is an action: confirm before it reaches the device.
+            LabeledContent(control.label) {
+                Button(TuyaDPSpec.readable(only)) { confirmAction = true }
+                    .buttonStyle(.borderless)
+            }
+            .disabled(disabled)
+            .confirmationDialog(control.label, isPresented: $confirmAction, titleVisibility: .visible) {
+                Button(TuyaDPSpec.readable(only)) {
+                    Task { await model.set(dpId: control.dpId, value: .string(only)) }
+                }
+                Button("common.cancel", role: .cancel) {}
+            }
+        } else if options.count <= model.segmentedPickerMaxOptions {
             VStack(alignment: .leading) {
                 Text(control.label)
                 Picker(control.label, selection: selection) {
@@ -54,36 +69,69 @@ struct DatapointRow: View {
     }
 }
 
-/// A slider over a Value datapoint's range, shown on the scaled axis. The
-/// dragged position is local; `onRelease` gets the snapped raw value once.
-struct ValueSliderRow: View {
+/// A Value datapoint in the list: label and current value only, no slider to
+/// brush while scrolling. Tapping opens `ValueSetSheet`; `onSet` gets the
+/// snapped raw value once, when Set is pressed.
+struct ValueSetRow: View {
     let label: String
     let range: TuyaValueRange
     /// Latest raw value from the model; nil until the device status is read.
     let raw: Int?
     let disabled: Bool
-    let onRelease: (Int) -> Void
+    let onSet: (Int) -> Void
 
-    @State private var draft: Double = 0
-    @State private var dragging = false
+    @State private var editing = false
 
     var body: some View {
-        VStack(alignment: .leading) {
-            LabeledContent(label, value: range.formatted(raw: range.snappedRaw(fromDisplay: draft)))
-            Slider(value: $draft, in: range.displayMin...range.displayMax, step: range.displayStep,
-                   onEditingChanged: { editing in
-                dragging = editing
-                if !editing { onRelease(range.snappedRaw(fromDisplay: draft)) }
-            })
-            .disabled(disabled)
+        Button { editing = true } label: {
+            LabeledContent(label, value: raw.map { range.formatted(raw: $0) } ?? "")
+                .contentShape(Rectangle())
         }
-        .onAppear { sync() }
-        .onChange(of: raw) { _ in if !dragging { sync() } }
-        // A failed publish leaves the model value unchanged: snap the thumb back.
-        .onChange(of: disabled) { isDisabled in if !isDisabled && !dragging { sync() } }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .sheet(isPresented: $editing) {
+            if let raw = raw {
+                ValueSetSheet(label: label, range: range, raw: raw, onSet: onSet)
+                    .presentationDetents([.medium])
+            }
+        }
     }
+}
 
-    private func sync() {
-        if let raw = raw { draft = range.display(raw) }
+/// Adjusts a Value datapoint on its scaled axis. The slider only moves a local
+/// draft; nothing is published until Set.
+struct ValueSetSheet: View {
+    let label: String
+    let range: TuyaValueRange
+    let raw: Int
+    let onSet: (Int) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: Double = 0
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(label).font(.headline)
+                Text(range.formatted(raw: range.snappedRaw(fromDisplay: draft)))
+                    .font(.title2.monospacedDigit())
+                Slider(value: $draft, in: range.displayMin...range.displayMax, step: range.displayStep)
+                Spacer()
+            }
+            .padding()
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("common.cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("common.set") {
+                        onSet(range.snappedRaw(fromDisplay: draft))
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .onAppear { draft = range.display(raw) }
     }
 }

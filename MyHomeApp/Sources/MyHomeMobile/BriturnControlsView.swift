@@ -2,9 +2,11 @@ import BriturnCloud
 import SwiftUI
 
 /// Brightness, white temperature and colour for one light or a whole group.
-/// Nothing is sent while a slider or the wheel is being dragged: the value goes
-/// out once on release (or on a mode switch). Disabled while a send is in
-/// flight, and when the light is off or offline.
+/// These sit in scrolling lists, so a touch that brushes a slider or the wheel
+/// while scrolling must not reach a light: moving a control only adjusts a
+/// draft, and the value goes out once, on Set (or on a mode switch). Cancel
+/// drops the draft. Disabled while a send is in flight, and when the light is
+/// off or offline.
 struct BriturnControlsView: View {
     @ObservedObject var model: BriturnModel
     let title: String
@@ -26,7 +28,9 @@ struct BriturnControlsView: View {
     @State private var saturation = 0.0
     @State private var mode: Mode = .white
     @State private var seeded = false
-    @State private var editing = false
+    /// A draft exists: brightness and/or the white temperature or colour was moved, not yet sent.
+    @State private var draftLevel = false
+    @State private var draftTone = false
     @State private var holdUntil = Date.distantPast
 
     private static let percentSpan = Double(BriturnControlRange.percent.lowerBound)...Double(BriturnControlRange.percent.upperBound)
@@ -34,12 +38,13 @@ struct BriturnControlsView: View {
     private static let cctMidpoint = (cctSpan.lowerBound + cctSpan.upperBound) / 2
 
     private var enabled: Bool { isLit && model.busyID == nil }
+    private var hasDraft: Bool { draftLevel || draftTone }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if supportsBrightness {
                 labelled("briturn.control.brightness", systemImage: "sun.max") {
-                    Slider(value: $brightness, in: Self.percentSpan, onEditingChanged: released { .brightness(level) })
+                    Slider(value: $brightness, in: Self.percentSpan, onEditingChanged: touched { draftLevel = true })
                 }
             }
             if supportsWhite && supportsColour {
@@ -53,7 +58,7 @@ struct BriturnControlsView: View {
                 labelled("briturn.control.temperature", systemImage: "thermometer.medium") {
                     HStack {
                         Text("briturn.control.warm").font(.caption2)
-                        Slider(value: $cct, in: Self.cctSpan, onEditingChanged: released { whiteChange })
+                        Slider(value: $cct, in: Self.cctSpan, onEditingChanged: touched { draftTone = true })
                         Text("briturn.control.cool").font(.caption2)
                     }
                 }
@@ -61,18 +66,26 @@ struct BriturnControlsView: View {
             if activeMode == .colour && supportsColour, let layout = model.layout {
                 BriturnColourWheel(hue: $hue, saturation: $saturation,
                                    knobSize: layout.briturnKnobSize, hueSteps: layout.briturnHueSteps,
-                                   onBegin: { editing = true }, onCommit: commitColour)
+                                   onBegin: { draftTone = true })
                     .frame(maxWidth: layout.briturnWheelSize)
                     .frame(maxWidth: .infinity)
+            }
+            if hasDraft {
+                HStack {
+                    Button("common.cancel", role: .cancel, action: discardDraft)
+                    Spacer()
+                    Button("common.set", action: sendDraft).buttonStyle(.borderedProminent)
+                }
+                .buttonStyle(.borderless)
             }
         }
         .disabled(!enabled)
         .opacity(enabled ? 1 : (model.layout?.briturnDisabledOpacity ?? 1))
         .onAppear(perform: seed)
         .onChange(of: state) { _, _ in
-            // Not mid-drag, and not while the cloud readback may still lag
+            // Not over an unsent draft, and not while the cloud readback may still lag
             // the value just sent (it would snap the control back).
-            if !editing && Date() >= holdUntil { seed() }
+            if !hasDraft && Date() >= holdUntil { seed() }
         }
     }
 
@@ -94,21 +107,35 @@ struct BriturnControlsView: View {
     private var modeBinding: Binding<Mode> {
         Binding(get: { mode }, set: { newMode in
             mode = newMode
+            draftLevel = false
+            draftTone = false
             dispatch(newMode == .white ? whiteChange : colourChange)
         })
     }
 
-    private func commitColour() {
-        editing = false
-        dispatch(colourChange)
+    /// Slider callback: a touch on the slider starts a draft; nothing is sent.
+    private func touched(_ mark: @escaping () -> Void) -> (Bool) -> Void {
+        { began in if began { mark() } }
     }
 
-    /// Slider callback: marks a drag in progress, sends the change on release.
-    private func released(_ change: @escaping () -> BriturnAdjustment) -> (Bool) -> Void {
-        { dragging in
-            editing = dragging
-            if !dragging { dispatch(change()) }
+    /// Set: one send. A moved tone carries the brightness with it; a moved
+    /// brightness alone sends only the level.
+    private func sendDraft() {
+        let change: BriturnAdjustment
+        if draftTone {
+            change = activeMode == .white ? whiteChange : colourChange
+        } else {
+            change = .brightness(level)
         }
+        draftLevel = false
+        draftTone = false
+        dispatch(change)
+    }
+
+    private func discardDraft() {
+        draftLevel = false
+        draftTone = false
+        seed()
     }
 
     /// Sends, holds off readback reseeding for the lag window, and on failure

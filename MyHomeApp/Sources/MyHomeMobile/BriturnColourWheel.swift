@@ -4,7 +4,7 @@ import SwiftUI
 /// Briturn-style colour plate, ported from the desktop wheel: hue is the angle
 /// (clockwise from 3 o'clock), saturation the radius, white at the centre.
 /// Brightness is a separate slider, so the wheel only picks full-value colours.
-/// `onCommit` fires once when the finger lifts, never per drag tick.
+/// It only edits the bound hue and saturation; the owner decides when to send.
 struct BriturnColourWheel: View {
     @Binding var hue: Double
     @Binding var saturation: Double
@@ -13,7 +13,6 @@ struct BriturnColourWheel: View {
     let hueSteps: Int
     /// Called when a drag starts, so the owner stops mirroring light state.
     var onBegin: () -> Void = {}
-    var onCommit: () -> Void
 
     private var hueStops: [Gradient.Stop] {
         (0...hueSteps).map { step in
@@ -50,8 +49,7 @@ struct BriturnColourWheel: View {
                                                              radius: Double(radius))
                     hue = picked.hue
                     saturation = picked.saturation
-                }
-                .onEnded { _ in onCommit() })
+                })
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityElement()

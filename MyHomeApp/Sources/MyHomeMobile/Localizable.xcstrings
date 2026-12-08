@@ -31,6 +31,7 @@
     "common.email" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Email" } } } },
     "common.password" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Password" } } } },
     "common.region" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Region" } } } },
+    "common.set" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Set" } } } },
     "common.signIn" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign in" } } } },
     "home.accounts" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Accounts" } } } },
     "home.title" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Home" } } } },
