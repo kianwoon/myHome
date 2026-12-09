@@ -104,6 +104,15 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
             guard let central else { return }
             central.stopScan()
             updateDiagnostics { $0.isScanning = false }
+            // Scanning stops when the app leaves the front, where the idle-disconnect timer may
+            // never fire (iOS suspends the app): drop idle links now so no light stays held.
+            for peripheral in peripherals.values where peripheral.state != .disconnected {
+                let key = peripheral.identifier
+                guard connectRequests[key]?.isEmpty ?? true else { continue }
+                disconnectTasks[key]?.cancel()
+                notifyReady[key] = false
+                central.cancelPeripheralConnection(peripheral)
+            }
         }
     }
 
