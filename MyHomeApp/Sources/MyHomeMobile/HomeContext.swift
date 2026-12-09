@@ -30,11 +30,12 @@ final class HomeContext: ObservableObject {
         self.favorites = favorites
         self.assignments = assignments
         // Views observe only this object, so any upstream change republishes.
-        upstream = [briturn.objectWillChange.eraseToAnyPublisher(),
+        upstream = ([briturn.objectWillChange.eraseToAnyPublisher(),
                     speakers.objectWillChange.eraseToAnyPublisher(),
                     casts.objectWillChange.eraseToAnyPublisher(),
                     favorites.objectWillChange.eraseToAnyPublisher(),
-                    assignments.objectWillChange.eraseToAnyPublisher()].map { publisher in
+                    assignments.objectWillChange.eraseToAnyPublisher()]
+            + [tuyaBLE?.objectWillChange.eraseToAnyPublisher()].compactMap { $0 }).map { publisher in
             publisher.sink { [weak self] _ in self?.objectWillChange.send() }
         }
     }
@@ -98,7 +99,22 @@ final class HomeContext: ObservableObject {
                 casts.refreshDueInBackground()
                 await briturn.pollStates()
             }
+            await tuyaBLE?.refreshNearby()
         }
+    }
+
+    /// Whether a tile tap can switch `item`. A reachable device with a power control can, even
+    /// with no reading yet (cloud-offline but heard over Bluetooth): the tap then turns it on.
+    func canToggle(_ item: HomeItem) -> Bool {
+        if case .device(let row) = item {
+            return isReachable(row) && deviceModel(row)?.powerControl != nil
+        }
+        return isOn(item) != nil
+    }
+
+    /// Online in the cloud, or in Bluetooth range: either way a command can reach it.
+    func isReachable(_ row: DeviceRow) -> Bool {
+        row.online != false || tuyaBLE?.nearby.contains(row.device.uuid) == true
     }
 
     // MARK: - Rooms and items
@@ -139,7 +155,7 @@ final class HomeContext: ObservableObject {
     func isOn(_ item: HomeItem) -> Bool? {
         switch item {
         case .device(let row):
-            guard row.online != false else { return nil }
+            guard isReachable(row) else { return nil }
             return deviceModel(row)?.isOn
         case .lights(let group):
             return group.controllable.isEmpty ? nil : group.isOn

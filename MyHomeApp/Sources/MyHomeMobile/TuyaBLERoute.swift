@@ -8,8 +8,11 @@ import TuyaCloud
 /// or uuid, a dp the spec cannot type, any Bluetooth failure) returns false, and the caller
 /// uses the cloud exactly as before.
 @MainActor
-final class TuyaBLERoute {
+final class TuyaBLERoute: ObservableObject {
     private let router: TuyaBLERouter
+    /// Uuids of devices heard recently (or linked), so a tile the cloud calls offline can still
+    /// switch over Bluetooth. Refreshed by `refreshNearby()` on the app's status poll.
+    @Published private(set) var nearby: Set<String> = []
     private var foreground = false
     private var signedIn = false
     private var scanning = false
@@ -46,6 +49,12 @@ final class TuyaBLERoute {
             await previous?.value
             if wanted { await router.start() } else { await router.stop() }
         }
+    }
+
+    /// Re-reads which devices are in Bluetooth range; publishes only on a change.
+    func refreshNearby() async {
+        let current = scanning ? await router.nearbyUUIDs() : []
+        if current != nearby { nearby = current }
     }
 
     /// Writes one dp over Bluetooth. True only when the device itself reported the new value;

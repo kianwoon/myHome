@@ -146,6 +146,13 @@ public actor TuyaBLERouter {
         return now().timeIntervalSince(seen.at) <= config.heardWindowSeconds
     }
 
+    /// Every device uuid `isNearby` holds true for right now (empty while stopped).
+    public func nearbyUUIDs() -> Set<String> {
+        guard running else { return [] }
+        let linked = slots.compactMap { $0.value.session != nil ? $0.key : nil }
+        return Set(heard.keys.filter { isNearby(uuid: $0) }).union(linked)
+    }
+
     // MARK: - Commands
 
     /// Writes `dps` and returns once the device itself reported them. Fails (never hangs past

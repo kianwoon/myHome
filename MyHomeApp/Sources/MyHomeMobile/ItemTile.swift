@@ -68,13 +68,13 @@ struct ItemTile: View {
             Task { await context.setOn(item, !(context.isOn(item) ?? false)) }
         } label: { tile }
         .buttonStyle(.plain)
-        .disabled(context.isOn(item) == nil || context.isBusy(item))
+        .disabled(!context.canToggle(item) || context.isBusy(item))
     }
 
     private var stateText: String {
         switch item {
         case .device(let row):
-            if row.online == false { return String(localized: "tile.offline") }
+            if !context.isReachable(row) { return String(localized: "tile.offline") }
             guard let model = context.deviceModel(row), model.powerControl != nil else {
                 return String(localized: "tile.controls")
             }
