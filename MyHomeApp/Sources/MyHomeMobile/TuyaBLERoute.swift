@@ -16,8 +16,14 @@ final class TuyaBLERoute: ObservableObject {
     /// Reads a device's Security V2 key from the cloud; set while Tuya is signed in.
     typealias SecKeySource = @Sendable (_ deviceID: String) async throws -> String?
     private var secKeySource: SecKeySource?
-    /// Security keys fetched so far, by device id. In memory only: a secret, never logged.
+    /// Security keys loaded or fetched so far, by device id: a secret, never logged. Each is also
+    /// kept in the Keychain (one item per device), so Bluetooth works after a relaunch offline.
     private var secKeys: [String: String] = [:]
+    private let store: SecretStore
+    static let secKeyItemPrefix = "bleSecKey."
+    /// Keychain item listing the device ids that have a stored key, so sign-out can remove them
+    /// all (the Keychain cannot be enumerated through `SecretStore`).
+    static let secKeyIndexKey = "bleSecKeyIndex"
     /// Devices the cloud answered for without a usable key: not asked again this session.
     private var secKeyUnavailable: Set<String> = []
     private var foreground = false
@@ -28,7 +34,8 @@ final class TuyaBLERoute: ObservableObject {
 
     /// `router` defaults to the CoreBluetooth one: it creates no central (and asks for no
     /// permission) until the first `start()`.
-    init(config: TuyaBLERouterConfig, router: TuyaBLERouter? = nil) {
+    init(config: TuyaBLERouterConfig, store: SecretStore, router: TuyaBLERouter? = nil) {
+        self.store = store
         self.router = router ?? TuyaBLERouter.live(config: config)
     }
 
@@ -58,11 +65,35 @@ final class TuyaBLERoute: ObservableObject {
         }
     }
 
-    /// Called when the cloud session appears (a source) or goes away (nil, which also forgets
-    /// every key fetched with it).
+    /// Called when the cloud session appears (a source) or goes away (nil). Going away is also
+    /// what a relaunch or an expired session looks like, so it only clears memory: the stored
+    /// keys stay in the Keychain for offline Bluetooth. Only `forgetStoredSecKeys()` removes them.
     func setSecKeySource(_ source: SecKeySource?) {
         secKeySource = source
         if source == nil { secKeys = [:]; secKeyUnavailable = [] }
+    }
+
+    /// Explicit user sign-out: removes every stored key (the ids come from the index item).
+    func forgetStoredSecKeys() {
+        for id in storedDeviceIDs() { store.remove(Self.secKeyItemPrefix + id) }
+        store.remove(Self.secKeyIndexKey)
+        secKeys = [:]
+        secKeyUnavailable = []
+    }
+
+    private func storedDeviceIDs() -> [String] {
+        guard let data = store.read(Self.secKeyIndexKey),
+              let ids = try? JSONDecoder().decode([String].self, from: data) else { return [] }
+        return ids
+    }
+
+    /// Stores a key that passed the length check and lists its device in the index.
+    private func persist(_ key: String, for deviceID: String) {
+        store.write(Data(key.utf8), for: Self.secKeyItemPrefix + deviceID)
+        var ids = storedDeviceIDs()
+        guard !ids.contains(deviceID) else { return }
+        ids.append(deviceID)
+        if let data = try? JSONEncoder().encode(ids) { store.write(data, for: Self.secKeyIndexKey) }
     }
 
     /// Re-reads which devices are in Bluetooth range; publishes only on a change. Nearby
@@ -78,11 +109,16 @@ final class TuyaBLERoute: ObservableObject {
         }
     }
 
-    /// The cached security key, fetched once from the cloud when missing. Only a key of exactly
-    /// `secKeyLength` bytes is kept; nil on any failure (the router then fails and the caller
-    /// falls back). A cloud answer with no usable key is remembered; a thrown error is retried.
+    /// The security key: memory, then the Keychain, then the cloud (once). Only a key of exactly
+    /// `secKeyLength` bytes is kept or stored; nil on any failure (the router then fails and the
+    /// caller falls back). A cloud answer with no usable key is remembered; a thrown error is retried.
     private func secKey(for device: TuyaDevice) async -> String? {
         if let cached = secKeys[device.id] { return cached }
+        if let data = store.read(Self.secKeyItemPrefix + device.id), let stored = String(data: data, encoding: .utf8),
+           stored.utf8.count == TuyaBLECredentials.secKeyLength {
+            secKeys[device.id] = stored
+            return stored
+        }
         guard !secKeyUnavailable.contains(device.id), let source = secKeySource else { return nil }
         let answer: String?
         do { answer = try await source(device.id) } catch { return nil }
@@ -91,6 +127,7 @@ final class TuyaBLERoute: ObservableObject {
             return nil
         }
         secKeys[device.id] = fetched
+        persist(fetched, for: device.id)
         return fetched
     }
 

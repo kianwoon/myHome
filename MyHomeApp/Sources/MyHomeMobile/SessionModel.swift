@@ -23,6 +23,8 @@ final class SessionModel: ObservableObject {
     @Published private(set) var knownEmail = ""
     @Published private(set) var knownCountry = ""
 
+    /// Runs on the user's explicit sign-out only (not on expiry or relaunch).
+    var onSignOut: (() -> Void)?
     private(set) var service: CloudService?
     private var config: TuyaCloudConfig?
     private(set) var settings: AppSettings?
@@ -142,6 +144,7 @@ final class SessionModel: ObservableObject {
     }
 
     func signOut() {
+        onSignOut?()
         store.remove(Self.sessionKey)
         store.remove(Self.credentialsKey)
         service = nil

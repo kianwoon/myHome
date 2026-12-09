@@ -30,13 +30,16 @@ final class HomeServices {
 
     init() {
         let config = AppConfig.load()
+        let store = KeychainStore()
         session = SessionModel(
-            configResult: config, store: KeychainStore(),
+            configResult: config, store: store,
             factory: { config, credentials in try TuyaCloudClient(config: config, credentials: credentials) })
         briturn = BriturnModel(configResult: AppConfig.loadBriturn(), settings: try? config.get().settings)
         speakers = SpeakerModel()
         casts = CastModel()
-        let tuyaBLE = (try? config.get().settings)?.tuyaBLE.map { TuyaBLERoute(config: $0) }
+        let tuyaBLE = (try? config.get().settings)?.tuyaBLE.map { TuyaBLERoute(config: $0, store: store) }
+        // Only the user's sign-out wipes the stored Bluetooth keys; a relaunch or an expired session keeps them.
+        session.onSignOut = { tuyaBLE?.forgetStoredSecKeys() }
         context = HomeContext(session: session, briturn: briturn, speakers: speakers, casts: casts,
                               favorites: FavoritesStore(), assignments: RoomAssignments(), tuyaBLE: tuyaBLE)
         // Bluetooth listens only while Tuya is signed in, whichever screen is showing: driven by
