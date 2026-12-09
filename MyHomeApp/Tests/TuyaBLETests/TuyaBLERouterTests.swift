@@ -10,6 +10,8 @@ final class RouterFakeTransport: TuyaBLETransport, @unchecked Sendable {
     private var made: [FakeDevice] = []
     private var connects: [String] = []
     var connectError: Error?
+    /// Seconds a connect takes before it returns (a slow radio).
+    var connectDelay: TimeInterval = 0
 
     init(makeDevice: @escaping () -> FakeDevice) { self.makeDevice = makeDevice }
 
@@ -29,8 +31,19 @@ final class RouterFakeTransport: TuyaBLETransport, @unchecked Sendable {
     }
 
     func connect(_ peripheralID: String, timeout: TimeInterval) async throws -> TuyaBLELink {
+        let delay = begin(peripheralID)
+        if delay > 0 { try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
+        return try finish()
+    }
+
+    private func begin(_ peripheralID: String) -> TimeInterval {
         lock.lock(); defer { lock.unlock() }
         connects.append(peripheralID)
+        return connectDelay
+    }
+
+    private func finish() throws -> TuyaBLELink {
+        lock.lock(); defer { lock.unlock() }
         if let connectError { throw connectError }
         let device = makeDevice()
         made.append(device)
@@ -202,6 +215,24 @@ final class TuyaBLERouterTests: XCTestCase {
             XCTAssertEqual(error as? TuyaBLEError, .timeout("bluetooth attempt"))
         }
         XCTAssertLessThan(Date().timeIntervalSince(began), 2)
+        await router.stop()
+    }
+
+    func testAnAttemptThatTimedOutNeverWritesAfterwards() async throws {
+        let transport = transport()
+        transport.connectDelay = 0.5
+        let router = await started(transport, config(attempt: 0.2))
+        do {
+            _ = try await router.set(credentials: vectors.credentials, dps: on)
+            XCTFail("the connect outlasts the attempt budget")
+        } catch {
+            XCTAssertEqual(error as? TuyaBLEError, .timeout("bluetooth attempt"))
+        }
+        // The slow connect finishes (and logs in) behind the caller's back; it must not write.
+        let connected = await waitUntil { transport.devices.first?.messages.count == 2 }
+        XCTAssertTrue(connected, "login ran")
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertTrue(transport.devices[0].messages.filter { $0.code == .sendDPs }.isEmpty, "no write after the caller gave up")
         await router.stop()
     }
 

@@ -53,7 +53,6 @@ struct MainTabView: View {
                 if sizeClass == .regular { sidebarLayout(layout) } else { tabLayout(layout) }
             }
             .task(id: isTuyaConnected) {
-                context.tuyaBLE?.setSignedIn(isTuyaConnected)
                 await context.syncTuya(connected: isTuyaConnected)
                 // Siri learns the current device and room names as phrase values.
                 MyHomeShortcuts.updateAppShortcutParameters()

@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import HomeAgent
 import TuyaCloud
@@ -23,6 +24,7 @@ final class HomeServices {
     /// Nil when the plist has no usable settings (the config screen shows instead).
     let models: ModelSettingsStore?
     private let agentSettings: Result<HomeAgentSettings, AppConfig.Failure>
+    private var bluetoothSync: AnyCancellable?
     private var restoring: Task<Void, Never>?
     private var loading: Task<Void, Never>?
 
@@ -37,6 +39,14 @@ final class HomeServices {
         let tuyaBLE = (try? config.get().settings)?.tuyaBLE.map { TuyaBLERoute(config: $0) }
         context = HomeContext(session: session, briturn: briturn, speakers: speakers, casts: casts,
                               favorites: FavoritesStore(), assignments: RoomAssignments(), tuyaBLE: tuyaBLE)
+        // Bluetooth listens only while Tuya is signed in, whichever screen is showing: driven by
+        // the session itself, so a sign-out releases the links even after the tabs are gone.
+        let sessionPhase = session.$phase
+        bluetoothSync = tuyaBLE.map { route in
+            sessionPhase.sink { phase in
+                if case .signedIn = phase { route.setSignedIn(true) } else { route.setSignedIn(false) }
+            }
+        }
         agentSettings = AppConfig.loadAgent()
         if let settings = try? config.get().settings {
             models = ModelSettingsStore(voice: settings.voice, presets: (try? agentSettings.get().presets) ?? [])

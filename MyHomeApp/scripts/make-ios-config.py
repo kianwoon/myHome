@@ -37,6 +37,7 @@ BRITURN_KEY = "briturn"
 HOME_KEY = "home"
 VOICE_KEY = "voice"
 AGENT_KEY = "agent"
+TUYA_BLE_KEY = "tuyaBLE"
 
 
 def briturn_env_name(key):
@@ -55,6 +56,9 @@ def main():
     # copied through as-is too; they have no command-line overrides.
     voice = values.pop(VOICE_KEY, {})
     agent = values.pop(AGENT_KEY, {})
+    # The optional Bluetooth-first section is copied through as-is; leaving it out of the
+    # example (so it is absent here) keeps the feature off.
+    tuya_ble = values.pop(TUYA_BLE_KEY, None)
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     for key in values:
         parser.add_argument("--" + option_name(key), dest=key, help="or env " + env_name(key))
@@ -84,6 +88,8 @@ def main():
     values[HOME_KEY] = home
     values[VOICE_KEY] = voice
     values[AGENT_KEY] = agent
+    if tuya_ble is not None:
+        values[TUYA_BLE_KEY] = tuya_ble
     fd = os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "wb") as handle:
         plistlib.dump(values, handle)
