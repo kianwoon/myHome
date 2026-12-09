@@ -59,7 +59,8 @@ targets:
       testTargets: []
 
   # iPhone app (Phase 0): depends ONLY on the dependency-free TuyaCloud,
-  # BriturnCloud and KEFControl products, never MyHomeCore (macOS-only binaries). Config comes from the
+  # BriturnCloud, KEFControl and CastControl (SwiftCast, pure Swift on Network.framework) products,
+  # never MyHomeCore (macOS-only binaries). Config comes from the
   # gitignored Config/TuyaCloud.plist (make it with scripts/make-ios-config.py);
   # without it the app shows a "config missing" screen.
   MyHomeMobile:
@@ -88,6 +89,8 @@ targets:
         product: HomeAgent
       - package: MyHomeCore
         product: KEFControl
+      - package: MyHomeCore
+        product: CastControl
     settings:
       base:
         PRODUCT_NAME: MyHomeMobile
@@ -95,7 +98,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         # Merged into the generated plist: local-network prompt text, the KEF
-        # Bonjour service, and plain-http-to-LAN (arrays/dicts cannot be INFOPLIST_KEY_*).
+        # and Cast Bonjour services, and plain-http-to-LAN (arrays/dicts cannot be INFOPLIST_KEY_*).
         INFOPLIST_FILE: Xcode/MobileInfo.plist
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES

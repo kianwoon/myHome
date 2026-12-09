@@ -2,6 +2,7 @@
 // Every device is keyed by its stable TXT `id`, never by IP or port: a speaker
 // group is advertised as an extra service and must not duplicate its leader.
 import Foundation
+import KEFControl
 import Network
 import SwiftCast
 

@@ -5,10 +5,11 @@
 <plist version="1.0">
 <dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>MyHome talks to your KEF speakers over your home network.</string>
+	<string>MyHome talks to your KEF and Google Cast speakers over your home network.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_kef-info._tcp</string>
+		<string>_googlecast._tcp</string>
 	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>

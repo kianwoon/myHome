@@ -32,7 +32,7 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     let genericDeviceIcon: String
     /// SF Symbol for a Briturn light group.
     let lightGroupIcon: String
-    /// SF Symbol for a KEF speaker. Optional so a plist written before speakers
+    /// SF Symbol for a KEF or Google Cast speaker. Optional so a plist written before speakers
     /// existed keeps decoding; `genericDeviceIcon` stands in when it is absent.
     let speakerIcon: String?
     /// SF Symbol for a room with no device icon to borrow.

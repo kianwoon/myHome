@@ -78,7 +78,8 @@ public struct CastSwiftClient: CastClientProtocol {
     }
 
     public func setVolume(_ percent: Int) async throws {
-        let level = Double(Percent.clamp(percent)) / 100
+        let range = CastConfig.defaults.volumeRange
+        let level = Double(min(max(percent, range.lowerBound), range.upperBound)) / Double(range.upperBound)
         try await session { client in _ = try await client.receiver.setVolume(level) }
     }
 

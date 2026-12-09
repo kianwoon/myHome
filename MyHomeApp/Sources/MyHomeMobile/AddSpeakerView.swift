@@ -1,15 +1,17 @@
+import CastControl
 import KEFControl
 import SwiftUI
 
-/// Add a KEF speaker: the ones Bonjour finds on this network (each verified
-/// by a read-only identity read), or an IPv4 address typed by hand. Also
-/// lists the saved speakers so one can be removed. Local setup only; the
-/// speaker itself is never changed.
+/// Add a speaker: the KEF and Google Cast ones Bonjour finds on this network
+/// (a KEF one verified by a read-only identity read), or a KEF IPv4 address
+/// typed by hand. Also lists the saved speakers so one can be removed. Local
+/// setup only; the speaker itself is never changed.
 struct AddSpeakerView: View {
     @ObservedObject var context: HomeContext
     let layout: HomeLayout
     @Environment(\.dismiss) private var dismiss
     @State private var found: [KEFDiscoveredSpeaker] = []
+    @State private var foundCast: [CastDiscoveredSpeaker] = []
     @State private var scanning = false
     @State private var scanned = false
     @State private var manual = false
@@ -76,7 +78,27 @@ struct AddSpeakerView: View {
                     }
                 }
             }
-            if scanned, found.isEmpty, !scanning {
+            ForEach(foundCast) { speaker in
+                HStack {
+                    Image(systemName: layout.speakerSymbol)
+                    VStack(alignment: .leading) {
+                        Text(speaker.name)
+                        if !speaker.model.isEmpty {
+                            Text(speaker.model).font(.caption).foregroundStyle(.secondary)
+                        }
+                        if speaker.isGroup {
+                            Text("speaker.add.group").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    if context.casts.record(CastProtocol.idPrefix + speaker.deviceID) != nil {
+                        Text("speaker.add.added").foregroundStyle(.secondary)
+                    } else {
+                        Button("speaker.add.button") { addCast(speaker) }
+                    }
+                }
+            }
+            if scanned, found.isEmpty, foundCast.isEmpty, !scanning {
                 Text("speaker.add.none").font(.footnote).foregroundStyle(.secondary)
             }
             Button("speaker.add.scan") { Task { await scan() } }.disabled(scanning)
@@ -110,7 +132,8 @@ struct AddSpeakerView: View {
 
     @ViewBuilder private var savedSection: some View {
         let saved = context.speakers.sortedRecords
-        if !saved.isEmpty {
+        let savedCast = context.casts.sortedRecords
+        if !saved.isEmpty || !savedCast.isEmpty {
             Section("speaker.add.saved") {
                 ForEach(saved) { record in
                     VStack(alignment: .leading) {
@@ -121,6 +144,17 @@ struct AddSpeakerView: View {
                 .onDelete { offsets in
                     for index in offsets { context.speakers.remove(saved[index].id) }
                 }
+                ForEach(savedCast) { record in
+                    VStack(alignment: .leading) {
+                        Text(record.name)
+                        if !record.model.isEmpty {
+                            Text(record.model).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .onDelete { offsets in
+                    for index in offsets { context.casts.remove(savedCast[index].id) }
+                }
             }
         }
     }
@@ -130,7 +164,15 @@ struct AddSpeakerView: View {
     private func scan() async {
         scanning = true
         defer { scanning = false; scanned = true }
-        found = await KEFDiscovery.discover()
+        async let kef = KEFDiscovery.discover()
+        async let cast = CastSpeakerDiscovery.discover(timeout: context.casts.config.discoveryTimeout)
+        (found, foundCast) = await (kef, cast)
+    }
+
+    private func addCast(_ speaker: CastDiscoveredSpeaker) {
+        let record = context.casts.add(speaker.record(room: room, name: name))
+        Task { await context.casts.refresh(record.id, manual: true) }
+        dismiss()
     }
 
     private func test() async {

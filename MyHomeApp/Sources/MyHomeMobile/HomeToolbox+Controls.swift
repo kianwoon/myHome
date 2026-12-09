@@ -46,6 +46,8 @@ extension HomeToolbox {
             return JSONValue.object(lightFields(context.briturn.groups.first { $0.id == group.id } ?? group)).jsonText
         case .target(.item(.speaker(let record))):
             return Self.status("no_controls", ["target": .string(record.name)])
+        case .target(.item(.cast(let record))):
+            return Self.status("no_controls", ["target": .string(record.name)])
         case .target(.item(.device(let row))):
             guard row.online != false else { return Self.status("offline", ["target": .string(row.device.name)]) }
             guard let model = context.deviceModel(row) else { return Self.status("no_controls") }
@@ -290,7 +292,7 @@ extension HomeToolbox {
         switch resolved {
         case .item(.lights(let group)): groups = [group]
         case .room(let room): groups = room.groups
-        case .item(.device), .item(.speaker): return Self.status("not_a_light", ["target": .string(resolved.name)])
+        case .item(.device), .item(.speaker), .item(.cast): return Self.status("not_a_light", ["target": .string(resolved.name)])
         }
         let briturn = context.briturn
         var applied = 0, supported = 0

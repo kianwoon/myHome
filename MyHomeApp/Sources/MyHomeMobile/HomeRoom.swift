@@ -1,11 +1,14 @@
+import CastControl
 import Foundation
 import KEFControl
 
-/// Something with a tile: a Tuya device, a Briturn light group or a KEF speaker.
+/// Something with a tile: a Tuya device, a Briturn light group, a KEF speaker
+/// or a Google Cast speaker.
 enum HomeItem: Identifiable {
     case device(DeviceRow)
     case lights(BriturnGroup)
     case speaker(KEFSpeakerRecord)
+    case cast(CastSpeakerRecord)
 
     /// Kind-prefixed, so a device, a group and a speaker never collide (favorites, ForEach).
     var key: String {
@@ -13,6 +16,7 @@ enum HomeItem: Identifiable {
         case .device(let row): return "tuya:" + row.id
         case .lights(let group): return "briturn:" + group.id
         case .speaker(let record): return "speaker:" + record.id
+        case .cast(let record): return "cast:" + record.id
         }
     }
 
@@ -23,6 +27,7 @@ enum HomeItem: Identifiable {
         case .device(let row): return row.device.name
         case .lights(let group): return group.title
         case .speaker(let record): return record.name
+        case .cast(let record): return record.name
         }
     }
 }
@@ -39,6 +44,8 @@ struct HomeRoom: Identifiable {
     let devices: [DeviceRow]
     let groups: [BriturnGroup]
     let speakers: [KEFSpeakerRecord]
+    /// Google Cast speakers; they have no power state, so room switches never touch them.
+    var casts: [CastSpeakerRecord] = []
 
     var displayName: String { name ?? String(localized: "rooms.other") }
 
@@ -48,17 +55,18 @@ struct HomeRoom: Identifiable {
     var section: Section {
         if tuyaRoom != nil { return .rooms }
         if name == nil { return .unassigned }
-        return groups.isEmpty && !speakers.isEmpty ? .speakers : .lights
+        return groups.isEmpty && !(speakers.isEmpty && casts.isEmpty) ? .speakers : .lights
     }
     var items: [HomeItem] {
         devices.map(HomeItem.device) + groups.map(HomeItem.lights) + speakers.map(HomeItem.speaker)
+            + casts.map(HomeItem.cast)
     }
 
     /// Builds the one list of rooms. A group or speaker joins a Tuya room
     /// only through a stored assignment naming a room that exists right now;
     /// otherwise it is its own room. No names are compared.
     static func build(tuya: [RoomGroup], groups: [BriturnGroup], assignments: [String: String],
-                      speakers: [KEFSpeakerRecord]) -> [HomeRoom] {
+                      speakers: [KEFSpeakerRecord], casts: [CastSpeakerRecord] = []) -> [HomeRoom] {
         let tuyaNames = Set(tuya.compactMap(\.room))
         var joined: [String: [BriturnGroup]] = [:]
         var alone: [BriturnGroup] = []
@@ -78,10 +86,23 @@ struct HomeRoom: Identifiable {
                 aloneSpeakers.append(speaker)
             }
         }
+        var joinedCasts: [String: [CastSpeakerRecord]] = [:]
+        var aloneCasts: [CastSpeakerRecord] = []
+        for cast in casts {
+            if tuyaNames.contains(cast.room) {
+                joinedCasts[cast.room, default: []].append(cast)
+            } else {
+                aloneCasts.append(cast)
+            }
+        }
         var named = tuya.compactMap { entry -> HomeRoom? in
             guard let room = entry.room else { return nil }
             return HomeRoom(id: "tuya:" + room, name: room, tuyaRoom: room, devices: entry.rows,
-                            groups: joined[room] ?? [], speakers: joinedSpeakers[room] ?? [])
+                            groups: joined[room] ?? [], speakers: joinedSpeakers[room] ?? [],
+                            casts: joinedCasts[room] ?? [])
+        }
+        named += aloneCasts.map {
+            HomeRoom(id: "cast:" + $0.id, name: $0.name, tuyaRoom: nil, devices: [], groups: [], speakers: [], casts: [$0])
         }
         named += alone.map {
             HomeRoom(id: "briturn:" + $0.id, name: $0.title, tuyaRoom: nil, devices: [], groups: [$0], speakers: [])

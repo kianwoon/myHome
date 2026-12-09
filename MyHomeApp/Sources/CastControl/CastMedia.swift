@@ -59,7 +59,7 @@ public struct CastRadioPreset: Codable, Equatable, Identifiable, Hashable, Senda
         CastRadioPreset(id: "seed-kexp", name: "KEXP", url: "https://kexp.streamguys1.com/kexp128.mp3"),
     ]
 
-    static let genericWords: Set<String> = ["music", "radio", "something", "anything", "songs", "song", "tunes", "a", "some", "the", ""]
+    public static let genericWords: Set<String> = ["music", "radio", "something", "anything", "songs", "song", "tunes", "a", "some", "the", ""]
 
     /// Spoken name → preset. Generic requests ("play music") pick `lastPlayed`, then the first preset.
     public static func resolve(_ spoken: String, in presets: [CastRadioPreset], lastPlayed: String? = nil) -> CastRadioPreset? {

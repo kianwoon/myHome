@@ -23,6 +23,9 @@ let package = Package(
         // KEF LS50 Wireless II local HTTP control + Bonjour discovery (Foundation +
         // Network only), shared by the Mac core and the iOS app.
         .library(name: "KEFControl", targets: ["KEFControl"]),
+        // Google Cast speaker control (Cast V2 via SwiftCast, Bonjour discovery,
+        // radio presets, YouTube), shared by the Mac core and the iOS app.
+        .library(name: "CastControl", targets: ["CastControl"]),
         // Tool-calling agent core (Foundation + FoundationModels only): transports,
         // the model-provider config and the loop. The host app supplies the tools.
         .library(name: "HomeAgent", targets: ["HomeAgent"]),
@@ -57,6 +60,7 @@ let package = Package(
             dependencies: [
                 "BriturnCloud",
                 "KEFControl",
+                "CastControl",
                 "HomeAgent",
                 // The Swift bridge, the app's only backend (HomeBridgeFactory).
                 "NativeBackend",
@@ -78,6 +82,14 @@ let package = Package(
         .target(
             name: "KEFControl",
             path: "Sources/KEFControl"
+        ),
+        .target(
+            name: "CastControl",
+            dependencies: [
+                "KEFControl",
+                .product(name: "SwiftCast", package: "SwiftCast")
+            ],
+            path: "Sources/CastControl"
         ),
         .target(
             name: "HomeAgent",
@@ -147,7 +159,7 @@ let package = Package(
         ),
         .testTarget(
             name: "MyHomeCoreTests",
-            dependencies: ["MyHomeCore", "BriturnCloud", "KEFControl", "NativeBackend", "TuyaLocal"],
+            dependencies: ["MyHomeCore", "BriturnCloud", "KEFControl", "CastControl", "NativeBackend", "TuyaLocal"],
             path: "Tests/MyHomeCoreTests",
             // Jev decision envelopes (shapes from Pop's fixtures, fake ids only).
             resources: [.copy("Fixtures")]

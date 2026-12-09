@@ -16,7 +16,7 @@ extension HomeLayout {
         switch item {
         case .device(let row): return icon(for: row)
         case .lights: return lightGroupIcon
-        case .speaker: return speakerSymbol
+        case .speaker, .cast: return speakerSymbol
         }
     }
 

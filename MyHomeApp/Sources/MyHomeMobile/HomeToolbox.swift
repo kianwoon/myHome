@@ -36,6 +36,7 @@ struct HomeToolbox {
     private func online(_ item: HomeItem) -> Bool? {
         switch item {
         case .speaker(let record): return context.speakers.isReachable(record.id)
+        case .cast(let record): return context.casts.isReachable(record.id)
         case .device(let row): return row.online
         case .lights(let group): return group.rows.contains { $0.device.online }
         }

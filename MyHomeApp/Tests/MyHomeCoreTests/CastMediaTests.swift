@@ -1,5 +1,6 @@
 import XCTest
 @testable import MyHomeCore
+@testable import CastControl
 
 @MainActor
 final class CastMediaTests: XCTestCase {

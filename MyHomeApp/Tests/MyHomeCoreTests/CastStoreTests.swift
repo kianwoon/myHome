@@ -1,5 +1,6 @@
 import XCTest
 @testable import MyHomeCore
+@testable import CastControl
 
 /// Stateful fake Cast speaker: writes change `state` unless `ignoreWrites`.
 final class FakeCastSpeaker: CastClientProtocol, @unchecked Sendable {

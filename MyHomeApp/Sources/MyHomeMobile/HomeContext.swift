@@ -1,3 +1,4 @@
+import CastControl
 import Combine
 import Foundation
 import KEFControl
@@ -10,22 +11,25 @@ final class HomeContext: ObservableObject {
     let session: SessionModel
     let briturn: BriturnModel
     let speakers: SpeakerModel
+    let casts: CastModel
     let favorites: FavoritesStore
     let assignments: RoomAssignments
     @Published private(set) var tuya: HomeModel?
     private var upstream: [AnyCancellable] = []
     private var tuyaForward: AnyCancellable?
 
-    init(session: SessionModel, briturn: BriturnModel, speakers: SpeakerModel, favorites: FavoritesStore,
-         assignments: RoomAssignments) {
+    init(session: SessionModel, briturn: BriturnModel, speakers: SpeakerModel, casts: CastModel,
+         favorites: FavoritesStore, assignments: RoomAssignments) {
         self.session = session
         self.briturn = briturn
         self.speakers = speakers
+        self.casts = casts
         self.favorites = favorites
         self.assignments = assignments
         // Views observe only this object, so any upstream change republishes.
         upstream = [briturn.objectWillChange.eraseToAnyPublisher(),
                     speakers.objectWillChange.eraseToAnyPublisher(),
+                    casts.objectWillChange.eraseToAnyPublisher(),
                     favorites.objectWillChange.eraseToAnyPublisher(),
                     assignments.objectWillChange.eraseToAnyPublisher()].map { publisher in
             publisher.sink { [weak self] _ in self?.objectWillChange.send() }
@@ -57,7 +61,13 @@ final class HomeContext: ObservableObject {
     /// refresh, nor a Siri or agent request. Only a user gesture
     /// (`userInitiated`) forces them past back-off.
     func refresh(userInitiated: Bool = false) async {
-        if userInitiated { speakers.refreshAllInBackground() } else { speakers.refreshDueInBackground() }
+        if userInitiated {
+            speakers.refreshAllInBackground()
+            casts.refreshAllInBackground()
+        } else {
+            speakers.refreshDueInBackground()
+            casts.refreshDueInBackground()
+        }
         async let tuyaDone: Void = tuya?.refresh() ?? ()
         async let lights: Void = briturn.refresh()
         _ = await (tuyaDone, lights)
@@ -71,6 +81,7 @@ final class HomeContext: ObservableObject {
         guard let settings = settings else { return }
         // Speakers read on their own interval (KEFConfig), starting now.
         speakers.refreshDueInBackground()
+        casts.refreshDueInBackground()
         var polls = 0
         while !Task.isCancelled {
             do { try await Task.sleep(for: .seconds(settings.statusPollSeconds)) } catch { return }
@@ -80,6 +91,7 @@ final class HomeContext: ObservableObject {
                 await refresh()
             } else {
                 speakers.refreshDueInBackground()
+                casts.refreshDueInBackground()
                 await briturn.pollStates()
             }
         }
@@ -94,7 +106,7 @@ final class HomeContext: ObservableObject {
 
     var rooms: [HomeRoom] {
         HomeRoom.build(tuya: tuya?.groups ?? [], groups: briturnGroups, assignments: assignments.byGroup,
-                       speakers: speakers.sortedRecords)
+                       speakers: speakers.sortedRecords, casts: casts.sortedRecords)
     }
 
     /// Looked up live, so a detail screen follows refreshes and reassignments.
@@ -104,7 +116,7 @@ final class HomeContext: ObservableObject {
     /// speaker's power change waits for its readback.
     var allItems: [HomeItem] {
         (tuya?.allRows ?? []).map(HomeItem.device) + briturnGroups.map(HomeItem.lights)
-            + speakers.sortedRecords.map(HomeItem.speaker)
+            + speakers.sortedRecords.map(HomeItem.speaker) + casts.sortedRecords.map(HomeItem.cast)
     }
 
     func item(key: String) -> HomeItem? { allItems.first { $0.key == key } }
@@ -129,6 +141,9 @@ final class HomeContext: ObservableObject {
             return group.controllable.isEmpty ? nil : group.isOn
         case .speaker(let record):
             return speakers.isOn(record.id)
+        case .cast:
+            // A Cast speaker has no power state: never counted as on, never switched.
+            return nil
         }
     }
 
@@ -137,6 +152,7 @@ final class HomeContext: ObservableObject {
         case .device(let row): return deviceModel(row)?.isBusy ?? false
         case .lights: return briturn.busyID != nil
         case .speaker(let record): return speakers.isBusy(record.id)
+        case .cast(let record): return casts.isBusy(record.id)
         }
     }
 
@@ -145,7 +161,7 @@ final class HomeContext: ObservableObject {
         var on = 0, total = 0
         for item in items {
             switch item {
-            case .device, .speaker:
+            case .device, .speaker, .cast:
                 if let state = isOn(item) { total += 1; if state { on += 1 } }
             case .lights(let group):
                 total += group.rows.count
@@ -166,7 +182,13 @@ final class HomeContext: ObservableObject {
         case .device(let row): await deviceModel(row)?.setPower(value)
         case .lights(let group): await briturn.set(group, to: value)
         case .speaker(let record): await speakers.setPower(record.id, value)
+        case .cast: break   // no power state to set
         }
+    }
+
+    /// Moves a Cast speaker to a Tuya room (nil: its own entry in the Rooms tab).
+    func setRoom(of cast: CastSpeakerRecord, to room: String?) {
+        casts.update(cast.id, room: room ?? "")
     }
 
     /// Moves a speaker to a Tuya room (nil: its own entry in the Rooms tab).

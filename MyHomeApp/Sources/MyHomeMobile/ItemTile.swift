@@ -1,10 +1,11 @@
+import CastControl
 import KEFControl
 import SwiftUI
 
 /// A tile for one device, light group or speaker. Tap toggles a switchable
-/// item (a device with a power control, see `PrimaryPowerRule`, or a speaker);
-/// a device without one opens its DeviceView, and a light group opens its
-/// BriturnLightPage. Long-press opens a menu: favorite, a device's or
+/// item (a device with a power control, see `PrimaryPowerRule`, or a KEF speaker);
+/// a device without one opens its DeviceView, a light group opens its
+/// BriturnLightPage and a Google Cast speaker (no power state) opens its CastPage. Long-press opens a menu: favorite, a device's or
 /// speaker's full controls, and for a light group the light list and Room.
 struct ItemTile: View {
     @ObservedObject var context: HomeContext
@@ -14,12 +15,16 @@ struct ItemTile: View {
     @State private var showControls = false
     @State private var showPage = false
     @State private var showSpeaker = false
+    @State private var showCast = false
 
     var body: some View {
         content
             .contextMenu { menu }
             .sheet(isPresented: $showSpeaker) {
                 if case .speaker(let record) = item { SpeakerPage(context: context, id: record.id) }
+            }
+            .sheet(isPresented: $showCast) {
+                if case .cast(let record) = item { CastPage(context: context, id: record.id) }
             }
             .sheet(isPresented: $showPage) {
                 if case .lights(let group) = item {
@@ -53,6 +58,8 @@ struct ItemTile: View {
             Button { showPage = true } label: { tile }.buttonStyle(.plain)
         case .speaker:
             toggleButton
+        case .cast:
+            Button { showCast = true } label: { tile }.buttonStyle(.plain)
         }
     }
 
@@ -80,6 +87,11 @@ struct ItemTile: View {
                 return context.speakers.hasFailed(record.id) ? String(localized: "tile.offline") : String(localized: "tile.unknown")
             }
             return on ? String(localized: "tile.on") : String(localized: "speaker.standby")
+        case .cast(let record):
+            guard context.casts.isReachable(record.id) else {
+                return context.casts.hasFailed(record.id) ? String(localized: "tile.offline") : String(localized: "tile.unknown")
+            }
+            return context.casts.state(record.id)?.appName ?? String(localized: "cast.ready")
         }
     }
 
@@ -106,6 +118,17 @@ struct ItemTile: View {
                 }
             } label: { Label("menu.room", systemImage: "square.grid.2x2") }
         }
+        if case .cast(let record) = item {
+            Button { showCast = true } label: { Label("menu.controls", systemImage: "slider.horizontal.3") }
+            Menu {
+                Picker("menu.room", selection: castRoomBinding(record)) {
+                    Text("menu.room.own").tag(String?.none)
+                    ForEach(context.tuyaRoomNames, id: \.self) { name in
+                        Text(name).tag(String?.some(name))
+                    }
+                }
+            } label: { Label("menu.room", systemImage: "square.grid.2x2") }
+        }
         if case .lights(let group) = item {
             Button { showLights = true } label: { Label("menu.lights", systemImage: "list.bullet") }
             Menu {
@@ -121,6 +144,11 @@ struct ItemTile: View {
 
     private func speakerRoomBinding(_ record: KEFSpeakerRecord) -> Binding<String?> {
         Binding(get: { context.speakers.record(record.id).flatMap { $0.room.isEmpty ? nil : $0.room } },
+                set: { context.setRoom(of: record, to: $0) })
+    }
+
+    private func castRoomBinding(_ record: CastSpeakerRecord) -> Binding<String?> {
+        Binding(get: { context.casts.record(record.id).flatMap { $0.room.isEmpty ? nil : $0.room } },
                 set: { context.setRoom(of: record, to: $0) })
     }
 

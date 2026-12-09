@@ -18,6 +18,7 @@ final class HomeServices {
     let session: SessionModel
     let briturn: BriturnModel
     let speakers: SpeakerModel
+    let casts: CastModel
     let context: HomeContext
     /// Nil when the plist has no usable settings (the config screen shows instead).
     let models: ModelSettingsStore?
@@ -32,8 +33,9 @@ final class HomeServices {
             factory: { config, credentials in try TuyaCloudClient(config: config, credentials: credentials) })
         briturn = BriturnModel(configResult: AppConfig.loadBriturn(), settings: try? config.get().settings)
         speakers = SpeakerModel()
-        context = HomeContext(session: session, briturn: briturn, speakers: speakers, favorites: FavoritesStore(),
-                              assignments: RoomAssignments())
+        casts = CastModel()
+        context = HomeContext(session: session, briturn: briturn, speakers: speakers, casts: casts,
+                              favorites: FavoritesStore(), assignments: RoomAssignments())
         agentSettings = AppConfig.loadAgent()
         if let settings = try? config.get().settings {
             models = ModelSettingsStore(voice: settings.voice, presets: (try? agentSettings.get().presets) ?? [])
@@ -69,6 +71,7 @@ final class HomeServices {
             await self.context.syncTuya(connected: self.isTuyaConnected)
             await self.briturn.settled()
             self.speakers.refreshDueInBackground()
+            self.casts.refreshDueInBackground()
         }
         loading = first
         await first.value

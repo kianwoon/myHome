@@ -3,16 +3,6 @@
 // the Tuya/Briturn paths (its Device.ip is empty); every branch lives here.
 import Foundation
 
-public enum CastWriteOutcome: Equatable {
-    case confirmed(CastState)
-    case mismatch(CastState)
-    case unconfirmed(String)
-    case superseded
-    case failed(CastError)
-}
-
-public enum CastFreshness: Equatable { case fresh, stale, never }
-
 extension DeviceStore {
     // MARK: - Lookup
 
