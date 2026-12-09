@@ -27,6 +27,15 @@ public enum TuyaBLEWire {
     public static let messageHeaderSize = 12
     public static let blockSize = 16
     public static let maxVarintBytes = 5
+    /// The message payload length is a 16-bit field.
+    public static let maxPayloadLength = Int(UInt16.max)
+    /// Largest sealed body: flag + IV + the zero-padded (header + payload + CRC16) ciphertext.
+    public static let maxBodyLength: Int = {
+        let crcSize = 2
+        let raw = messageHeaderSize + maxPayloadLength + crcSize
+        let padded = (raw + blockSize - 1) / blockSize * blockSize
+        return 1 + blockSize + padded
+    }()
 
     // MARK: - CRC16 (Modbus: init 0xFFFF, reflected polynomial 0xA001)
 
@@ -136,6 +145,7 @@ public struct TuyaBLEReassembler: Sendable {
         if number == 0 {
             buffer = []
             do { expectedLength = try TuyaBLEWire.readVarint(fragment, at: &position) } catch { reset(); throw error }
+            guard expectedLength <= TuyaBLEWire.maxBodyLength else { reset(); throw TuyaBLEError.badFrame("declared length") }
             guard position < fragment.count else { reset(); throw TuyaBLEError.badFrame("fragment header") }
             protocolVersion = fragment[position] >> 4
             position += 1

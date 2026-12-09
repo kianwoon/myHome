@@ -7,11 +7,16 @@
 import Foundation
 import TuyaBLE
 
-struct KeyEntry: Decodable {
+struct KeyEntry: Decodable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     let name: String
     let id: String
     let key: String
     let uuid: String
+
+    // `key` is the local key: never part of print, debugPrint or dump.
+    var description: String { "KeyEntry(name: \(name), key: <redacted>)" }
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: [Mirror.Child](), displayStyle: .struct) }
 }
 
 /// Default waits, in seconds, used when the matching flag is absent. They are CLI
@@ -64,7 +69,9 @@ while cursor < arguments.count {
 
 func seconds(_ flag: String, default fallback: Double) -> Double {
     guard let text = flags[flag] else { return fallback }
-    guard let value = Double(text), value >= 0 else { fail("\(flag) must be a number of seconds", code: 2) }
+    guard let value = Double(text), value >= 0, (try? TuyaBLETimeout.nanoseconds(value)) != nil else {
+        fail("\(flag) must be a finite number of seconds", code: 2)
+    }
     return value
 }
 
@@ -141,7 +148,7 @@ func scan(_ duration: Double, names: [String: String]) async {
             }
         }
     }
-    try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
+    try? await Task.sleep(nanoseconds: (try? TuyaBLETimeout.nanoseconds(duration)) ?? 0)
     listener.cancel()
     print(heard == 0 ? "no Tuya adverts heard (Bluetooth off or unauthorized, or nothing nearby)"
                      : "heard \(heard) Tuya advertiser(s)")
@@ -149,7 +156,9 @@ func scan(_ duration: Double, names: [String: String]) async {
 
 switch command {
 case "scan":
-    guard let text = positional.first, let duration = Double(text), duration >= 0 else { fail(usage, code: 2) }
+    guard let text = positional.first, let duration = Double(text), duration >= 0, (try? TuyaBLETimeout.nanoseconds(duration)) != nil else {
+        fail("scan duration must be a finite number of seconds\n\(usage)", code: 2)
+    }
     var names: [String: String] = [:]
     if let path = flags["--keys"] { for entry in loadKeys(path) { names[entry.uuid] = entry.name } }
     await scan(duration, names: names)

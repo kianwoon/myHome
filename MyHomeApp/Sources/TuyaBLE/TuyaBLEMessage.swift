@@ -50,6 +50,13 @@ extension TuyaBLEMessage: CustomStringConvertible, CustomDebugStringConvertible 
     public var debugDescription: String { description }
 }
 
+extension TuyaBLEMessage: CustomReflectable {
+    public var customMirror: Mirror {
+        Mirror(self, children: ["seq": seq, "responseTo": responseTo, "code": rawCode, "payloadBytes": payload.count],
+               displayStyle: .struct)
+    }
+}
+
 /// Login and session keys for one connection. Redacted when printed.
 public struct TuyaBLEKeys: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     let login: [UInt8]
@@ -66,6 +73,10 @@ public struct TuyaBLEKeys: Sendable, CustomStringConvertible, CustomDebugStringC
 
     public var description: String { "TuyaBLEKeys(<redacted>)" }
     public var debugDescription: String { description }
+}
+
+extension TuyaBLEKeys: CustomReflectable {
+    public var customMirror: Mirror { Mirror(self, children: [Mirror.Child](), displayStyle: .struct) }
 }
 
 enum TuyaBLECrypto {
@@ -114,6 +125,7 @@ enum TuyaBLEMessageCodec {
             flag = TuyaBLEWire.securityFlagSession
             key = session
         }
+        guard message.payload.count <= TuyaBLEWire.maxPayloadLength else { throw TuyaBLEError.invalidValue("payload length") }
         var raw = be32(message.seq) + be32(message.responseTo) + be16(message.rawCode)
         raw += be16(UInt16(message.payload.count)) + message.payload
         raw += be16(TuyaBLEWire.crc16(raw))
@@ -154,11 +166,17 @@ enum TuyaBLEMessageCodec {
 }
 
 /// Decoded DEVICE_INFO reply (code 0). `srand` feeds the session key, so it is not printed.
-public struct TuyaBLEDeviceInfo: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+public struct TuyaBLEDeviceInfo: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     public var description: String {
         "TuyaBLEDeviceInfo(device \(deviceVersion), protocol \(protocolVersionText), hardware \(hardwareVersion), bound: \(bound))"
     }
     public var debugDescription: String { description }
+    /// Mirrors only the public fields: `srand` feeds the session key and stays out of `dump`.
+    public var customMirror: Mirror {
+        Mirror(self, children: ["deviceVersion": deviceVersion, "protocolVersion": protocolVersion,
+                                "protocolVersionText": protocolVersionText, "hardwareVersion": hardwareVersion,
+                                "bound": bound], displayStyle: .struct)
+    }
 
     public let deviceVersion: String
     public let protocolVersion: UInt8

@@ -4,7 +4,10 @@ import Foundation
 // DP reports, over a TuyaBLETransport. Flow follows ha_tuya_ble (MIT). Protocol 3 only.
 // No CoreBluetooth here: the transport is injected.
 
-public actor TuyaBLESession {
+public actor TuyaBLESession: CustomReflectable {
+    /// The session holds the credentials and derived keys: `dump` shows nothing of it.
+    nonisolated public var customMirror: Mirror { Mirror(self, children: [Mirror.Child](), displayStyle: .class) }
+
     private let credentials: TuyaBLECredentials
     private let link: TuyaBLELink
     private let config: TuyaBLEConfig
@@ -43,6 +46,7 @@ public actor TuyaBLESession {
     public static func connect(credentials: TuyaBLECredentials, transport: TuyaBLETransport,
                                config: TuyaBLEConfig, peripheralID: String? = nil) async throws -> TuyaBLESession {
         guard credentials.isUsable else { throw TuyaBLEError.invalidCredentials }
+        try config.validate()
         var target = peripheralID
         var version = TuyaBLEWire.supportedProtocolVersion
         if target == nil {
@@ -67,7 +71,8 @@ public actor TuyaBLESession {
     /// Listens for the advert whose decrypted uuid is the credentials' uuid.
     static func find(credentials: TuyaBLECredentials, transport: TuyaBLETransport,
                      timeout: TimeInterval) async throws -> (id: String, version: UInt8) {
-        try await withThrowingTaskGroup(of: (String, UInt8)?.self) { group in
+        let nanoseconds = try TuyaBLETimeout.nanoseconds(timeout)
+        return try await withThrowingTaskGroup(of: (String, UInt8)?.self) { group in
             group.addTask {
                 for await report in transport.adverts() {
                     if case .supported(let info) = TuyaBLEAdvertDecoder.decode(report.advertisement),
@@ -78,7 +83,7 @@ public actor TuyaBLESession {
                 return nil
             }
             group.addTask {
-                try await Task.sleep(nanoseconds: UInt64(max(timeout, 0) * 1_000_000_000))
+                try await Task.sleep(nanoseconds: nanoseconds)
                 return nil
             }
             let first = try await group.next() ?? nil
@@ -125,10 +130,11 @@ public actor TuyaBLESession {
     /// separate device reports, so this listens for `window` seconds and returns what
     /// the session knows afterwards.
     public func status(window: TimeInterval) async throws -> [TuyaBLEDataPoint] {
+        let windowNanoseconds = try TuyaBLETimeout.nanoseconds(window)
         let reply = try await request(.deviceStatus, [])
         guard reply.payload.count == 1 else { throw TuyaBLEError.badFrame("status reply") }
         guard reply.payload[0] == 0 else { throw TuyaBLEError.statusRejected(reply.payload[0]) }
-        try await Task.sleep(nanoseconds: UInt64(max(window, 0) * 1_000_000_000))
+        try await Task.sleep(nanoseconds: windowNanoseconds)
         try ensureOpen()
         return dataPoints
     }
@@ -180,8 +186,14 @@ public actor TuyaBLESession {
             for fragment in fragments { try await link.write(fragment) }
         }
         writeTail = task
-        do { try await task.value } catch {
+        // A write the radio never completes must not hang the caller (or every write queued
+        // behind it): bound it with the response timeout, and on expiry drop the link, which
+        // also releases the stuck write.
+        let written = TuyaBLEOneShot<Void>()
+        Task { written.fulfil(await task.result) }
+        do { try await written.value(timeout: config.responseTimeout, stage: "write") } catch {
             responseWaiters[seq] = nil
+            if case TuyaBLEError.timeout = error { await disconnect() }
             throw error
         }
         TuyaBLELog.ble.debug("sent #\(seq) code \(code.rawValue) in \(fragments.count) fragments")

@@ -57,7 +57,9 @@ final class TuyaBLESessionTests: XCTestCase {
         XCTAssertEqual(transport.connectedTo, [matchingPeripheral])
         XCTAssertEqual(device.messages.map(\.code), [.deviceInfo, .pair])
         XCTAssertEqual(device.messages.map(\.seq), [1, 2])
-        XCTAssertEqual(hexString(device.messages[1].payload), vectors.dict("pairRequest")["payloadHex"] as? String)
+        // Not XCTAssertEqual: a failure would print the PAIR payload (key material) in the report.
+        XCTAssertTrue(hexString(device.messages[1].payload) == vectors.dict("pairRequest")["payloadHex"] as? String,
+                      "pair payload differs from the golden vector")
         let info = await session.deviceInfo
         XCTAssertEqual(info?.protocolVersion, 3)
         XCTAssertEqual(info?.bound, true)
@@ -109,6 +111,102 @@ final class TuyaBLESessionTests: XCTestCase {
             XCTFail("expected a disconnect error")
         } catch {
             XCTAssertEqual(error as? TuyaBLEError, .disconnected)
+        }
+    }
+
+    // MARK: - Lost writes and closing transports
+
+    func testWriteThatNeverCompletesTimesOutAndClosesTheSession() async throws {
+        let device = makeDevice()
+        let (session, _) = try await connected(device, config: config(response: 0.2))
+        device.stallWrites = true
+        let started = Date()
+        do {
+            _ = try await session.status(window: 0)
+            XCTFail("expected the stalled write to time out")
+        } catch {
+            XCTAssertEqual(error as? TuyaBLEError, .timeout("write"))
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(started), 2)
+        // The stuck link was dropped, so later calls fail fast instead of queueing behind the lost write.
+        XCTAssertTrue(device.disconnected)
+        do {
+            _ = try await session.set([TuyaBLEDataPoint(id: 1, value: .bool(true))])
+            XCTFail("expected disconnected")
+        } catch {
+            XCTAssertEqual(error as? TuyaBLEError, .disconnected)
+        }
+    }
+
+    func testTransportClosingDuringAStalledWriteFailsTheRequest() async throws {
+        let device = makeDevice()
+        let (session, _) = try await connected(device, config: config(response: 5))
+        device.stallWrites = true
+        Task { try? await Task.sleep(nanoseconds: 100_000_000); device.drop() }
+        do {
+            _ = try await session.status(window: 0)
+            XCTFail("expected disconnected")
+        } catch {
+            XCTAssertEqual(error as? TuyaBLEError, .disconnected)
+        }
+    }
+
+    func testTransportClosingWhileWaitingForAReplyFailsTheRequest() async throws {
+        let device = makeDevice()
+        let (session, _) = try await connected(device, config: config(response: 5))
+        device.mute = true
+        Task { try? await Task.sleep(nanoseconds: 100_000_000); device.drop() }
+        let started = Date()
+        do {
+            _ = try await session.status(window: 0)
+            XCTFail("expected disconnected")
+        } catch {
+            XCTAssertEqual(error as? TuyaBLEError, .disconnected)
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(started), 3)
+    }
+
+    func testInvalidDurationsAreRejectedInsteadOfTrapping() async throws {
+        for bad in [TimeInterval.infinity, .nan, TuyaBLETimeout.maxSeconds * 2] {
+            XCTAssertThrowsError(try TuyaBLETimeout.nanoseconds(bad))
+        }
+        XCTAssertEqual(try TuyaBLETimeout.nanoseconds(-1), 0)
+        var bad = config()
+        bad.confirmTimeout = .infinity
+        do {
+            _ = try await TuyaBLESession.connect(credentials: vectors.credentials, transport: makeTransport(makeDevice()), config: bad)
+            XCTFail("expected invalidValue")
+        } catch {
+            XCTAssertEqual(error as? TuyaBLEError, .invalidValue("duration"))
+        }
+        let (session, _) = try await connected(makeDevice())
+        do {
+            _ = try await session.status(window: .nan)
+            XCTFail("expected invalidValue")
+        } catch {
+            XCTAssertEqual(error as? TuyaBLEError, .invalidValue("duration"))
+        }
+        await session.disconnect()
+    }
+
+    func testDumpingALiveSessionShowsNoKeyMaterial() async throws {
+        let (session, _) = try await connected(makeDevice())
+        var dumped = ""
+        dump(session, to: &dumped)
+        let secrets = [vectors.credentials.localKey, vectors.string("loginKeyHex"), vectors.string("sessionKeyHex"),
+                       "\(Array(vectors.credentials.localKey.utf8))"]
+        for secret in secrets { XCTAssertFalse(dumped.contains(secret)) }
+        await session.disconnect()
+    }
+
+    func testOversizedPayloadIsRejectedNotTrapped() async throws {
+        let keys = deviceSideKeys(vectors.credentials, srand: vectors.srand)
+        let atLimit = TuyaBLEMessage(seq: 1, responseTo: 0, code: .sendDPs, payload: [UInt8](repeating: 1, count: TuyaBLEWire.maxPayloadLength))
+        let sealed = try TuyaBLEMessageCodec.seal(atLimit, keys: keys, iv: fixedIV())
+        XCTAssertEqual(sealed.count, TuyaBLEWire.maxBodyLength)
+        let over = TuyaBLEMessage(seq: 1, responseTo: 0, code: .sendDPs, payload: [UInt8](repeating: 1, count: TuyaBLEWire.maxPayloadLength + 1))
+        XCTAssertThrowsError(try TuyaBLEMessageCodec.seal(over, keys: keys, iv: fixedIV())) {
+            XCTAssertEqual($0 as? TuyaBLEError, .invalidValue("payload length"))
         }
     }
 

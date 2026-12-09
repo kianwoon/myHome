@@ -50,6 +50,28 @@ public struct TuyaBLEConfig: Sendable {
     }
 }
 
+extension TuyaBLEConfig {
+    /// Rejects durations that cannot be waited for (NaN, infinite, or too large for the clock).
+    public func validate() throws {
+        for seconds in [findTimeout, connectTimeout, responseTimeout, confirmTimeout] {
+            _ = try TuyaBLETimeout.nanoseconds(seconds)
+        }
+    }
+}
+
+/// Seconds -> nanoseconds for `Task.sleep`, without the trap `UInt64(Double)` has on
+/// NaN, infinity or overflow. Negative durations count as zero.
+public enum TuyaBLETimeout {
+    /// Largest whole number of seconds whose nanoseconds fit in a UInt64.
+    public static var maxSeconds: TimeInterval { TimeInterval(UInt64.max / nanosecondsPerSecond) }
+    private static let nanosecondsPerSecond: UInt64 = 1_000_000_000
+
+    public static func nanoseconds(_ seconds: TimeInterval) throws -> UInt64 {
+        guard seconds.isFinite, seconds <= maxSeconds else { throw TuyaBLEError.invalidValue("duration") }
+        return UInt64(max(seconds, 0) * TimeInterval(nanosecondsPerSecond))
+    }
+}
+
 /// The package's own logger: the host's bundle identifier as subsystem (process name
 /// when it has none, e.g. tests), category `tuyable`. Never log keys or frame bytes.
 enum TuyaBLELog {
@@ -64,14 +86,17 @@ final class TuyaBLEOneShot<Value: Sendable>: @unchecked Sendable {
     private var result: Result<Value, Error>?
     private var continuation: CheckedContinuation<Value, Error>?
 
-    func fulfil(_ outcome: Result<Value, Error>) {
+    /// Returns false when the future was already completed (this outcome was dropped).
+    @discardableResult
+    func fulfil(_ outcome: Result<Value, Error>) -> Bool {
         lock.lock()
-        guard result == nil else { lock.unlock(); return }
+        guard result == nil else { lock.unlock(); return false }
         result = outcome
         let waiting = continuation
         continuation = nil
         lock.unlock()
         waiting?.resume(with: outcome)
+        return true
     }
 
     /// One awaiter only.
@@ -89,9 +114,11 @@ final class TuyaBLEOneShot<Value: Sendable>: @unchecked Sendable {
     }
 
     /// Awaits the value, failing with `.timeout(stage)` after `seconds`.
+    /// Throws `invalidValue` for a non-finite or unrepresentable duration.
     func value(timeout seconds: TimeInterval, stage: String) async throws -> Value {
+        let nanoseconds = try TuyaBLETimeout.nanoseconds(seconds)
         let timer = Task { [self] in
-            try await Task.sleep(nanoseconds: UInt64(max(seconds, 0) * 1_000_000_000))
+            try await Task.sleep(nanoseconds: nanoseconds)
             fulfil(.failure(TuyaBLEError.timeout(stage)))
         }
         defer { timer.cancel() }

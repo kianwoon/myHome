@@ -27,6 +27,11 @@ public struct TuyaBLECredentials: Sendable, CustomStringConvertible, CustomDebug
     public var debugDescription: String { description }
 }
 
+/// `dump` and `Mirror` would otherwise list every stored property, key included.
+extension TuyaBLECredentials: CustomReflectable {
+    public var customMirror: Mirror { Mirror(self, children: [Mirror.Child](), displayStyle: .struct) }
+}
+
 /// Typed failures. Payloads are short stage names or one-byte result codes, never
 /// keys or frame bytes, so the default enum description is safe to print and log.
 public enum TuyaBLEError: Error, Equatable, Sendable {
@@ -47,4 +52,6 @@ public enum TuyaBLEError: Error, Equatable, Sendable {
     case pairRejected(UInt8)
     case statusRejected(UInt8)
     case invalidValue(String)
+    /// A connect or live link already exists for this peripheral; the caller serializes per device.
+    case busy
 }

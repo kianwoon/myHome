@@ -291,22 +291,56 @@ final class TuyaBLEProtocolTests: XCTestCase {
         if case .supported(let info) = wrong { XCTAssertNotEqual(info.deviceUUID, vectors.string("uuid")) }
     }
 
+    // MARK: - Reassembler bound
+
+    func testReassemblerCapsTheDeclaredLengthAtTheProtocolMaximum() throws {
+        XCTAssertEqual(TuyaBLEWire.maxBodyLength, 1 + 16 + 65552)
+        var reassembler = TuyaBLEReassembler()
+        // Exactly the maximum is accepted as a declaration (the frame is simply incomplete).
+        let atLimit = [0] + TuyaBLEWire.packVarint(TuyaBLEWire.maxBodyLength) + [0x30, 1, 2, 3]
+        XCTAssertNil(try reassembler.feed(atLimit))
+        var other = TuyaBLEReassembler()
+        let over = [0] + TuyaBLEWire.packVarint(TuyaBLEWire.maxBodyLength + 1) + [0x30, 1, 2, 3]
+        XCTAssertThrowsError(try other.feed(over)) { XCTAssertEqual($0 as? TuyaBLEError, .badFrame("declared length")) }
+        // After the error the reassembler is clean and takes a normal frame.
+        let normal = [0] + TuyaBLEWire.packVarint(2) + [0x30, 7, 8]
+        XCTAssertEqual(try other.feed(normal)?.body, [7, 8])
+    }
+
     // MARK: - Secrets
 
-    func testNothingPrintsKeyMaterial() {
+    func testNothingPrintsKeyMaterial() throws {
         let credentials = vectors.credentials
         var keys = TuyaBLEKeys(credentials: credentials)
         keys.deriveSession(credentials: credentials, srand: vectors.srand)
-        let message = TuyaBLEMessage(seq: 2, responseTo: 0, code: .pair, payload: TuyaBLERequests.pairPayload(credentials))
-        let printed = [String(describing: credentials), String(reflecting: credentials),
-                       String(describing: keys), String(reflecting: keys),
-                       String(describing: message), String(reflecting: message)]
+        let pair = TuyaBLERequests.pairPayload(credentials)
+        let message = TuyaBLEMessage(seq: 2, responseTo: 0, code: .pair, payload: pair)
+        let info = try TuyaBLEDeviceInfo(payload: vectors.dict("deviceInfoReply").bytes("payloadHex"))
+        let values: [Any] = [credentials, keys, message, info]
+        var printed: [String] = []
+        for value in values {
+            var dumped = ""
+            dump(value, to: &dumped)
+            printed += [String(describing: value), String(reflecting: value), dumped]
+        }
         // The key prefix "abcdef" is also a substring of the fake device id, so it is checked
         // through the whole key and the derived keys instead.
-        let secrets = [credentials.localKey, vectors.string("loginKeyHex"), vectors.string("sessionKeyHex"),
-                       hexString(TuyaBLERequests.pairPayload(credentials))]
+        let byteSecrets: [[UInt8]] = [Array(credentials.localKey.utf8), hex(vectors.string("loginKeyHex")),
+                                      hex(vectors.string("sessionKeyHex")), pair, vectors.srand, credentials.keyPrefix]
+        // Text forms: the raw text and hex. Decimal forms: "[97, 98]" (print) and, in a dump, one
+        // "- 97" line per byte. Whitespace is normalised so a dump's indentation cannot hide a match.
+        func squash(_ text: String) -> String { text.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+        var secrets = [credentials.localKey] + byteSecrets.map(hexString)
+        secrets += byteSecrets.map { "\($0)" }
+        secrets += byteSecrets.map { $0.map { "- \($0)" }.joined(separator: " ") }
+        // Positive control: the detector must fire on the unredacted forms, or a pass proves nothing.
+        var plainDump = ""
+        dump(Array(credentials.localKey.utf8), to: &plainDump)
+        XCTAssertTrue(squash(plainDump).contains(squash(byteSecrets[0].map { "- \($0)" }.joined(separator: " "))))
+        XCTAssertTrue(squash("\(byteSecrets[0])").contains(secrets[byteSecrets.count + 1]))
         for text in printed {
-            for secret in secrets { XCTAssertFalse(text.contains(secret), "a printed value contained key material") }
+            let flat = squash(text)
+            for secret in secrets { XCTAssertFalse(flat.contains(secret), "a printed value contained key material") }
         }
         let errors: [TuyaBLEError] = [.invalidCredentials, .decryptFailed, .crcMismatch, .timeout("x"), .pairRejected(1)]
         for error in errors { XCTAssertFalse(String(describing: error).contains(credentials.localKey)) }

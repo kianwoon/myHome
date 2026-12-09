@@ -17,8 +17,7 @@ public final class TuyaBLECentralTransport: NSObject, TuyaBLETransport, @uncheck
     private var sinks: [UUID: AsyncStream<TuyaBLEAdvertReport>.Continuation] = [:]
     private var merged: [UUID: TuyaBLEAdvertisement] = [:]
     private var peripherals: [UUID: CBPeripheral] = [:]
-    private var attempts: [UUID: ConnectAttempt] = [:]
-    private var links: [UUID: Link] = [:]
+    private var registry = TuyaBLEConnectionRegistry<ConnectAttempt, Link>()
     private var scanning = false
 
     public override init() { super.init() }
@@ -80,7 +79,8 @@ public final class TuyaBLECentralTransport: NSObject, TuyaBLETransport, @uncheck
         let attempt = ConnectAttempt()
         queue.async { [self] in
             guard let central = ensureCentral() else { attempt.outcome.fulfil(.failure(TuyaBLEError.bluetoothUnavailable)); return }
-            attempts[identifier] = attempt
+            // One attempt or link per peripheral: the caller serializes per device.
+            do { try registry.register(attempt, for: identifier) } catch { attempt.outcome.fulfil(.failure(error)); return }
             switch central.state {
             case .poweredOn: begin(identifier, attempt)
             case .unknown, .resetting: break // didUpdateState continues it
@@ -91,8 +91,10 @@ public final class TuyaBLECentralTransport: NSObject, TuyaBLETransport, @uncheck
             return try await attempt.outcome.value(timeout: timeout, stage: "connection")
         } catch {
             queue.async { [self] in
-                if let peripheral = attempt.peripheral { central?.cancelPeripheralConnection(peripheral) }
-                attempts[identifier] = nil
+                // Only the attempt that is still registered may cancel the shared peripheral.
+                if registry.release(attempt, for: identifier), let peripheral = attempt.peripheral {
+                    central?.cancelPeripheralConnection(peripheral)
+                }
             }
             throw error
         }
@@ -109,7 +111,7 @@ public final class TuyaBLECentralTransport: NSObject, TuyaBLETransport, @uncheck
     }
 
     private func fail(_ identifier: UUID, _ error: Error) {
-        let attempt = attempts.removeValue(forKey: identifier)
+        let attempt = registry.removeAttempt(for: identifier)
         attempt?.outcome.fulfil(.failure(error))
     }
 
@@ -131,6 +133,7 @@ public final class TuyaBLECentralTransport: NSObject, TuyaBLETransport, @uncheck
         var pendingWrite: CheckedContinuation<Void, Error>?
         /// Called with true when the radio is ready, false when the link closed.
         var readyWaiters: [(Bool) -> Void] = []
+        var closeWaiters: [CheckedContinuation<Void, Never>] = []
         weak var owner: TuyaBLECentralTransport?
 
         init(peripheral: CBPeripheral, characteristic: CBCharacteristic, queue: DispatchQueue, owner: TuyaBLECentralTransport) {
@@ -166,15 +169,23 @@ public final class TuyaBLECentralTransport: NSObject, TuyaBLETransport, @uncheck
             }
         }
 
+        /// Returns once the link is closed and gone from the registry (`closed()` runs after the
+        /// registry entry is removed), so an immediate reconnect to the same device is not `busy`.
         func disconnect() async {
-            queue.async { [self] in
-                guard connected else { return }
-                owner?.cancel(peripheral)
+            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+                queue.async { [self] in
+                    guard connected, let owner else { done.resume(); return }
+                    closeWaiters.append(done)
+                    owner.cancel(peripheral)
+                }
             }
         }
 
         func closed() {
             connected = false
+            let closing = closeWaiters
+            closeWaiters = []
+            defer { for waiter in closing { waiter.resume() } }
             sink.finish()
             pendingWrite?.resume(throwing: TuyaBLEError.disconnected)
             pendingWrite = nil
@@ -196,12 +207,21 @@ extension TuyaBLECentralTransport: CBCentralManagerDelegate, CBPeripheralDelegat
         switch central.state {
         case .poweredOn:
             startScanIfPossible()
-            for (identifier, attempt) in attempts where attempt.peripheral == nil { begin(identifier, attempt) }
-        case .unknown, .resetting:
-            break
+            for (identifier, attempt) in registry.attempts where attempt.peripheral == nil { begin(identifier, attempt) }
         default:
+            // Any state but poweredOn (unknown, resetting, poweredOff, unauthorized, unsupported):
+            // no GATT connection can be live and the cached CBPeripheral objects are stale. Close
+            // the links (pending writes fail, notification streams finish).
             scanning = false
-            for identifier in Array(attempts.keys) { fail(identifier, TuyaBLEError.bluetoothUnavailable) }
+            for link in registry.removeAllLinks() { link.closed() }
+            peripherals = [:]
+            merged = [:]
+            // Attempts that have not started wait out unknown/resetting (begin() runs on poweredOn);
+            // the rest fail.
+            let waitsForRadio = central.state == .unknown || central.state == .resetting
+            for (identifier, attempt) in registry.attempts where !(waitsForRadio && attempt.peripheral == nil) {
+                fail(identifier, TuyaBLEError.bluetoothUnavailable)
+            }
         }
     }
 
@@ -235,7 +255,7 @@ extension TuyaBLECentralTransport: CBCentralManagerDelegate, CBPeripheralDelegat
     }
 
     public func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
-        links.removeValue(forKey: peripheral.identifier)?.closed()
+        registry.removeLink(for: peripheral.identifier)?.closed()
         fail(peripheral.identifier, TuyaBLEError.disconnected)
     }
 
@@ -250,7 +270,7 @@ extension TuyaBLECentralTransport: CBCentralManagerDelegate, CBPeripheralDelegat
 
     public func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
         let id = peripheral.identifier
-        guard let attempt = attempts[id] else { return }
+        guard let attempt = registry.attempts[id] else { return }
         for characteristic in service.characteristics ?? [] {
             if characteristic.uuid == CBUUID(string: TuyaBLEWire.notifyCharacteristic) { attempt.notifyCharacteristic = characteristic }
             if characteristic.uuid == CBUUID(string: TuyaBLEWire.writeCharacteristic) { attempt.writeCharacteristic = characteristic }
@@ -258,34 +278,36 @@ extension TuyaBLECentralTransport: CBCentralManagerDelegate, CBPeripheralDelegat
         guard error == nil, let notify = attempt.notifyCharacteristic, let write = attempt.writeCharacteristic else {
             fail(id, TuyaBLEError.connectFailed("characteristics")); cancel(peripheral); return
         }
-        links[id] = Link(peripheral: peripheral, characteristic: write, queue: queue, owner: self)
+        // Never orphan a previous link: its writers and notification stream would hang.
+        registry.install(Link(peripheral: peripheral, characteristic: write, queue: queue, owner: self), for: id)?.closed()
         peripheral.setNotifyValue(true, for: notify)
     }
 
     public func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
         let id = peripheral.identifier
-        guard characteristic.uuid == CBUUID(string: TuyaBLEWire.notifyCharacteristic), let attempt = attempts[id] else { return }
-        guard error == nil, characteristic.isNotifying, let link = links[id] else {
+        guard characteristic.uuid == CBUUID(string: TuyaBLEWire.notifyCharacteristic), let attempt = registry.attempts[id] else { return }
+        guard error == nil, characteristic.isNotifying, let link = registry.links[id] else {
             fail(id, TuyaBLEError.connectFailed("notifications")); cancel(peripheral); return
         }
-        attempts[id] = nil
-        attempt.outcome.fulfil(.success(link))
+        _ = registry.removeAttempt(for: id)
+        // The caller may have timed out already; then nobody owns this link, so drop it.
+        if !attempt.outcome.fulfil(.success(link)) { cancel(peripheral) }
     }
 
     public func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         guard error == nil, let value = characteristic.value,
               characteristic.uuid == CBUUID(string: TuyaBLEWire.notifyCharacteristic) else { return }
-        links[peripheral.identifier]?.sink.yield([UInt8](value))
+        registry.links[peripheral.identifier]?.sink.yield([UInt8](value))
     }
 
     public func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
-        guard let link = links[peripheral.identifier], let pending = link.pendingWrite else { return }
+        guard let link = registry.links[peripheral.identifier], let pending = link.pendingWrite else { return }
         link.pendingWrite = nil
         if error == nil { pending.resume() } else { pending.resume(throwing: TuyaBLEError.writeFailed("radio")) }
     }
 
     public func peripheralIsReady(toSendWriteWithoutResponse peripheral: CBPeripheral) {
-        guard let link = links[peripheral.identifier] else { return }
+        guard let link = registry.links[peripheral.identifier] else { return }
         let waiters = link.readyWaiters
         link.readyWaiters = []
         for waiter in waiters { waiter(true) }

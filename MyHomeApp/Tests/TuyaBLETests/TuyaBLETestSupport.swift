@@ -77,7 +77,14 @@ final class FakeDevice: TuyaBLELink, @unchecked Sendable {
 
     var messages: [TuyaBLEMessage] { lock.lock(); defer { lock.unlock() }; return received }
 
+    /// Writes never complete (a lost write-with-response) until the link drops or disconnects.
+    var stallWrites = false
+    /// Reads and ignores everything: no replies at all.
+    var mute = false
+    private let stall = TuyaBLEOneShot<Void>()
+
     func write(_ fragment: [UInt8]) async throws {
+        if stallWrites { try await stall.value() }
         lock.lock()
         fragmentsWritten.append(fragment)
         lock.unlock()
@@ -90,10 +97,14 @@ final class FakeDevice: TuyaBLELink, @unchecked Sendable {
     func disconnect() async {
         disconnected = true
         sink.finish()
+        stall.fulfil(.failure(TuyaBLEError.disconnected))
     }
 
-    /// Drops the link as a device going out of range would.
-    func drop() { sink.finish() }
+    /// Drops the link as a device going out of range would (a pending write fails, like Link.closed()).
+    func drop() {
+        sink.finish()
+        stall.fulfil(.failure(TuyaBLEError.disconnected))
+    }
 
     /// Sends a device-initiated message (a report or a time request).
     func push(_ code: TuyaBLECode, _ payload: [UInt8], responseTo: UInt32 = 0) {
@@ -106,6 +117,7 @@ final class FakeDevice: TuyaBLELink, @unchecked Sendable {
     var lastDeviceSeq: UInt32 { deviceSeq }
 
     private func respond(to message: TuyaBLEMessage) {
+        if mute { return }
         switch message.code {
         case .deviceInfo: push(.deviceInfo, infoPayload, responseTo: message.seq)
         case .pair: push(.pair, [pairResult], responseTo: message.seq)
