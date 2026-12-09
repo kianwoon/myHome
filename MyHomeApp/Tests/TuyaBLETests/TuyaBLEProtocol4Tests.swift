@@ -124,6 +124,22 @@ final class TuyaBLEProtocol4Tests: XCTestCase {
                        .supported(TuyaBLEAdvertInfo(bound: true, protocolVersion: 3, deviceUUID: vectors.string("uuid"))))
     }
 
+    // MARK: - Pair payload: Security V2 extension
+
+    func testPairPayloadExtensionOnlyForSecurityV2WithASecKey() {
+        let classic = TuyaBLERequests.pairPayload(v2Credentials)
+        XCTAssertEqual(classic.count, TuyaBLERequests.pairPayloadLength)
+        XCTAssertEqual(TuyaBLERequests.pairPayload(v2Credentials, securityV2: false), classic)
+
+        let expected = classic + TuyaBLERequests.v2PairMarker + v2Credentials.localKeyBytes
+            + Array(secKey.utf8) + TuyaBLERequests.v2PairTrailer
+        XCTAssertEqual(TuyaBLERequests.pairPayload(v2Credentials, securityV2: true), expected)
+
+        let noSecKey = TuyaBLECredentials(deviceID: vectors.string("deviceID"), localKey: vectors.string("localKey"),
+                                          uuid: vectors.string("uuid"))
+        XCTAssertEqual(TuyaBLERequests.pairPayload(noSecKey, securityV2: true), TuyaBLERequests.pairPayload(noSecKey))
+    }
+
     // MARK: - Credentials: secKey validation and redaction
 
     func testSecKeyMustBeExactlySixteenUTF8Bytes() {

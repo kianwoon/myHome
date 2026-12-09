@@ -72,8 +72,13 @@ final class TuyaBLEProtocol4SessionTests: XCTestCase {
         XCTAssertEqual(device.sentCodes, [.deviceInfo, .pair])
         XCTAssertEqual(device.messages[0].payload, [0x00, 0x14], "device info announces the 2-byte capacity")
         XCTAssertEqual(device.frameVersions, [4, 4], "marker 0x40, then the reply's version")
-        XCTAssertTrue(hexString(device.messages[1].payload) == (v4["pairRequest"] as! [String: Any])["payloadHex"] as? String,
-                      "pair payload differs from the vector")
+        let pairSent = device.messages[1].payload
+        XCTAssertEqual(hexString(Array(pairSent.prefix(TuyaBLERequests.pairPayloadLength))),
+                       (v4["pairRequest"] as! [String: Any])["payloadHex"] as? String,
+                       "the classic part of the pair payload differs from the vector")
+        XCTAssertEqual(pairSent.count, TuyaBLERequests.pairPayloadLength + TuyaBLERequests.v2PairMarker.count
+                       + 2 * TuyaBLECredentials.secKeyLength + TuyaBLERequests.v2PairTrailer.count)
+        XCTAssertEqual(Array(pairSent.suffix(TuyaBLERequests.v2PairTrailer.count)), TuyaBLERequests.v2PairTrailer)
         let info = await session.deviceInfo
         XCTAssertEqual(info?.protocolVersion, 4)
         XCTAssertEqual(info?.bound, true)
