@@ -83,7 +83,8 @@ struct MainTabView: View {
         NavigationSplitView {
             List(MainSection.allCases, selection: Binding<MainSection?>(
                 get: { section }, set: { if let new = $0 { section = new } })) { item in
-                Label(item.title, systemImage: item.symbol)
+                // The implicit row tag is `id` (a String); tag the section itself so it matches the selection type.
+                Label(item.title, systemImage: item.symbol).tag(item)
             }
         } detail: {
             content(section, layout)
