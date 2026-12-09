@@ -178,8 +178,9 @@ final class TuyaBLEProtocolTests: XCTestCase {
         let payload = TuyaBLERequests.pairPayload(vectors.credentials)
         XCTAssertEqual(payload.count, 44)
         XCTAssertEqual(Array(payload.prefix(16)), Array(vectors.credentials.uuid.utf8))
-        XCTAssertEqual(Array(payload[16..<22]), Array("abcdef".utf8)) // key prefix only, never the whole key
-        XCTAssertEqual(Array(payload[22..<38]), Array(vectors.credentials.deviceID.utf8))
+        // Key prefix only, never the whole key. Boolean compare: a failure must not print key bytes.
+        XCTAssertTrue(Array(payload[16..<22]) == Array(vectors.credentials.localKey.prefix(6).utf8))
+        XCTAssertTrue(Array(payload[22...]).prefix(16) == Array(vectors.credentials.deviceID.utf8)[...])
         XCTAssertEqual(Array(payload[38...]), [UInt8](repeating: 0, count: 6))
     }
 

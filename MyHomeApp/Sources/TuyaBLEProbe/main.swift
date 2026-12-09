@@ -36,6 +36,7 @@ let usage = """
       TuyaBLEProbe scan <seconds> [--keys <file>]
       TuyaBLEProbe status --keys <file> --device <id-or-name> [--seconds N]
       TuyaBLEProbe set --keys <file> --device <id-or-name> --dp <n> --value <json> [--seconds N]
+    status and set also take --peripheral <id from scan> to skip the advert search
     optional waits (seconds): --find-timeout \(ProbeDefaults.findTimeout) --connect-timeout \(ProbeDefaults.connectTimeout) \
     --response-timeout \(ProbeDefaults.responseTimeout) --confirm-timeout \(ProbeDefaults.confirmTimeout); \
     --seconds defaults to \(ProbeDefaults.statusWindow)
@@ -109,7 +110,9 @@ func connect(_ entries: [KeyEntry]) async -> TuyaBLESession {
     }
     let credentials = TuyaBLECredentials(deviceID: entry.id, localKey: entry.key, uuid: entry.uuid)
     do {
-        let session = try await TuyaBLESession.connect(credentials: credentials, transport: transport, config: config)
+        // --peripheral skips the advert search (the CoreBluetooth id printed by `scan`).
+        let session = try await TuyaBLESession.connect(credentials: credentials, transport: transport,
+                                                       config: config, peripheralID: flags["--peripheral"])
         print("logged in to \(entry.name)")
         return session
     } catch {
