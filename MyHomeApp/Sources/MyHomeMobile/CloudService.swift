@@ -14,6 +14,7 @@ protocol CloudService: Sendable {
     func roomMap() async throws -> [String: String]
     func productSpecs(productIds: [String]) async throws -> [String: TuyaProductSpec]
     func deviceStatus(deviceId: String) async throws -> TuyaJSONObject
+    func deviceSecKey(deviceId: String) async throws -> String?
     func publishDPS(deviceId: String, dps: TuyaJSONObject) async throws
     func timerList(deviceId: String, category: String?) async throws -> [TuyaTimerEntry]
     func timerAdd(deviceId: String, body: TuyaTimerBody) async throws -> String

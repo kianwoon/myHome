@@ -11,6 +11,8 @@ public protocol TuyaBluetoothRouting: Sendable {
     func start() async
     func stop() async
     func isNearby(uuid: String) async -> Bool
+    /// The Bluetooth protocol (3 or 4) in the device's last advert; nil when none was heard.
+    func advertisedProtocol(uuid: String) async -> UInt8?
     /// Writes the data points and returns once the device itself reported them; throws otherwise.
     func set(credentials: TuyaBLECredentials, dps: [TuyaBLEDataPoint]) async throws -> [TuyaBLEDataPoint]
 }
@@ -23,6 +25,8 @@ public protocol CloudAccount: Sendable {
     func devices() async throws -> [TuyaDevice]
     func roomMap() async throws -> [String: String]
     func deviceStatus(deviceId: String) async throws -> TuyaJSONObject
+    /// The Bluetooth Security V2 key of a device (a secret); nil when the cloud record has none.
+    func deviceSecKey(deviceId: String) async throws -> String?
     func publishDPS(deviceId: String, dps: TuyaJSONObject) async throws
     func renameDevice(deviceId: String, name: String) async throws
     func deviceOnline() async throws -> [String: Bool]

@@ -73,6 +73,13 @@ final class FakeCloud: CloudAccount, @unchecked Sendable {
         guard let dps = statusDPS else { throw Failure() }
         return dps
     }
+    /// What `deviceSecKey` answers (nil = the record has none).
+    var secKey: String?
+    func deviceSecKey(deviceId: String) async throws -> String? {
+        log("deviceSecKey")
+        if failing { throw Failure() }
+        return secKey
+    }
     func publishDPS(deviceId: String, dps: TuyaJSONObject) async throws {
         log("publishDPS")
         if publishFails { throw Failure() }

@@ -72,6 +72,7 @@ public actor TuyaBLERouter {
 
     private struct Heard {
         var peripheralID: String
+        var protocolVersion: UInt8
         var at: Date
     }
 
@@ -106,9 +107,15 @@ public actor TuyaBLERouter {
         let adverts = transport.adverts()
         scanTask = Task { [weak self] in
             for await report in adverts {
-                guard case .supported(let info) = TuyaBLEAdvertDecoder.decode(report.advertisement) else { continue }
+                let uuid: String
+                let version: UInt8
+                switch TuyaBLEAdvertDecoder.decode(report.advertisement) {
+                case .supported(let info): (uuid, version) = (info.deviceUUID, info.protocolVersion)
+                case .protocol4(let info): (uuid, version) = (info.deviceUUID, TuyaBLEWire.protocolVersion4)
+                default: continue
+                }
                 guard let self else { return }
-                await self.record(info.deviceUUID, peripheralID: report.peripheralID)
+                await self.record(uuid, peripheralID: report.peripheralID, protocolVersion: version)
             }
         }
     }
@@ -132,9 +139,16 @@ public actor TuyaBLERouter {
         for session in open { await session.disconnect() }
     }
 
-    private func record(_ uuid: String, peripheralID: String) {
+    private func record(_ uuid: String, peripheralID: String, protocolVersion: UInt8) {
         guard running else { return }
-        heard[uuid] = Heard(peripheralID: peripheralID, at: now())
+        heard[uuid] = Heard(peripheralID: peripheralID, protocolVersion: protocolVersion, at: now())
+    }
+
+    /// The Bluetooth protocol (3 or 4) in the last advert heard from the device; nil when none
+    /// was heard (or the router is stopped). Unlike `isNearby` it ignores the heard window.
+    public func advertisedProtocol(uuid: String) -> UInt8? {
+        guard running else { return nil }
+        return heard[uuid]?.protocolVersion
     }
 
     /// True while the device was heard within the window, or this router holds a link to it.
@@ -216,7 +230,8 @@ public actor TuyaBLERouter {
         }
         let startedIn = epoch
         let session = try await TuyaBLESession.connect(credentials: credentials, transport: transport,
-                                                       config: sessionConfig, peripheralID: seen.peripheralID)
+                                                       config: sessionConfig, peripheralID: seen.peripheralID,
+                                                       protocolVersion: seen.protocolVersion)
         guard running, epoch == startedIn else {
             await session.disconnect()
             throw TuyaBLEError.bluetoothUnavailable

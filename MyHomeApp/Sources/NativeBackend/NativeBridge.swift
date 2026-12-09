@@ -19,6 +19,8 @@ public final class NativeBridge: @unchecked Sendable {
     let exchange: LocalExchange
     let recovery: LANRecovery
     let deps: NativeBridgeDependencies
+    /// Bluetooth Security V2 keys fetched from the cloud, by device id (memory only).
+    let bluetoothSecKeys = BluetoothSecKeyCache()
     private let slots: AsyncSemaphore
 
     public init(config: NativeBridgeConfig, dependencies: NativeBridgeDependencies? = nil) {

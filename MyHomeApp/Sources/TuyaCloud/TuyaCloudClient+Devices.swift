@@ -103,6 +103,15 @@ extension TuyaCloudClient {
         return dps
     }
 
+    /// The Bluetooth security key (`secKey`) from the device detail call; nil when the record has
+    /// none. A secret: callers must never log it.
+    public func deviceSecKey(deviceId: String) async throws -> String? {
+        let result = try await deviceCall(TuyaCall(
+            "thing.m.device.get", version: Self.deviceDetailVersion,
+            payload: ["devId": .string(deviceId)]))
+        return result.objectValue?["secKey"]?.stringValue
+    }
+
     /// Publishes dp values exactly like the app (dps serialised compactly
     /// into a string field).
     public func publishDPS(deviceId: String, dps: TuyaJSONObject) async throws {

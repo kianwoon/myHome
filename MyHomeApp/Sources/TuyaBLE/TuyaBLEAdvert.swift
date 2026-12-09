@@ -72,7 +72,7 @@ public enum TuyaBLEAdvertDecoding: Equatable, Sendable {
     case notTuya
     case supported(TuyaBLEAdvertInfo)
     /// A protocol 4 (FD50) identity. Deliberately a separate case from `supported`, so code that
-    /// only speaks protocol 3 (the router) never counts it.
+    /// only speaks protocol 3 has to opt in to it (the router does, and connects with protocol 4).
     case protocol4(TuyaBLEV4AdvertInfo)
     /// A valid FD50 identity record whose manufacturer data (the scan response) has not arrived yet.
     case protocol4Incomplete

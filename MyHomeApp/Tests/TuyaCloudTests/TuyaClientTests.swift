@@ -64,6 +64,21 @@ final class TuyaClientTests: XCTestCase {
         }
     }
 
+    func testDeviceSecKeyReadsTheDetailResultAndNilWhenAbsent() async throws {
+        let withKey = replies([["success": true, "result": ["secKey": "fake-seckey-0123", "devId": "d"]]])
+        let client = try makeClient(transport: withKey)
+        await client.restoreSession(sid: "sid-fake")
+        let found = try await client.deviceSecKey(deviceId: "d")
+        XCTAssertEqual(found, "fake-seckey-0123")
+        XCTAssertEqual(withKey.requests.count, 1)
+
+        let without = replies([["success": true, "result": ["devId": "d"]]])
+        let other = try makeClient(transport: without)
+        await other.restoreSession(sid: "sid-fake")
+        let missing = try await other.deviceSecKey(deviceId: "d")
+        XCTAssertNil(missing)
+    }
+
     func testSessionErrorRetriesExactlyOnceAfterRelogin() async throws {
         // Expired -> token -> login -> expired again: one login, one retry, then give up.
         let token = Vectors.document["scenarios"].items

@@ -13,13 +13,17 @@ final class FakeBluetooth: TuyaBluetoothRouting, @unchecked Sendable {
     private(set) var started = 0
     private(set) var stopped = 0
     private(set) var sets: [(uuid: String, dps: [TuyaBLEDataPoint])] = []
+    private(set) var secKeys: [String?] = []
 
     func start() async { lock.lock(); started += 1; lock.unlock() }
     func stop() async { lock.lock(); stopped += 1; lock.unlock() }
     func isNearby(uuid: String) async -> Bool { lock.lock(); defer { lock.unlock() }; return nearby.contains(uuid) }
+    /// Protocol per uuid; a uuid not listed was never heard.
+    var protocols: [String: UInt8] = [:]
+    func advertisedProtocol(uuid: String) async -> UInt8? { lock.lock(); defer { lock.unlock() }; return protocols[uuid] }
 
     func set(credentials: TuyaBLECredentials, dps: [TuyaBLEDataPoint]) async throws -> [TuyaBLEDataPoint] {
-        lock.lock(); sets.append((credentials.uuid, dps)); let failing = failure; lock.unlock()
+        lock.lock(); sets.append((credentials.uuid, dps)); secKeys.append(credentials.secKey); let failing = failure; lock.unlock()
         if let failing { throw failing }
         return dps
     }
@@ -67,6 +71,47 @@ final class BridgeBluetoothTests: XCTestCase {
         XCTAssertEqual(ble.sets[0].dps.first { $0.id == 2 }?.value, .enum(1), "enum goes out as its index")
         XCTAssertTrue(rig.wire.callsSnapshot().isEmpty, "no LAN exchange")
         XCTAssertTrue(rig.cloud.published.isEmpty)
+    }
+
+    func testProtocol4DeviceGetsTheCloudSecKeyFetchedOnceAndCached() async throws {
+        let ble = FakeBluetooth()
+        ble.nearby = [uuid]
+        ble.protocols = [uuid: 4]
+        let rig = try rig(device(), bluetooth: ble)
+        rig.cloud.secKey = "fake-seckey-0123"
+        try rig.writeCredentials(BridgeRig.account())
+        for _ in 0..<2 {
+            let reply = try await rig.send(["cmd": "set", "id": "dev1", "dps": ["1": true]])
+            XCTAssertEqual(reply["via"] as? String, "bluetooth")
+        }
+        XCTAssertEqual(ble.secKeys, ["fake-seckey-0123", "fake-seckey-0123"])
+        XCTAssertEqual(rig.cloud.calls.filter { $0 == "deviceSecKey" }.count, 1, "fetched once")
+    }
+
+    func testProtocol3DeviceNeverAsksForASecKey() async throws {
+        let ble = FakeBluetooth()
+        ble.nearby = [uuid]
+        ble.protocols = [uuid: 3]
+        let rig = try rig(device(), bluetooth: ble)
+        rig.cloud.secKey = "fake-seckey-0123"
+        try rig.writeCredentials(BridgeRig.account())
+        _ = try await rig.send(["cmd": "set", "id": "dev1", "dps": ["1": true]])
+        XCTAssertEqual(ble.secKeys, [nil])
+        XCTAssertFalse(rig.cloud.calls.contains("deviceSecKey"))
+    }
+
+    func testProtocol4WithAWrongLengthOrMissingKeyGoesWithoutOne() async throws {
+        for key in [nil, "short"] as [String?] {
+            let ble = FakeBluetooth()
+            ble.nearby = [uuid]
+            ble.protocols = [uuid: 4]
+            let rig = try rig(device(), bluetooth: ble)
+            rig.cloud.secKey = key
+            try rig.writeCredentials(BridgeRig.account())
+            for _ in 0..<2 { _ = try await rig.send(["cmd": "set", "id": "dev1", "dps": ["1": true]]) }
+            XCTAssertEqual(ble.secKeys, [nil, nil], "\(String(describing: key))")
+            XCTAssertEqual(rig.cloud.calls.filter { $0 == "deviceSecKey" }.count, 1, "an unusable answer is not re-asked")
+        }
     }
 
     func testBluetoothNeedsNoLANAddress() async throws {

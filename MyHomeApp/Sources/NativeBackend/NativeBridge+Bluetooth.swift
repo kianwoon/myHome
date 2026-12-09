@@ -2,6 +2,34 @@ import Foundation
 import TuyaBLE
 import TuyaCloud
 
+/// Security keys already fetched, by device id; a small lock-guarded map, memory only.
+final class BluetoothSecKeyCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private var keys: [String: String] = [:]
+    /// Devices the cloud answered for without a usable key: not asked again.
+    private var unavailable: Set<String> = []
+
+    func key(for deviceID: String) -> String? {
+        lock.lock(); defer { lock.unlock() }
+        return keys[deviceID]
+    }
+
+    func isUnavailable(_ deviceID: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return unavailable.contains(deviceID)
+    }
+
+    func markUnavailable(_ deviceID: String) {
+        lock.lock(); defer { lock.unlock() }
+        unavailable.insert(deviceID)
+    }
+
+    func store(_ key: String, for deviceID: String) {
+        lock.lock(); defer { lock.unlock() }
+        keys[deviceID] = key
+    }
+}
+
 /// The Bluetooth-first step of `set` (see NativeBridge+Device.swift). A nearby device is written
 /// over Bluetooth LE before the local and cloud paths; only a write the device itself reported
 /// back counts. Every other outcome (feature off, no key or uuid, device not heard, a dp the
@@ -16,11 +44,30 @@ extension NativeBridge {
               let uuid = device.raw["uuid"]?.stringValue, !uuid.isEmpty,
               let points = bluetoothPoints(device, dps) else { return nil }
         guard await bluetooth.isNearby(uuid: uuid) else { return nil }
-        let credentials = TuyaBLECredentials(deviceID: id, localKey: key, uuid: uuid)
+        // Protocol 4 pairs with the cloud's security key; without one the router fails and the
+        // local and cloud paths run as before.
+        let isV4 = await bluetooth.advertisedProtocol(uuid: uuid) == TuyaBLEWire.protocolVersion4
+        let secKey = isV4 ? await bluetoothSecKey(deviceID: id) : nil
+        let credentials = TuyaBLECredentials(deviceID: id, localKey: key, uuid: uuid, secKey: secKey)
         guard (try? await bluetooth.set(credentials: credentials, dps: points)) != nil else { return nil }
         // The device confirmed every dp; the reply echoes what was sent, in the request's own terms
         // (an enum goes out as its label, not its wire index).
         return Reply.ok([("dps", .object(dps)), ("confirmed", .bool(true)), ("via", .string(Self.bluetoothSource))])
+    }
+
+    /// The device's security key: cached, else fetched once from the App API. Only a key of
+    /// exactly `secKeyLength` bytes is kept; nil on any failure. A cloud answer with no usable key
+    /// is remembered (not asked again); a failed call is retried. Never logged.
+    private func bluetoothSecKey(deviceID: String) async -> String? {
+        if let cached = bluetoothSecKeys.key(for: deviceID) { return cached }
+        guard !bluetoothSecKeys.isUnavailable(deviceID),
+              case .value(let fetched) = await cloud({ try await $0.deviceSecKey(deviceId: deviceID) }) else { return nil }
+        guard let key = fetched, key.utf8.count == TuyaBLECredentials.secKeyLength else {
+            bluetoothSecKeys.markUnavailable(deviceID)
+            return nil
+        }
+        bluetoothSecKeys.store(key, for: deviceID)
+        return key
     }
 
     /// Wire data points for every requested dp, typed by the roster's product spec; nil when any

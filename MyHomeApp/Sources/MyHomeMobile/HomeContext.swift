@@ -45,10 +45,12 @@ final class HomeContext: ObservableObject {
     /// Creates the Tuya home when Tuya connects, drops it when it disconnects.
     func syncTuya(connected: Bool) async {
         guard connected, let service = session.service, let settings = session.settings else {
+            tuyaBLE?.setSecKeySource(nil)
             tuya = nil
             tuyaForward = nil
             return
         }
+        tuyaBLE?.setSecKeySource { try await service.deviceSecKey(deviceId: $0) }
         if tuya == nil {
             let model = HomeModel(
                 service: service, settings: settings,
@@ -99,7 +101,7 @@ final class HomeContext: ObservableObject {
                 casts.refreshDueInBackground()
                 await briturn.pollStates()
             }
-            await tuyaBLE?.refreshNearby()
+            await tuyaBLE?.refreshNearby(devices: tuya?.groups.flatMap(\.rows).map(\.device) ?? [])
         }
     }
 

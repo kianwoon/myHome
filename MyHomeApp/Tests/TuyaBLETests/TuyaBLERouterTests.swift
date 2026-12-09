@@ -31,10 +31,19 @@ final class RouterFakeTransport: TuyaBLETransport, @unchecked Sendable {
         current?.yield(report)
     }
 
-    func connect(_ peripheralID: String, timeout: TimeInterval) async throws -> TuyaBLELink {
+    /// The protocol version each connect asked for (3 for the plain `connect`).
+    var connectedVersions: [UInt8] { lock.lock(); defer { lock.unlock() }; return versions }
+    private var versions: [UInt8] = []
+
+    func connect(_ peripheralID: String, timeout: TimeInterval, protocolVersion: UInt8) async throws -> TuyaBLELink {
+        lock.lock(); versions.append(protocolVersion); lock.unlock()
         let delay = begin(peripheralID)
         if delay > 0 { try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
         return try finish()
+    }
+
+    func connect(_ peripheralID: String, timeout: TimeInterval) async throws -> TuyaBLELink {
+        try await connect(peripheralID, timeout: timeout, protocolVersion: 3)
     }
 
     private func begin(_ peripheralID: String) -> TimeInterval {
@@ -142,16 +151,16 @@ final class TuyaBLERouterTests: XCTestCase {
         XCTAssertFalse(nearby, "stop forgets what was heard")
     }
 
-    /// A protocol 4 (FD50) advert is not counted as heard or nearby: the router speaks protocol 3 only.
-    func testProtocol4AdvertDoesNotMakeADeviceNearby() async throws {
+    /// A protocol 4 (FD50) advert counts as heard, and the router reports the protocol it saw
+    /// (an incomplete or beacon advert does not count).
+    func testProtocol4AdvertMakesADeviceNearbyWithItsProtocol() async throws {
         let transport = transport()
         let router = router(transport)
         await router.start()
         _ = await waitUntil { transport.hasListener }
         let fd50 = (vectors.json["v4"] as! [String: Any])["adverts"] as! [String: Any]
-        for name in ["boundV2Enabled", "classic", "unboundV2Supported"] {
-            transport.hear(v4AdvertReport(id: "fan-\(name)", fd50[name] as! [String: Any]))
-        }
+        let uuid = vectors.credentials.uuid
+        transport.hear(v4AdvertReport(id: "fan-compressed", fd50["compressed"] as! [String: Any]))
         // The stream is ordered: once this classic advert (another uuid) is recorded, every v4
         // advert before it has been processed too.
         let otherUUID = "otheruuid0123456"
@@ -162,12 +171,25 @@ final class TuyaBLERouterTests: XCTestCase {
                                            manufacturerData: [0xD0, 0x07, 0x80, 3, 0, 0, 0, 0] + cipher)
         transport.hear(TuyaBLEAdvertReport(peripheralID: "classic-other", rssi: -50, advertisement: classic))
         let heard = await waitUntil { await router.isNearby(uuid: otherUUID) }
-        XCTAssertTrue(heard, "the protocol 3 advert is still counted")
-        let nearby = await router.isNearby(uuid: vectors.credentials.uuid)
-        XCTAssertFalse(nearby, "the v4 advert of this device must not count")
+        XCTAssertTrue(heard, "the protocol 3 advert is counted")
+        var nearby = await router.isNearby(uuid: uuid)
+        XCTAssertFalse(nearby, "a compressed v4 identity cannot be decoded, so it does not count")
+        var advertised = await router.advertisedProtocol(uuid: otherUUID)
+        XCTAssertEqual(advertised, 3)
+        transport.hear(v4AdvertReport(id: "fan-bound", fd50["boundV2Enabled"] as! [String: Any]))
+        nearby = await waitUntil { await router.isNearby(uuid: uuid) }
+        XCTAssertTrue(nearby, "a decoded v4 advert counts")
+        advertised = await router.advertisedProtocol(uuid: uuid)
+        XCTAssertEqual(advertised, 4)
         let all = await router.nearbyUUIDs()
-        XCTAssertEqual(all, [otherUUID])
+        XCTAssertEqual(all, [otherUUID, uuid])
+        // The connect asks the transport for the protocol the advert carried.
+        _ = try? await router.set(credentials: vectors.credentials, dps: on)
+        XCTAssertEqual(transport.connectedTo, ["fan-bound"])
+        XCTAssertEqual(transport.connectedVersions, [4])
         await router.stop()
+        advertised = await router.advertisedProtocol(uuid: uuid)
+        XCTAssertNil(advertised, "stopped")
     }
 
     // MARK: - set
