@@ -1,0 +1,254 @@
+{
+  "deviceID": "0123456789abcdef",
+  "localKey": "abcdefghijklmnop",
+  "uuid": "fakeuuid01234567",
+  "loginKeyHex": "e80b5017098950fc58aad83c8c14978e",
+  "sessionKeyHex": "3140a0c5a1e071b548ffb5a22262890a",
+  "srandHex": "010203040506",
+  "crc": {
+    "checkAscii": "123456789",
+    "checkCRC": 19255,
+    "cases": [
+      {
+        "hex": "",
+        "crc": 65535
+      },
+      {
+        "hex": "00",
+        "crc": 16575
+      },
+      {
+        "hex": "0102030405",
+        "crc": 47914
+      },
+      {
+        "hex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "crc": 34673
+      }
+    ]
+  },
+  "varints": [
+    {
+      "value": 0,
+      "hex": "00"
+    },
+    {
+      "value": 1,
+      "hex": "01"
+    },
+    {
+      "value": 127,
+      "hex": "7f"
+    },
+    {
+      "value": 128,
+      "hex": "8001"
+    },
+    {
+      "value": 300,
+      "hex": "ac02"
+    },
+    {
+      "value": 16383,
+      "hex": "ff7f"
+    },
+    {
+      "value": 16384,
+      "hex": "808001"
+    },
+    {
+      "value": 2097152,
+      "hex": "80808001"
+    }
+  ],
+  "deviceInfoRequest": {
+    "ivHex": "b5fa557f0e94e174bb124f366e2711eb",
+    "seq": 1,
+    "encryptedHex": "04b5fa557f0e94e174bb124f366e2711ebeafdec910787cc8f378341e1887c8edc",
+    "fragmentsHex": [
+      "00213004b5fa557f0e94e174bb124f366e2711eb",
+      "01eafdec910787cc8f378341e1887c8edc"
+    ]
+  },
+  "deviceInfoReply": {
+    "ivHex": "187804f81e196bc68a096559515c85ea",
+    "seq": 7,
+    "responseTo": 1,
+    "payloadHex": "01020303000101020304050604050000000000000000000000000000000000000000000000000000000000000000",
+    "encryptedHex": "04187804f81e196bc68a096559515c85eacb48100d2c80e00478564c8728a9bd9a3261343ffd079e10c8d8b5e9b7e3c94ed046d8a02b5b724e0f4add23f79bb04a8e6677411781fc9c8c959573be420c2d",
+    "fragmentsHex": [
+      "00513004187804f81e196bc68a096559515c85ea",
+      "01cb48100d2c80e00478564c8728a9bd9a326134",
+      "023ffd079e10c8d8b5e9b7e3c94ed046d8a02b5b",
+      "03724e0f4add23f79bb04a8e6677411781fc9c8c",
+      "04959573be420c2d"
+    ],
+    "deviceVersion": "1.2",
+    "protocolVersion": 3,
+    "protocolVersionText": "3.3",
+    "hardwareVersion": "4.5",
+    "bound": true
+  },
+  "pairRequest": {
+    "ivHex": "f661a14a81bac93ca823cf0e9be9332b",
+    "seq": 2,
+    "payloadHex": "66616b6575756964303132333435363761626364656630313233343536373839616263646566000000000000",
+    "encryptedHex": "05f661a14a81bac93ca823cf0e9be9332bd0b60e2564ac41da3db51de135a7f55d9a0b53eb78723e699efe22d597971df4cd2eee9620222f6d2fb5588840dafbfade8ab9fc17de6fcab67d2869eda3113b",
+    "fragmentsHex": [
+      "00513005f661a14a81bac93ca823cf0e9be9332b",
+      "01d0b60e2564ac41da3db51de135a7f55d9a0b53",
+      "02eb78723e699efe22d597971df4cd2eee962022",
+      "032f6d2fb5588840dafbfade8ab9fc17de6fcab6",
+      "047d2869eda3113b"
+    ]
+  },
+  "dataPoints": {
+    "cases": [
+      {
+        "id": 1,
+        "type": "bool",
+        "value": true
+      },
+      {
+        "id": 2,
+        "type": "bool",
+        "value": false
+      },
+      {
+        "id": 3,
+        "type": "value",
+        "value": 215
+      },
+      {
+        "id": 4,
+        "type": "value",
+        "value": -40
+      },
+      {
+        "id": 5,
+        "type": "string",
+        "value": "hello"
+      },
+      {
+        "id": 6,
+        "type": "enum",
+        "value": 2
+      },
+      {
+        "id": 7,
+        "type": "enum",
+        "value": 300
+      },
+      {
+        "id": 8,
+        "type": "enum",
+        "value": 70000
+      },
+      {
+        "id": 9,
+        "type": "raw",
+        "value": "deadbeef"
+      },
+      {
+        "id": 10,
+        "type": "bitmap",
+        "value": "0102"
+      }
+    ],
+    "payloadHex": "0101010102010100030204000000d7040204ffffffd805030568656c6c6f06040102070402012c08040400011170090004deadbeef0a05020102"
+  },
+  "sendDPsLong": {
+    "ivHex": "52a7d748a44f1cfc62a2b7dd67bd945d",
+    "seq": 3,
+    "payloadHex": "01030878787878787878780203087878787878787878030308787878787878787804030878787878787878780503087878787878787878060308787878787878787807030878787878787878780803087878787878787878",
+    "encryptedHex": "0552a7d748a44f1cfc62a2b7dd67bd945dc9bca14e625d6645d31d30e27839937747246eedd69c0fdb6fd81811405481d60f69e1928f95b95bcdaa381091e622f382370bdb82c77b0931f33373b4110f81d8ff63c9d0385560a21df2ae28d330422395aede6a0c12493183b274bfee219e9570661dddd62ca23583258bd3ed3c3f",
+    "fragmentsHex": [
+      "008101300552a7d748a44f1cfc62a2b7dd67bd94",
+      "015dc9bca14e625d6645d31d30e2783993774724",
+      "026eedd69c0fdb6fd81811405481d60f69e1928f",
+      "0395b95bcdaa381091e622f382370bdb82c77b09",
+      "0431f33373b4110f81d8ff63c9d0385560a21df2",
+      "05ae28d330422395aede6a0c12493183b274bfee",
+      "06219e9570661dddd62ca23583258bd3ed3c3f"
+    ],
+    "dps": [
+      {
+        "id": 1,
+        "value": "xxxxxxxx"
+      },
+      {
+        "id": 2,
+        "value": "xxxxxxxx"
+      },
+      {
+        "id": 3,
+        "value": "xxxxxxxx"
+      },
+      {
+        "id": 4,
+        "value": "xxxxxxxx"
+      },
+      {
+        "id": 5,
+        "value": "xxxxxxxx"
+      },
+      {
+        "id": 6,
+        "value": "xxxxxxxx"
+      },
+      {
+        "id": 7,
+        "value": "xxxxxxxx"
+      },
+      {
+        "id": 8,
+        "value": "xxxxxxxx"
+      }
+    ]
+  },
+  "sendDPsOne": {
+    "ivHex": "4e0dbeafcd416296124790ac518c349b",
+    "seq": 4,
+    "payloadHex": "01010101",
+    "encryptedHex": "054e0dbeafcd416296124790ac518c349b5c44e69ab2a3cfeb559352b45cc58dc2d62df21915594d3e036ae3a4bfeb2aea",
+    "fragmentsHex": [
+      "003130054e0dbeafcd416296124790ac518c349b",
+      "015c44e69ab2a3cfeb559352b45cc58dc2d62df2",
+      "021915594d3e036ae3a4bfeb2aea"
+    ]
+  },
+  "report": {
+    "ivHex": "e98d2f001da5678b39482efbdf5770dc",
+    "seq": 11,
+    "payloadHex": "01010101030204000000d7",
+    "encryptedHex": "05e98d2f001da5678b39482efbdf5770dc47c96098ef5b7126b69cda51de2125770e025f7d91c6d75fa472f94f87c7a97e",
+    "fragmentsHex": [
+      "00313005e98d2f001da5678b39482efbdf5770dc",
+      "0147c96098ef5b7126b69cda51de2125770e025f",
+      "027d91c6d75fa472f94f87c7a97e"
+    ]
+  },
+  "adverts": {
+    "bound": {
+      "serviceDataHex": "0066616b6570696431",
+      "manufacturerHex": "d0078003000000006b68c5fcf5d8870115b67435ff81ff2d",
+      "uuid": "fakeuuid01234567"
+    },
+    "unbound": {
+      "serviceDataHex": "0066616b6570696431",
+      "manufacturerHex": "d0070003000000006b68c5fcf5d8870115b67435ff81ff2d",
+      "uuid": "fakeuuid01234567"
+    },
+    "version2": {
+      "serviceDataHex": "0066616b6570696431",
+      "manufacturerHex": "d0078002000000006b68c5fcf5d8870115b67435ff81ff2d",
+      "uuid": "fakeuuid01234567"
+    }
+  },
+  "time": {
+    "epochSeconds": 1796782830,
+    "zoneSeconds": 28800,
+    "time1Hex": "313739363738323833303030300320",
+    "time2Hex": "1a0c090a141e020320"
+  }
+}
