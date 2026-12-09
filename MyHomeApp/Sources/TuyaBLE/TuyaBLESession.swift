@@ -147,7 +147,7 @@ public actor TuyaBLESession: CustomReflectable {
         headerVersion = info.protocolVersion
         deviceInfo = info
         TuyaBLELog.ble.info("handshake: sending pair, session flag \(self.keys.security.sessionFlag)")
-        let paired = try await request(.pair, TuyaBLERequests.pairPayload(credentials))
+        let paired = try await request(.pair, TuyaBLERequests.pairPayload(credentials, securityV2: keys.security == .v2))
         guard paired.payload.count == 1 else { throw TuyaBLEError.badFrame("pair reply") }
         TuyaBLELog.ble.info("handshake: pair reply result \(paired.payload[0])")
         // 0 = paired now, 2 = already paired (the expected answer for a bound device).

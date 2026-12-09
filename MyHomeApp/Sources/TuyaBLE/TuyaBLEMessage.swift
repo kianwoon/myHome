@@ -230,6 +230,20 @@ enum TuyaBLERequests {
     /// PAIR payload: uuid + localKey[:6] + deviceId, zero-padded to 44 bytes (not truncated if longer).
     static let pairPayloadLength = 44
 
+    /// Security V2 pair extension, as the Smart Life app sends it to protocol-4.8 firmware
+    /// (captured 2026-12-10): a marker, the full local key, the sec_key, then a trailer.
+    /// Firmware with Security V2 enabled drops the link on the bare 44-byte pair.
+    static let v2PairMarker: [UInt8] = [0x00, 0x05]
+    static let v2PairTrailer: [UInt8] = [0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x01]
+
+    static func pairPayload(_ credentials: TuyaBLECredentials, securityV2: Bool) -> [UInt8] {
+        var out = pairPayload(credentials)
+        if securityV2, let secKey = credentials.secKeyBytes {
+            out += v2PairMarker + credentials.localKeyBytes + secKey + v2PairTrailer
+        }
+        return out
+    }
+
     static func pairPayload(_ credentials: TuyaBLECredentials) -> [UInt8] {
         var out = Array(credentials.uuid.utf8) + credentials.keyPrefix + Array(credentials.deviceID.utf8)
         if out.count < pairPayloadLength { out += [UInt8](repeating: 0, count: pairPayloadLength - out.count) }
