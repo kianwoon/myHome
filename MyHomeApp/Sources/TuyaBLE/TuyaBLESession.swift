@@ -154,6 +154,9 @@ public actor TuyaBLESession: CustomReflectable {
         return try await waiter.outcome.value(timeout: config.confirmTimeout, stage: "device report")
     }
 
+    /// False once the session was disconnected or its link dropped.
+    public var isOpen: Bool { !closed }
+
     public func disconnect() async {
         closed = true
         receiveTask?.cancel()

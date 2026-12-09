@@ -27,6 +27,7 @@ enum ProbeDefaults {
     static let responseTimeout: Double = 10
     static let confirmTimeout: Double = 10
     static let statusWindow: Double = 5
+    static let disconnectTimeout: Double = 5
     /// Longest permission bits a keys file may have (owner read/write only).
     static let allowedPermissions = 0o600
 }
@@ -88,7 +89,7 @@ func loadKeys(_ path: String) -> [KeyEntry] {
     return entries
 }
 
-let transport = TuyaBLECentralTransport()
+let transport = TuyaBLECentralTransport(disconnectTimeout: ProbeDefaults.disconnectTimeout)
 let config = TuyaBLEConfig(findTimeout: seconds("--find-timeout", default: ProbeDefaults.findTimeout),
                            connectTimeout: seconds("--connect-timeout", default: ProbeDefaults.connectTimeout),
                            responseTimeout: seconds("--response-timeout", default: ProbeDefaults.responseTimeout),

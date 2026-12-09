@@ -134,6 +134,34 @@
         <key>primaryPowerRule</key>
         <string>lowestBooleanDp</string>
     </dict>
+    <!-- Optional. Bluetooth first for Tuya devices: while the app is in front and
+         Tuya is signed in, a command to a device heard nearby is written over
+         Bluetooth LE, and the cloud is only used when that fails. Leave the whole
+         dictionary out to use the cloud only. All values are seconds.
+           heardWindowSeconds        a device counts as nearby this long after its last advert
+           connectTimeoutSeconds     connecting to the device
+           responseTimeoutSeconds    waiting for one reply (login, pair, write)
+           confirmTimeoutSeconds     waiting for the device to report the new value
+           attemptTimeoutSeconds     the whole Bluetooth attempt, before the cloud takes over
+           idleSeconds               how long the link stays open after the last command (0 = close at once)
+           disconnectTimeoutSeconds  how long closing a link waits for the radio -->
+    <key>tuyaBLE</key>
+    <dict>
+        <key>heardWindowSeconds</key>
+        <real>30</real>
+        <key>connectTimeoutSeconds</key>
+        <real>6</real>
+        <key>responseTimeoutSeconds</key>
+        <real>4</real>
+        <key>confirmTimeoutSeconds</key>
+        <real>4</real>
+        <key>attemptTimeoutSeconds</key>
+        <real>10</real>
+        <key>idleSeconds</key>
+        <real>10</real>
+        <key>disconnectTimeoutSeconds</key>
+        <real>3</real>
+    </dict>
     <!-- Voice tab and Siri. voiceIdentifier (an AVSpeechSynthesisVoice id) and
          speechRate (0...1) are optional: leave them out for the system default.
          toolDescriptions is what the model reads about each app tool. -->

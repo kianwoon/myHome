@@ -98,7 +98,15 @@ only. Older versions are out of scope and go to the cloud.
   every Tuya and Briturn device that has one.
 - **IoT Core kept:** Tuya IoT Core (OpenAPI, apiKey/apiSecret) stays as a fallback, ported as the
   `TuyaOpenAPI` target.
-- **Fallback order** (same as bridge.py):
+- **Bluetooth first (user, 2026-12-10):** a Tuya `set` goes over Bluetooth LE before everything
+  else when the device was heard nearby (the `TuyaBLE` target: `TuyaBLERouter` listens for adverts,
+  serializes per device, keeps the link for an idle time). Only a write the device itself reports
+  back counts (reply `via: "bluetooth"`, `confirmed: true`); any miss falls through to the order
+  below unchanged. Status reads never use it. Off unless `tuyaBLE` is in the backend config
+  (`NativeBackend.config.backend.tuyaBLE` in Xcode/Info.plist; the iPhone app reads the same
+  section as top-level `tuyaBLE` in its plist). A dp whose product-spec type is missing, raw or
+  bitmap is never sent over Bluetooth.
+- **Fallback order** (same as bridge.py), after the Bluetooth step above:
   1. Local LAN.
   2. IoT Core.
   3. Smart Life App API.

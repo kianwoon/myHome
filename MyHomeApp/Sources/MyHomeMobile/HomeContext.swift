@@ -14,12 +14,15 @@ final class HomeContext: ObservableObject {
     let casts: CastModel
     let favorites: FavoritesStore
     let assignments: RoomAssignments
+    /// Bluetooth route for Tuya devices; nil when the plist has no `tuyaBLE` section.
+    let tuyaBLE: TuyaBLERoute?
     @Published private(set) var tuya: HomeModel?
     private var upstream: [AnyCancellable] = []
     private var tuyaForward: AnyCancellable?
 
     init(session: SessionModel, briturn: BriturnModel, speakers: SpeakerModel, casts: CastModel,
-         favorites: FavoritesStore, assignments: RoomAssignments) {
+         favorites: FavoritesStore, assignments: RoomAssignments, tuyaBLE: TuyaBLERoute? = nil) {
+        self.tuyaBLE = tuyaBLE
         self.session = session
         self.briturn = briturn
         self.speakers = speakers
@@ -49,7 +52,8 @@ final class HomeContext: ObservableObject {
             let model = HomeModel(
                 service: service, settings: settings,
                 onSessionExpired: { [session] in session.sessionExpired() },
-                onSessionUsed: { [session] in await session.persistSession() })
+                onSessionUsed: { [session] in await session.persistSession() },
+                bluetooth: tuyaBLE)
             tuya = model
             tuyaForward = model.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         }

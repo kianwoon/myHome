@@ -41,9 +41,13 @@ final class HomeModel: ObservableObject {
     private var specs: [String: TuyaProductSpec] = [:]
     static let roomsDefaultsKey = "myhome.tuyaRoomMap"
     private let defaults: UserDefaults
+    /// Handed to every DeviceModel; nil = cloud only.
+    private let bluetooth: TuyaBLERoute?
 
     init(service: CloudService, settings: AppSettings, onSessionExpired: @escaping () -> Void,
-         onSessionUsed: @escaping () async -> Void, defaults: UserDefaults = .standard) {
+         onSessionUsed: @escaping () async -> Void, defaults: UserDefaults = .standard,
+         bluetooth: TuyaBLERoute? = nil) {
+        self.bluetooth = bluetooth
         self.defaults = defaults
         rooms = defaults.dictionary(forKey: Self.roomsDefaultsKey) as? [String: String] ?? [:]
         self.service = service
@@ -112,7 +116,8 @@ final class HomeModel: ObservableObject {
                 continue
             }
             let model = DeviceModel(row: row, service: service, settings: settings,
-                                    onSessionExpired: onSessionExpired, onSessionUsed: onSessionUsed)
+                                    onSessionExpired: onSessionExpired, onSessionUsed: onSessionUsed,
+                                    bluetooth: bluetooth)
             models[row.id] = model
             // Counts and the "On now" strip read these models' values.
             forwards[row.id] = model.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }

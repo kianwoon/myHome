@@ -1,4 +1,5 @@
 import Foundation
+import TuyaBLE
 
 /// App-level knobs read from the same bundled plist as the cloud config.
 struct AppSettings: Decodable, Equatable, Sendable {
@@ -29,6 +30,10 @@ struct AppSettings: Decodable, Equatable, Sendable {
 
     /// Speech, history and model-settings knobs for the Voice tab and Siri.
     let voice: VoiceConfig
+
+    /// Bluetooth-first control of Tuya devices. Optional so an older plist keeps decoding;
+    /// when absent Bluetooth is not used and every command goes over the cloud as before.
+    let tuyaBLE: TuyaBLERouterConfig?
 
     /// A missing, mistyped or out-of-range key throws a config error naming
     /// the key only.
@@ -62,13 +67,16 @@ struct AppSettings: Decodable, Equatable, Sendable {
         }
         try settings.home.validate()
         try settings.voice.validate()
+        do { try settings.tuyaBLE?.validate() } catch {
+            throw AppConfig.Failure.invalid(CodingKeys.tuyaBLE.rawValue)
+        }
         return settings
     }
 
     private enum CodingKeys: String, CodingKey {
         case statusConfirmAttempts, statusConfirmDelaySeconds, statusPollSeconds, deviceSyncEveryPolls
         case segmentedPickerMaxOptions
-        case briturnIdSuffixLength, scheduleCategory, home, voice
+        case briturnIdSuffixLength, scheduleCategory, home, voice, tuyaBLE
     }
 
     private static func fieldName(of error: DecodingError) -> String {

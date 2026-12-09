@@ -21,7 +21,8 @@ private final class ViaBridge: BridgeSending, @unchecked Sendable {
 @MainActor
 final class LANAnswerTests: XCTestCase {
     func testAnyNonEmptyViaTagIsRemote() {
-        let cases: [(Any?, Bool)] = [("cloud", true), ("appapi", true), (nil, false), ("", false), (NSNull(), false)]
+        let cases: [(Any?, Bool)] = [("cloud", true), ("appapi", true), (nil, false), ("", false), (NSNull(), false),
+                                     ("bluetooth", false)]
         for (via, expected) in cases {
             XCTAssertEqual(DeviceStore.isRemoteVia(via), expected, "via=\(String(describing: via))")
         }

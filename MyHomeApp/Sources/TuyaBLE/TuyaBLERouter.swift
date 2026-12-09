@@ -1,0 +1,263 @@
+import Foundation
+
+// The shared "Bluetooth first" router both apps use. It owns one transport, listens to
+// adverts to know which devices are in range, and runs `set` against a device one at a
+// time, keeping the link for a configured idle time so a burst of commands pays for one
+// connect. It knows nothing about the apps: callers pass credentials and DPs in.
+
+/// Every duration the router needs. The host supplies all of them (no defaults here);
+/// `Codable` so an app can read it straight from its configuration file.
+public struct TuyaBLERouterConfig: Sendable, Codable, Equatable {
+    /// A device counts as nearby this long after its last advert.
+    public var heardWindowSeconds: Double
+    /// Connecting to the peripheral (GATT, service, notifications).
+    public var connectTimeoutSeconds: Double
+    /// Waiting for the reply to one request (login, pair, a write).
+    public var responseTimeoutSeconds: Double
+    /// Waiting for the device's own report confirming a set.
+    public var confirmTimeoutSeconds: Double
+    /// Whole budget of one `set` (queueing, connect, login, write, confirm), so the caller's
+    /// fallback still has time to run. Must leave room for the caller's own deadline.
+    public var attemptTimeoutSeconds: Double
+    /// How long the link stays up after the last command before it is closed (0 = at once).
+    public var idleSeconds: Double
+    /// How long closing a link waits for the radio before the transport drops it itself.
+    public var disconnectTimeoutSeconds: Double
+
+    public init(heardWindowSeconds: Double, connectTimeoutSeconds: Double, responseTimeoutSeconds: Double,
+                confirmTimeoutSeconds: Double, attemptTimeoutSeconds: Double, idleSeconds: Double,
+                disconnectTimeoutSeconds: Double) {
+        self.heardWindowSeconds = heardWindowSeconds
+        self.connectTimeoutSeconds = connectTimeoutSeconds
+        self.responseTimeoutSeconds = responseTimeoutSeconds
+        self.confirmTimeoutSeconds = confirmTimeoutSeconds
+        self.attemptTimeoutSeconds = attemptTimeoutSeconds
+        self.idleSeconds = idleSeconds
+        self.disconnectTimeoutSeconds = disconnectTimeoutSeconds
+    }
+
+    /// Throws `invalidValue(<key>)` for a duration that cannot be waited for.
+    public func validate() throws {
+        let positive: [(String, Double)] = [
+            ("heardWindowSeconds", heardWindowSeconds), ("connectTimeoutSeconds", connectTimeoutSeconds),
+            ("responseTimeoutSeconds", responseTimeoutSeconds), ("confirmTimeoutSeconds", confirmTimeoutSeconds),
+            ("attemptTimeoutSeconds", attemptTimeoutSeconds), ("disconnectTimeoutSeconds", disconnectTimeoutSeconds)]
+        for (key, seconds) in positive where !(seconds > 0) || (try? TuyaBLETimeout.nanoseconds(seconds)) == nil {
+            throw TuyaBLEError.invalidValue(key)
+        }
+        guard idleSeconds >= 0, (try? TuyaBLETimeout.nanoseconds(idleSeconds)) != nil else {
+            throw TuyaBLEError.invalidValue("idleSeconds")
+        }
+    }
+
+    /// The session's own timeouts. `findTimeout` is unused: the router always connects to the
+    /// peripheral it heard.
+    func sessionConfig(ivSource: @escaping TuyaBLEIVSource) -> TuyaBLEConfig {
+        TuyaBLEConfig(findTimeout: heardWindowSeconds, connectTimeout: connectTimeoutSeconds,
+                      responseTimeout: responseTimeoutSeconds, confirmTimeout: confirmTimeoutSeconds,
+                      ivSource: ivSource)
+    }
+}
+
+public actor TuyaBLERouter {
+    /// One device's serialization state and (while idle) its open session.
+    private final class Slot {
+        var busy = false
+        var waiters: [CheckedContinuation<Void, Never>] = []
+        var session: TuyaBLESession?
+        var idleTask: Task<Void, Never>?
+        /// Bumped by every command and by `stop`, so a stale idle close recognises itself.
+        var generation = 0
+    }
+
+    private struct Heard {
+        var peripheralID: String
+        var at: Date
+    }
+
+    private let transport: TuyaBLETransport
+    private let config: TuyaBLERouterConfig
+    private let sessionConfig: TuyaBLEConfig
+    private let now: @Sendable () -> Date
+    private var heard: [String: Heard] = [:]
+    private var slots: [String: Slot] = [:]
+    private var scanTask: Task<Void, Never>?
+    private var running = false
+    /// Bumped by `stop`: a connect that finishes after a stop closes its own link.
+    private var epoch = 0
+
+    public init(transport: TuyaBLETransport, config: TuyaBLERouterConfig,
+                now: @escaping @Sendable () -> Date = { Date() },
+                ivSource: @escaping TuyaBLEIVSource = TuyaBLEIV.random) {
+        self.transport = transport
+        self.config = config
+        self.sessionConfig = config.sessionConfig(ivSource: ivSource)
+        self.now = now
+    }
+
+    // MARK: - Scanning
+
+    /// Starts listening for adverts (the first call on the CoreBluetooth transport raises the
+    /// system's Bluetooth prompt). Idempotent. If the advert stream ends by itself (Bluetooth
+    /// unavailable) nothing is retried: devices simply never count as nearby.
+    public func start() {
+        guard !running else { return }
+        running = true
+        let adverts = transport.adverts()
+        scanTask = Task { [weak self] in
+            for await report in adverts {
+                guard case .supported(let info) = TuyaBLEAdvertDecoder.decode(report.advertisement) else { continue }
+                guard let self else { return }
+                await self.record(info.deviceUUID, peripheralID: report.peripheralID)
+            }
+        }
+    }
+
+    /// Stops scanning, forgets what was heard and closes every link. Commands queued or in
+    /// flight fail; none reconnects afterwards.
+    public func stop() async {
+        running = false
+        epoch += 1
+        scanTask?.cancel()
+        scanTask = nil
+        heard = [:]
+        var open: [TuyaBLESession] = []
+        for slot in slots.values {
+            slot.idleTask?.cancel()
+            slot.idleTask = nil
+            slot.generation += 1
+            if let session = slot.session { open.append(session) }
+            slot.session = nil
+        }
+        for session in open { await session.disconnect() }
+    }
+
+    private func record(_ uuid: String, peripheralID: String) {
+        guard running else { return }
+        heard[uuid] = Heard(peripheralID: peripheralID, at: now())
+    }
+
+    /// True while the device was heard within the window, or this router holds a link to it.
+    /// A connected peripheral usually stops advertising, so an open link counts.
+    public func isNearby(uuid: String) -> Bool {
+        guard running else { return false }
+        if slots[uuid]?.session != nil { return true }
+        guard let seen = heard[uuid] else { return false }
+        return now().timeIntervalSince(seen.at) <= config.heardWindowSeconds
+    }
+
+    // MARK: - Commands
+
+    /// Writes `dps` and returns once the device itself reported them. Fails (never hangs past
+    /// `attemptTimeoutSeconds`) so the caller can use its next path. Serialized per device:
+    /// a second call waits for the first, and reuses its link if still open.
+    public func set(credentials: TuyaBLECredentials, dps: [TuyaBLEDataPoint]) async throws -> [TuyaBLEDataPoint] {
+        guard running else { throw TuyaBLEError.bluetoothUnavailable }
+        let outcome = TuyaBLEOneShot<[TuyaBLEDataPoint]>()
+        Task {
+            do { outcome.fulfil(.success(try await perform(credentials, dps))) } catch { outcome.fulfil(.failure(error)) }
+        }
+        return try await outcome.value(timeout: config.attemptTimeoutSeconds, stage: "bluetooth attempt")
+    }
+
+    private func perform(_ credentials: TuyaBLECredentials, _ dps: [TuyaBLEDataPoint]) async throws -> [TuyaBLEDataPoint] {
+        let uuid = credentials.uuid
+        let slot = slot(for: uuid)
+        await lock(slot)
+        defer { unlock(slot) }
+        guard running else { throw TuyaBLEError.bluetoothUnavailable }
+        slot.idleTask?.cancel()
+        slot.idleTask = nil
+        slot.generation += 1
+        let session = try await openSession(slot, credentials)
+        do {
+            let echoed = try await session.set(dps)
+            // The device just answered: it is nearby even if it stopped advertising.
+            heard[uuid]?.at = now()
+            scheduleIdleClose(slot, uuid: uuid)
+            return echoed
+        } catch {
+            await close(slot)
+            throw error
+        }
+    }
+
+    private func openSession(_ slot: Slot, _ credentials: TuyaBLECredentials) async throws -> TuyaBLESession {
+        if let session = slot.session {
+            if await session.isOpen { return session }
+            await close(slot)
+        }
+        guard let seen = heard[credentials.uuid], now().timeIntervalSince(seen.at) <= config.heardWindowSeconds else {
+            throw TuyaBLEError.deviceNotFound
+        }
+        let startedIn = epoch
+        let session = try await TuyaBLESession.connect(credentials: credentials, transport: transport,
+                                                       config: sessionConfig, peripheralID: seen.peripheralID)
+        guard running, epoch == startedIn else {
+            await session.disconnect()
+            throw TuyaBLEError.bluetoothUnavailable
+        }
+        slot.session = session
+        return session
+    }
+
+    private func close(_ slot: Slot) async {
+        let session = slot.session
+        slot.session = nil
+        await session?.disconnect()
+    }
+
+    // MARK: - Idle close
+
+    /// Closes the link after `idleSeconds` unless another command arrives first. The close runs
+    /// under the device's lock, so a command that comes during it waits for the disconnect and
+    /// then connects fresh (never `busy`).
+    private func scheduleIdleClose(_ slot: Slot, uuid: String) {
+        let generation = slot.generation
+        let nanoseconds = (try? TuyaBLETimeout.nanoseconds(config.idleSeconds)) ?? 0
+        slot.idleTask = Task { [weak self] in
+            do { try await Task.sleep(nanoseconds: nanoseconds) } catch { return }
+            await self?.idleClose(uuid: uuid, generation: generation)
+        }
+    }
+
+    private func idleClose(uuid: String, generation: Int) async {
+        guard let slot = slots[uuid], slot.generation == generation else { return }
+        await lock(slot)
+        defer { unlock(slot) }
+        guard slot.generation == generation, slot.session != nil else { return }
+        slot.idleTask = nil
+        await close(slot)
+    }
+
+    // MARK: - Per-device lock
+
+    private func slot(for uuid: String) -> Slot {
+        if let existing = slots[uuid] { return existing }
+        let created = Slot()
+        slots[uuid] = created
+        return created
+    }
+
+    /// FIFO: the lock is handed straight to the next waiter, never released in between.
+    private func lock(_ slot: Slot) async {
+        guard slot.busy else { slot.busy = true; return }
+        await withCheckedContinuation { slot.waiters.append($0) }
+    }
+
+    private func unlock(_ slot: Slot) {
+        if slot.waiters.isEmpty { slot.busy = false } else { slot.waiters.removeFirst().resume() }
+    }
+}
+
+#if canImport(CoreBluetooth)
+extension TuyaBLERouter {
+    /// A router over the CoreBluetooth transport. No central is created until `start()`,
+    /// and none at all under XCTest.
+    public static func live(config: TuyaBLERouterConfig) -> TuyaBLERouter {
+        TuyaBLERouter(transport: TuyaBLECentralTransport(disconnectTimeout: config.disconnectTimeoutSeconds,
+                                                         allowDuplicateAdverts: true),
+                      config: config)
+    }
+}
+#endif

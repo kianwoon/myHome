@@ -46,6 +46,15 @@ public final class NativeBridge: @unchecked Sendable {
             health: LocalHealth(config: config.backend.health, clock: deps.monotonicClock),
             makeDevice: deps.makeDevice, clock: deps.monotonicClock)
         self.slots = AsyncSemaphore(count: config.backend.exchange.maxConcurrentExchanges)
+        // Listen for Tuya adverts from the start, so a device is already known to be nearby
+        // when its first command arrives.
+        if let bluetooth = deps.tuyaBLE { Task { await bluetooth.start() } }
+    }
+
+    /// Releases what the bridge holds open: the Bluetooth links and the advert scan.
+    public func stop() {
+        guard let bluetooth = deps.tuyaBLE else { return }
+        Task { await bluetooth.stop() }
     }
 
     /// One command. A request that is not a JSON object gets the bridge's

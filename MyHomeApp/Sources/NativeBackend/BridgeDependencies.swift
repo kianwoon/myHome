@@ -1,8 +1,21 @@
 import BriturnLAN
 import Foundation
+import TuyaBLE
 import TuyaCloud
 import TuyaLocal
 import TuyaOpenAPI
+
+/// What the bridge needs of the Bluetooth router; `TuyaBLERouter` conforms, tests substitute a fake.
+public protocol TuyaBluetoothRouting: Sendable {
+    /// Begins listening for adverts.
+    func start() async
+    func stop() async
+    func isNearby(uuid: String) async -> Bool
+    /// Writes the data points and returns once the device itself reported them; throws otherwise.
+    func set(credentials: TuyaBLECredentials, dps: [TuyaBLEDataPoint]) async throws -> [TuyaBLEDataPoint]
+}
+
+extension TuyaBLERouter: TuyaBluetoothRouting {}
 
 /// The Tuya App API calls the bridge commands use. `TuyaCloudClient` conforms;
 /// tests substitute a fake, so no command test ever reaches the cloud.
@@ -130,12 +143,16 @@ public struct NativeBridgeDependencies: Sendable {
     public var now: @Sendable () -> Date
     public var timeZone: @Sendable () -> TimeZone
     public var environment: [String: String]
+    /// The Bluetooth router tried before the local and cloud paths; nil = Bluetooth is not used.
+    public var tuyaBLE: TuyaBluetoothRouting?
 
     public init(makeDevice: @escaping LocalDeviceFactory, arp: ARPReading, sweeper: SubnetSweeping,
                 briturn: BriturnControlling, scanner: TuyaScanning, cloud: @escaping CloudAccountFactory,
                 openAPITransport: TuyaOpenAPITransport, openAPIClock: TuyaOpenAPIClock,
                 monotonicClock: @escaping @Sendable () -> TimeInterval, now: @escaping @Sendable () -> Date,
-                timeZone: @escaping @Sendable () -> TimeZone, environment: [String: String]) {
+                timeZone: @escaping @Sendable () -> TimeZone, environment: [String: String],
+                tuyaBLE: TuyaBluetoothRouting? = nil) {
+        self.tuyaBLE = tuyaBLE
         self.makeDevice = makeDevice
         self.arp = arp
         self.sweeper = sweeper
@@ -168,6 +185,7 @@ public struct NativeBridgeDependencies: Sendable {
             monotonicClock: LocalExchange.monotonicClock,
             now: { Date() },
             timeZone: { TimeZone.current },
-            environment: environment)
+            environment: environment,
+            tuyaBLE: config.backend.tuyaBLE.map { TuyaBLERouter.live(config: $0) })
     }
 }

@@ -36,9 +36,13 @@ final class DeviceModel: ObservableObject {
     private let settings: AppSettings
     private let onSessionExpired: () -> Void
     private let onSessionUsed: () async -> Void
+    /// Bluetooth route; nil when the plist has no `tuyaBLE` section (cloud only).
+    private let bluetooth: TuyaBLERoute?
 
     init(row: DeviceRow, service: CloudService, settings: AppSettings,
-         onSessionExpired: @escaping () -> Void, onSessionUsed: @escaping () async -> Void) {
+         onSessionExpired: @escaping () -> Void, onSessionUsed: @escaping () async -> Void,
+         bluetooth: TuyaBLERoute? = nil) {
+        self.bluetooth = bluetooth
         self.row = row
         self.service = service
         self.settings = settings
@@ -80,11 +84,18 @@ final class DeviceModel: ObservableObject {
         await set(dpId: control.dpId, value: .bool(value))
     }
 
-    /// Publishes one writable dp, shows the sent value, then confirms it
-    /// against the cloud (whose status lags a publish by a few seconds).
+    /// Writes one writable dp. A nearby device is tried over Bluetooth first: when it reports
+    /// the new value itself, that is the confirmation and the cloud is not touched. Otherwise
+    /// (no Bluetooth route, not nearby, any Bluetooth failure) the value is published to the
+    /// cloud, shown, then confirmed against the cloud (whose status lags a publish by a few seconds).
     func set(dpId: String, value: TuyaJSON) async {
         busyDp = dpId
         defer { busyDp = nil }
+        if await bluetooth?.set(row.device, spec: row.spec, dpId: dpId, value: value) == true {
+            errorCode = nil
+            dpValues[dpId] = value
+            return
+        }
         do {
             try await service.publishDPS(deviceId: row.device.id, dps: TuyaJSONObject([(dpId, value)]))
         } catch {

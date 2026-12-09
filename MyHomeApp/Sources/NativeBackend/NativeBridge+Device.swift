@@ -5,6 +5,11 @@ import TuyaLocal
 /// status and set: the local exchange first, then the cloud, with the bridge's
 /// reply rules (bridge.py handle_status :521, handle_set :596).
 ///
+/// `set` tries Bluetooth LE before all of that when the device was heard nearby
+/// (`tuyaBLE` in the backend config; see NativeBridge+Bluetooth.swift): the reply
+/// is `ok` with `dps`, `confirmed: true` and `via: "bluetooth"`. Any Bluetooth
+/// failure continues with the order below, unchanged. Status never uses it.
+///
 /// A local failure falls back to the cloud (IoT Core, then the App API; see
 /// `remote`), but when the cloud cannot answer either, the reply carries the
 /// ORIGINAL local error. A cloud success adds `via`. A device whose local
@@ -84,6 +89,10 @@ extension NativeBridge {
 
     func handleSet(_ id: String, dps: TuyaJSON?) async -> TuyaJSONObject {
         guard let device = entry(id) else { return Reply.failure(texts(.unknownDevice)) }
+        // Bluetooth first when the device is nearby; it needs no LAN address, so it runs before that check.
+        if let requested = dps?.objectValue, !requested.isEmpty, let served = await bluetoothSet(device, requested) {
+            return served
+        }
         guard device.ip != nil else { return Reply.failure(texts(.noKnownIP)) }
         guard let dps = dps?.objectValue, !dps.isEmpty, let local = BridgeJSON.localDPS(dps) else {
             return Reply.failure(texts(.dpsRequired))

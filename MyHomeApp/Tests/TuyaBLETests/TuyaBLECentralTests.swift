@@ -6,7 +6,7 @@ import XCTest
 final class TuyaBLECentralTests: XCTestCase {
     func testUnderXCTestNoCentralIsCreatedAndAdvertsFinishEmpty() async {
         XCTAssertTrue(TuyaBLECentralTransport.isUnderXCTest)
-        let transport = TuyaBLECentralTransport()
+        let transport = TuyaBLECentralTransport(disconnectTimeout: 1)
         var heard = 0
         for await _ in transport.adverts() { heard += 1 }
         XCTAssertEqual(heard, 0)
@@ -54,7 +54,7 @@ final class TuyaBLECentralTests: XCTestCase {
     }
 
     func testUnderXCTestConnectFailsAsBluetoothUnavailable() async {
-        let transport = TuyaBLECentralTransport()
+        let transport = TuyaBLECentralTransport(disconnectTimeout: 1)
         do {
             _ = try await transport.connect(UUID().uuidString, timeout: 1)
             XCTFail("expected bluetoothUnavailable")

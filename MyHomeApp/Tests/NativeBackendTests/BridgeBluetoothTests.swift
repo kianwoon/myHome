@@ -1,0 +1,144 @@
+import Foundation
+import TuyaBLE
+import TuyaCloud
+import TuyaLocal
+import XCTest
+@testable import NativeBackend
+
+/// A scripted Bluetooth router: which uuids are nearby, what `set` does, and what it was asked.
+final class FakeBluetooth: TuyaBluetoothRouting, @unchecked Sendable {
+    private let lock = NSLock()
+    var nearby: Set<String> = []
+    var failure: TuyaBLEError?
+    private(set) var started = 0
+    private(set) var stopped = 0
+    private(set) var sets: [(uuid: String, dps: [TuyaBLEDataPoint])] = []
+
+    func start() async { lock.lock(); started += 1; lock.unlock() }
+    func stop() async { lock.lock(); stopped += 1; lock.unlock() }
+    func isNearby(uuid: String) async -> Bool { lock.lock(); defer { lock.unlock() }; return nearby.contains(uuid) }
+
+    func set(credentials: TuyaBLECredentials, dps: [TuyaBLEDataPoint]) async throws -> [TuyaBLEDataPoint] {
+        lock.lock(); sets.append((credentials.uuid, dps)); let failing = failure; lock.unlock()
+        if let failing { throw failing }
+        return dps
+    }
+}
+
+/// `set` tries Bluetooth first when the device is nearby, and otherwise runs the unchanged
+/// local -> cloud order.
+final class BridgeBluetoothTests: XCTestCase {
+    private let uuid = "uuid-device-1"
+
+    private func device(ip: String? = "192.0.2.10", key: String? = "0123456789abcdef", spec: Bool = true,
+                        withUUID: Bool = true) -> TuyaJSON {
+        guard case .object(var object) = Fixture.device(id: "dev1", ip: ip, key: key, codes: [("switch_1", "1")]) else {
+            preconditionFailure("fixture device is an object")
+        }
+        if withUUID { object["uuid"] = .string(uuid) }
+        if spec {
+            func entry(_ type: String, _ values: TuyaJSON = .object(TuyaJSONObject())) -> TuyaJSON {
+                .object(TuyaJSONObject([("code", .string("c")), ("type", .string(type)), ("values", values)]))
+            }
+            let range = TuyaJSON.object(TuyaJSONObject([("range", .array([.string("low"), .string("high")]))]))
+            object["spec"] = .object(TuyaJSONObject([("1", entry("Boolean")), ("2", entry("Enum", range)),
+                                                     ("3", entry("Raw"))]))
+        }
+        return .object(object)
+    }
+
+    private func rig(_ device: TuyaJSON, bluetooth: FakeBluetooth?) throws -> BridgeRig {
+        let rig = try BridgeRig(self, bluetooth: bluetooth)
+        try rig.seedRoster([device])
+        return rig
+    }
+
+    func testNearbyDeviceIsWrittenOverBluetoothAndNothingElseIsTouched() async throws {
+        let ble = FakeBluetooth()
+        ble.nearby = [uuid]
+        let rig = try rig(device(), bluetooth: ble)
+        let reply = try await rig.send(["cmd": "set", "id": "dev1", "dps": ["1": true, "2": "high"]])
+        assertKeys(reply, ["ok", "dps", "confirmed", "via"])
+        XCTAssertEqual(reply["via"] as? String, "bluetooth")
+        XCTAssertEqual(reply["confirmed"] as? Bool, true)
+        XCTAssertEqual((reply["dps"] as? [String: Any])?["2"] as? String, "high", "echoes what was sent")
+        XCTAssertEqual(ble.sets.count, 1)
+        XCTAssertEqual(Set(ble.sets[0].dps.map(\.id)), [1, 2])
+        XCTAssertEqual(ble.sets[0].dps.first { $0.id == 2 }?.value, .enum(1), "enum goes out as its index")
+        XCTAssertTrue(rig.wire.callsSnapshot().isEmpty, "no LAN exchange")
+        XCTAssertTrue(rig.cloud.published.isEmpty)
+    }
+
+    func testBluetoothNeedsNoLANAddress() async throws {
+        let ble = FakeBluetooth()
+        ble.nearby = [uuid]
+        let rig = try rig(device(ip: nil), bluetooth: ble)
+        let reply = try await rig.send(["cmd": "set", "id": "dev1", "dps": ["1": false]])
+        XCTAssertEqual(reply["via"] as? String, "bluetooth")
+    }
+
+    func testNotNearbyKeepsTheLocalPath() async throws {
+        let ble = FakeBluetooth()
+        let rig = try rig(device(), bluetooth: ble)
+        rig.wire.script(set: "192.0.2.10", [.success(["1": .bool(true)])])
+        let reply = try await rig.send(["cmd": "set", "id": "dev1", "dps": ["1": true]])
+        assertKeys(reply, ["ok", "dps", "confirmed"])
+        XCTAssertNil(reply["via"])
+        XCTAssertTrue(ble.sets.isEmpty)
+    }
+
+    func testBluetoothFailureFallsBackToTheLocalPath() async throws {
+        let ble = FakeBluetooth()
+        ble.nearby = [uuid]
+        ble.failure = .timeout("device report")
+        let rig = try rig(device(), bluetooth: ble)
+        rig.wire.script(set: "192.0.2.10", [.success(["1": .bool(true)])])
+        let reply = try await rig.send(["cmd": "set", "id": "dev1", "dps": ["1": true]])
+        XCTAssertEqual(reply["ok"] as? Bool, true)
+        XCTAssertNil(reply["via"], "served locally after the Bluetooth miss")
+        XCTAssertEqual(ble.sets.count, 1)
+    }
+
+    func testUntypeableOrKeylessDevicesNeverTryBluetooth() async throws {
+        let cases: [(String, TuyaJSON, [String: Any])] = [
+            ("raw dp", device(), ["3": "00"]),
+            ("dp missing from the spec", device(), ["9": true]),
+            ("no spec at all", device(spec: false), ["1": true]),
+            ("no uuid", device(withUUID: false), ["1": true]),
+            ("no key", device(key: nil), ["1": true]),
+            ("enum label outside the range", device(), ["2": "turbo"])
+        ]
+        for (name, entry, dps) in cases {
+            let ble = FakeBluetooth()
+            ble.nearby = [uuid]
+            let rig = try rig(entry, bluetooth: ble)
+            rig.wire.script(set: "192.0.2.10", [.success(nil)])
+            _ = try await rig.send(["cmd": "set", "id": "dev1", "dps": dps])
+            XCTAssertTrue(ble.sets.isEmpty, name)
+        }
+    }
+
+    func testNoBluetoothSectionLeavesRepliesUnchanged() async throws {
+        let rig = try rig(device(), bluetooth: nil)
+        rig.wire.script(set: "192.0.2.10", [.success(["1": .bool(true)])])
+        let reply = try await rig.send(["cmd": "set", "id": "dev1", "dps": ["1": true]])
+        assertKeys(reply, ["ok", "dps", "confirmed"])
+    }
+
+    func testBridgeStartsScanningAndStopReleasesIt() async throws {
+        let ble = FakeBluetooth()
+        let rig = try rig(device(), bluetooth: ble)
+        for _ in 0..<100 where ble.started == 0 { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertEqual(ble.started, 1)
+        rig.bridge.stop()
+        for _ in 0..<100 where ble.stopped == 0 { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertEqual(ble.stopped, 1)
+    }
+
+    func testShippedConfigCarriesTheBluetoothSection() throws {
+        let config = try BridgeConfigFixture.load()
+        let ble = try XCTUnwrap(config.backend.tuyaBLE)
+        XCTAssertNoThrow(try ble.validate())
+        XCTAssertLessThan(ble.attemptTimeoutSeconds, 6, "leaves room inside the store's 6 s set timeout for the fallback")
+    }
+}

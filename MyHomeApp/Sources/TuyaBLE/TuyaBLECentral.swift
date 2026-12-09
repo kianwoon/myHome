@@ -19,8 +19,18 @@ public final class TuyaBLECentralTransport: NSObject, TuyaBLETransport, @uncheck
     private var peripherals: [UUID: CBPeripheral] = [:]
     private var registry = TuyaBLEConnectionRegistry<ConnectAttempt, Link>()
     private var scanning = false
+    /// How long `Link.disconnect()` waits for the radio's disconnect callback before it
+    /// drops the link itself.
+    private let disconnectTimeout: TimeInterval
+    /// Report every advert callback instead of the first per peripheral. A liveness check
+    /// ("heard within N seconds") needs this: without it each device is reported once per scan.
+    private let allowDuplicateAdverts: Bool
 
-    public override init() { super.init() }
+    public init(disconnectTimeout: TimeInterval, allowDuplicateAdverts: Bool = false) {
+        self.disconnectTimeout = disconnectTimeout
+        self.allowDuplicateAdverts = allowDuplicateAdverts
+        super.init()
+    }
 
     private func ensureCentral() -> CBCentralManager? {
         if central == nil, !Self.isUnderXCTest {
@@ -52,7 +62,7 @@ public final class TuyaBLECentralTransport: NSObject, TuyaBLETransport, @uncheck
     private func startScanIfPossible() {
         guard let central, central.state == .poweredOn, !sinks.isEmpty, !scanning else { return }
         scanning = true
-        central.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
+        central.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: allowDuplicateAdverts])
     }
 
     private func stopScan() {
@@ -171,12 +181,15 @@ public final class TuyaBLECentralTransport: NSObject, TuyaBLETransport, @uncheck
 
         /// Returns once the link is closed and gone from the registry (`closed()` runs after the
         /// registry entry is removed), so an immediate reconnect to the same device is not `busy`.
+        /// When the radio never reports the disconnect, the transport drops the link itself after
+        /// `disconnectTimeout`, so this never hangs.
         func disconnect() async {
             await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
                 queue.async { [self] in
                     guard connected, let owner else { done.resume(); return }
                     closeWaiters.append(done)
                     owner.cancel(peripheral)
+                    owner.forceClose(self)
                 }
             }
         }
@@ -197,6 +210,20 @@ public final class TuyaBLECentralTransport: NSObject, TuyaBLETransport, @uncheck
 
     fileprivate func cancel(_ peripheral: CBPeripheral) {
         central?.cancelPeripheralConnection(peripheral)
+    }
+
+    /// Closes `link` after `disconnectTimeout` if the radio has not already: the registry
+    /// entry goes first (so the next connect is not `busy`), then `closed()` wakes the waiters.
+    /// A non-finite or oversized timeout closes at once rather than never.
+    fileprivate func forceClose(_ link: Link) {
+        let delay = (try? TuyaBLETimeout.nanoseconds(disconnectTimeout)) ?? 0
+        queue.asyncAfter(deadline: .now() + .nanoseconds(Int(min(delay, UInt64(Int.max))))) { [weak self, weak link] in
+            guard let self, let link, link.connected else { return }
+            if self.registry.links[link.peripheral.identifier] === link {
+                _ = self.registry.removeLink(for: link.peripheral.identifier)
+            }
+            link.closed()
+        }
     }
 }
 

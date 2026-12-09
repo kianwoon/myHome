@@ -52,7 +52,7 @@ public final class NativeBridgeAdapter: HomeBridge, @unchecked Sendable {
         }
     }
 
-    public func stop() {}
+    public func stop() { backend.stop() }
 }
 
 /// Resumes a continuation exactly once, whichever of two racers gets there first.

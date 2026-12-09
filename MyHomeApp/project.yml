@@ -59,7 +59,7 @@ targets:
       testTargets: []
 
   # iPhone app (Phase 0): depends ONLY on the dependency-free TuyaCloud,
-  # BriturnCloud, BriturnBLE (CoreBluetooth), KEFControl and CastControl (SwiftCast, pure Swift on Network.framework) products,
+  # BriturnCloud, BriturnBLE and TuyaBLE (CoreBluetooth), KEFControl and CastControl (SwiftCast, pure Swift on Network.framework) products,
   # never MyHomeCore (macOS-only binaries). Config comes from the
   # gitignored Config/TuyaCloud.plist (make it with scripts/make-ios-config.py);
   # without it the app shows a "config missing" screen.
@@ -87,6 +87,8 @@ targets:
         product: BriturnCloud
       - package: MyHomeCore
         product: BriturnBLE
+      - package: MyHomeCore
+        product: TuyaBLE
       - package: MyHomeCore
         product: HomeAgent
       - package: MyHomeCore

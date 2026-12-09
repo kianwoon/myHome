@@ -1,5 +1,6 @@
 import BriturnLAN
 import Foundation
+import TuyaBLE
 import TuyaCloud
 import TuyaLocal
 import TuyaOpenAPI
@@ -184,7 +185,8 @@ final class BridgeRig {
     let bridge: NativeBridge
     private(set) var cloudFactoryCalls = 0
 
-    init(_ test: XCTestCase, config override: ((inout NativeBridgeConfig) -> Void)? = nil) throws {
+    init(_ test: XCTestCase, config override: ((inout NativeBridgeConfig) -> Void)? = nil,
+         bluetooth: TuyaBluetoothRouting? = nil) throws {
         var config = try BridgeConfigFixture.load()
         override?(&config)
         self.config = config
@@ -197,7 +199,8 @@ final class BridgeRig {
             openAPITransport: iot, openAPIClock: TuyaOpenAPISystemClock(),
             monotonicClock: TestClock().reader, now: { Date(timeIntervalSince1970: 1_700_000_000) },
             timeZone: { TimeZone(identifier: "UTC") ?? .current },
-            environment: [config.backend.dataDirectory.overrideVariable: directory.path])
+            environment: [config.backend.dataDirectory.overrideVariable: directory.path],
+            tuyaBLE: bluetooth)
         bridge = NativeBridge(config: config, dependencies: deps)
     }
 

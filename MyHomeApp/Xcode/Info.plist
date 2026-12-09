@@ -189,6 +189,23 @@
 						<real>6</real>
 					</dict>
 				</dict>
+				<key>tuyaBLE</key>
+				<dict>
+					<key>heardWindowSeconds</key>
+					<real>30</real>
+					<key>connectTimeoutSeconds</key>
+					<real>2.5</real>
+					<key>responseTimeoutSeconds</key>
+					<real>1.5</real>
+					<key>confirmTimeoutSeconds</key>
+					<real>1.5</real>
+					<key>attemptTimeoutSeconds</key>
+					<real>3.5</real>
+					<key>idleSeconds</key>
+					<real>10</real>
+					<key>disconnectTimeoutSeconds</key>
+					<real>2</real>
+				</dict>
 			</dict>
 			<key>briturn</key>
 			<dict>

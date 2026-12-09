@@ -1,4 +1,5 @@
 import Foundation
+import TuyaBLE
 import TuyaLocal
 
 /// Every tunable of the native backend in one Codable value. Nothing here has
@@ -13,9 +14,14 @@ public struct NativeBackendConfig: Sendable, Codable, Equatable {
     public var recovery: LANRecoveryConfig
     public var health: LocalHealthConfig
     public var discovery: TuyaDiscoveryConfig
+    /// Bluetooth-first control of Tuya devices (a nearby device is written over Bluetooth LE
+    /// before the local and cloud paths). Optional: absent means Bluetooth is not used.
+    public var tuyaBLE: TuyaBLERouterConfig?
 
     public init(dataDirectory: DataDirectoryConfig, exchange: ExchangeConfig, local: TuyaLocalConfig,
-                recovery: LANRecoveryConfig, health: LocalHealthConfig, discovery: TuyaDiscoveryConfig) {
+                recovery: LANRecoveryConfig, health: LocalHealthConfig, discovery: TuyaDiscoveryConfig,
+                tuyaBLE: TuyaBLERouterConfig? = nil) {
+        self.tuyaBLE = tuyaBLE
         self.dataDirectory = dataDirectory
         self.exchange = exchange
         self.local = local

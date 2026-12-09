@@ -53,6 +53,7 @@ struct MainTabView: View {
                 if sizeClass == .regular { sidebarLayout(layout) } else { tabLayout(layout) }
             }
             .task(id: isTuyaConnected) {
+                context.tuyaBLE?.setSignedIn(isTuyaConnected)
                 await context.syncTuya(connected: isTuyaConnected)
                 // Siri learns the current device and room names as phrase values.
                 MyHomeShortcuts.updateAppShortcutParameters()
@@ -60,6 +61,7 @@ struct MainTabView: View {
             .task(id: scenePhase) {
                 // Bluetooth scans only while the app is in front.
                 context.briturn.setForeground(scenePhase == .active)
+                context.tuyaBLE?.setForeground(scenePhase == .active)
                 guard scenePhase == .active else { return }
                 // Back in front: what changed meanwhile shows at once, then
                 // the regular poll takes over until the app leaves again.

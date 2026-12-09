@@ -34,8 +34,9 @@ final class HomeServices {
         briturn = BriturnModel(configResult: AppConfig.loadBriturn(), settings: try? config.get().settings)
         speakers = SpeakerModel()
         casts = CastModel()
+        let tuyaBLE = (try? config.get().settings)?.tuyaBLE.map { TuyaBLERoute(config: $0) }
         context = HomeContext(session: session, briturn: briturn, speakers: speakers, casts: casts,
-                              favorites: FavoritesStore(), assignments: RoomAssignments())
+                              favorites: FavoritesStore(), assignments: RoomAssignments(), tuyaBLE: tuyaBLE)
         agentSettings = AppConfig.loadAgent()
         if let settings = try? config.get().settings {
             models = ModelSettingsStore(voice: settings.voice, presets: (try? agentSettings.get().presets) ?? [])
