@@ -164,7 +164,7 @@ public enum TuyaBLEDPCodec {
         return out
     }
 
-    private static func decodeValue(_ type: TuyaBLEDPType, _ raw: [UInt8]) throws -> TuyaBLEDPValue {
+    static func decodeValue(_ type: TuyaBLEDPType, _ raw: [UInt8]) throws -> TuyaBLEDPValue {
         switch type {
         case .raw: return .raw(raw)
         case .bitmap: return .bitmap(raw)

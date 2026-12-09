@@ -41,8 +41,8 @@ extension Dictionary where Key == String, Value == Any {
 }
 
 /// Keys for the device side of a fake exchange (login key plus the session key derived from `srand`).
-func deviceSideKeys(_ credentials: TuyaBLECredentials, srand: [UInt8]) -> TuyaBLEKeys {
-    var keys = TuyaBLEKeys(credentials: credentials)
+func deviceSideKeys(_ credentials: TuyaBLECredentials, srand: [UInt8], security: TuyaBLESecurity = .classic) -> TuyaBLEKeys {
+    var keys = TuyaBLEKeys(credentials: credentials, security: security)
     keys.deriveSession(credentials: credentials, srand: srand)
     return keys
 }
@@ -60,6 +60,16 @@ final class FakeDevice: TuyaBLELink, @unchecked Sendable {
     private var deviceSeq: UInt32 = 100
     private(set) var received: [TuyaBLEMessage] = []
     private(set) var fragmentsWritten: [[UInt8]] = []
+    /// The header version of every frame the session wrote, in order (0x40 marker -> 4).
+    private(set) var frameVersions: [UInt8] = []
+    /// The first-fragment header version the device's own frames carry.
+    var headerVersion: UInt8 = 3
+    /// Protocol 4: answer the status query, and what to report after it (an 0x8006 payload).
+    var answersStatus = true
+    var statusReportPayload: [UInt8]?
+    /// Protocol 4 write response: the result byte, and whether the echoed header is damaged.
+    var writeResult: UInt8 = 0
+    var corruptWriteEcho = false
 
     var pairResult: UInt8 = 0
     var infoPayload: [UInt8]
@@ -67,8 +77,8 @@ final class FakeDevice: TuyaBLELink, @unchecked Sendable {
     var initialState: [TuyaBLEDataPoint] = []
     private(set) var disconnected = false
 
-    init(credentials: TuyaBLECredentials, infoPayload: [UInt8], srand: [UInt8]) {
-        keys = deviceSideKeys(credentials, srand: srand)
+    init(credentials: TuyaBLECredentials, infoPayload: [UInt8], srand: [UInt8], security: TuyaBLESecurity = .classic) {
+        keys = deviceSideKeys(credentials, srand: srand, security: security)
         self.infoPayload = infoPayload
         var captured: AsyncStream<[UInt8]>.Continuation!
         notifications = AsyncStream { captured = $0 }
@@ -89,6 +99,7 @@ final class FakeDevice: TuyaBLELink, @unchecked Sendable {
         fragmentsWritten.append(fragment)
         lock.unlock()
         guard let frame = try reassembler.feed(fragment) else { return }
+        lock.lock(); frameVersions.append(frame.protocolVersion); lock.unlock()
         let message = try TuyaBLEMessageCodec.open(frame.body, keys: keys)
         lock.lock(); received.append(message); lock.unlock()
         respond(to: message)
@@ -111,8 +122,19 @@ final class FakeDevice: TuyaBLELink, @unchecked Sendable {
         deviceSeq += 1
         let message = TuyaBLEMessage(seq: deviceSeq, responseTo: responseTo, code: code, payload: payload)
         let body = try! TuyaBLEMessageCodec.seal(message, keys: keys, iv: [UInt8](repeating: 7, count: 16))
-        for fragment in TuyaBLEWire.fragment(body, protocolVersion: 3) { sink.yield(fragment) }
+        for fragment in TuyaBLEWire.fragment(body, protocolVersion: headerVersion) { sink.yield(fragment) }
     }
+
+    /// Sends a device-initiated message with a raw (possibly unknown) code.
+    func push(rawCode: UInt16, _ payload: [UInt8]) {
+        deviceSeq += 1
+        let message = TuyaBLEMessage(seq: deviceSeq, responseTo: 0, rawCode: rawCode, payload: payload)
+        let body = try! TuyaBLEMessageCodec.seal(message, keys: keys, iv: [UInt8](repeating: 7, count: 16))
+        for fragment in TuyaBLEWire.fragment(body, protocolVersion: headerVersion) { sink.yield(fragment) }
+    }
+
+    /// Frames the session wrote, by message code (for assertions about what was sent).
+    var sentCodes: [TuyaBLECode?] { messages.map(\.code) }
 
     var lastDeviceSeq: UInt32 { deviceSeq }
 
@@ -122,8 +144,13 @@ final class FakeDevice: TuyaBLELink, @unchecked Sendable {
         case .deviceInfo: push(.deviceInfo, infoPayload, responseTo: message.seq)
         case .pair: push(.pair, [pairResult], responseTo: message.seq)
         case .deviceStatus:
-            push(.deviceStatus, [0], responseTo: message.seq)
+            if answersStatus { push(.deviceStatus, [0], responseTo: message.seq) }
             if !initialState.isEmpty { push(.receiveDP, try! TuyaBLEDPCodec.encode(initialState)) }
+            if let statusReportPayload { push(.receiveDPV4, statusReportPayload) }
+        case .sendDPsV4:
+            var echo = Array(message.payload.prefix(TuyaBLEV4Codec.writeHeaderSize))
+            if corruptWriteEcho { echo[echo.count - 1] ^= 0xFF }
+            push(.sendDPsV4, echo + [writeResult], responseTo: message.seq)
         case .sendDPs:
             switch setBehavior {
             case .echoBeforeAck:
@@ -146,6 +173,8 @@ final class FakeTransport: TuyaBLETransport, @unchecked Sendable {
     let device: FakeDevice
     private let lock = NSLock()
     private(set) var connectedTo: [String] = []
+    /// The protocol version of each connect (3 for the two-argument form).
+    private(set) var protocolsRequested: [UInt8] = []
 
     init(reports: [TuyaBLEAdvertReport], device: FakeDevice) {
         self.reports = reports
@@ -160,7 +189,11 @@ final class FakeTransport: TuyaBLETransport, @unchecked Sendable {
     }
 
     func connect(_ peripheralID: String, timeout: TimeInterval) async throws -> TuyaBLELink {
-        lock.lock(); connectedTo.append(peripheralID); lock.unlock()
+        try await connect(peripheralID, timeout: timeout, protocolVersion: TuyaBLEWire.supportedProtocolVersion)
+    }
+
+    func connect(_ peripheralID: String, timeout: TimeInterval, protocolVersion: UInt8) async throws -> TuyaBLELink {
+        lock.lock(); connectedTo.append(peripheralID); protocolsRequested.append(protocolVersion); lock.unlock()
         return device
     }
 }
@@ -170,6 +203,16 @@ func advertReport(id: String, _ vector: [String: Any]) -> TuyaBLEAdvertReport {
     let advertisement = TuyaBLEAdvertisement(serviceData: ["A201": service], serviceUUIDs: [],
                                              manufacturerData: vector.bytes("manufacturerHex"))
     return TuyaBLEAdvertReport(peripheralID: id, rssi: -60, advertisement: advertisement)
+}
+
+/// An FD50 advert from a `v4.adverts` vector (service data under FD50, manufacturer data merged in).
+func v4AdvertReport(id: String, _ vector: [String: Any]) -> TuyaBLEAdvertReport {
+    TuyaBLEAdvertReport(peripheralID: id, rssi: -60, advertisement: v4Advertisement(vector))
+}
+
+func v4Advertisement(_ vector: [String: Any]) -> TuyaBLEAdvertisement {
+    TuyaBLEAdvertisement(serviceData: ["FD50": vector.bytes("serviceDataHex")], serviceUUIDs: [],
+                         manufacturerData: vector.bytes("manufacturerHex"))
 }
 
 /// Fixed IV source for reproducible bytes.

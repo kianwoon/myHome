@@ -21,6 +21,16 @@ public protocol TuyaBLETransport: Sendable {
     func adverts() -> AsyncStream<TuyaBLEAdvertReport>
     /// Connects, discovers the Tuya service and enables notifications, within `timeout` seconds.
     func connect(_ peripheralID: String, timeout: TimeInterval) async throws -> TuyaBLELink
+    /// Like `connect(_:timeout:)`, for a device speaking `protocolVersion`: protocol 4 uses the
+    /// FD50 characteristics when the device offers both, and the classic pair otherwise.
+    func connect(_ peripheralID: String, timeout: TimeInterval, protocolVersion: UInt8) async throws -> TuyaBLELink
+}
+
+extension TuyaBLETransport {
+    /// Transports with a single GATT layout ignore the protocol version.
+    public func connect(_ peripheralID: String, timeout: TimeInterval, protocolVersion: UInt8) async throws -> TuyaBLELink {
+        try await connect(peripheralID, timeout: timeout)
+    }
 }
 
 /// Every duration the package waits for comes from here; the caller supplies all of them.

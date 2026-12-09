@@ -12,10 +12,15 @@ public enum TuyaBLECode: UInt16, Sendable {
     case pair = 0x0001
     case sendDPs = 0x0002
     case deviceStatus = 0x0003
+    /// Protocol 4 datapoint write (version 0, seq u32, records with a 2-byte length).
+    case sendDPsV4 = 0x0027
     case receiveDP = 0x8001
     case receiveTimeDP = 0x8003
     case receiveSignDP = 0x8004
     case receiveSignTimeDP = 0x8005
+    /// Protocol 4 reports: 7-byte header, then (0x8007 only) a time block, then the DP list.
+    case receiveDPV4 = 0x8006
+    case receiveTimeDPV4 = 0x8007
     case receiveTime1Request = 0x8011
     case receiveTime2Request = 0x8012
 }
@@ -57,18 +62,39 @@ extension TuyaBLEMessage: CustomReflectable {
     }
 }
 
+/// Which key schedule (and security flags) a connection uses.
+public enum TuyaBLESecurity: Equatable, Sendable {
+    /// Flags 4/5, keyed with the first six characters of the local key.
+    case classic
+    /// Flags 14/15 (Security V2), keyed with the whole local key plus the cloud sec_key.
+    case v2
+
+    var loginFlag: UInt8 { self == .v2 ? TuyaBLEWire.securityFlagLoginV2 : TuyaBLEWire.securityFlagLogin }
+    var sessionFlag: UInt8 { self == .v2 ? TuyaBLEWire.securityFlagSessionV2 : TuyaBLEWire.securityFlagSession }
+}
+
 /// Login and session keys for one connection. Redacted when printed.
 public struct TuyaBLEKeys: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     let login: [UInt8]
     private(set) var session: [UInt8]?
+    let security: TuyaBLESecurity
 
-    init(credentials: TuyaBLECredentials) {
-        login = TuyaBLECrypto.md5(credentials.keyPrefix)
+    /// Key material hashed into the login key and (with srand) the session key.
+    /// Classic: the first six local-key characters. V2: local key + sec_key; without a valid
+    /// sec_key there is no V2 key schedule, and the classic one is used instead of guessing.
+    private static func material(_ credentials: TuyaBLECredentials, _ security: TuyaBLESecurity) -> [UInt8] {
+        if security == .v2, let secKey = credentials.secKeyBytes { return credentials.localKeyBytes + secKey }
+        return credentials.keyPrefix
+    }
+
+    init(credentials: TuyaBLECredentials, security: TuyaBLESecurity = .classic) {
+        self.security = security
+        login = TuyaBLECrypto.md5(Self.material(credentials, security))
     }
 
     /// Derives the session key once the DEVICE_INFO reply supplied `srand`.
     mutating func deriveSession(credentials: TuyaBLECredentials, srand: [UInt8]) {
-        session = TuyaBLECrypto.md5(credentials.keyPrefix + srand)
+        session = TuyaBLECrypto.md5(Self.material(credentials, security) + srand)
     }
 
     public var description: String { "TuyaBLEKeys(<redacted>)" }
@@ -118,11 +144,11 @@ enum TuyaBLEMessageCodec {
         let flag: UInt8
         let key: [UInt8]
         if message.code == .deviceInfo {
-            flag = TuyaBLEWire.securityFlagLogin
+            flag = keys.security.loginFlag
             key = keys.login
         } else {
             guard let session = keys.session else { throw TuyaBLEError.decryptFailed }
-            flag = TuyaBLEWire.securityFlagSession
+            flag = keys.security.sessionFlag
             key = session
         }
         guard message.payload.count <= TuyaBLEWire.maxPayloadLength else { throw TuyaBLEError.invalidValue("payload length") }
@@ -139,8 +165,8 @@ enum TuyaBLEMessageCodec {
         let flag = body[0]
         let key: [UInt8]
         switch flag {
-        case TuyaBLEWire.securityFlagLogin: key = keys.login
-        case TuyaBLEWire.securityFlagSession:
+        case keys.security.loginFlag: key = keys.login
+        case keys.security.sessionFlag:
             guard let session = keys.session else { throw TuyaBLEError.decryptFailed }
             key = session
         default: throw TuyaBLEError.unsupportedSecurityFlag(flag)

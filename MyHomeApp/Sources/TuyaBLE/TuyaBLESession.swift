@@ -1,7 +1,8 @@
 import Foundation
 
 // Session layer: login (DEVICE_INFO -> session key), PAIR, DEVICE_STATUS, SEND_DPS and
-// DP reports, over a TuyaBLETransport. Flow follows ha_tuya_ble (MIT). Protocol 3 only.
+// DP reports, over a TuyaBLETransport. Flow follows ha_tuya_ble (MIT). Protocol 3, and
+// protocol 4 (FD50) with Security V2 (see TuyaBLEProtocol4.swift).
 // No CoreBluetooth here: the transport is injected.
 
 public actor TuyaBLESession: CustomReflectable {
@@ -15,6 +16,9 @@ public actor TuyaBLESession: CustomReflectable {
     private var reassembler = TuyaBLEReassembler()
     private var nextSeq: UInt32 = 1
     private var headerVersion: UInt8
+    /// The protocol this session negotiates: 3 (classic) or 4 (FD50).
+    private let expectedProtocol: UInt8
+    private let handshake: TuyaBLEHandshake
     private var responseWaiters: [UInt32: TuyaBLEOneShot<TuyaBLEMessage>] = [:]
     private var reportWaiters: [Int: ReportWaiter] = [:]
     private var nextWaiterID = 0
@@ -32,32 +36,51 @@ public actor TuyaBLESession: CustomReflectable {
         init(remaining: [UInt8: TuyaBLEDPValue]) { self.remaining = remaining }
     }
 
-    private init(credentials: TuyaBLECredentials, link: TuyaBLELink, config: TuyaBLEConfig, protocolVersion: UInt8) {
+    private init(credentials: TuyaBLECredentials, link: TuyaBLELink, config: TuyaBLEConfig, protocolVersion: UInt8,
+                 security: TuyaBLESecurity, handshake: TuyaBLEHandshake) {
         self.credentials = credentials
         self.link = link
         self.config = config
-        self.keys = TuyaBLEKeys(credentials: credentials)
-        self.headerVersion = protocolVersion
+        self.keys = TuyaBLEKeys(credentials: credentials, security: security)
+        self.expectedProtocol = protocolVersion
+        self.handshake = handshake
+        // Protocol 4 opens with the device-info marker; the reply's version takes over afterwards.
+        self.headerVersion = protocolVersion == TuyaBLEWire.protocolVersion4 ? handshake.deviceInfoHeaderVersion : protocolVersion
     }
 
     // MARK: - Connecting
 
     /// Finds the device (unless `peripheralID` is given), connects, logs in and pairs.
+    /// `protocolVersion` (3 or 4) applies when `peripheralID` is given; a found device brings its
+    /// own from its advert. Protocol 4 uses Security V2 when the credentials carry a valid
+    /// `secKey` (and the advert, when there is one, does not say the firmware lacks it), the
+    /// classic keys otherwise; protocol 3 never uses `secKey`. `handshake` only affects protocol 4.
     public static func connect(credentials: TuyaBLECredentials, transport: TuyaBLETransport,
-                               config: TuyaBLEConfig, peripheralID: String? = nil) async throws -> TuyaBLESession {
+                               config: TuyaBLEConfig, peripheralID: String? = nil,
+                               protocolVersion: UInt8 = TuyaBLEWire.supportedProtocolVersion,
+                               handshake: TuyaBLEHandshake = TuyaBLEHandshake()) async throws -> TuyaBLESession {
         guard credentials.isUsable else { throw TuyaBLEError.invalidCredentials }
         try config.validate()
+        try handshake.validate()
         var target = peripheralID
-        var version = TuyaBLEWire.supportedProtocolVersion
+        var version = protocolVersion
+        var advertisedV2: Bool?
         if target == nil {
             let found = try await find(credentials: credentials, transport: transport, timeout: config.findTimeout)
             target = found.id
             version = found.version
+            advertisedV2 = found.securityV2Supported
         }
         guard let target else { throw TuyaBLEError.deviceNotFound }
-        TuyaBLELog.ble.debug("connecting")
-        let link = try await transport.connect(target, timeout: config.connectTimeout)
-        let session = TuyaBLESession(credentials: credentials, link: link, config: config, protocolVersion: version)
+        guard version == TuyaBLEWire.supportedProtocolVersion || version == TuyaBLEWire.protocolVersion4 else {
+            throw TuyaBLEError.unsupportedProtocol(version)
+        }
+        let useV2 = version == TuyaBLEWire.protocolVersion4 && credentials.secKeyBytes != nil && advertisedV2 != false
+        let security: TuyaBLESecurity = useV2 ? .v2 : .classic
+        TuyaBLELog.ble.info("connecting: protocol \(version), login flag \(security.loginFlag)")
+        let link = try await transport.connect(target, timeout: config.connectTimeout, protocolVersion: version)
+        let session = TuyaBLESession(credentials: credentials, link: link, config: config, protocolVersion: version,
+                                     security: security, handshake: handshake)
         await session.startReceiving()
         do {
             try await session.login()
@@ -70,14 +93,17 @@ public actor TuyaBLESession: CustomReflectable {
 
     /// Listens for the advert whose decrypted uuid is the credentials' uuid.
     static func find(credentials: TuyaBLECredentials, transport: TuyaBLETransport,
-                     timeout: TimeInterval) async throws -> (id: String, version: UInt8) {
+                     timeout: TimeInterval) async throws -> (id: String, version: UInt8, securityV2Supported: Bool?) {
         let nanoseconds = try TuyaBLETimeout.nanoseconds(timeout)
-        return try await withThrowingTaskGroup(of: (String, UInt8)?.self) { group in
+        return try await withThrowingTaskGroup(of: (String, UInt8, Bool?)?.self) { group in
             group.addTask {
                 for await report in transport.adverts() {
-                    if case .supported(let info) = TuyaBLEAdvertDecoder.decode(report.advertisement),
-                       info.deviceUUID == credentials.uuid {
-                        return (report.peripheralID, info.protocolVersion)
+                    switch TuyaBLEAdvertDecoder.decode(report.advertisement) {
+                    case .supported(let info) where info.deviceUUID == credentials.uuid:
+                        return (report.peripheralID, info.protocolVersion, nil)
+                    case .protocol4(let info) where info.deviceUUID == credentials.uuid:
+                        return (report.peripheralID, TuyaBLEWire.protocolVersion4, info.securityV2Supported)
+                    default: continue
                     }
                 }
                 return nil
@@ -89,7 +115,7 @@ public actor TuyaBLESession: CustomReflectable {
             let first = try await group.next() ?? nil
             group.cancelAll()
             guard let hit = first else { throw TuyaBLEError.deviceNotFound }
-            return (id: hit.0, version: hit.1)
+            return (id: hit.0, version: hit.1, securityV2Supported: hit.2)
         }
     }
 
@@ -105,20 +131,28 @@ public actor TuyaBLESession: CustomReflectable {
     }
 
     private func login() async throws {
-        let reply = try await request(.deviceInfo, [])
+        let isV4 = expectedProtocol == TuyaBLEWire.protocolVersion4
+        // Protocol 4: the device-info payload is the announced capacity (2 bytes), protocol 3: empty.
+        TuyaBLELog.ble.info("handshake: sending device info, login flag \(self.keys.security.loginFlag), marker \(self.headerVersion << TuyaBLEWire.headerMarkerVersionShift)")
+        let reply = try await request(.deviceInfo, isV4 ? handshake.deviceInfoPayload : [])
         guard reply.code == .deviceInfo else { throw TuyaBLEError.deviceInfoInvalid }
         let info = try TuyaBLEDeviceInfo(payload: reply.payload)
-        guard info.protocolVersion == TuyaBLEWire.supportedProtocolVersion else {
+        TuyaBLELog.ble.info("handshake: device info received, protocol \(info.protocolVersion), bound \(info.bound)")
+        guard info.protocolVersion == expectedProtocol else {
             throw TuyaBLEError.unsupportedProtocol(info.protocolVersion)
         }
+        // FD50 adverts do not reliably carry the bound state, so the reply decides, before any pair.
+        if isV4 && !info.bound { throw TuyaBLEError.deviceNotBound }
         keys.deriveSession(credentials: credentials, srand: info.srand)
         headerVersion = info.protocolVersion
         deviceInfo = info
+        TuyaBLELog.ble.info("handshake: sending pair, session flag \(self.keys.security.sessionFlag)")
         let paired = try await request(.pair, TuyaBLERequests.pairPayload(credentials))
         guard paired.payload.count == 1 else { throw TuyaBLEError.badFrame("pair reply") }
-        // 0 = paired now, 2 = already paired.
+        TuyaBLELog.ble.info("handshake: pair reply result \(paired.payload[0])")
+        // 0 = paired now, 2 = already paired (the expected answer for a bound device).
         guard paired.payload[0] == 0 || paired.payload[0] == 2 else { throw TuyaBLEError.pairRejected(paired.payload[0]) }
-        TuyaBLELog.ble.debug("logged in and paired")
+        TuyaBLELog.ble.info("handshake: logged in and paired")
     }
 
     // MARK: - Public API
@@ -131,9 +165,14 @@ public actor TuyaBLESession: CustomReflectable {
     /// the session knows afterwards.
     public func status(window: TimeInterval) async throws -> [TuyaBLEDataPoint] {
         let windowNanoseconds = try TuyaBLETimeout.nanoseconds(window)
-        let reply = try await request(.deviceStatus, [])
-        guard reply.payload.count == 1 else { throw TuyaBLEError.badFrame("status reply") }
-        guard reply.payload[0] == 0 else { throw TuyaBLEError.statusRejected(reply.payload[0]) }
+        do {
+            let reply = try await request(.deviceStatus, [])
+            guard reply.payload.count == 1 else { throw TuyaBLEError.badFrame("status reply") }
+            guard reply.payload[0] == 0 else { throw TuyaBLEError.statusRejected(reply.payload[0]) }
+        } catch TuyaBLEError.timeout(let stage) where expectedProtocol == TuyaBLEWire.protocolVersion4 && stage.hasPrefix("reply") {
+            // Some protocol 4 firmware reports its DPs without acknowledging the query.
+            TuyaBLELog.ble.info("status: no reply to the query, listening for reports anyway")
+        }
         try await Task.sleep(nanoseconds: windowNanoseconds)
         try ensureOpen()
         return dataPoints
@@ -144,6 +183,7 @@ public actor TuyaBLESession: CustomReflectable {
     public func set(_ dataPoints: [TuyaBLEDataPoint]) async throws -> [TuyaBLEDataPoint] {
         try ensureOpen()
         guard !dataPoints.isEmpty else { return [] }
+        if expectedProtocol == TuyaBLEWire.protocolVersion4 { return try await setV4(dataPoints) }
         let payload = try TuyaBLEDPCodec.encode(dataPoints)
         let waiter = ReportWaiter(remaining: Dictionary(dataPoints.map { ($0.id, $0.value) }) { _, last in last })
         let waiterID = nextWaiterID
@@ -152,6 +192,21 @@ public actor TuyaBLESession: CustomReflectable {
         defer { reportWaiters[waiterID] = nil }
         _ = try await transmit(.sendDPs, payload, responseTo: 0)
         return try await waiter.outcome.value(timeout: config.confirmTimeout, stage: "device report")
+    }
+
+    /// Protocol 4 write (0x0027). The device's acknowledgement is the confirmation: its response must
+    /// answer this request, echo the 5-byte header (version 0 + sequence) and carry result 0. A report
+    /// echo is not awaited; the returned DPs are the ones written.
+    private func setV4(_ dataPoints: [TuyaBLEDataPoint]) async throws -> [TuyaBLEDataPoint] {
+        // Like the reference, the datapoint sequence comes from the same counter as the packet sequence.
+        let dpSeq = nextSeq
+        nextSeq &+= 1
+        let payload = try TuyaBLEV4Codec.encodeWrite(seq: dpSeq, dataPoints)
+        let header = Array(payload[0..<TuyaBLEV4Codec.writeHeaderSize])
+        let reply = try await request(.sendDPsV4, payload)
+        guard reply.code == .sendDPsV4 else { throw TuyaBLEError.badFrame("v4 write reply") }
+        try TuyaBLEV4Codec.checkWriteResponse(reply.payload, header: header)
+        return dataPoints
     }
 
     /// False once the session was disconnected or its link dropped.
@@ -215,6 +270,8 @@ public actor TuyaBLESession: CustomReflectable {
     private func receive(_ fragment: [UInt8]) {
         do {
             guard let frame = try reassembler.feed(fragment) else { return }
+            // The security flag is not secret; it tells which key scheme a device answered with.
+            TuyaBLELog.ble.info("frame received: security flag \(frame.body.first ?? 0), header version \(frame.protocolVersion)")
             let message = try TuyaBLEMessageCodec.open(frame.body, keys: keys)
             dispatch(message)
         } catch {
@@ -231,6 +288,8 @@ public actor TuyaBLESession: CustomReflectable {
         case .receiveTimeDP: report(message, flagsAt: nil, timeAt: 0)
         case .receiveSignDP: report(message, flagsAt: 2, timeAt: nil)
         case .receiveSignTimeDP: report(message, flagsAt: 2, timeAt: 3)
+        case .receiveDPV4: reportV4(message, timed: false)
+        case .receiveTimeDPV4: reportV4(message, timed: true)
         case .receiveTime1Request, .receiveTime2Request: answerTimeRequest(message)
         default: break
         }
@@ -251,21 +310,39 @@ public actor TuyaBLESession: CustomReflectable {
             else if flagsAt != nil { start = 3 }
             guard bytes.count >= start else { throw TuyaBLEError.badFrame("report header") }
             let dataPoints = try TuyaBLEDPCodec.decode(bytes, from: start)
-            for dp in dataPoints { known[dp.id] = dp }
-            for waiter in reportWaiters.values {
-                for dp in dataPoints {
-                    waiter.heard[dp.id] = dp
-                    if let wanted = waiter.remaining[dp.id], Self.confirms(wanted, dp.value) { waiter.remaining[dp.id] = nil }
-                }
-                if waiter.remaining.isEmpty {
-                    waiter.outcome.fulfil(.success(waiter.heard.values.sorted { $0.id < $1.id }))
-                }
-            }
+            applyReport(dataPoints)
             var ack: [UInt8] = []
             if flagsAt != nil { ack = Array(bytes[0..<3].prefix(2)) + [bytes[2], 0] }
             sendAck(message, ack)
         } catch {
             TuyaBLELog.ble.error("bad report: \(String(describing: error))")
+        }
+    }
+
+    /// Protocol 4 report (0x8006, or 0x8007 with a time block). A report that does not parse
+    /// changes nothing and is not acknowledged; bit 7 of the type byte means no acknowledgement.
+    private func reportV4(_ message: TuyaBLEMessage, timed: Bool) {
+        do {
+            let parsed = try TuyaBLEV4Codec.parseReport(message.payload, timed: timed)
+            TuyaBLELog.ble.debug("v4 report #\(message.seq): \(parsed.dataPoints.count) data points")
+            applyReport(parsed.dataPoints)
+            if parsed.needsAck { sendAck(message, parsed.ack) }
+        } catch {
+            TuyaBLELog.ble.error("bad v4 report: \(String(describing: error))")
+        }
+    }
+
+    /// Stores reported DPs and wakes `set` waiters whose DPs are now echoed.
+    private func applyReport(_ dataPoints: [TuyaBLEDataPoint]) {
+        for dp in dataPoints { known[dp.id] = dp }
+        for waiter in reportWaiters.values {
+            for dp in dataPoints {
+                waiter.heard[dp.id] = dp
+                if let wanted = waiter.remaining[dp.id], Self.confirms(wanted, dp.value) { waiter.remaining[dp.id] = nil }
+            }
+            if waiter.remaining.isEmpty {
+                waiter.outcome.fulfil(.success(waiter.heard.values.sorted { $0.id < $1.id }))
+            }
         }
     }
 

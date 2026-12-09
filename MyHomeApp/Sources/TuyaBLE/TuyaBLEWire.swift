@@ -11,8 +11,8 @@ public enum TuyaBLEWire {
     public static let gattService = "1910"
     public static let notifyCharacteristic = "2B10"
     public static let writeCharacteristic = "2B11"
-    /// Advertised 16-bit service-data UUIDs: A201 is the supported (v3) layout,
-    /// FD50 is the newer layout that is recognised and reported as unsupported.
+    /// Advertised 16-bit service-data UUIDs: A201 is the classic (v3) layout,
+    /// FD50 is the protocol 4 layout.
     public static let advertServiceUUID = "A201"
     public static let advertServiceUUIDNew = "FD50"
     /// Company id 0x07D0 leads the manufacturer data CoreBluetooth reports.
@@ -22,8 +22,21 @@ public enum TuyaBLEWire {
     public static let fragmentSize = 20
     public static let securityFlagLogin: UInt8 = 4
     public static let securityFlagSession: UInt8 = 5
-    /// The only protocol version this package speaks.
+    /// Security V2 (keys include the cloud sec_key): device-info login and session flags.
+    public static let securityFlagLoginV2: UInt8 = 14
+    public static let securityFlagSessionV2: UInt8 = 15
+    /// The protocol version of the classic (A201, 2B10/2B11) layout.
     public static let supportedProtocolVersion: UInt8 = 3
+    /// Protocol 4 (FD50 layout).
+    public static let protocolVersion4: UInt8 = 4
+    /// Protocol 4 GATT pair (FD50 firmware tables); used only when the device offers both.
+    public static let fd50NotifyCharacteristic = "00000002-0000-1001-8001-00805F9B07D0"
+    public static let fd50WriteCharacteristic = "00000001-0000-1001-8001-00805F9B07D0"
+    /// The first fragment's header byte is `version << 4`; the low nibble must stay clear.
+    public static let headerMarkerVersionShift: UInt8 = 4
+    public static let headerMarkerLowMask: UInt8 = 0x0F
+    /// Protocol 4 frame header marker of a device-info request by default (0x40).
+    public static let defaultDeviceInfoMarker: UInt8 = protocolVersion4 << headerMarkerVersionShift
     public static let messageHeaderSize = 12
     public static let blockSize = 16
     public static let maxVarintBytes = 5

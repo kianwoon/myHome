@@ -263,8 +263,12 @@ final class TuyaBLEProtocolTests: XCTestCase {
 
     func testAdvertOtherVersionAndFD50AreUnsupportedNotGuessed() {
         XCTAssertEqual(decode(vectors.dict("adverts")["version2"] as! [String: Any]), .unsupported(.protocolVersion(2)))
+        // FD50 service data that is not a protocol 4 record (its high nibble is the version) is
+        // reported with that version; the full v4 decode is covered in TuyaBLEProtocol4Tests.
         let fd50 = TuyaBLEAdvertisement(serviceData: ["FD50": [1, 2, 3]])
-        XCTAssertEqual(TuyaBLEAdvertDecoder.decode(fd50), .unsupported(.newAdvertLayout))
+        XCTAssertEqual(TuyaBLEAdvertDecoder.decode(fd50), .unsupported(.protocolVersion(0)))
+        XCTAssertEqual(TuyaBLEAdvertDecoder.decode(TuyaBLEAdvertisement(serviceData: ["FD50": []])), .unsupported(.newAdvertLayout))
+        // FD50 listed only as a service UUID (no service data): recognised, not decodable.
         XCTAssertEqual(TuyaBLEAdvertDecoder.decode(TuyaBLEAdvertisement(serviceUUIDs: ["FD50"])), .unsupported(.newAdvertLayout))
         XCTAssertEqual(TuyaBLEAdvertDecoder.decode(TuyaBLEAdvertisement(serviceData: ["180F": [1]])), .notTuya)
     }

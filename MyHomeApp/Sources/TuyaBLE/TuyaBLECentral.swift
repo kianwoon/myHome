@@ -85,8 +85,12 @@ public final class TuyaBLECentralTransport: NSObject, TuyaBLETransport, @uncheck
     // MARK: - Connecting
 
     public func connect(_ peripheralID: String, timeout: TimeInterval) async throws -> TuyaBLELink {
+        try await connect(peripheralID, timeout: timeout, protocolVersion: TuyaBLEWire.supportedProtocolVersion)
+    }
+
+    public func connect(_ peripheralID: String, timeout: TimeInterval, protocolVersion: UInt8) async throws -> TuyaBLELink {
         guard let identifier = UUID(uuidString: peripheralID) else { throw TuyaBLEError.connectFailed("peripheral id") }
-        let attempt = ConnectAttempt()
+        let attempt = ConnectAttempt(protocolVersion: protocolVersion)
         queue.async { [self] in
             guard let central = ensureCentral() else { attempt.outcome.fulfil(.failure(TuyaBLEError.bluetoothUnavailable)); return }
             // One attempt or link per peripheral: the caller serializes per device.
@@ -123,19 +127,63 @@ public final class TuyaBLECentralTransport: NSObject, TuyaBLETransport, @uncheck
     private func fail(_ identifier: UUID, _ error: Error) {
         let attempt = registry.removeAttempt(for: identifier)
         attempt?.outcome.fulfil(.failure(error))
+        attempt?.inspection?.fulfil(.failure(error))
+    }
+
+    /// Connects, lists every service and characteristic with its properties, and disconnects.
+    /// Reads nothing and writes nothing: it does not even enable notifications.
+    public func inspectGATT(_ peripheralID: String, timeout: TimeInterval) async throws -> [TuyaBLEGATTServiceInfo] {
+        guard let identifier = UUID(uuidString: peripheralID) else { throw TuyaBLEError.connectFailed("peripheral id") }
+        let attempt = ConnectAttempt(protocolVersion: TuyaBLEWire.protocolVersion4)
+        let inspection = TuyaBLEOneShot<[TuyaBLEGATTServiceInfo]>()
+        attempt.inspection = inspection
+        queue.async { [self] in
+            guard let central = ensureCentral() else { inspection.fulfil(.failure(TuyaBLEError.bluetoothUnavailable)); return }
+            do { try registry.register(attempt, for: identifier) } catch { inspection.fulfil(.failure(error)); return }
+            switch central.state {
+            case .poweredOn: begin(identifier, attempt)
+            case .unknown, .resetting: break // didUpdateState continues it
+            default: fail(identifier, TuyaBLEError.bluetoothUnavailable)
+            }
+        }
+        do {
+            return try await inspection.value(timeout: timeout, stage: "gatt inspection")
+        } catch {
+            queue.async { [self] in
+                if registry.release(attempt, for: identifier), let peripheral = attempt.peripheral {
+                    central?.cancelPeripheralConnection(peripheral)
+                }
+            }
+            throw error
+        }
     }
 
     final class ConnectAttempt: @unchecked Sendable {
         let outcome = TuyaBLEOneShot<TuyaBLELink>()
+        /// The protocol the caller speaks: decides which GATT pair is used.
+        let protocolVersion: UInt8
+        /// Set for a GATT inspection, which has no link and never subscribes.
+        var inspection: TuyaBLEOneShot<[TuyaBLEGATTServiceInfo]>?
         var peripheral: CBPeripheral?
         var notifyCharacteristic: CBCharacteristic?
         var writeCharacteristic: CBCharacteristic?
+        /// Services whose characteristics are still being discovered, and what was found.
+        var pendingServices = 0
+        var discovered: [CBCharacteristic] = []
+
+        init(protocolVersion: UInt8) { self.protocolVersion = protocolVersion }
+
+        /// Protocol 3 looks only inside the classic service (unchanged); protocol 4 and an
+        /// inspection discover every service, because the FD50 pair lives outside it.
+        var discoversEverything: Bool { inspection != nil || protocolVersion == TuyaBLEWire.protocolVersion4 }
     }
 
     /// One live GATT link. Mutable state is touched on the transport's queue only.
     final class Link: TuyaBLELink, @unchecked Sendable {
         let peripheral: CBPeripheral
         let characteristic: CBCharacteristic
+        /// The notify characteristic this link listens on (2B10, or the FD50 one).
+        let notifyUUID: CBUUID
         let queue: DispatchQueue
         let notifications: AsyncStream<[UInt8]>
         let sink: AsyncStream<[UInt8]>.Continuation
@@ -146,9 +194,11 @@ public final class TuyaBLECentralTransport: NSObject, TuyaBLETransport, @uncheck
         var closeWaiters: [CheckedContinuation<Void, Never>] = []
         weak var owner: TuyaBLECentralTransport?
 
-        init(peripheral: CBPeripheral, characteristic: CBCharacteristic, queue: DispatchQueue, owner: TuyaBLECentralTransport) {
+        init(peripheral: CBPeripheral, characteristic: CBCharacteristic, notifyUUID: CBUUID, queue: DispatchQueue,
+             owner: TuyaBLECentralTransport) {
             self.peripheral = peripheral
             self.characteristic = characteristic
+            self.notifyUUID = notifyUUID
             self.queue = queue
             self.owner = owner
             var captured: AsyncStream<[UInt8]>.Continuation!
@@ -274,7 +324,11 @@ extension TuyaBLECentralTransport: CBCentralManagerDelegate, CBPeripheralDelegat
     }
 
     public func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
-        peripheral.discoverServices([CBUUID(string: TuyaBLEWire.gattService)])
+        if registry.attempts[peripheral.identifier]?.discoversEverything == true {
+            peripheral.discoverServices(nil)
+        } else {
+            peripheral.discoverServices([CBUUID(string: TuyaBLEWire.gattService)])
+        }
     }
 
     public func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
@@ -288,6 +342,15 @@ extension TuyaBLECentralTransport: CBCentralManagerDelegate, CBPeripheralDelegat
 
     public func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         let id = peripheral.identifier
+        if let attempt = registry.attempts[id], attempt.discoversEverything {
+            guard error == nil, let services = peripheral.services, !services.isEmpty else {
+                fail(id, TuyaBLEError.connectFailed("service")); cancel(peripheral); return
+            }
+            attempt.pendingServices = services.count
+            attempt.discovered = []
+            for service in services { peripheral.discoverCharacteristics(nil, for: service) }
+            return
+        }
         guard error == nil, let service = peripheral.services?.first(where: { $0.uuid == CBUUID(string: TuyaBLEWire.gattService) }) else {
             fail(id, TuyaBLEError.connectFailed("service")); cancel(peripheral); return
         }
@@ -298,6 +361,10 @@ extension TuyaBLECentralTransport: CBCentralManagerDelegate, CBPeripheralDelegat
     public func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
         let id = peripheral.identifier
         guard let attempt = registry.attempts[id] else { return }
+        if attempt.discoversEverything {
+            collect(service, error: error, for: attempt, on: peripheral)
+            return
+        }
         for characteristic in service.characteristics ?? [] {
             if characteristic.uuid == CBUUID(string: TuyaBLEWire.notifyCharacteristic) { attempt.notifyCharacteristic = characteristic }
             if characteristic.uuid == CBUUID(string: TuyaBLEWire.writeCharacteristic) { attempt.writeCharacteristic = characteristic }
@@ -306,13 +373,54 @@ extension TuyaBLECentralTransport: CBCentralManagerDelegate, CBPeripheralDelegat
             fail(id, TuyaBLEError.connectFailed("characteristics")); cancel(peripheral); return
         }
         // Never orphan a previous link: its writers and notification stream would hang.
-        registry.install(Link(peripheral: peripheral, characteristic: write, queue: queue, owner: self), for: id)?.closed()
+        registry.install(Link(peripheral: peripheral, characteristic: write, notifyUUID: notify.uuid, queue: queue, owner: self), for: id)?.closed()
         peripheral.setNotifyValue(true, for: notify)
+    }
+
+    /// Protocol 4 / inspection: gathers the characteristics of every service, then either reports
+    /// them (inspection, nothing is written) or picks the GATT pair and subscribes. An error on one
+    /// service does not abort: the pair is chosen from what was found, and no pair is a failure.
+    private func collect(_ service: CBService, error: Error?, for attempt: ConnectAttempt, on peripheral: CBPeripheral) {
+        let id = peripheral.identifier
+        attempt.discovered += service.characteristics ?? []
+        attempt.pendingServices -= 1
+        guard attempt.pendingServices <= 0 else { return }
+        if let inspection = attempt.inspection {
+            let listed = (peripheral.services ?? []).map { service in
+                TuyaBLEGATTServiceInfo(uuid: service.uuid.uuidString, characteristics: (service.characteristics ?? []).map {
+                    TuyaBLEGATTCharacteristicInfo(uuid: $0.uuid.uuidString, properties: Self.propertyNames($0.properties))
+                })
+            }
+            _ = registry.removeAttempt(for: id)
+            inspection.fulfil(.success(listed))
+            cancel(peripheral)
+            return
+        }
+        let pair = TuyaBLEGATT.select(protocolVersion: attempt.protocolVersion,
+                                      offered: Set(attempt.discovered.map { $0.uuid.uuidString.uppercased() }))
+        TuyaBLELog.ble.info("gatt: protocol \(attempt.protocolVersion) uses the \(pair.kind.rawValue, privacy: .public) characteristic pair")
+        attempt.notifyCharacteristic = attempt.discovered.first { $0.uuid == CBUUID(string: pair.notify) }
+        attempt.writeCharacteristic = attempt.discovered.first { $0.uuid == CBUUID(string: pair.write) }
+        guard let notify = attempt.notifyCharacteristic, let write = attempt.writeCharacteristic else {
+            fail(id, TuyaBLEError.connectFailed("characteristics")); cancel(peripheral); return
+        }
+        registry.install(Link(peripheral: peripheral, characteristic: write, notifyUUID: notify.uuid, queue: queue, owner: self), for: id)?.closed()
+        peripheral.setNotifyValue(true, for: notify)
+    }
+
+    private static func propertyNames(_ properties: CBCharacteristicProperties) -> [String] {
+        let names: [(CBCharacteristicProperties, String)] = [
+            (.broadcast, "broadcast"), (.read, "read"), (.writeWithoutResponse, "writeWithoutResponse"),
+            (.write, "write"), (.notify, "notify"), (.indicate, "indicate"),
+            (.authenticatedSignedWrites, "authenticatedSignedWrites"), (.extendedProperties, "extendedProperties"),
+            (.notifyEncryptionRequired, "notifyEncryptionRequired"), (.indicateEncryptionRequired, "indicateEncryptionRequired"),
+        ]
+        return names.filter { properties.contains($0.0) }.map { $0.1 }
     }
 
     public func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
         let id = peripheral.identifier
-        guard characteristic.uuid == CBUUID(string: TuyaBLEWire.notifyCharacteristic), let attempt = registry.attempts[id] else { return }
+        guard let attempt = registry.attempts[id], characteristic.uuid == attempt.notifyCharacteristic?.uuid else { return }
         guard error == nil, characteristic.isNotifying, let link = registry.links[id] else {
             fail(id, TuyaBLEError.connectFailed("notifications")); cancel(peripheral); return
         }
@@ -323,8 +431,8 @@ extension TuyaBLECentralTransport: CBCentralManagerDelegate, CBPeripheralDelegat
 
     public func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         guard error == nil, let value = characteristic.value,
-              characteristic.uuid == CBUUID(string: TuyaBLEWire.notifyCharacteristic) else { return }
-        registry.links[peripheral.identifier]?.sink.yield([UInt8](value))
+              let link = registry.links[peripheral.identifier], characteristic.uuid == link.notifyUUID else { return }
+        link.sink.yield([UInt8](value))
     }
 
     public func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {

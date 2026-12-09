@@ -250,5 +250,191 @@
     "zoneSeconds": 28800,
     "time1Hex": "313739363738323833303030300320",
     "time2Hex": "1a0c090a141e020320"
+  },
+  "v4": {
+    "secKey": "fakeseckey012345",
+    "loginKeyV2Hex": "4aa878b010dc5485059d9dfad813a577",
+    "sessionKeyV2Hex": "12692b6ea716096c045b00b0ebd17169",
+    "adverts": {
+      "boundV2Enabled": {
+        "serviceDataHex": "4b0c000866616b6570696434",
+        "manufacturerHex": "d00700000000d7d9a11b3b2fc7d3d17fbcfb69c68e95",
+        "uuid": "fakeuuid01234567"
+      },
+      "unboundV2Supported": {
+        "serviceDataHex": "4304000866616b6570696434",
+        "manufacturerHex": "d0070000000065890997796028979ecd553757d44adf",
+        "uuid": "fakeuuid01234567"
+      },
+      "classic": {
+        "serviceDataHex": "4100000866616b6570696434",
+        "manufacturerHex": "d00700000000ca5668d5b0b2f9856fd8c0daf77a4ff5",
+        "uuid": "fakeuuid01234567"
+      },
+      "paddedUUID": {
+        "serviceDataHex": "490c000866616b6570696434",
+        "manufacturerHex": "d00700000000f08c7b7e741a5bcfc62bb8bf097edc7f",
+        "uuid": "fakeuuid01234"
+      },
+      "productKey": {
+        "serviceDataHex": "490c010866616b6570696434",
+        "manufacturerHex": "d007000000000532c8b73d310b8e7ab17f0fa13a2043",
+        "uuid": "fakeuuid01234567"
+      },
+      "compressed": {
+        "serviceDataHex": "490c000866616b6570696434",
+        "manufacturerHex": "d0070000000190bf23d689eb56a7a483c516a2721e7e",
+        "uuid": "fakeuuid01234567"
+      },
+      "incompleteServiceDataHex": "4b0c000866616b6570696434",
+      "beaconServiceDataHex": "400c000142",
+      "v5ServiceDataHex": "590c000866616b6570696434",
+      "v5": {
+        "serviceDataHex": "590c000866616b6570696434",
+        "manufacturerHex": "d00700000000d530487ed91aa4479c0663eed1546a90",
+        "uuid": "fakeuuid01234567"
+      }
+    },
+    "deviceInfoRequest": {
+      "ivHex": "ece6699630414ab651f0cdb1547a5b26",
+      "seq": 1,
+      "payloadHex": "0014",
+      "encryptedHex": "0eece6699630414ab651f0cdb1547a5b26d35b1f092ad0afa9134f1f58cca396a5",
+      "fragmentsHex": [
+        "0021400eece6699630414ab651f0cdb1547a5b26",
+        "01d35b1f092ad0afa9134f1f58cca396a5"
+      ]
+    },
+    "deviceInfoRequestApp": {
+      "ivHex": "4af12e73df1055d0c99f8177de886e56",
+      "seq": 1,
+      "payloadHex": "00f3",
+      "encryptedHex": "0e4af12e73df1055d0c99f8177de886e56ad2e2c4d33906ca0007da684a1109f4f",
+      "fragmentsHex": [
+        "0021200e4af12e73df1055d0c99f8177de886e56",
+        "01ad2e2c4d33906ca0007da684a1109f4f"
+      ]
+    },
+    "deviceInfoRequestClassic": {
+      "ivHex": "a2048d0540213bc6bd64eca84e17f683",
+      "seq": 1,
+      "payloadHex": "0014",
+      "encryptedHex": "04a2048d0540213bc6bd64eca84e17f6838545d0842614fdc92444717868efe0ff",
+      "fragmentsHex": [
+        "00214004a2048d0540213bc6bd64eca84e17f683",
+        "018545d0842614fdc92444717868efe0ff"
+      ]
+    },
+    "deviceInfoReply": {
+      "ivHex": "557c64659e8faf8a547239c3f5bea639",
+      "seq": 7,
+      "responseTo": 1,
+      "payloadHex": "01020402000101020304050604050000000000000000000000000000000000000000000000000000000000000000",
+      "unboundPayloadHex": "01020402000001020304050604050000000000000000000000000000000000000000000000000000000000000000",
+      "encryptedHex": "0e557c64659e8faf8a547239c3f5bea639ccc5047045f2f2cbcb8780eefeb3401ea88d89ac004782d19fd5a22f96ab7305b219b73f012ea1b21dfc703666167c244e7e1714a18c8d1d53d105711bc63fd2",
+      "fragmentsHex": [
+        "0051400e557c64659e8faf8a547239c3f5bea639",
+        "01ccc5047045f2f2cbcb8780eefeb3401ea88d89",
+        "02ac004782d19fd5a22f96ab7305b219b73f012e",
+        "03a1b21dfc703666167c244e7e1714a18c8d1d53",
+        "04d105711bc63fd2"
+      ]
+    },
+    "pairRequest": {
+      "ivHex": "c8afc2cb45123287a18c8f36bb6612a8",
+      "seq": 2,
+      "payloadHex": "66616b6575756964303132333435363761626364656630313233343536373839616263646566000000000000",
+      "encryptedHex": "0fc8afc2cb45123287a18c8f36bb6612a8282dea21f61a14365998de61de777ecee6f74c4136e1a2f0bdad48e5ae1324e2bec50d4492f094d4b53a2b0c602d07f73849524fc081088a6075b495ce078670",
+      "fragmentsHex": [
+        "0051400fc8afc2cb45123287a18c8f36bb6612a8",
+        "01282dea21f61a14365998de61de777ecee6f74c",
+        "024136e1a2f0bdad48e5ae1324e2bec50d4492f0",
+        "0394d4b53a2b0c602d07f73849524fc081088a60",
+        "0475b495ce078670"
+      ]
+    },
+    "reports": {
+      "dataPoints": [
+        {
+          "id": 1,
+          "type": "bool",
+          "value": true
+        },
+        {
+          "id": 3,
+          "type": "value",
+          "value": 215
+        },
+        {
+          "id": 5,
+          "type": "string",
+          "value": "hello"
+        },
+        {
+          "id": 6,
+          "type": "enum",
+          "value": 2
+        },
+        {
+          "id": 9,
+          "type": "raw",
+          "value": "deadbeef"
+        },
+        {
+          "id": 10,
+          "type": "bitmap",
+          "value": "0102"
+        }
+      ],
+      "headerHex": "00000000090001",
+      "headerNoAckHex": "000000000a8001",
+      "report8006Hex": "0000000009000101010001010302000200d70503000568656c6c6f060400010209000004deadbeef0a0500020102",
+      "report8007Hex": "00000000090001016b192b6e01010001010302000200d70503000568656c6c6f060400010209000004deadbeef0a0500020102",
+      "report8007MillisHex": "00000000090001003137393638313136333031323301010001010302000200d70503000568656c6c6f060400010209000004deadbeef0a0500020102",
+      "report8006NoAckHex": "000000000a800101010001010302000200d70503000568656c6c6f060400010209000004deadbeef0a0500020102",
+      "ackHex": "0000000009000100",
+      "frame8006": {
+        "ivHex": "a9bca03d1bbbee746f5d65cc61b3a2d2",
+        "seq": 21,
+        "payloadHex": "0000000009000101010001010302000200d70503000568656c6c6f060400010209000004deadbeef0a0500020102",
+        "encryptedHex": "0fa9bca03d1bbbee746f5d65cc61b3a2d21b56e2a9ac783e81bc25b457f407eb0072d6f38e2b18428fc2a03c6da91c01dc7909f8fd744c6627b3a2fce02b7a09a313e109035b30a409b313cf38948eefa6",
+        "fragmentsHex": [
+          "0051400fa9bca03d1bbbee746f5d65cc61b3a2d2",
+          "011b56e2a9ac783e81bc25b457f407eb0072d6f3",
+          "028e2b18428fc2a03c6da91c01dc7909f8fd744c",
+          "036627b3a2fce02b7a09a313e109035b30a409b3",
+          "0413cf38948eefa6"
+        ]
+      }
+    },
+    "write": {
+      "seq": 5,
+      "dps": [
+        {
+          "id": 1,
+          "type": "bool",
+          "value": true
+        },
+        {
+          "id": 4,
+          "type": "value",
+          "value": -40
+        },
+        {
+          "id": 6,
+          "type": "enum",
+          "value": 2
+        },
+        {
+          "id": 7,
+          "type": "string",
+          "value": "hi"
+        }
+      ],
+      "payloadHex": "0000000005010100010104020004ffffffd80604000102070300026869",
+      "headerHex": "0000000005",
+      "responseHex": "000000000500",
+      "rejectedResponseHex": "000000000501"
+    }
   }
 }

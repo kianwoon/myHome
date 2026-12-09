@@ -1,3 +1,4 @@
+import CommonCrypto
 import XCTest
 @testable import TuyaBLE
 
@@ -139,6 +140,34 @@ final class TuyaBLERouterTests: XCTestCase {
         await router.stop()
         nearby = await router.isNearby(uuid: uuid)
         XCTAssertFalse(nearby, "stop forgets what was heard")
+    }
+
+    /// A protocol 4 (FD50) advert is not counted as heard or nearby: the router speaks protocol 3 only.
+    func testProtocol4AdvertDoesNotMakeADeviceNearby() async throws {
+        let transport = transport()
+        let router = router(transport)
+        await router.start()
+        _ = await waitUntil { transport.hasListener }
+        let fd50 = (vectors.json["v4"] as! [String: Any])["adverts"] as! [String: Any]
+        for name in ["boundV2Enabled", "classic", "unboundV2Supported"] {
+            transport.hear(v4AdvertReport(id: "fan-\(name)", fd50[name] as! [String: Any]))
+        }
+        // The stream is ordered: once this classic advert (another uuid) is recorded, every v4
+        // advert before it has been processed too.
+        let otherUUID = "otheruuid0123456"
+        let productID = Array("otherpid".utf8)
+        let key = TuyaBLECrypto.md5(productID)
+        let cipher = try TuyaBLECrypto.cbc(CCOperation(kCCEncrypt), Array(otherUUID.utf8), key: key, iv: key)
+        let classic = TuyaBLEAdvertisement(serviceData: ["A201": [0] + productID],
+                                           manufacturerData: [0xD0, 0x07, 0x80, 3, 0, 0, 0, 0] + cipher)
+        transport.hear(TuyaBLEAdvertReport(peripheralID: "classic-other", rssi: -50, advertisement: classic))
+        let heard = await waitUntil { await router.isNearby(uuid: otherUUID) }
+        XCTAssertTrue(heard, "the protocol 3 advert is still counted")
+        let nearby = await router.isNearby(uuid: vectors.credentials.uuid)
+        XCTAssertFalse(nearby, "the v4 advert of this device must not count")
+        let all = await router.nearbyUUIDs()
+        XCTAssertEqual(all, [otherUUID])
+        await router.stop()
     }
 
     // MARK: - set

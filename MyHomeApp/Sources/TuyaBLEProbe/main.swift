@@ -2,8 +2,10 @@
 //   TuyaBLEProbe scan <seconds> [--keys <file>]
 //   TuyaBLEProbe status --keys <file> --device <id-or-name> [--seconds N]
 //   TuyaBLEProbe set --keys <file> --device <id-or-name> --dp <n> --value <json> [--seconds N]
-// The keys file is a JSON array of {name,id,key,uuid} and must be mode 0600 (nothing
-// wider). Key fields are never printed. `status` and `set` talk to a real device.
+//   TuyaBLEProbe gatt --peripheral <id from scan>      (lists services/characteristics; no writes)
+// The keys file is a JSON array of {name,id,key,uuid} plus an optional "secKey" (protocol 4,
+// Security V2) and must be mode 0600 (nothing wider). Key fields are never printed.
+// `status` and `set` talk to a real device.
 import Foundation
 import TuyaBLE
 
@@ -12,9 +14,10 @@ struct KeyEntry: Decodable, CustomStringConvertible, CustomDebugStringConvertibl
     let id: String
     let key: String
     let uuid: String
+    let secKey: String?
 
-    // `key` is the local key: never part of print, debugPrint or dump.
-    var description: String { "KeyEntry(name: \(name), key: <redacted>)" }
+    // `key` and `secKey` are secrets: never part of print, debugPrint or dump.
+    var description: String { "KeyEntry(name: \(name), key: <redacted>, secKey: <redacted>)" }
     var debugDescription: String { description }
     var customMirror: Mirror { Mirror(self, children: [Mirror.Child](), displayStyle: .struct) }
 }
@@ -42,7 +45,11 @@ let usage = """
       TuyaBLEProbe scan <seconds> [--keys <file>]
       TuyaBLEProbe status --keys <file> --device <id-or-name> [--seconds N]
       TuyaBLEProbe set --keys <file> --device <id-or-name> --dp <n> --value <json> [--seconds N]
+      TuyaBLEProbe gatt --peripheral <id from scan>
     status and set also take --peripheral <id from scan> to skip the advert search
+    protocol 4: --protocol 3|4 (with --peripheral; default 4 when the keys entry has a secKey, else 3),
+    --di-marker 0x40|0x20 (device-info frame marker, default 0x40),
+    --di-capacity <n> (device-info capacity announced, default \(TuyaBLEWire.fragmentSize); the Tuya app sends 243)
     optional waits (seconds): --find-timeout \(ProbeDefaults.findTimeout) --connect-timeout \(ProbeDefaults.connectTimeout) \
     --response-timeout \(ProbeDefaults.responseTimeout) --confirm-timeout \(ProbeDefaults.confirmTimeout); \
     --seconds defaults to \(ProbeDefaults.statusWindow)
@@ -84,9 +91,37 @@ func loadKeys(_ path: String) -> [KeyEntry] {
     }
     guard let data = FileManager.default.contents(atPath: path),
           let entries = try? JSONDecoder().decode([KeyEntry].self, from: data) else {
-        fail("\(path) is not a JSON array of {name,id,key,uuid}")
+        fail("\(path) is not a JSON array of {name,id,key,uuid[,secKey]}")
     }
     return entries
+}
+
+/// `--di-marker 0x40` (or `40`): the device-info frame marker, `version << 4`.
+func deviceInfoMarker() -> UInt8 {
+    guard let text = flags["--di-marker"] else { return TuyaBLEWire.defaultDeviceInfoMarker }
+    let digits = text.lowercased().hasPrefix("0x") ? String(text.dropFirst(2)) : text
+    guard let marker = UInt8(digits, radix: 16), marker != 0, marker & TuyaBLEWire.headerMarkerLowMask == 0 else {
+        fail("--di-marker must be a hex byte with a clear low nibble, e.g. 0x40 or 0x20", code: 2)
+    }
+    return marker
+}
+
+func deviceInfoCapacity() -> UInt16 {
+    guard let text = flags["--di-capacity"] else { return UInt16(TuyaBLEWire.fragmentSize) }
+    guard let capacity = UInt16(text) else { fail("--di-capacity must be a number from 0 to 65535", code: 2) }
+    return capacity
+}
+
+/// `--protocol` applies with `--peripheral` (otherwise the advert says). Default: protocol 4 when the
+/// entry has a secKey, protocol 3 otherwise.
+func protocolVersion(for entry: KeyEntry) -> UInt8 {
+    guard let text = flags["--protocol"] else {
+        return entry.secKey == nil ? TuyaBLEWire.supportedProtocolVersion : TuyaBLEWire.protocolVersion4
+    }
+    guard let version = UInt8(text), version == TuyaBLEWire.supportedProtocolVersion || version == TuyaBLEWire.protocolVersion4 else {
+        fail("--protocol must be 3 or 4", code: 2)
+    }
+    return version
 }
 
 let transport = TuyaBLECentralTransport(disconnectTimeout: ProbeDefaults.disconnectTimeout)
@@ -116,11 +151,14 @@ func connect(_ entries: [KeyEntry]) async -> TuyaBLESession {
     guard let entry = entries.first(where: { $0.id == device || $0.name == device }) else {
         fail("no entry for --device in the keys file")
     }
-    let credentials = TuyaBLECredentials(deviceID: entry.id, localKey: entry.key, uuid: entry.uuid)
+    let credentials = TuyaBLECredentials(deviceID: entry.id, localKey: entry.key, uuid: entry.uuid, secKey: entry.secKey)
+    guard credentials.secKeyIsValid else { fail("secKey for \(entry.name) must be exactly \(TuyaBLECredentials.secKeyLength) bytes") }
+    let handshake = TuyaBLEHandshake(deviceInfoMarker: deviceInfoMarker(), deviceInfoCapacity: deviceInfoCapacity())
     do {
         // --peripheral skips the advert search (the CoreBluetooth id printed by `scan`).
         let session = try await TuyaBLESession.connect(credentials: credentials, transport: transport,
-                                                       config: config, peripheralID: flags["--peripheral"])
+                                                       config: config, peripheralID: flags["--peripheral"],
+                                                       protocolVersion: protocolVersion(for: entry), handshake: handshake)
         print("logged in to \(entry.name)")
         return session
     } catch {
@@ -142,10 +180,16 @@ func scan(_ duration: Double, names: [String: String]) async {
             case .supported(let info):
                 let name = names[info.deviceUUID].map { " name=\($0)" } ?? ""
                 print("\(report.peripheralID) rssi=\(report.rssi) A201 v\(info.protocolVersion) bound=\(info.bound)\(name)")
+            case .protocol4(let info):
+                let name = names[info.deviceUUID].map { " name=\($0)" } ?? ""
+                print("\(report.peripheralID) rssi=\(report.rssi) FD50 v4 uuid=\(info.deviceUUID) bound=\(info.bound) "
+                      + "securityV2Supported=\(info.securityV2Supported) securityV2Enabled=\(info.securityV2Enabled)\(name)")
+            case .protocol4Incomplete:
+                print("\(report.peripheralID) rssi=\(report.rssi) FD50 v4 incomplete (no scan response yet)")
             case .unsupported(let reason):
                 print("\(report.peripheralID) rssi=\(report.rssi) unsupported(\(reason))")
             case .undecodable(let stage):
-                print("\(report.peripheralID) rssi=\(report.rssi) A201 undecodable(\(stage))")
+                print("\(report.peripheralID) rssi=\(report.rssi) undecodable(\(stage))")
             }
         }
     }
@@ -163,6 +207,18 @@ case "scan":
     var names: [String: String] = [:]
     if let path = flags["--keys"] { for entry in loadKeys(path) { names[entry.uuid] = entry.name } }
     await scan(duration, names: names)
+case "gatt":
+    guard let peripheral = flags["--peripheral"] else { fail("--peripheral is required\n\(usage)", code: 2) }
+    do {
+        for service in try await transport.inspectGATT(peripheral, timeout: config.connectTimeout) {
+            print("service \(service.uuid)")
+            for characteristic in service.characteristics {
+                print("  characteristic \(characteristic.uuid) [\(characteristic.properties.joined(separator: ", "))]")
+            }
+        }
+    } catch {
+        fail("gatt failed: \(error)")
+    }
 case "status":
     guard let path = flags["--keys"] else { fail("--keys is required\n\(usage)", code: 2) }
     let session = await connect(loadKeys(path))
