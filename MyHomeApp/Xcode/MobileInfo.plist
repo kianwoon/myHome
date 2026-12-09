@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Partial Info.plist for MyHomeMobile, merged with the generated one
+     (GENERATE_INFOPLIST_FILE stays on). Holds the keys that
+     INFOPLIST_KEY_* build settings cannot express (arrays, dictionaries). -->
+<plist version="1.0">
+<dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>MyHome talks to your KEF speakers over your home network.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_kef-info._tcp</string>
+	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<!-- The speaker's local API is plain http on a LAN address. -->
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

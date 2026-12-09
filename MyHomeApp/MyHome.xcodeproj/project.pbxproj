@@ -7,9 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		04C2C0D8B7C8D4FA9E9B3231 /* SpeakerPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DB3EFEA4F5A3865B202A582 /* SpeakerPage.swift */; };
 		055944400CE0F7FC631164ED /* SpeechSpeaker.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8449F82C9148316E4251A92 /* SpeechSpeaker.swift */; };
 		0A6BC97B52C02CAFE844A6EE /* BriturnViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ABDBF412A7CED5B7653571C /* BriturnViews.swift */; };
 		0AEED582BDC93ED5F9E2FD22 /* MyHomeShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D6EE283E3CE9C9608DE676F /* MyHomeShortcuts.swift */; };
+		0F7469CCA82B93DD0D42A957 /* SpeakerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D65B3E860E5BA748108DD3A /* SpeakerModel.swift */; };
 		0FD3DD4C4EBBB7485646A182 /* ItemTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B4C7952510E0392FB0603E /* ItemTile.swift */; };
 		1065F5DBB2F3C076CE8CFCBC /* AppServices+SceneScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = F35986061F0DA976BABCF434 /* AppServices+SceneScheduler.swift */; };
 		1C80D29FB7B8153B34980324 /* DatapointControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A354BB6D65DC3214F167516 /* DatapointControl.swift */; };
@@ -91,6 +93,7 @@
 		B8C2DFF06749DBB98EE6E2B6 /* SessionModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 171A62585042F2E5751B07E2 /* SessionModel.swift */; };
 		BDC146DA4E971E6BF4014E68 /* HomeToolbox+Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D4B48FCF2422BF9F8679FA9 /* HomeToolbox+Controls.swift */; };
 		BF74D41E699A0758B5627B88 /* OutputMuteSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AEC1FE03A2D878EBD3DBF96 /* OutputMuteSettingsView.swift */; };
+		C1B6013FB474F8720C1DFB18 /* AddSpeakerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 989E1E0299C619A61A31360A /* AddSpeakerView.swift */; };
 		C36B26CB918463DC9C2EACE4 /* SceneIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85A9FD3374B04463546F74BD /* SceneIntents.swift */; };
 		C3E075CE935FAC31A677C906 /* ScheduleSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6F42298384742B657F3B1FC /* ScheduleSection.swift */; };
 		C9AA8FACC9C00FD58EBD4B21 /* ModelSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D61CFCEA3A92B48DD4B4616 /* ModelSettingsStore.swift */; };
@@ -113,6 +116,7 @@
 		F208A75FE7D9771725618C80 /* LaunchContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = 090C43546A15724A0332C316 /* LaunchContext.swift */; };
 		F317B7D65C3E75768462303A /* DeviceEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D7042748DAC7386EE28CB1C /* DeviceEntity.swift */; };
 		F4F85783C9717DEEC072F30A /* SpeechEngineSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1E72525B7B501D3D2AC0806 /* SpeechEngineSettingsView.swift */; };
+		F9B89228A5AFCFE6E1519E9C /* KEFControl in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9C54751CE251EA59EF0CB1 /* KEFControl */; };
 		FEF70115A18F7A76775EB2D5 /* AgentErrorText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A92A58ABD077DCE28ED6C7B /* AgentErrorText.swift */; };
 /* End PBXBuildFile section */
 
@@ -146,6 +150,7 @@
 		3664BAE55C2370E5BCB47631 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		388AD936E03C355E486E2F49 /* HousekeeperSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HousekeeperSettingsView.swift; sourceTree = "<group>"; };
 		3BE7DF252AF7843C9815291A /* DiagnosticLaunch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticLaunch.swift; sourceTree = "<group>"; };
+		3D65B3E860E5BA748108DD3A /* SpeakerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeakerModel.swift; sourceTree = "<group>"; };
 		406D841955CD7C0C3FE023FD /* HomeLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeLayout.swift; sourceTree = "<group>"; };
 		41675D49CCC6BACB31E6D254 /* HomeContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeContext.swift; sourceTree = "<group>"; };
 		43729F5EE44B302D409D6AEC /* PrimaryPowerRule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrimaryPowerRule.swift; sourceTree = "<group>"; };
@@ -175,6 +180,7 @@
 		7C190AB765A9339211A68242 /* BriturnGroupViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriturnGroupViews.swift; sourceTree = "<group>"; };
 		7D57B2D95560A9393853ED0E /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		7D61CFCEA3A92B48DD4B4616 /* ModelSettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelSettingsStore.swift; sourceTree = "<group>"; };
+		7DB3EFEA4F5A3865B202A582 /* SpeakerPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeakerPage.swift; sourceTree = "<group>"; };
 		815A1729A43C29291C304A1E /* VoiceModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceModel.swift; sourceTree = "<group>"; };
 		81FE9F3B979384342150D39A /* SpecControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpecControls.swift; sourceTree = "<group>"; };
 		83EA9D09560160D6EC5BC7CB /* SidebarSettingsButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarSettingsButton.swift; sourceTree = "<group>"; };
@@ -183,6 +189,7 @@
 		8967CCD5BE4AE6ECC99DBBA0 /* AccountCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountCard.swift; sourceTree = "<group>"; };
 		8BFAF303536C0D50F56F7A6D /* ScheduleModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleModel.swift; sourceTree = "<group>"; };
 		91DB8A969478F1A9B5194CC2 /* BriturnLightSubject.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriturnLightSubject.swift; sourceTree = "<group>"; };
+		989E1E0299C619A61A31360A /* AddSpeakerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddSpeakerView.swift; sourceTree = "<group>"; };
 		9BF919AA7EDED51AD9305F30 /* HomeAgentTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeAgentTools.swift; sourceTree = "<group>"; };
 		9D6EE283E3CE9C9608DE676F /* MyHomeShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyHomeShortcuts.swift; sourceTree = "<group>"; };
 		A200666AA9562ABB540A93BF /* HomeRoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeRoom.swift; sourceTree = "<group>"; };
@@ -241,6 +248,7 @@
 				8F17915CBCC11A6A0D470EB3 /* TuyaCloud in Frameworks */,
 				426837FD7872C1A3162376D4 /* BriturnCloud in Frameworks */,
 				ABAB92A1BBCEF00556989A4A /* HomeAgent in Frameworks */,
+				F9B89228A5AFCFE6E1519E9C /* KEFControl in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -279,6 +287,7 @@
 			children = (
 				8967CCD5BE4AE6ECC99DBBA0 /* AccountCard.swift */,
 				696753BB67D8E4E45C9489BE /* AccountsView.swift */,
+				989E1E0299C619A61A31360A /* AddSpeakerView.swift */,
 				AA6D98BD04094D0A4FDD43A0 /* AgentConfig.swift */,
 				2A92A58ABD077DCE28ED6C7B /* AgentErrorText.swift */,
 				1A9D42CB516C1DD6EC591DEA /* AppConfig.swift */,
@@ -333,6 +342,8 @@
 				171A62585042F2E5751B07E2 /* SessionModel.swift */,
 				51F54813B73AC6E92E46E9C6 /* SetPowerIntent.swift */,
 				3664BAE55C2370E5BCB47631 /* SignInView.swift */,
+				3D65B3E860E5BA748108DD3A /* SpeakerModel.swift */,
+				7DB3EFEA4F5A3865B202A582 /* SpeakerPage.swift */,
 				DB7584E6FF2FF141C14136B3 /* SpeechError.swift */,
 				D81E52A4F1713C9E3DA1F9EC /* SpeechListener.swift */,
 				F8449F82C9148316E4251A92 /* SpeechSpeaker.swift */,
@@ -428,6 +439,7 @@
 				661A006B14398BBA2A1B4F26 /* TuyaCloud */,
 				EF82370C420786B85961AB11 /* BriturnCloud */,
 				A43CC522EB706F7BAFDE5D5E /* HomeAgent */,
+				4B9C54751CE251EA59EF0CB1 /* KEFControl */,
 			);
 			productName = MyHomeMobile;
 			productReference = CDB38CF60ED2D1D33C25EFBF /* MyHomeMobile.app */;
@@ -581,6 +593,7 @@
 			files = (
 				3FBFEBA3362310BC2C631393 /* AccountCard.swift in Sources */,
 				AEBCACE0FD578481BE57E315 /* AccountsView.swift in Sources */,
+				C1B6013FB474F8720C1DFB18 /* AddSpeakerView.swift in Sources */,
 				A2C618E21179F05FF73A1199 /* AgentConfig.swift in Sources */,
 				FEF70115A18F7A76775EB2D5 /* AgentErrorText.swift in Sources */,
 				E11545358E11372E5100AEC3 /* AppConfig.swift in Sources */,
@@ -633,6 +646,8 @@
 				B8C2DFF06749DBB98EE6E2B6 /* SessionModel.swift in Sources */,
 				48A91FAA01BFA6D44655B236 /* SetPowerIntent.swift in Sources */,
 				5B147C8AD8CF3A49B90F0FEF /* SignInView.swift in Sources */,
+				0F7469CCA82B93DD0D42A957 /* SpeakerModel.swift in Sources */,
+				04C2C0D8B7C8D4FA9E9B3231 /* SpeakerPage.swift in Sources */,
 				A9064C6607A26BA9305E1F2A /* SpeechError.swift in Sources */,
 				53C0C655A48499FF2686921B /* SpeechListener.swift in Sources */,
 				055944400CE0F7FC631164ED /* SpeechSpeaker.swift in Sources */,
@@ -654,6 +669,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Xcode/MobileInfo.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = MyHome;
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "MyHome listens while you hold the microphone button, so you can speak a request to your home.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "MyHome turns what you say into text so the assistant can act on your request.";
@@ -849,6 +865,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Xcode/MobileInfo.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = MyHome;
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "MyHome listens while you hold the microphone button, so you can speak a request to your home.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "MyHome turns what you say into text so the assistant can act on your request.";
@@ -911,6 +928,10 @@
 		19644969924D90A9445210AB /* MyHomeCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = MyHomeCore;
+		};
+		4B9C54751CE251EA59EF0CB1 /* KEFControl */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = KEFControl;
 		};
 		661A006B14398BBA2A1B4F26 /* TuyaCloud */ = {
 			isa = XCSwiftPackageProductDependency;

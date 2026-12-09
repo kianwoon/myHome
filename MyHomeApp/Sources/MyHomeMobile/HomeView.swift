@@ -28,7 +28,7 @@ struct HomeView: View {
                     }
                 }
             }
-            .refreshable { await context.refresh() }
+            .refreshable { await context.refresh(userInitiated: true) }
         }
     }
 

@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import KEFControl
 
 /// Everything the Home and Rooms tabs share: the Tuya home (present while
 /// Tuya is signed in), the Briturn model, favorites and room assignments.
@@ -8,19 +9,23 @@ import Foundation
 final class HomeContext: ObservableObject {
     let session: SessionModel
     let briturn: BriturnModel
+    let speakers: SpeakerModel
     let favorites: FavoritesStore
     let assignments: RoomAssignments
     @Published private(set) var tuya: HomeModel?
     private var upstream: [AnyCancellable] = []
     private var tuyaForward: AnyCancellable?
 
-    init(session: SessionModel, briturn: BriturnModel, favorites: FavoritesStore, assignments: RoomAssignments) {
+    init(session: SessionModel, briturn: BriturnModel, speakers: SpeakerModel, favorites: FavoritesStore,
+         assignments: RoomAssignments) {
         self.session = session
         self.briturn = briturn
+        self.speakers = speakers
         self.favorites = favorites
         self.assignments = assignments
         // Views observe only this object, so any upstream change republishes.
         upstream = [briturn.objectWillChange.eraseToAnyPublisher(),
+                    speakers.objectWillChange.eraseToAnyPublisher(),
                     favorites.objectWillChange.eraseToAnyPublisher(),
                     assignments.objectWillChange.eraseToAnyPublisher()].map { publisher in
             publisher.sink { [weak self] _ in self?.objectWillChange.send() }
@@ -47,7 +52,12 @@ final class HomeContext: ObservableObject {
         await tuya?.refresh()
     }
 
-    func refresh() async {
+    /// Speaker reads are started, never awaited: a speaker that does not answer
+    /// (the phone is off the home network) must not hold up the Tuya and light
+    /// refresh, nor a Siri or agent request. Only a user gesture
+    /// (`userInitiated`) forces them past back-off.
+    func refresh(userInitiated: Bool = false) async {
+        if userInitiated { speakers.refreshAllInBackground() } else { speakers.refreshDueInBackground() }
         async let tuyaDone: Void = tuya?.refresh() ?? ()
         async let lights: Void = briturn.refresh()
         _ = await (tuyaDone, lights)
@@ -59,6 +69,8 @@ final class HomeContext: ObservableObject {
     /// the calling task is cancelled (the app left the foreground).
     func pollWhileActive() async {
         guard let settings = settings else { return }
+        // Speakers read on their own interval (KEFConfig), starting now.
+        speakers.refreshDueInBackground()
         var polls = 0
         while !Task.isCancelled {
             do { try await Task.sleep(for: .seconds(settings.statusPollSeconds)) } catch { return }
@@ -67,6 +79,7 @@ final class HomeContext: ObservableObject {
                 polls = 0
                 await refresh()
             } else {
+                speakers.refreshDueInBackground()
                 await briturn.pollStates()
             }
         }
@@ -80,14 +93,18 @@ final class HomeContext: ObservableObject {
     }
 
     var rooms: [HomeRoom] {
-        HomeRoom.build(tuya: tuya?.groups ?? [], groups: briturnGroups, assignments: assignments.byGroup)
+        HomeRoom.build(tuya: tuya?.groups ?? [], groups: briturnGroups, assignments: assignments.byGroup,
+                       speakers: speakers.sortedRecords)
     }
 
     /// Looked up live, so a detail screen follows refreshes and reassignments.
     func room(id: String) -> HomeRoom? { rooms.first { $0.id == id } }
 
+    /// Speakers come last: "Turn all off" goes one after another, and a
+    /// speaker's power change waits for its readback.
     var allItems: [HomeItem] {
         (tuya?.allRows ?? []).map(HomeItem.device) + briturnGroups.map(HomeItem.lights)
+            + speakers.sortedRecords.map(HomeItem.speaker)
     }
 
     func item(key: String) -> HomeItem? { allItems.first { $0.key == key } }
@@ -110,6 +127,8 @@ final class HomeContext: ObservableObject {
             return deviceModel(row)?.isOn
         case .lights(let group):
             return group.controllable.isEmpty ? nil : group.isOn
+        case .speaker(let record):
+            return speakers.isOn(record.id)
         }
     }
 
@@ -117,15 +136,16 @@ final class HomeContext: ObservableObject {
         switch item {
         case .device(let row): return deviceModel(row)?.isBusy ?? false
         case .lights: return briturn.busyID != nil
+        case .speaker(let record): return speakers.isBusy(record.id)
         }
     }
 
-    /// Tuya devices count 1 each; a Briturn group counts its lights.
+    /// Tuya devices and speakers count 1 each; a Briturn group counts its lights.
     func counts(_ items: [HomeItem]) -> (on: Int, total: Int) {
         var on = 0, total = 0
         for item in items {
             switch item {
-            case .device:
+            case .device, .speaker:
                 if let state = isOn(item) { total += 1; if state { on += 1 } }
             case .lights(let group):
                 total += group.rows.count
@@ -145,14 +165,22 @@ final class HomeContext: ObservableObject {
         switch item {
         case .device(let row): await deviceModel(row)?.setPower(value)
         case .lights(let group): await briturn.set(group, to: value)
+        case .speaker(let record): await speakers.setPower(record.id, value)
         }
     }
 
-    /// One switch for a whole room: every switchable Tuya device that is not
-    /// already there, and each controllable group. Briturn ignores overlapping
-    /// sends, so groups go one after another while Tuya runs alongside.
+    /// Moves a speaker to a Tuya room (nil: its own entry in the Rooms tab).
+    func setRoom(of speaker: KEFSpeakerRecord, to room: String?) {
+        speakers.update(speaker.id, room: room ?? "")
+    }
+
+    /// One switch for a whole room: every switchable Tuya device and speaker
+    /// that is not already there, and each controllable group. Briturn ignores
+    /// overlapping sends, so groups go one after another while Tuya and the
+    /// speakers run alongside.
     func setRoom(_ room: HomeRoom, to value: Bool) async {
-        let devices = room.devices.map(HomeItem.device).filter { isOn($0) == !value }
+        let devices = (room.devices.map(HomeItem.device) + room.speakers.map(HomeItem.speaker))
+            .filter { isOn($0) == !value }
         async let tuyaDone: Void = withTaskGroup(of: Void.self) { group in
             for item in devices { group.addTask { await self.setOn(item, value) } }
         }

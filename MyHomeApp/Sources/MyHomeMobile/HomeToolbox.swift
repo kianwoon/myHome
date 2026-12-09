@@ -27,14 +27,15 @@ struct HomeToolbox {
             var fields: [String: JSONValue] = ["name": .string(item.title), "kind": .string(HomeTarget.item(item).kind)]
             if let room = targets.roomName(of: item) { fields["room"] = .string(room) }
             if let on = context.isOn(item) { fields["on"] = .bool(on) }
-            if let online = Self.online(item) { fields["online"] = .bool(online) }
+            if let online = online(item) { fields["online"] = .bool(online) }
             return .object(fields)
         }
         return JSONValue.array(rows).jsonText
     }
 
-    private static func online(_ item: HomeItem) -> Bool? {
+    private func online(_ item: HomeItem) -> Bool? {
         switch item {
+        case .speaker(let record): return context.speakers.isReachable(record.id)
         case .device(let row): return row.online
         case .lights(let group): return group.rows.contains { $0.device.online }
         }
@@ -60,6 +61,7 @@ struct HomeToolbox {
 
     private func setPower(_ item: HomeItem, on value: Bool) async -> PowerOutcome {
         if case .device(let row) = item, row.online == false { return .failed("offline") }
+        if case .speaker(let record) = item, context.speakers.hasFailed(record.id) { return .failed("offline") }
         guard context.isOn(item) != nil else { return .failed("no_power_control") }
         guard !context.isBusy(item) else { return .failed("busy") }
         await context.setOn(item, value)

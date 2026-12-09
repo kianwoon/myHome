@@ -1,5 +1,6 @@
 import XCTest
 @testable import MyHomeCore
+@testable import KEFControl
 
 private struct StubBrowser: KEFServiceBrowsing {
     let hits: [KEFServiceHit]

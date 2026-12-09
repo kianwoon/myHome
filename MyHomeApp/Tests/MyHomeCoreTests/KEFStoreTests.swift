@@ -1,5 +1,6 @@
 import XCTest
 @testable import MyHomeCore
+@testable import KEFControl
 
 /// Stateful fake speaker: writes change `state` unless `ignoreWrites`.
 final class FakeKEFSpeaker: KEFClientProtocol, @unchecked Sendable {

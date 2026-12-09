@@ -20,6 +20,9 @@ let package = Package(
         // Briturn cloud lights client (Foundation + CryptoKit + Security only),
         // shared by the Mac core and the iOS app. Config is injected by the host.
         .library(name: "BriturnCloud", targets: ["BriturnCloud"]),
+        // KEF LS50 Wireless II local HTTP control + Bonjour discovery (Foundation +
+        // Network only), shared by the Mac core and the iOS app.
+        .library(name: "KEFControl", targets: ["KEFControl"]),
         // Tool-calling agent core (Foundation + FoundationModels only): transports,
         // the model-provider config and the loop. The host app supplies the tools.
         .library(name: "HomeAgent", targets: ["HomeAgent"]),
@@ -53,6 +56,7 @@ let package = Package(
             name: "MyHomeCore",
             dependencies: [
                 "BriturnCloud",
+                "KEFControl",
                 "HomeAgent",
                 // The Swift bridge, the app's only backend (HomeBridgeFactory).
                 "NativeBackend",
@@ -70,6 +74,10 @@ let package = Package(
         .target(
             name: "BriturnCloud",
             path: "Sources/BriturnCloud"
+        ),
+        .target(
+            name: "KEFControl",
+            path: "Sources/KEFControl"
         ),
         .target(
             name: "HomeAgent",
@@ -139,7 +147,7 @@ let package = Package(
         ),
         .testTarget(
             name: "MyHomeCoreTests",
-            dependencies: ["MyHomeCore", "BriturnCloud", "NativeBackend", "TuyaLocal"],
+            dependencies: ["MyHomeCore", "BriturnCloud", "KEFControl", "NativeBackend", "TuyaLocal"],
             path: "Tests/MyHomeCoreTests",
             // Jev decision envelopes (shapes from Pop's fixtures, fake ids only).
             resources: [.copy("Fixtures")]

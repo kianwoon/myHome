@@ -1,7 +1,8 @@
 import Foundation
 
 /// Layout numbers and icon tables for the Home / Rooms screens, read from the
-/// plist's `home` dictionary. Nothing is defaulted in code.
+/// plist's `home` dictionary. Nothing is defaulted in code, except that an
+/// absent `speakerIcon` (a plist older than speaker support) reads as `genericDeviceIcon`.
 struct HomeLayout: Decodable, Equatable, Sendable {
     /// Columns of the Rooms tab's room-card grid.
     let roomGridColumns: Int
@@ -31,6 +32,9 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     let genericDeviceIcon: String
     /// SF Symbol for a Briturn light group.
     let lightGroupIcon: String
+    /// SF Symbol for a KEF speaker. Optional so a plist written before speakers
+    /// existed keeps decoding; `genericDeviceIcon` stands in when it is absent.
+    let speakerIcon: String?
     /// SF Symbol for a room with no device icon to borrow.
     let roomIcon: String
     /// Tuya product category code -> SF Symbol.
@@ -60,6 +64,7 @@ struct HomeLayout: Decodable, Equatable, Sendable {
         let symbols: [(CodingKeys, String)] = [
             (.genericDeviceIcon, genericDeviceIcon), (.lightGroupIcon, lightGroupIcon), (.roomIcon, roomIcon)]
         for (key, value) in symbols where value.isEmpty { throw AppConfig.Failure.invalid(key.rawValue) }
+        if speakerIcon?.isEmpty == true { throw AppConfig.Failure.invalid(CodingKeys.speakerIcon.rawValue) }
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -67,7 +72,7 @@ struct HomeLayout: Decodable, Equatable, Sendable {
         case briturnWheelSize, briturnKnobSize, briturnHueSteps, briturnDisabledOpacity
         case briturnBarWidth, briturnBarHeight, briturnBarCornerRadius
         case briturnSendDebounceSeconds, briturnHapticStepPercent
-        case genericDeviceIcon, lightGroupIcon, roomIcon, categoryIcons, specCodeIcons
+        case genericDeviceIcon, lightGroupIcon, speakerIcon, roomIcon, categoryIcons, specCodeIcons
         case primaryPowerRule
     }
 }

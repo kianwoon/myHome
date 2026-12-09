@@ -1,5 +1,6 @@
 import XCTest
 @testable import MyHomeCore
+@testable import KEFControl
 
 /// Scripted transport: path (from the query or the POST body) → (status, JSON).
 final class FakeKEFTransport: KEFTransport, @unchecked Sendable {

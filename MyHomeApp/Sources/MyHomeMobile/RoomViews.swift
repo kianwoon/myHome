@@ -9,6 +9,7 @@ struct RoomsTab: View {
     @ObservedObject var context: HomeContext
     let layout: HomeLayout
     @State private var query = ""
+    @State private var showAddSpeaker = false
 
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -32,8 +33,14 @@ struct RoomsTab: View {
             .navigationDestination(for: String.self) { id in
                 RoomDetailView(context: context, roomID: id, layout: layout)
             }
-            .refreshable { await context.refresh() }
+            .refreshable { await context.refresh(userInitiated: true) }
             .searchable(text: $query, prompt: Text("rooms.search"))
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showAddSpeaker = true } label: { Label("speaker.add", systemImage: "plus") }
+                }
+            }
+            .sheet(isPresented: $showAddSpeaker) { AddSpeakerView(context: context, layout: layout) }
         }
     }
 
@@ -90,6 +97,7 @@ extension RoomsTab {
         switch section {
         case .rooms: return "rooms.title"
         case .lights: return "rooms.section.lights"
+        case .speakers: return "rooms.section.speakers"
         case .unassigned: return "rooms.section.unassigned"
         }
     }
@@ -153,7 +161,7 @@ struct RoomDetailView: View {
             }
             ErrorLines(context: context)
         }
-        .refreshable { await context.refresh() }
+        .refreshable { await context.refresh(userInitiated: true) }
     }
 }
 

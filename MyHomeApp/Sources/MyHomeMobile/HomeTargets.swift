@@ -25,6 +25,7 @@ enum HomeTarget {
         switch self {
         case .item(.device): return "device"
         case .item(.lights): return "lightGroup"
+        case .item(.speaker): return "speaker"
         case .room: return "room"
         }
     }

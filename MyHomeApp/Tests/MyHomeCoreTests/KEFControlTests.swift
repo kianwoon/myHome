@@ -1,5 +1,6 @@
 import XCTest
 @testable import MyHomeCore
+@testable import KEFControl
 
 @MainActor
 final class KEFControlTests: XCTestCase {

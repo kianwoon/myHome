@@ -16,8 +16,12 @@ extension HomeLayout {
         switch item {
         case .device(let row): return icon(for: row)
         case .lights: return lightGroupIcon
+        case .speaker: return speakerSymbol
         }
     }
+
+    /// The configured speaker symbol, else the generic device one.
+    var speakerSymbol: String { speakerIcon ?? genericDeviceIcon }
 
     /// The most common icon among the room's items (ties: alphabetical), or
     /// the generic room symbol for an empty room.

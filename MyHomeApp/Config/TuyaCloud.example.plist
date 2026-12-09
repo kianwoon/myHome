@@ -93,6 +93,8 @@
         <string>power</string>
         <key>lightGroupIcon</key>
         <string>lightbulb.2</string>
+        <key>speakerIcon</key>
+        <string>hifispeaker</string>
         <key>roomIcon</key>
         <string>square.grid.2x2</string>
         <key>categoryIcons</key>

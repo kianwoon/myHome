@@ -18,6 +18,10 @@ public struct KEFDiscoveredSpeaker: Equatable, Identifiable, Sendable {
     public let identity: KEFIdentity
     public let address: String
     public var id: String { identity.deviceID }
+    public init(identity: KEFIdentity, address: String) {
+        self.identity = identity
+        self.address = address
+    }
 }
 
 public protocol KEFServiceBrowsing: Sendable {

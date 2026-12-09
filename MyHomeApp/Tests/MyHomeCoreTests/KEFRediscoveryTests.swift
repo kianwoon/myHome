@@ -1,5 +1,6 @@
 import XCTest
 @testable import MyHomeCore
+@testable import KEFControl
 
 /// A saved speaker that stops answering is re-found by MAC over Bonjour and its
 /// address updated (DHCP lease moved it); nothing else ever changes the record.

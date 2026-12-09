@@ -3,20 +3,6 @@
 // paths (its Device.ip is empty); every branch for it lives here.
 import Foundation
 
-public enum KEFWriteOutcome: Equatable {
-    /// A readback shows the commanded value.
-    case confirmed(KEFState)
-    /// The speaker answered but still shows something else.
-    case mismatch(KEFState)
-    /// Accepted by HTTP, readback unavailable.
-    case unconfirmed(String)
-    /// A newer intent replaced this one before it was sent, or overtook it before its readback.
-    case superseded
-    case failed(KEFError)
-}
-
-public enum KEFFreshness: Equatable { case fresh, stale, never }
-
 extension DeviceStore {
     // MARK: - Lookup
 
