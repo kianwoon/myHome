@@ -43,8 +43,10 @@ extension DeviceStore {
         guard live else { return false }
         if let hook = briturnBLESendHook { hook(key, on); return true }
         // The packet fan-out is shared with the iOS app (BriturnBLE).
-        return BLEManager.shared.sendBriturn(
+        // Liveness was decided above (isBLEKeyLive, which a test seam can override), as before.
+        BLEManager.shared.sendBriturn(
             id: key, on: on, color: color, brightness: brightness, white: white, cct: cct,
             cctBrightness: Self.briturnBLEDefaultCCTBrightness)
+        return true
     }
 }

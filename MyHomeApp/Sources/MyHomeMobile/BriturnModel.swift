@@ -197,7 +197,7 @@ final class BriturnModel: ObservableObject {
                     apply(state, to: id)
                 } else if let heard = ble?.state(for: id) {
                     // No cloud reading (offline) but heard over Bluetooth: show that.
-                    applyBLE(heard, to: id)
+                    applyBLE(heard, to: id, cloudSilent: true)
                 } else {
                     update(id, nil)
                 }
@@ -322,6 +322,8 @@ final class BriturnModel: ObservableObject {
     func setForeground(_ active: Bool) {
         foreground = active
         updateBLEScanning()
+        // Leaving the front drops every row's Bluetooth liveness at once.
+        refreshBLELive()
     }
 
     /// Scans while in front and signed in (the first start raises the system's
@@ -335,11 +337,13 @@ final class BriturnModel: ObservableObject {
     /// cloud reading: the row has no state, already shows a Bluetooth one, or
     /// the cloud lists the light offline. Not within the readback hold-off of a
     /// command (an advert from before it can still be in flight).
-    private func applyBLE(_ state: BriturnState, to id: String) {
+    /// `cloudSilent`: the cloud just answered nothing for this light, so its
+    /// older cloud reading is stale and the advert may replace it.
+    private func applyBLE(_ state: BriturnState, to id: String, cloudSilent: Bool = false) {
         guard let index = rows.firstIndex(where: { $0.id == id }) else { return }
         let row = rows[index]
         if let wrote = lastWriteAt[id], Date().timeIntervalSince(wrote) < readbackHoldOff { return }
-        guard row.state == nil || row.stateViaBLE || !row.device.online else { return }
+        guard cloudSilent || row.state == nil || row.stateViaBLE || !row.device.online else { return }
         guard row.state != state || !row.stateViaBLE else { return }
         rows[index].state = state
         rows[index].stateViaBLE = true

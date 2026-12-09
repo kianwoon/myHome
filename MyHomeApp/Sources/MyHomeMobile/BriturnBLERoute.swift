@@ -37,8 +37,18 @@ final class BriturnBLERoute {
     }
 
     /// First call creates the central (the system asks for Bluetooth permission).
-    func start() { manager.startScanning() }
-    func stop() { manager.stopScanning() }
+    func start() {
+        scanning = true
+        manager.startScanning()
+    }
+
+    func stop() {
+        scanning = false
+        manager.stopScanning()
+    }
+
+    /// Set synchronously by start()/stop(); the radio state read below settles on the BLE queue.
+    private var scanning = false
 
     func setCandidates(_ ids: [String]) {
         guard ids != candidates else { return }
@@ -61,6 +71,10 @@ final class BriturnBLERoute {
     /// The BLE id to command for `rowID`: a peripheral heard this run, within
     /// `heardWithin`; the strongest signal when several match.
     private func liveKey(for rowID: String, now: Date = Date()) -> String? {
+        // Bluetooth off, denied or not scanning (e.g. app in the background): nothing is live,
+        // whatever was heard a moment ago, so callers use the cloud as before.
+        let radio = manager.diagnostics
+        guard scanning, radio.state == .poweredOn, radio.isScanning else { return nil }
         let rssi = Dictionary(manager.lights.map { ($0.id, $0.rssi) }, uniquingKeysWith: { first, _ in first })
         return (keysByRow[rowID] ?? [])
             .filter { key in
