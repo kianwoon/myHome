@@ -96,6 +96,11 @@
         <real>0.25</real>
         <key>briturnHapticStepPercent</key>
         <integer>10</integer>
+        <!-- Optional. Bluetooth for Briturn lights: seconds after its last advert
+             that a light still counts as in range (the desktop treats a BLE
+             reading as stale after 60). Leave it out to use the cloud only. -->
+        <key>briturnBLEHeardSeconds</key>
+        <real>60</real>
         <key>genericDeviceIcon</key>
         <string>power</string>
         <key>lightGroupIcon</key>

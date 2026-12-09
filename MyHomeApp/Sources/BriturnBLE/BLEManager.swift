@@ -13,6 +13,7 @@
 // profile, same transport framing).
 
 @preconcurrency import CoreBluetooth
+import BriturnCloud
 import Combine
 import Foundation
 
@@ -20,14 +21,23 @@ public struct BLELight: Identifiable, Equatable, Codable {
     public let id: String            // "ble-<peripheral uuid>" (see BLEManager.lightID)
     public let name: String
     public let rssi: Int
+
+    public init(id: String, name: String, rssi: Int) {
+        self.id = id
+        self.name = name
+        self.rssi = rssi
+    }
 }
 
 @MainActor
 public final class BLEManager: NSObject, ObservableObject {
-    /// Under XCTest the CBCentralManager is never created: the test host has no
-    /// Bluetooth usage description, so TCC aborts the process asynchronously.
-    public static let shared = BLEManager(
-        startCentral: NSClassFromString("XCTestCase") == nil)
+    /// True in an XCTest host, which has no Bluetooth usage description: creating
+    /// a CBCentralManager there makes TCC abort the process asynchronously.
+    nonisolated static let isUnderXCTest = NSClassFromString("XCTestCase") != nil
+
+    /// The desktop's manager: scans from launch and never stops. Under XCTest
+    /// the CBCentralManager is never created.
+    public static let shared = BLEManager(startCentral: !isUnderXCTest)
 
     // CoreBluetooth runs on BLECentralCore's own serial queue; these mirrors
     // are updated from its coalesced batches (at most every
@@ -35,7 +45,7 @@ public final class BLEManager: NSObject, ObservableObject {
     @Published public private(set) var lights: [BLELight] = []
     /// Latest advertisement-decoded state per BLE light id, shared with the
     /// store's briturnStatus cache so cards/pickers treat BLE and WiFi alike.
-    @Published public private(set) var states: [String: DeviceStore.BriturnState] = [:]
+    @Published public private(set) var states: [String: BriturnState] = [:]
     @Published public private(set) var isBluetoothOn = false
     /// Fires once per coalesced batch while adverts are heard (no payload),
     /// so the store can re-reconcile pending intents without a state change.
@@ -48,12 +58,28 @@ public final class BLEManager: NSObject, ObservableObject {
     /// Read under the core's lock: always current, never published per advert.
     public var diagnostics: BLEDiagnostics { core.diagnostics }
 
-    init(startCentral: Bool) {
+    /// `startCentral: false` creates an idle manager: no CBCentralManager (so no
+    /// permission prompt) until `startScanning()`.
+    public init(startCentral: Bool) {
         core = BLECentralCore(startCentral: startCentral, summaryInterval: Self.summaryInterval)
         super.init()
         core.onFlush = { [weak self] flush in
             Task { @MainActor [weak self] in self?.apply(flush) }
         }
+    }
+
+    /// Starts (first call: creates the central, which raises the Bluetooth
+    /// permission prompt) or resumes scanning. A no-op under XCTest.
+    public func startScanning() {
+        guard !Self.isUnderXCTest else { return }
+        core.start()
+    }
+
+    /// Stops scanning, e.g. when the iOS app leaves the foreground; the
+    /// central and discovered peripherals stay for a later `startScanning()`.
+    public func stopScanning() {
+        guard !Self.isUnderXCTest else { return }
+        core.stopScanning()
     }
 
     /// Applies one coalesced batch: compare before assign, so equal content
@@ -160,17 +186,17 @@ public final class BLEManager: NSObject, ObservableObject {
 
     /// Local echo suppression is the STORE's job; this reports the latest
     /// wire state so the store can reconcile.
-    public func state(for id: String) -> DeviceStore.BriturnState? {
+    public func state(for id: String) -> BriturnState? {
         states[id]
     }
 
-    // MARK: - Internals
-
     /// True when this run has discovered a peripheral for `id` (stale persisted entries are not live).
-    func hasPeripheral(id: String) -> Bool { core.hasPeripheral(id: id) }
+    public func hasPeripheral(id: String) -> Bool { core.hasPeripheral(id: id) }
 
     /// When the latest advert for `id` was heard this run (nil if never).
-    func lastAdvert(for id: String) -> Date? { core.lastAdvert(for: id) }
+    public func lastAdvert(for id: String) -> Date? { core.lastAdvert(for: id) }
+
+    // MARK: - Internals
 
     /// Registers a discovered light under its peripheral-UUID id and decodes
     /// state, then applies the resulting batch immediately (test seam; the

@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+@testable import BriturnBLE
 @testable import MyHomeCore
 
 /// Async bridge: per-device delay and reply for `set`/`status`, records every

@@ -1,6 +1,7 @@
 import Foundation
 import CoreBluetooth
 import XCTest
+@testable import BriturnBLE
 @testable import MyHomeCore
 
 private final class NullBridge: BridgeSending, @unchecked Sendable {

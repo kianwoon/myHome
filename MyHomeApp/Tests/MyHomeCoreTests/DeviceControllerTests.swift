@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+@testable import BriturnBLE
 @testable import MyHomeCore
 
 /// Bridge whose replies are scripted per command; records every request.

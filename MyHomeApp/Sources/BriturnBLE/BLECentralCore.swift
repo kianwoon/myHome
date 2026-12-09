@@ -10,6 +10,7 @@
 // are heard. Raw rssi churn is never published (a light's rssi is frozen at
 // first sight, as before).
 
+import BriturnCloud
 @preconcurrency import CoreBluetooth
 import Foundation
 
@@ -17,7 +18,7 @@ import Foundation
 /// are nil when unchanged since the previous batch.
 struct BLEFlush {
     var lights: [BLELight]?
-    var states: [String: DeviceStore.BriturnState]?
+    var states: [String: BriturnState]?
     var isBluetoothOn: Bool?
 }
 
@@ -39,8 +40,12 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
     private var central: CBCentralManager?
     private var peripherals: [String: CBPeripheral] = [:]   // id -> peripheral
     private var lights: [BLELight] = []
-    private var states: [String: DeviceStore.BriturnState] = [:]
+    private var states: [String: BriturnState] = [:]
     private var isBluetoothOn = false
+    /// Whether the central should be scanning whenever Bluetooth is on. True
+    /// from init for the desktop; set by start()/stopScanning() on iOS.
+    private var scanWanted = false
+    private let summaryInterval: TimeInterval
     /// Pre-filter advert accounting (every peripheral heard, accepted or not).
     private var advertUUIDsSeen: Set<UUID> = []
     private var advertUUIDsAccepted: Set<UUID> = []
@@ -71,13 +76,43 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
     private var sharedLastAdvert: [String: Date] = [:]
 
     init(startCentral: Bool, summaryInterval: TimeInterval) {
+        self.summaryInterval = summaryInterval
         super.init()
         sharedDiagnostics.authorization = BLEAuthorization(CBCentralManager.authorization)
         guard startCentral else { return }
+        start()
+    }
+
+    /// Wants scanning on and creates the central if it does not exist yet
+    /// (creating it is what raises the Bluetooth permission prompt on iOS).
+    func start() {
         queue.async { [self] in
-            central = CBCentralManager(delegate: self, queue: queue)
-            scheduleSummary(every: summaryInterval)
+            scanWanted = true
+            if let central {
+                if central.state == .poweredOn { beginScan(central) }
+            } else {
+                central = CBCentralManager(delegate: self, queue: queue)
+                scheduleSummary(every: summaryInterval)
+            }
         }
+    }
+
+    /// Stops scanning (the central, links and live ids stay); start() resumes.
+    func stopScanning() {
+        queue.async { [self] in
+            scanWanted = false
+            guard let central else { return }
+            central.stopScan()
+            updateDiagnostics { $0.isScanning = false }
+        }
+    }
+
+    /// Duplicates ON: live state comes from repeated advertisements.
+    private func beginScan(_ central: CBCentralManager) {
+        central.scanForPeripherals(withServices: nil,
+                                   options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
+        let scanning = central.isScanning
+        updateDiagnostics { $0.isScanning = scanning }
     }
 
     private func locked<T>(_ body: () -> T) -> T {
@@ -87,8 +122,7 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
     }
 
     func hasPeripheral(id: String) -> Bool { locked { sharedLiveIDs.contains(id) } }
-    var diagnostics: BLEDiagnostics { locked { sharedDiagnostics } }
-    /// Time the latest accepted advert (or notify frame) for `id` was heard this run.
+    var diagnostics: BLEDiagnostics { locked { sharedDiagnostics } }    /// Time the latest accepted advert (or notify frame) for `id` was heard this run.
     func lastAdvert(for id: String) -> Date? { locked { sharedLastAdvert[id] } }
 
     private func updateDiagnostics(_ change: (inout BLEDiagnostics) -> Void) {
@@ -106,7 +140,7 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
         let d = diagnostics
         let total = advertUUIDsSeen.count, acc = advertUUIDsAccepted.count
         let lastSeen = d.lastDiscovery.map { ISO8601DateFormatter().string(from: $0) } ?? "never"
-        AppLog.ble.notice("MyHome: BLE auth=\(d.authorization.rawValue, privacy: .public) state=\(d.state.rawValue, privacy: .public) scanning=\(d.isScanning ? 1 : 0, privacy: .public) live=\(d.liveCount, privacy: .public) lastSeen=\(lastSeen, privacy: .public) peripherals=\(total, privacy: .public) accepted=\(acc, privacy: .public) filtered=\(total - acc, privacy: .public)")
+        BLELog.ble.notice("MyHome: BLE auth=\(d.authorization.rawValue, privacy: .public) state=\(d.state.rawValue, privacy: .public) scanning=\(d.isScanning ? 1 : 0, privacy: .public) live=\(d.liveCount, privacy: .public) lastSeen=\(lastSeen, privacy: .public) peripherals=\(total, privacy: .public) accepted=\(acc, privacy: .public) filtered=\(total - acc, privacy: .public)")
     }
 
     /// The one and only light identity: the CoreBluetooth peripheral UUID.
@@ -159,9 +193,9 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
 
     private func sendOnQueue(id: String, op: String, command: [UInt8]) {
         let wrapped = transport(command)
-        AppLog.ble.notice("MyHome: BLE cmd id=\(id, privacy: .public) op=\(op, privacy: .public) bytes=\(wrapped.count, privacy: .public) head=\(BLEWire.hexPrefix(command), privacy: .public)")
+        BLELog.ble.notice("MyHome: BLE cmd id=\(id, privacy: .public) op=\(op, privacy: .public) bytes=\(wrapped.count, privacy: .public) head=\(BLEWire.hexPrefix(command), privacy: .public)")
         guard let peripheral = peripherals[id], let central else {
-            AppLog.ble.error("MyHome: BLE drop id=\(id, privacy: .public) op=\(op, privacy: .public) reason=no-live-peripheral")
+            BLELog.ble.error("MyHome: BLE drop id=\(id, privacy: .public) op=\(op, privacy: .public) reason=no-live-peripheral")
             return
         }
         let key = peripheral.identifier
@@ -173,11 +207,11 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
         connectAndThen(peripheral, central) { [weak self] failure in
             guard let self else { return }
             if let failure {
-                AppLog.ble.error("MyHome: BLE drop id=\(id, privacy: .public) op=\(op, privacy: .public) reason=\(failure, privacy: .public)")
+                BLELog.ble.error("MyHome: BLE drop id=\(id, privacy: .public) op=\(op, privacy: .public) reason=\(failure, privacy: .public)")
                 return
             }
             guard peripheral.state == .connected, let writeChar = self.writeChars[key] else {
-                AppLog.ble.error("MyHome: BLE drop id=\(id, privacy: .public) op=\(op, privacy: .public) reason=no-write-char-after-connect state=\(peripheral.state.rawValue, privacy: .public)")
+                BLELog.ble.error("MyHome: BLE drop id=\(id, privacy: .public) op=\(op, privacy: .public) reason=no-write-char-after-connect state=\(peripheral.state.rawValue, privacy: .public)")
                 return
             }
             self.write(wrapped, op: op, to: peripheral, characteristic: writeChar)
@@ -187,11 +221,11 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
     private func write(_ bytes: [UInt8], op: String, to peripheral: CBPeripheral, characteristic: CBCharacteristic) {
         let props = BLEWire.describe(characteristic.properties)
         guard let type = BLEWire.writeType(for: characteristic.properties) else {
-            AppLog.ble.error("MyHome: BLE drop id=\(self.label(peripheral), privacy: .public) op=\(op, privacy: .public) reason=char-not-writable char=\(characteristic.uuid.uuidString, privacy: .public) props=\(props, privacy: .public)")
+            BLELog.ble.error("MyHome: BLE drop id=\(self.label(peripheral), privacy: .public) op=\(op, privacy: .public) reason=char-not-writable char=\(characteristic.uuid.uuidString, privacy: .public) props=\(props, privacy: .public)")
             return
         }
         let typeName = type == .withResponse ? "withResponse" : "withoutResponse"
-        AppLog.ble.notice("MyHome: BLE write id=\(self.label(peripheral), privacy: .public) op=\(op, privacy: .public) char=\(characteristic.uuid.uuidString, privacy: .public) type=\(typeName, privacy: .public) len=\(bytes.count, privacy: .public) props=\(props, privacy: .public)")
+        BLELog.ble.notice("MyHome: BLE write id=\(self.label(peripheral), privacy: .public) op=\(op, privacy: .public) char=\(characteristic.uuid.uuidString, privacy: .public) type=\(typeName, privacy: .public) len=\(bytes.count, privacy: .public) props=\(props, privacy: .public)")
         peripheral.writeValue(Data(bytes), for: characteristic, type: type)
     }
 
@@ -200,7 +234,7 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
         disconnectTasks[key]?.cancel()
         let item = DispatchWorkItem { [weak self] in
             guard let self, self.connectRequests[key]?.isEmpty ?? true else { return }
-            AppLog.ble.notice("MyHome: BLE idle disconnect id=\(self.label(peripheral), privacy: .public)")
+            BLELog.ble.notice("MyHome: BLE idle disconnect id=\(self.label(peripheral), privacy: .public)")
             self.notifyReady[key] = false
             self.central?.cancelPeripheralConnection(peripheral)
         }
@@ -221,14 +255,14 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
         case .connected:
             // Connected but discovery never finished (or failed): redo it
             // rather than waiting for a notify-ready that will never come.
-            AppLog.ble.notice("MyHome: BLE connected-not-ready id=\(id, privacy: .public) pending=\(pending, privacy: .public) -> rediscover")
+            BLELog.ble.notice("MyHome: BLE connected-not-ready id=\(id, privacy: .public) pending=\(pending, privacy: .public) -> rediscover")
             peripheral.delegate = self
             peripheral.discoverServices([BLEWire.service])
             armConnectTimeout(peripheral)
         case .connecting:
-            AppLog.ble.notice("MyHome: BLE connect in progress id=\(id, privacy: .public) pending=\(pending, privacy: .public)")
+            BLELog.ble.notice("MyHome: BLE connect in progress id=\(id, privacy: .public) pending=\(pending, privacy: .public)")
         default:
-            AppLog.ble.notice("MyHome: BLE connect requested id=\(id, privacy: .public) state=\(peripheral.state.rawValue, privacy: .public) pending=\(pending, privacy: .public)")
+            BLELog.ble.notice("MyHome: BLE connect requested id=\(id, privacy: .public) state=\(peripheral.state.rawValue, privacy: .public) pending=\(pending, privacy: .public)")
             central.connect(peripheral)
             armConnectTimeout(peripheral)
         }
@@ -239,7 +273,7 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
         connectTimeouts[key]?.cancel()
         let item = DispatchWorkItem { [weak self] in
             guard let self, self.notifyReady[key] != true else { return }
-            AppLog.ble.error("MyHome: BLE connect timeout id=\(self.label(peripheral), privacy: .public) state=\(peripheral.state.rawValue, privacy: .public) (link held by another central, e.g. the phone app?)")
+            BLELog.ble.error("MyHome: BLE connect timeout id=\(self.label(peripheral), privacy: .public) state=\(peripheral.state.rawValue, privacy: .public) (link held by another central, e.g. the phone app?)")
             self.central?.cancelPeripheralConnection(peripheral)
             self.finishConnect(peripheral, failure: "connect-timeout")
         }
@@ -271,7 +305,7 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
     // MARK: - Advert decoding
 
     /// Records a decoded state; marks the batch dirty only on a real change.
-    private func setState(_ id: String, _ state: DeviceStore.BriturnState) {
+    private func setState(_ id: String, _ state: BriturnState) {
         guard states[id] != state else { return }
         states[id] = state
         statesDirty = true
@@ -291,8 +325,7 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
     /// Only power is trusted here — colour offsets vary by firmware and painted
     /// garbage once already. r/g/b are decoded only when sub_mode is 0xF0
     /// (RGB active); otherwise the state is treated as non-colour.
-    private func decodeState(_ id: String, mfr: Data, hasServiceData: Bool) {
-        let b = [UInt8](mfr)
+    private func decodeState(_ id: String, mfr: Data, hasServiceData: Bool) {        let b = [UInt8](mfr)
         guard b.count >= 12 else { return }
         let stateOffset = (hasServiceData && b[1] >= 7) ? 3 : 14
         guard b.count >= stateOffset + 11 else { return }
@@ -304,7 +337,7 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
         let r = Int(s[4]), g = Int(s[5]), bl = Int(s[6])
         let isWhite = subMode == 0x0F
         let rgbActive = subMode == 0xF0 || (!isWhite && !(r == 0 && g == 0 && bl == 0))
-        setState(id, DeviceStore.BriturnState(
+        setState(id, BriturnState(
             on: on,
             rawPower: Int(s[0]),
             mode: Int(s[1]),
@@ -338,7 +371,7 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
         let (id, isNew) = noteLight(uuid: uuid, name: name, rssi: rssi,
                                     mfr: mfr, hasServiceData: hasServiceData)
         if let peripheral { peripherals[id] = peripheral }
-        if isNew { AppLog.ble.notice("MyHome: BLE live peripheral id=\(id, privacy: .public) name=\(name, privacy: .public)") }
+        if isNew { BLELog.ble.notice("MyHome: BLE live peripheral id=\(id, privacy: .public) name=\(name, privacy: .public)") }
         let now = Date()
         let liveCount = peripherals.count
         locked {
@@ -373,7 +406,7 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
         guard tuyaPayloadSeen[peripheral.identifier] != signature else { return }
         tuyaPayloadSeen[peripheral.identifier] = signature
         let connectable = (advertisementData[CBAdvertisementDataIsConnectable] as? NSNumber)?.boolValue ?? false
-        AppLog.ble.notice("MyHome: BLE tuya uuid=\(peripheral.identifier.uuidString.lowercased(), privacy: .public) name=\(name, privacy: .public) rssi=\(rssi, privacy: .public) svc=[\(svcList, privacy: .public)] svcdata=[\(sdList, privacy: .public)] mfr=\(mfrHex, privacy: .public) connectable=\(connectable, privacy: .public)")
+        BLELog.ble.notice("MyHome: BLE tuya uuid=\(peripheral.identifier.uuidString.lowercased(), privacy: .public) name=\(name, privacy: .public) rssi=\(rssi, privacy: .public) svc=[\(svcList, privacy: .public)] svcdata=[\(sdList, privacy: .public)] mfr=\(mfrHex, privacy: .public) connectable=\(connectable, privacy: .public)")
     }
 }
 
@@ -384,11 +417,7 @@ extension BLECentralCore: CBCentralManagerDelegate {
             isBluetoothOn = on
             powerDirty = true
         }
-        if on {
-            // Duplicate reports ON: live state comes from repeated advertisements.
-            central.scanForPeripherals(withServices: nil,
-                                       options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
-        }
+        if on && scanWanted { beginScan(central) }
         let scanning = on && central.isScanning
         updateDiagnostics { d in
             d.authorization = BLEAuthorization(CBCentralManager.authorization)
@@ -406,7 +435,7 @@ extension BLECentralCore: CBCentralManagerDelegate {
         let accepted = name.hasPrefix("IOTWF") || name.hasPrefix("LEDnetWF") || name.hasPrefix("IOTBT")
         // Pre-filter log: every peripheral once per run, whatever its name.
         if advertUUIDsSeen.insert(peripheral.identifier).inserted {
-            AppLog.ble.notice("MyHome: BLE adv uuid=\(peripheral.identifier.uuidString.lowercased(), privacy: .public) name=\(localName ?? "", privacy: .public) periphName=\(peripheral.name ?? "", privacy: .public) rssi=\(RSSI.intValue, privacy: .public) mfr=\(BLEAdvert.mfrSummary(advertisementData), privacy: .public) accepted=\(accepted, privacy: .public)")
+            BLELog.ble.notice("MyHome: BLE adv uuid=\(peripheral.identifier.uuidString.lowercased(), privacy: .public) name=\(localName ?? "", privacy: .public) periphName=\(peripheral.name ?? "", privacy: .public) rssi=\(RSSI.intValue, privacy: .public) mfr=\(BLEAdvert.mfrSummary(advertisementData), privacy: .public) accepted=\(accepted, privacy: .public)")
         }
         logTuyaAdvert(peripheral: peripheral, name: name, advertisementData: advertisementData, rssi: RSSI.intValue)
         guard accepted else { return }
@@ -431,20 +460,20 @@ extension BLECentralCore: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
-        AppLog.ble.error("MyHome: BLE didFailToConnect id=\(self.label(peripheral), privacy: .public) error=\(error?.localizedDescription ?? "none", privacy: .public)")
+        BLELog.ble.error("MyHome: BLE didFailToConnect id=\(self.label(peripheral), privacy: .public) error=\(error?.localizedDescription ?? "none", privacy: .public)")
         resetLink(peripheral)
         finishConnect(peripheral, failure: "connect-failed")
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         let pending = connectRequests[peripheral.identifier]?.count ?? 0
-        AppLog.ble.notice("MyHome: BLE didDisconnect id=\(self.label(peripheral), privacy: .public) pending=\(pending, privacy: .public) error=\(error?.localizedDescription ?? "none", privacy: .public)")
+        BLELog.ble.notice("MyHome: BLE didDisconnect id=\(self.label(peripheral), privacy: .public) pending=\(pending, privacy: .public) error=\(error?.localizedDescription ?? "none", privacy: .public)")
         resetLink(peripheral)
         if pending > 0 { finishConnect(peripheral, failure: "disconnected-before-ready") }
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
-        AppLog.ble.notice("MyHome: BLE didConnect id=\(self.label(peripheral), privacy: .public)")
+        BLELog.ble.notice("MyHome: BLE didConnect id=\(self.label(peripheral), privacy: .public)")
         peripheral.delegate = self
         peripheral.discoverServices([BLEWire.service])
     }
@@ -452,7 +481,7 @@ extension BLECentralCore: CBCentralManagerDelegate {
 
 extension BLECentralCore: CBPeripheralDelegate {
     private func failDiscovery(_ peripheral: CBPeripheral, reason: String) {
-        AppLog.ble.error("MyHome: BLE discovery failed id=\(self.label(peripheral), privacy: .public) reason=\(reason, privacy: .public)")
+        BLELog.ble.error("MyHome: BLE discovery failed id=\(self.label(peripheral), privacy: .public) reason=\(reason, privacy: .public)")
         central?.cancelPeripheralConnection(peripheral)
         resetLink(peripheral)
         finishConnect(peripheral, failure: reason)
@@ -461,7 +490,7 @@ extension BLECentralCore: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         let services = peripheral.services ?? []
         let uuids = services.map { $0.uuid.uuidString }.joined(separator: ",")
-        AppLog.ble.notice("MyHome: BLE services id=\(self.label(peripheral), privacy: .public) uuids=[\(uuids, privacy: .public)] error=\(error?.localizedDescription ?? "none", privacy: .public)")
+        BLELog.ble.notice("MyHome: BLE services id=\(self.label(peripheral), privacy: .public) uuids=[\(uuids, privacy: .public)] error=\(error?.localizedDescription ?? "none", privacy: .public)")
         if let error {
             failDiscovery(peripheral, reason: "services-error " + error.localizedDescription)
             return
@@ -479,7 +508,7 @@ extension BLECentralCore: CBPeripheralDelegate {
         let key = peripheral.identifier
         let chars = service.characteristics ?? []
         let summary = chars.map { "\($0.uuid.uuidString)(\(BLEWire.describe($0.properties)))" }.joined(separator: ",")
-        AppLog.ble.notice("MyHome: BLE characteristics id=\(self.label(peripheral), privacy: .public) service=\(service.uuid.uuidString, privacy: .public) chars=[\(summary, privacy: .public)] error=\(error?.localizedDescription ?? "none", privacy: .public)")
+        BLELog.ble.notice("MyHome: BLE characteristics id=\(self.label(peripheral), privacy: .public) service=\(service.uuid.uuidString, privacy: .public) chars=[\(summary, privacy: .public)] error=\(error?.localizedDescription ?? "none", privacy: .public)")
         if let error {
             failDiscovery(peripheral, reason: "characteristics-error " + error.localizedDescription)
             return
@@ -498,7 +527,7 @@ extension BLECentralCore: CBPeripheralDelegate {
         } else {
             // No FF02: nothing would ever report notify-ready, so the queue
             // used to strand. Writes do not need notifications.
-            AppLog.ble.notice("MyHome: BLE no FF02 notify char id=\(self.label(peripheral), privacy: .public) -> ready without notify")
+            BLELog.ble.notice("MyHome: BLE no FF02 notify char id=\(self.label(peripheral), privacy: .public) -> ready without notify")
             notifyReady[key] = true
             finishConnect(peripheral, failure: nil)
         }
@@ -507,7 +536,7 @@ extension BLECentralCore: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
         guard characteristic.uuid == BLEWire.notifyChar else { return }
         let key = peripheral.identifier
-        AppLog.ble.notice("MyHome: BLE notify id=\(self.label(peripheral), privacy: .public) enabled=\(characteristic.isNotifying ? 1 : 0, privacy: .public) error=\(error?.localizedDescription ?? "none", privacy: .public)")
+        BLELog.ble.notice("MyHome: BLE notify id=\(self.label(peripheral), privacy: .public) enabled=\(characteristic.isNotifying ? 1 : 0, privacy: .public) error=\(error?.localizedDescription ?? "none", privacy: .public)")
         // A notify failure used to strand every queued command; the write
         // characteristic is usable regardless, so proceed when we have it.
         guard writeChars[key] != nil else {
@@ -520,9 +549,9 @@ extension BLECentralCore: CBPeripheralDelegate {
 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
         if let error {
-            AppLog.ble.error("MyHome: BLE didWrite id=\(self.label(peripheral), privacy: .public) char=\(characteristic.uuid.uuidString, privacy: .public) error=\(error.localizedDescription, privacy: .public)")
+            BLELog.ble.error("MyHome: BLE didWrite id=\(self.label(peripheral), privacy: .public) char=\(characteristic.uuid.uuidString, privacy: .public) error=\(error.localizedDescription, privacy: .public)")
         } else {
-            AppLog.ble.notice("MyHome: BLE didWrite id=\(self.label(peripheral), privacy: .public) char=\(characteristic.uuid.uuidString, privacy: .public) ok")
+            BLELog.ble.notice("MyHome: BLE didWrite id=\(self.label(peripheral), privacy: .public) char=\(characteristic.uuid.uuidString, privacy: .public) ok")
         }
     }
 
@@ -540,7 +569,7 @@ extension BLECentralCore: CBPeripheralDelegate {
         let now = Date()
         locked { sharedLastAdvert[id] = now }
         guard let on = Self.decodePower(payload[2]) else { return }
-        setState(id, DeviceStore.BriturnState(
+        setState(id, BriturnState(
             on: on,
             rawPower: Int(payload[2]),
             mode: Int(payload[3]),

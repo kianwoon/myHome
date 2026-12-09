@@ -20,6 +20,10 @@ let package = Package(
         // Briturn cloud lights client (Foundation + CryptoKit + Security only),
         // shared by the Mac core and the iOS app. Config is injected by the host.
         .library(name: "BriturnCloud", targets: ["BriturnCloud"]),
+        // Bluetooth (CoreBluetooth) control of Briturn/Zengge LEDnetWF lights: the
+        // central, advert decoding, packet framing and name matching, shared by the
+        // Mac core and the iOS app. Depends on BriturnCloud for BriturnState only.
+        .library(name: "BriturnBLE", targets: ["BriturnBLE"]),
         // KEF LS50 Wireless II local HTTP control + Bonjour discovery (Foundation +
         // Network only), shared by the Mac core and the iOS app.
         .library(name: "KEFControl", targets: ["KEFControl"]),
@@ -59,6 +63,7 @@ let package = Package(
             name: "MyHomeCore",
             dependencies: [
                 "BriturnCloud",
+                "BriturnBLE",
                 "KEFControl",
                 "CastControl",
                 "HomeAgent",
@@ -78,6 +83,11 @@ let package = Package(
         .target(
             name: "BriturnCloud",
             path: "Sources/BriturnCloud"
+        ),
+        .target(
+            name: "BriturnBLE",
+            dependencies: ["BriturnCloud"],
+            path: "Sources/BriturnBLE"
         ),
         .target(
             name: "KEFControl",
@@ -159,7 +169,7 @@ let package = Package(
         ),
         .testTarget(
             name: "MyHomeCoreTests",
-            dependencies: ["MyHomeCore", "BriturnCloud", "KEFControl", "CastControl", "NativeBackend", "TuyaLocal"],
+            dependencies: ["MyHomeCore", "BriturnCloud", "BriturnBLE", "KEFControl", "CastControl", "NativeBackend", "TuyaLocal"],
             path: "Tests/MyHomeCoreTests",
             // Jev decision envelopes (shapes from Pop's fixtures, fake ids only).
             resources: [.copy("Fixtures")]

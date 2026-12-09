@@ -9,7 +9,6 @@ public enum AppLog {
     private static let fallbackSubsystem = "com.myhome.app"
     public static let subsystem = Bundle.main.bundleIdentifier ?? fallbackSubsystem
 
-    public static let ble = Logger(subsystem: subsystem, category: "ble")
     public static let store = Logger(subsystem: subsystem, category: "store")
     /// Unified control layer (resolver / policy / execution outcomes).
     public static let control = Logger(subsystem: subsystem, category: "control")

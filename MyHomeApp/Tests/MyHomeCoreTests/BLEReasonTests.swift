@@ -1,4 +1,5 @@
 import XCTest
+@testable import BriturnBLE
 @testable import MyHomeCore
 
 final class BLEReasonTests: XCTestCase {

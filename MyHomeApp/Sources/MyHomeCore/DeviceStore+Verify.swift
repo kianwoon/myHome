@@ -5,6 +5,7 @@
 // what each write path returns; `readBack` is a raw read over the transport
 // the light is reachable by, painted authoritatively (after a write the
 // wire is the truth, and a contradicting read must correct the paint).
+import BriturnBLE
 import Foundation
 
 extension DeviceStore {

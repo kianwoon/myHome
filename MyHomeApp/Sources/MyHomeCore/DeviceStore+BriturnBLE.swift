@@ -2,6 +2,7 @@
 // BLE fallback so both send exactly what the mobile app sends (the same
 // 0x3B packets as the WiFi path; see BLEManager for the live verification).
 
+import BriturnBLE
 import Foundation
 
 extension DeviceStore {
@@ -41,18 +42,9 @@ extension DeviceStore {
         AppLog.store.notice("MyHome: Briturn route=BLE key=\(key, privacy: .public) peripheralLive=\(live ? "yes" : "no", privacy: .public)")
         guard live else { return false }
         if let hook = briturnBLESendHook { hook(key, on); return true }
-        let ble = BLEManager.shared
-        if let on = on { ble.setPower(id: key, on: on) }
-        if let color = color { ble.setColor(id: key, red: color.red, green: color.green, blue: color.blue) }
-        if white || cct != nil {
-            // Real warm/cool channels. `white: true` without a cct means plain
-            // warm white (cct 0). Brightness folds into the CCT packet, like
-            // the WiFi path, so no separate brightness frame is sent.
-            ble.setCCT(id: key, cct: cct ?? 0,
-                       brightness: brightness ?? Self.briturnBLEDefaultCCTBrightness)
-        } else if let brightness = brightness {
-            ble.setBrightness(id: key, percent: brightness)
-        }
-        return true
+        // The packet fan-out is shared with the iOS app (BriturnBLE).
+        return BLEManager.shared.sendBriturn(
+            id: key, on: on, color: color, brightness: brightness, white: white, cct: cct,
+            cctBrightness: Self.briturnBLEDefaultCCTBrightness)
     }
 }

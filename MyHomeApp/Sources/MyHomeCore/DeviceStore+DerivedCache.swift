@@ -2,6 +2,7 @@
 // whole store, so each publish re-evaluates ~50 bodies: these values must be
 // O(1) per read and rebuilt only when one of their inputs changes.
 
+import BriturnBLE
 import Foundation
 
 /// Cache storage (lives on DeviceStore; plain values, never published).

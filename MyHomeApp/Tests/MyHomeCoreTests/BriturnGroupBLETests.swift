@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+@testable import BriturnBLE
 @testable import MyHomeCore
 
 private final class RecordingBridge: BridgeSending, @unchecked Sendable {

@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import XCTest
+@testable import BriturnBLE
 @testable import MyHomeCore
 
 private final class NullBridge: BridgeSending, @unchecked Sendable {

@@ -34,6 +34,10 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     let briturnSendDebounceSeconds: Double
     /// Brightness change (percent) between haptic ticks while dragging the bar.
     let briturnHapticStepPercent: Int
+    /// Bluetooth for Briturn lights: how many seconds after its last advert a light still counts as
+    /// in range, both for sending to it over Bluetooth and for trusting its advert state. Optional so
+    /// an older plist keeps decoding; when absent Bluetooth is not used and lights go over the cloud only.
+    let briturnBLEHeardSeconds: Double?
     /// SF Symbol for a device whose category and spec match nothing below.
     let genericDeviceIcon: String
     /// SF Symbol for a Briturn light group.
@@ -69,6 +73,9 @@ struct HomeLayout: Decodable, Equatable, Sendable {
         for (key, value) in sizes where value < 0 { throw AppConfig.Failure.invalid(key.rawValue) }
         let optionalSizes: [(CodingKeys, Double?)] = [(.tileMinWidth, tileMinWidth), (.roomCardMinWidth, roomCardMinWidth)]
         for (key, value) in optionalSizes where (value ?? 0) < 0 { throw AppConfig.Failure.invalid(key.rawValue) }
+        if let heard = briturnBLEHeardSeconds, heard <= 0 {
+            throw AppConfig.Failure.invalid(CodingKeys.briturnBLEHeardSeconds.rawValue)
+        }
         let symbols: [(CodingKeys, String)] = [
             (.genericDeviceIcon, genericDeviceIcon), (.lightGroupIcon, lightGroupIcon), (.roomIcon, roomIcon)]
         for (key, value) in symbols where value.isEmpty { throw AppConfig.Failure.invalid(key.rawValue) }
@@ -79,7 +86,7 @@ struct HomeLayout: Decodable, Equatable, Sendable {
         case roomGridColumns, tileGridColumns, tileMinHeight, tileMinWidth, roomCardMinWidth, gridSpacing, cornerRadius, onNowChipWidth
         case briturnWheelSize, briturnKnobSize, briturnHueSteps, briturnDisabledOpacity
         case briturnBarWidth, briturnBarHeight, briturnBarCornerRadius
-        case briturnSendDebounceSeconds, briturnHapticStepPercent
+        case briturnSendDebounceSeconds, briturnHapticStepPercent, briturnBLEHeardSeconds
         case genericDeviceIcon, lightGroupIcon, speakerIcon, roomIcon, categoryIcons, specCodeIcons
         case primaryPowerRule
     }

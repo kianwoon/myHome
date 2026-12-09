@@ -1,5 +1,6 @@
 import CoreBluetooth
 import XCTest
+@testable import BriturnBLE
 @testable import MyHomeCore
 
 final class BLEWireTests: XCTestCase {

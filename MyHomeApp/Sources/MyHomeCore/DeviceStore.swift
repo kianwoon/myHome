@@ -1,4 +1,5 @@
 // baseline-guard:allow rewrite of existing store for live polling and confirmed writes
+import BriturnBLE
 import Combine
 import Foundation
 import SwiftUI
@@ -114,26 +115,14 @@ public final class DeviceStore: ObservableObject {
     /// BLE ids are peripheral UUIDs (no MAC), so the match is the BLE name
     /// suffix (IOTWF577 → roster id ending "577").
     private func matchRosterID(for light: BLELight, in candidates: [Device]? = nil) -> String? {
+        // The rule itself (suffix match, unclaimed-first tie-break) is BLENameMatch's, shared with iOS.
         let roster = candidates ?? self.roster
-        let name = light.name.uppercased()
-        for prefix in ["IOTWF", "LEDNETWF", "IOTBT"] where name.hasPrefix(prefix) {
-            let suffix = String(name.dropFirst(prefix.count)).lowercased()
-            guard !suffix.isEmpty else { continue }
-            let hits = roster.filter { $0.id.lowercased().hasSuffix(suffix) }
-            if hits.count > 1 {
-                // The advert name only carries a short tail: several roster ids can share it.
-                // Prefer one no other peripheral has claimed yet; otherwise the stable first by id.
-                let sorted = hits.sorted { $0.id < $1.id }
-                let unclaimed = sorted.first { cand in (self.bleKeysByDeviceID[cand.id] ?? []).allSatisfy { $0 == light.id } }
-                let pick = unclaimed ?? sorted[0]
-                if loggedAmbiguousBLE.insert(light.id).inserted {
-                    AppLog.store.notice("MyHome: BLE name \(light.name, privacy: .public) matches \(hits.count, privacy: .public) roster ids; attaching to \(pick.id, privacy: .public)")
-                }
-                return pick.id
-            }
-            if let hit = hits.first { return hit.id }
+        guard let match = BLENameMatch.match(advertName: light.name, lightID: light.id,
+                                             candidates: roster.map(\.id), claimed: bleKeysByDeviceID) else { return nil }
+        if match.hitCount > 1, loggedAmbiguousBLE.insert(light.id).inserted {
+            AppLog.store.notice("MyHome: BLE name \(light.name, privacy: .public) matches \(match.hitCount, privacy: .public) roster ids; attaching to \(match.id, privacy: .public)")
         }
-        return nil
+        return match.id
     }
     /// Test seams (internal): the published stores are private(set).
     func cloudOnlineForTest(_ id: String, _ value: Bool?) { cloudOnline[id] = value }
