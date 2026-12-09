@@ -1,9 +1,10 @@
 import BriturnCloud
 import Foundation
 
-/// A Briturn light is "controllable" when it can be switched and is online.
+/// A Briturn light is "controllable" when it can be switched and is online
+/// (cloud) or in Bluetooth range.
 extension BriturnRow {
-    var isControllable: Bool { canSwitch && device.online }
+    var isControllable: Bool { canSwitch && (device.online || bleLive) }
 
     /// Trailing `length` hex chars of the MAC, uppercased ("Downlight8A35"
     /// convention); empty when the light has no MAC.

@@ -7,6 +7,11 @@ struct BriturnRow: Identifiable, Equatable {
     var isOn: Bool?
     /// Last state read from the cloud; nil until one arrives.
     var state: BriturnState?
+    /// True when `state` was decoded from a Bluetooth advert rather than read from the cloud.
+    var stateViaBLE = false
+    /// True while the light's peripheral was heard recently: it can be commanded over Bluetooth
+    /// even when the cloud lists it offline. Always false without Bluetooth.
+    var bleLive = false
     var id: String { device.canonicalID }
     /// Function name that marks a light as power-switchable (cloud-reported).
     static let powerFunction = "POWER"
@@ -54,8 +59,12 @@ final class BriturnModel: ObservableObject {
         case signedIn(maskedEmail: String)
     }
 
-    @Published private(set) var phase: Phase = .restoring
-    @Published private(set) var rows: [BriturnRow] = []
+    @Published private(set) var phase: Phase = .restoring {
+        didSet { updateBLEScanning() }
+    }
+    @Published private(set) var rows: [BriturnRow] = [] {
+        didSet { ble?.setCandidates(rows.filter { !$0.device.macAddress.isEmpty }.map(\.id)) }
+    }
     @Published private(set) var errorCode: String?
     @Published private(set) var loading = false
     @Published private(set) var busyID: String?
@@ -65,9 +74,14 @@ final class BriturnModel: ObservableObject {
     private let client: BriturnCloudClient?
     private let settings: AppSettings?
     private var initialRefresh: Task<Void, Never>?
+    /// Bluetooth route; nil when the plist has no `briturnBLEHeardSeconds` (cloud only).
+    private let ble: BriturnBLERoute?
+    /// Whether the app is in front: Bluetooth scans only then.
+    private var foreground = false
 
     init(configResult: Result<BriturnCloudConfig, AppConfig.Failure>, settings: AppSettings?) {
         self.settings = settings
+        ble = settings?.home.briturnBLEHeardSeconds.map { BriturnBLERoute(heardWithin: $0) }
         switch configResult {
         case .success(let config):
             client = BriturnCloudClient(config: config)
@@ -81,6 +95,7 @@ final class BriturnModel: ObservableObject {
             case .invalid(let key): phase = .unavailable("CONFIG_INVALID_" + key)
             }
         }
+        ble?.onUpdate = { [weak self] in self?.bleHeard() }
     }
 
     // MARK: - Session
@@ -143,7 +158,12 @@ final class BriturnModel: ObservableObject {
         }
         // Publish the list first so a failed state read still shows the lights.
         let known = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        rows = devices.map { BriturnRow(device: $0, isOn: known[$0.canonicalID]?.isOn, state: known[$0.canonicalID]?.state) }
+        rows = devices.map { device in
+            var row = BriturnRow(device: device, isOn: known[device.canonicalID]?.isOn, state: known[device.canonicalID]?.state)
+            row.stateViaBLE = known[device.canonicalID]?.stateViaBLE ?? false
+            row.bleLive = ble?.isLive(row.id) ?? false
+            return row
+        }
         await readStates(client: client)
     }
 
@@ -173,8 +193,16 @@ final class BriturnModel: ObservableObject {
                 if let wrote = lastWriteAt[id], wrote > startedAt || now.timeIntervalSince(wrote) < readbackHoldOff {
                     continue
                 }
-                if let state = states[id] { apply(state, to: id) } else { update(id, nil) }
+                if let state = states[id] {
+                    apply(state, to: id)
+                } else if let heard = ble?.state(for: id) {
+                    // No cloud reading (offline) but heard over Bluetooth: show that.
+                    applyBLE(heard, to: id)
+                } else {
+                    update(id, nil)
+                }
             }
+            refreshBLELive()
             errorCode = nil
         } catch {
             handle(error)
@@ -256,9 +284,14 @@ final class BriturnModel: ObservableObject {
         busyID = busy
         markWritten(capable)
         defer { busyID = nil; markWritten(capable) }
+        // In-range lights take the change over Bluetooth (like the desktop's BLE-first route, no
+        // readback); the rest go to the cloud, whose reply paints their rows.
+        let viaBLE = capable.filter { sendOverBLE(change, to: $0.id) }
+        let cloudTargets = capable.filter { target in !viaBLE.contains { $0.id == target.id } }
+        guard !cloudTargets.isEmpty else { errorCode = nil; return true }
         do {
             let states: [String: BriturnState]
-            let devices = capable.map(\.device)
+            let devices = cloudTargets.map(\.device)
             switch change {
             case .brightness(let percent):
                 states = try await client.control(devices: devices, brightness: percent)
@@ -279,7 +312,69 @@ final class BriturnModel: ObservableObject {
     private func apply(_ state: BriturnState, to id: String) {
         guard let index = rows.firstIndex(where: { $0.id == id }) else { return }
         rows[index].state = state
+        rows[index].stateViaBLE = false
         rows[index].isOn = state.on
+    }
+
+    // MARK: - Bluetooth
+
+    /// Called by the scene: Bluetooth scans only while the app is in front.
+    func setForeground(_ active: Bool) {
+        foreground = active
+        updateBLEScanning()
+    }
+
+    /// Scans while in front and signed in (the first start raises the system's
+    /// Bluetooth prompt); stops otherwise. Without a Bluetooth route: nothing.
+    private func updateBLEScanning() {
+        guard let ble = ble else { return }
+        if foreground, case .signedIn = phase { ble.start() } else { ble.stop() }
+    }
+
+    /// Paints a Bluetooth advert state, but only where it cannot replace a
+    /// cloud reading: the row has no state, already shows a Bluetooth one, or
+    /// the cloud lists the light offline. Not within the readback hold-off of a
+    /// command (an advert from before it can still be in flight).
+    private func applyBLE(_ state: BriturnState, to id: String) {
+        guard let index = rows.firstIndex(where: { $0.id == id }) else { return }
+        let row = rows[index]
+        if let wrote = lastWriteAt[id], Date().timeIntervalSince(wrote) < readbackHoldOff { return }
+        guard row.state == nil || row.stateViaBLE || !row.device.online else { return }
+        guard row.state != state || !row.stateViaBLE else { return }
+        rows[index].state = state
+        rows[index].stateViaBLE = true
+        rows[index].isOn = state.on
+    }
+
+    /// One look change over Bluetooth, as the desktop fans it out: colour then
+    /// brightness, or white as one CCT packet (brightness inside it).
+    private func sendOverBLE(_ change: BriturnAdjustment, to id: String) -> Bool {
+        guard let ble = ble else { return false }
+        switch change {
+        case .brightness(let percent): return ble.send(id, brightness: percent)
+        case .white(let cct, let brightness): return ble.send(id, brightness: brightness, white: true, cct: cct)
+        case .colour(let rgb, let brightness): return ble.send(id, color: rgb, brightness: brightness)
+        }
+    }
+
+    /// Which rows are in Bluetooth range right now (drives `isControllable`).
+    private func refreshBLELive() {
+        guard let ble = ble else { return }
+        var updated = rows
+        for index in updated.indices {
+            let live = ble.isLive(updated[index].id)
+            if updated[index].bleLive != live { updated[index].bleLive = live }
+        }
+        if updated != rows { rows = updated }
+    }
+
+    /// A batch of adverts arrived: refresh liveness and paint what they say.
+    private func bleHeard() {
+        guard let ble = ble else { return }
+        refreshBLELive()
+        for row in rows where row.bleLive {
+            if let state = ble.state(for: row.id) { applyBLE(state, to: row.id) }
+        }
     }
 
     /// Optimistic update, one send for all `targets`, then confirm.
@@ -291,18 +386,24 @@ final class BriturnModel: ObservableObject {
         let previousByID = Dictionary(targets.map { target in (target.id, rows.first { $0.id == target.id }?.isOn) },
                                       uniquingKeysWith: { first, _ in first })
         for target in targets { update(target.id, value) }
+        // Lights in Bluetooth range are switched directly (no cloud round trip, like the desktop's
+        // BLE-first route); the rest go to the cloud. A BLE send is not read back: the adverts
+        // that follow correct the optimistic value.
+        let viaBLE = targets.filter { ble?.send($0.id, on: value) == true }
+        let cloudTargets = targets.filter { target in !viaBLE.contains { $0.id == target.id } }
+        guard !cloudTargets.isEmpty else { errorCode = nil; return }
         do {
             // control() sends, then re-reads once itself.
-            let confirmed = try await client.control(devices: targets.map(\.device), on: value)
-            for target in targets {
+            let confirmed = try await client.control(devices: cloudTargets.map(\.device), on: value)
+            for target in cloudTargets {
                 if let state = confirmed[target.id] { apply(state, to: target.id) } else { update(target.id, value) }
             }
             errorCode = nil
         } catch BriturnCloudError.commandUnconfirmed {
-            await confirm(targets, value, previous: previousByID, client: client, settings: settings)
+            await confirm(cloudTargets, value, previous: previousByID, client: client, settings: settings)
         } catch {
             handle(error)
-            for target in targets { update(target.id, previousByID[target.id] ?? nil) }
+            for target in cloudTargets { update(target.id, previousByID[target.id] ?? nil) }
         }
     }
 

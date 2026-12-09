@@ -82,8 +82,8 @@
 		A2C618E21179F05FF73A1199 /* AgentConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6D98BD04094D0A4FDD43A0 /* AgentConfig.swift */; };
 		A5BDF03AF432737BC561A804 /* HomeRoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200666AA9562ABB540A93BF /* HomeRoom.swift */; };
 		A9064C6607A26BA9305E1F2A /* SpeechError.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB7584E6FF2FF141C14136B3 /* SpeechError.swift */; };
-		A91775F24CFB137E20676EEC /* CastControl in Frameworks */ = {isa = PBXBuildFile; productRef = B95F7C373553E17A67AA1C44 /* CastControl */; };
-		ABAB92A1BBCEF00556989A4A /* HomeAgent in Frameworks */ = {isa = PBXBuildFile; productRef = A43CC522EB706F7BAFDE5D5E /* HomeAgent */; };
+		A91775F24CFB137E20676EEC /* KEFControl in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9C54751CE251EA59EF0CB1 /* KEFControl */; };
+		ABAB92A1BBCEF00556989A4A /* BriturnBLE in Frameworks */ = {isa = PBXBuildFile; productRef = A043D587D140096E41FD600B /* BriturnBLE */; };
 		AC34F2A86CAA4A21AF62253B /* HomeAgentControlTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = B949F40E1181962DB8683518 /* HomeAgentControlTools.swift */; };
 		ACC5ED7F84C30A6C6CD0B40B /* KEFSpeakerDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6101481FA52B5CDCCA15597 /* KEFSpeakerDetailView.swift */; };
 		AE6E09F230C6211F92533C85 /* ProviderFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E3BF0DD4041AB951F55D65C /* ProviderFormView.swift */; };
@@ -93,6 +93,7 @@
 		AFE0837E2DCCD472CD467BF3 /* HomeLayout+Icons.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB1D40E81EC5A530B4122311 /* HomeLayout+Icons.swift */; };
 		B83897D1AB817ECC93E271AB /* MenuContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA216D0C142E0CFF19B47BC6 /* MenuContentView.swift */; };
 		B8C2DFF06749DBB98EE6E2B6 /* SessionModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 171A62585042F2E5751B07E2 /* SessionModel.swift */; };
+		BD5B4BC0248342C8543B3B6B /* BriturnBLERoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F1AD275303E5BD0790CF567 /* BriturnBLERoute.swift */; };
 		BDC146DA4E971E6BF4014E68 /* HomeToolbox+Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D4B48FCF2422BF9F8679FA9 /* HomeToolbox+Controls.swift */; };
 		BF74D41E699A0758B5627B88 /* OutputMuteSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AEC1FE03A2D878EBD3DBF96 /* OutputMuteSettingsView.swift */; };
 		C1B6013FB474F8720C1DFB18 /* AddSpeakerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 989E1E0299C619A61A31360A /* AddSpeakerView.swift */; };
@@ -100,6 +101,7 @@
 		C3E075CE935FAC31A677C906 /* ScheduleSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6F42298384742B657F3B1FC /* ScheduleSection.swift */; };
 		C931001078DB0AA05749D1E5 /* CastModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 083B82DCC720E9C5ADC083B7 /* CastModel.swift */; };
 		C9AA8FACC9C00FD58EBD4B21 /* ModelSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D61CFCEA3A92B48DD4B4616 /* ModelSettingsStore.swift */; };
+		CB5C3BB9FA96807550826556 /* CastControl in Frameworks */ = {isa = PBXBuildFile; productRef = B95F7C373553E17A67AA1C44 /* CastControl */; };
 		CF1D41A53A7DBEF588707008 /* DashboardWrites.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA970FD8D57E7BB461E0F761 /* DashboardWrites.swift */; };
 		D5E59353A6AF3739E175DBB5 /* WakeWordSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64277F237E4D210A95445AAB /* WakeWordSettingsView.swift */; };
 		DAE5B8F5C50E846A6B9AFED4 /* HabitSuggestionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23765B11BCF56B374022C320 /* HabitSuggestionsView.swift */; };
@@ -119,7 +121,7 @@
 		F208A75FE7D9771725618C80 /* LaunchContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = 090C43546A15724A0332C316 /* LaunchContext.swift */; };
 		F317B7D65C3E75768462303A /* DeviceEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D7042748DAC7386EE28CB1C /* DeviceEntity.swift */; };
 		F4F85783C9717DEEC072F30A /* SpeechEngineSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1E72525B7B501D3D2AC0806 /* SpeechEngineSettingsView.swift */; };
-		F9B89228A5AFCFE6E1519E9C /* KEFControl in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9C54751CE251EA59EF0CB1 /* KEFControl */; };
+		F9B89228A5AFCFE6E1519E9C /* HomeAgent in Frameworks */ = {isa = PBXBuildFile; productRef = A43CC522EB706F7BAFDE5D5E /* HomeAgent */; };
 		FEF70115A18F7A76775EB2D5 /* AgentErrorText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A92A58ABD077DCE28ED6C7B /* AgentErrorText.swift */; };
 /* End PBXBuildFile section */
 
@@ -162,6 +164,7 @@
 		4A99861946F3DF615BC4E49B /* SecretKeyEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecretKeyEntryView.swift; sourceTree = "<group>"; };
 		4AEDEABEC1348C5614BF93A8 /* VoiceTurnViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceTurnViews.swift; sourceTree = "<group>"; };
 		4DC34A9C50598E83EDA97EF6 /* MyHomeMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyHomeMobileApp.swift; sourceTree = "<group>"; };
+		4F1AD275303E5BD0790CF567 /* BriturnBLERoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriturnBLERoute.swift; sourceTree = "<group>"; };
 		51F54813B73AC6E92E46E9C6 /* SetPowerIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetPowerIntent.swift; sourceTree = "<group>"; };
 		52B1A8D31DA949FD3700C107 /* HomeServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeServices.swift; sourceTree = "<group>"; };
 		588B5BD0F6CC5861ECE9AC4C /* VoiceConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceConfig.swift; sourceTree = "<group>"; };
@@ -252,9 +255,10 @@
 			files = (
 				8F17915CBCC11A6A0D470EB3 /* TuyaCloud in Frameworks */,
 				426837FD7872C1A3162376D4 /* BriturnCloud in Frameworks */,
-				ABAB92A1BBCEF00556989A4A /* HomeAgent in Frameworks */,
-				F9B89228A5AFCFE6E1519E9C /* KEFControl in Frameworks */,
-				A91775F24CFB137E20676EEC /* CastControl in Frameworks */,
+				ABAB92A1BBCEF00556989A4A /* BriturnBLE in Frameworks */,
+				F9B89228A5AFCFE6E1519E9C /* HomeAgent in Frameworks */,
+				A91775F24CFB137E20676EEC /* KEFControl in Frameworks */,
+				CB5C3BB9FA96807550826556 /* CastControl in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -300,6 +304,7 @@
 				FCE370A0D406B9D1ED7F60DA /* AppSettings.swift */,
 				59E83296605FD6C152C0BFCD /* AskMyHomeIntent.swift */,
 				D018C2E47FF01B3E3670F1E6 /* Assets.xcassets */,
+				4F1AD275303E5BD0790CF567 /* BriturnBLERoute.swift */,
 				C11DC4CDCF02DA2CE18064A3 /* BriturnBrightnessBar.swift */,
 				2093FAB4E70B2C76419D3B10 /* BriturnColourWheel.swift */,
 				A59F3855C8113C343329D8C2 /* BriturnConfig.swift */,
@@ -446,6 +451,7 @@
 			packageProductDependencies = (
 				661A006B14398BBA2A1B4F26 /* TuyaCloud */,
 				EF82370C420786B85961AB11 /* BriturnCloud */,
+				A043D587D140096E41FD600B /* BriturnBLE */,
 				A43CC522EB706F7BAFDE5D5E /* HomeAgent */,
 				4B9C54751CE251EA59EF0CB1 /* KEFControl */,
 				B95F7C373553E17A67AA1C44 /* CastControl */,
@@ -608,6 +614,7 @@
 				E11545358E11372E5100AEC3 /* AppConfig.swift in Sources */,
 				262510AA4C8551313A92F3A7 /* AppSettings.swift in Sources */,
 				EA1716982C1A1C9A72AD7C71 /* AskMyHomeIntent.swift in Sources */,
+				BD5B4BC0248342C8543B3B6B /* BriturnBLERoute.swift in Sources */,
 				7FA15EFB9A26D2D48C02A9A1 /* BriturnBrightnessBar.swift in Sources */,
 				EAD98E182DDCA777EE6CFF32 /* BriturnColourWheel.swift in Sources */,
 				9D7365E7C42B7D8F5CF9E610 /* BriturnConfig.swift in Sources */,
@@ -682,6 +689,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Xcode/MobileInfo.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = MyHome;
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "MyHome uses Bluetooth to switch and dim your Briturn lights when they are in range of your phone.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "MyHome listens while you hold the microphone button, so you can speak a request to your home.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "MyHome turns what you say into text so the assistant can act on your request.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -879,6 +887,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Xcode/MobileInfo.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = MyHome;
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "MyHome uses Bluetooth to switch and dim your Briturn lights when they are in range of your phone.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "MyHome listens while you hold the microphone button, so you can speak a request to your home.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "MyHome turns what you say into text so the assistant can act on your request.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -949,6 +958,10 @@
 		661A006B14398BBA2A1B4F26 /* TuyaCloud */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = TuyaCloud;
+		};
+		A043D587D140096E41FD600B /* BriturnBLE */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = BriturnBLE;
 		};
 		A43CC522EB706F7BAFDE5D5E /* HomeAgent */ = {
 			isa = XCSwiftPackageProductDependency;

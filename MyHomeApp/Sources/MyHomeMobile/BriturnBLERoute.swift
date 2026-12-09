@@ -1,0 +1,88 @@
+import BriturnBLE
+import BriturnCloud
+import Combine
+import Foundation
+
+/// The Bluetooth side of the Briturn lights: heard LEDnetWF adverts are tied to
+/// cloud rows by the shared name rule (BLENameMatch), and a row with a recently
+/// heard peripheral can be written over Bluetooth (the desktop's
+/// `sendBriturnBLE`, via the same BriturnBLE fan-out). Without Bluetooth (off,
+/// denied, nothing heard) no row is ever live, so every caller falls through
+/// to the cloud exactly as before.
+@MainActor
+final class BriturnBLERoute {
+    private let manager: BLEManager
+    /// A light counts as in range this long after its last advert.
+    private let heardWithin: TimeInterval
+    /// Row ids that may be matched (rows with a MAC: a no-MAC id ends in a decimal device id).
+    private var candidates: [String] = []
+    /// Row id -> BLE ids (peripheral UUIDs) whose advert name matched it.
+    private var keysByRow: [String: [String]] = [:]
+    private var cancellables = Set<AnyCancellable>()
+    /// Called after each coalesced batch of adverts (at most about twice a second).
+    var onUpdate: (() -> Void)?
+
+    /// `manager` defaults to an idle one: it creates no central (and asks for no permission) until `start()`.
+    init(heardWithin: TimeInterval, manager: BLEManager? = nil) {
+        let manager = manager ?? BLEManager(startCentral: false)
+        self.heardWithin = heardWithin
+        self.manager = manager
+        manager.advertTick
+            .receive(on: RunLoop.main)
+            .sink { [weak self] in
+                self?.rematch()
+                self?.onUpdate?()
+            }
+            .store(in: &cancellables)
+    }
+
+    /// First call creates the central (the system asks for Bluetooth permission).
+    func start() { manager.startScanning() }
+    func stop() { manager.stopScanning() }
+
+    func setCandidates(_ ids: [String]) {
+        guard ids != candidates else { return }
+        candidates = ids
+        rematch()
+    }
+
+    /// Re-ties every heard light to a row. Lights go in id order and each claim
+    /// is recorded, so lights sharing a name tail spread over the rows sharing it.
+    private func rematch() {
+        var claimed: [String: [String]] = [:]
+        for light in manager.lights.sorted(by: { $0.id < $1.id }) {
+            guard let hit = BLENameMatch.match(advertName: light.name, lightID: light.id,
+                                               candidates: candidates, claimed: claimed) else { continue }
+            claimed[hit.id, default: []].append(light.id)
+        }
+        keysByRow = claimed
+    }
+
+    /// The BLE id to command for `rowID`: a peripheral heard this run, within
+    /// `heardWithin`; the strongest signal when several match.
+    private func liveKey(for rowID: String, now: Date = Date()) -> String? {
+        let rssi = Dictionary(manager.lights.map { ($0.id, $0.rssi) }, uniquingKeysWith: { first, _ in first })
+        return (keysByRow[rowID] ?? [])
+            .filter { key in
+                guard manager.hasPeripheral(id: key), let heard = manager.lastAdvert(for: key) else { return false }
+                return now.timeIntervalSince(heard) <= heardWithin
+            }
+            .max { (rssi[$0] ?? Int.min) < (rssi[$1] ?? Int.min) }
+    }
+
+    func isLive(_ rowID: String) -> Bool { liveKey(for: rowID) != nil }
+
+    /// The latest advert-decoded state of the row's live light.
+    func state(for rowID: String) -> BriturnState? {
+        liveKey(for: rowID).flatMap { manager.state(for: $0) }
+    }
+
+    /// Sends one change over Bluetooth. False (nothing sent) when the row has
+    /// no live peripheral: the caller then uses the cloud.
+    func send(_ rowID: String, on: Bool? = nil, color: BriturnColour.RGB? = nil, brightness: Int? = nil,
+              white: Bool = false, cct: Int? = nil) -> Bool {
+        guard let key = liveKey(for: rowID) else { return false }
+        return manager.sendBriturn(id: key, on: on, color: color, brightness: brightness, white: white, cct: cct,
+                                   cctBrightness: BriturnControlRange.percent.upperBound)
+    }
+}
