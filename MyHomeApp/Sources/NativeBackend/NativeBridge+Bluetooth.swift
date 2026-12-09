@@ -39,6 +39,22 @@ extension NativeBridge {
     /// The `via` tag of a reply served over Bluetooth.
     public static let bluetoothSource = "bluetooth"
 
+    /// The command (and reply key) the desktop polls for the devices heard over Bluetooth.
+    public static let nearbyCommand = "tuyanearby"
+    public static let nearbyReplyKey = "nearby"
+
+    /// Roster ids of the devices whose uuid the Bluetooth router hears right now. Empty when the
+    /// feature is off. Ids only: no key or uuid leaves the bridge.
+    func handleNearby() async -> TuyaJSONObject {
+        guard let bluetooth = deps.tuyaBLE else { return Reply.ok([(Self.nearbyReplyKey, .array([]))]) }
+        let heard = await bluetooth.nearbyUUIDs()
+        let ids = entries().compactMap { entry -> String? in
+            guard let id = entry.id, let uuid = entry.raw["uuid"]?.stringValue, heard.contains(uuid) else { return nil }
+            return id
+        }
+        return Reply.ok([(Self.nearbyReplyKey, .array(ids.sorted().map { .string($0) }))])
+    }
+
     func bluetoothSet(_ device: RosterEntry, _ dps: TuyaJSONObject) async -> TuyaJSONObject? {
         guard let bluetooth = deps.tuyaBLE, let id = device.id, let key = device.key,
               let uuid = device.raw["uuid"]?.stringValue, !uuid.isEmpty,

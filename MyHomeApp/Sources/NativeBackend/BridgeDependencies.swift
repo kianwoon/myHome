@@ -11,6 +11,8 @@ public protocol TuyaBluetoothRouting: Sendable {
     func start() async
     func stop() async
     func isNearby(uuid: String) async -> Bool
+    /// Every device uuid `isNearby` holds true for right now (empty while stopped).
+    func nearbyUUIDs() async -> Set<String>
     /// The Bluetooth protocol (3 or 4) in the device's last advert; nil when none was heard.
     func advertisedProtocol(uuid: String) async -> UInt8?
     /// Writes the data points and returns once the device itself reported them; throws otherwise.

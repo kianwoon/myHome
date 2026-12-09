@@ -138,6 +138,8 @@ public final class DeviceStore: ObservableObject {
     /// "time left" readout, which the device does not report).
     @Published public internal(set) var powerOnTracker = PowerOnTracker()
     @Published public internal(set) var cloudOnline: [String: Bool] = [:]
+    /// Ids of Tuya devices heard over Bluetooth right now (refreshed on the status poll).
+    @Published public internal(set) var tuyaNearby: Set<String> = []
     /// True when the bridge itself cannot reach the Tuya cloud (its cloud client
     /// is unavailable). Distinct from per-device cloud offline: nothing
     /// cloud-backed (schedules, sync) can work until the app is relaunched.
@@ -361,6 +363,7 @@ public final class DeviceStore: ObservableObject {
     /// no online LAN address, cloud not online, and no LIVE Bluetooth peripheral.
     public func reachability(for device: Device) -> Reachability {
         if isKEF(device) || isCast(device) { return device.online ? .wifi : .offline }
+        if isPlainTuya(device) { return tuyaReachability(device) }
         let bleLive = isBLELive(for: device)
         let cloud = cloudOnline[device.id]
         let lan = device.hasAddress && device.online
@@ -387,6 +390,7 @@ public final class DeviceStore: ObservableObject {
     public func isControllable(for device: Device) -> Bool {
         if isKEF(device) { return kef.records[device.id] != nil }
         if isCast(device) { return cast.records[device.id] != nil }
+        if isPlainTuya(device) { return isTuyaReachable(device) || isBLEAvailable(for: device) }
         return device.hasAddress || isBLEAvailable(for: device) || isBriturnCloudAvailable(for: device)
     }
 
@@ -2132,7 +2136,7 @@ public final class DeviceStore: ObservableObject {
             if case .failed = await setBriturn(device, on: newValue) { return false }
             return true
         }
-        guard device.hasAddress else { return false }
+        guard device.hasAddress || (isPlainTuya(device) && isTuyaReachable(device)) else { return false }
         let previous = power(for: device) ?? false
         let previousDps = dpsById[device.id]
 
@@ -2180,7 +2184,7 @@ public final class DeviceStore: ObservableObject {
         _ values: [String: Any],
         optimistic: [String: DPSValue] = [:]
     ) async -> SetDpsResult {
-        guard device.hasAddress else { return .noAddress(bluetoothOnly: isBLEAvailable(for: device)) }
+        guard device.hasAddress || (isPlainTuya(device) && isTuyaReachable(device)) else { return .noAddress(bluetoothOnly: isBLEAvailable(for: device)) }
         let previousDps = dpsById[device.id]
         let previousOn = isOn[device.id]
         lastSetRejected.remove(device.id)

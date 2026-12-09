@@ -584,13 +584,18 @@ struct DeviceCard: View {
                 }
             }
 
-            SpecControlsView(device: device, state: state)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            // An unreachable Tuya device cannot be commanded: pickers, sliders and switches stay
+            // visible but disabled (the iPhone app's rule). Briturn lights keep their own gating.
+            Group {
+                SpecControlsView(device: device, state: state)
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
-            Divider()
+                Divider()
 
-            RichControlView(device: device, state: state)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                RichControlView(device: device, state: state)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .disabled(!isBriturn && !isEnabled)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .topLeading)

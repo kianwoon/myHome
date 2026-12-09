@@ -83,6 +83,7 @@ public final class NativeBridge: @unchecked Sendable {
         case "rescan": return await handleRescan(request)
         case "cloudsync": return await handleCloudSync()
         case "cloudstatus": return await handleCloudStatus(request)
+        case Self.nearbyCommand: return await handleNearby()
         case "specs": return await handleSpecs(request)
         case "codemap": return await handleSpecs(request.setting("refresh", .bool(true)))
         case "schedules": return await handleSchedules(request)

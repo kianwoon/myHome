@@ -18,6 +18,7 @@ final class FakeBluetooth: TuyaBluetoothRouting, @unchecked Sendable {
     func start() async { lock.lock(); started += 1; lock.unlock() }
     func stop() async { lock.lock(); stopped += 1; lock.unlock() }
     func isNearby(uuid: String) async -> Bool { lock.lock(); defer { lock.unlock() }; return nearby.contains(uuid) }
+    func nearbyUUIDs() async -> Set<String> { lock.lock(); defer { lock.unlock() }; return nearby }
     /// Protocol per uuid; a uuid not listed was never heard.
     var protocols: [String: UInt8] = [:]
     func advertisedProtocol(uuid: String) async -> UInt8? { lock.lock(); defer { lock.unlock() }; return protocols[uuid] }
@@ -71,6 +72,24 @@ final class BridgeBluetoothTests: XCTestCase {
         XCTAssertEqual(ble.sets[0].dps.first { $0.id == 2 }?.value, .enum(1), "enum goes out as its index")
         XCTAssertTrue(rig.wire.callsSnapshot().isEmpty, "no LAN exchange")
         XCTAssertTrue(rig.cloud.published.isEmpty)
+    }
+
+    func testNearbyCommandListsRosterIdsHeardOverBluetooth() async throws {
+        let ble = FakeBluetooth()
+        ble.nearby = [uuid, "uuid-not-in-roster"]
+        let rig = try rig(device(), bluetooth: ble)
+        let reply = try await rig.send(["cmd": NativeBridge.nearbyCommand])
+        XCTAssertEqual(reply["ok"] as? Bool, true)
+        XCTAssertEqual(reply[NativeBridge.nearbyReplyKey] as? [String], ["dev1"], "ids only, never a uuid or key")
+        ble.nearby = []
+        let quiet = try await rig.send(["cmd": NativeBridge.nearbyCommand])
+        XCTAssertEqual(quiet[NativeBridge.nearbyReplyKey] as? [String], [])
+    }
+
+    func testNearbyCommandIsEmptyWhenBluetoothIsOff() async throws {
+        let rig = try rig(device(), bluetooth: nil)
+        let reply = try await rig.send([ "cmd": NativeBridge.nearbyCommand])
+        XCTAssertEqual(reply[NativeBridge.nearbyReplyKey] as? [String], [])
     }
 
     func testProtocol4DeviceGetsTheCloudSecKeyFetchedOnceAndCached() async throws {

@@ -53,6 +53,7 @@ extension DeviceStore {
         async let briturn: Void = refreshBriturnStatuses(scope: "poll")
         async let speakers: Void = refreshKEFSpeakers()
         async let castSpeakers: Void = refreshCastSpeakers()
+        await refreshTuyaNearby()
         await refreshTuyaStatuses(scope: "poll")
         await briturn
         await speakers
