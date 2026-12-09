@@ -472,6 +472,8 @@ struct DeviceCard: View {
 
     private var isEnabled: Bool { store.isControllable(for: device) }
 
+    private var reachedOverBluetooth: Bool { store.reachability(for: device) == .bluetooth }
+
     private var power: Bool? {
         if isBriturn { return store.briturnStatus[device.id]?.on }
         return store.power(for: device)
@@ -579,8 +581,11 @@ struct DeviceCard: View {
                         .labelsHidden()
                         .toggleStyle(.switch)
                         .controlSize(.mini)
-                        .disabled(!isEnabled || (!isBriturn && power == nil))
-                        .opacity(isEnabled && (isBriturn || power != nil) ? 1 : 0.5)
+                        // Unknown power normally disables the switch; a device reached over
+                        // Bluetooth while the cloud is offline has no fresh state but can still
+                        // be switched (the device confirms the value it lands on), as on iPhone.
+                        .disabled(!isEnabled || (!isBriturn && power == nil && !reachedOverBluetooth))
+                        .opacity(isEnabled && (isBriturn || power != nil || reachedOverBluetooth) ? 1 : 0.5)
                 }
             }
 
