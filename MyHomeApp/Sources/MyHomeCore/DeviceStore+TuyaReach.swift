@@ -17,7 +17,9 @@ extension DeviceStore {
     /// The path a Tuya command takes now: LAN, then Bluetooth, then the cloud; `.offline` when
     /// none applies.
     func tuyaReachability(_ device: Device) -> Reachability {
-        Self.tuyaPath(lan: device.hasAddress && device.online, cloudOnline: cloudOnline[device.id],
+        // `device.online` only says the roster has an IP; the LAN counts as live only when the
+        // last status read came over it (not through the cloud).
+        Self.tuyaPath(lan: device.hasAddress && statusViaCloud[device.id] == false, cloudOnline: cloudOnline[device.id],
                       nearby: tuyaNearby.contains(device.id), hasAddress: device.hasAddress)
     }
 

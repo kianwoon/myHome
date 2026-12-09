@@ -32,7 +32,9 @@ final class TuyaReachabilityTests: XCTestCase {
     }
 
     func testCloudOfflineAndNotNearbyIsUnreachable() {
-        let (store, device) = make(ip: "192.0.2.20", online: false)
+        // The real roster marks every device with an IP online; its status came via the cloud.
+        let (store, device) = make(ip: "192.0.2.20", online: true)
+        store.applyStatus(id, decoded: [:], viaCloud: true)
         store.cloudOnlineForTest(id, false)
         XCTAssertFalse(store.isTuyaReachable(device))
         XCTAssertFalse(store.isControllable(for: device))
@@ -50,6 +52,7 @@ final class TuyaReachabilityTests: XCTestCase {
 
     func testLANReachableIsReachable() {
         let (store, device) = make(ip: "192.0.2.20", online: true)
+        store.applyStatus(id, decoded: [:], viaCloud: false)
         store.cloudOnlineForTest(id, false)
         XCTAssertTrue(store.isTuyaReachable(device))
         XCTAssertEqual(store.reachability(for: device), .wifi)
