@@ -67,6 +67,9 @@
         <real>160</real>
         <key>roomCardMinWidth</key>
         <real>220</real>
+        <!-- Optional. Widest the Accounts / sign-in cards grow; centred beyond it. -->
+        <key>formMaxWidth</key>
+        <real>600</real>
         <key>gridSpacing</key>
         <real>12</real>
         <key>cornerRadius</key>

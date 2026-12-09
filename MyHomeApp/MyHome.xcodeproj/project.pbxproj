@@ -689,7 +689,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Xcode/MobileInfo.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = MyHome;
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "MyHome uses Bluetooth to switch and dim your Briturn lights when they are in range of your phone.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "MyHome uses Bluetooth to switch and dim your Briturn lights when they are in range of your iPhone or iPad.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "MyHome listens while you hold the microphone button, so you can speak a request to your home.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "MyHome turns what you say into text so the assistant can act on your request.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -887,7 +887,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Xcode/MobileInfo.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = MyHome;
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "MyHome uses Bluetooth to switch and dim your Briturn lights when they are in range of your phone.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "MyHome uses Bluetooth to switch and dim your Briturn lights when they are in range of your iPhone or iPad.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "MyHome listens while you hold the microphone button, so you can speak a request to your home.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "MyHome turns what you say into text so the assistant can act on your request.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

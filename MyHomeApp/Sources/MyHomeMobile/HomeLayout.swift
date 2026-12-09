@@ -15,6 +15,8 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     /// absent the fixed column counts above apply at every width.
     let tileMinWidth: Double?
     let roomCardMinWidth: Double?
+    /// Widest the account / sign-in cards grow (iPad); centred beyond it. Optional: absent = full width.
+    let formMaxWidth: Double?
     let gridSpacing: Double
     let cornerRadius: Double
     /// Width of one chip in the "On now" strip.
@@ -71,7 +73,8 @@ struct HomeLayout: Decodable, Equatable, Sendable {
             (.tileMinHeight, tileMinHeight), (.onNowChipWidth, onNowChipWidth),
             (.gridSpacing, gridSpacing), (.cornerRadius, cornerRadius)]
         for (key, value) in sizes where value < 0 { throw AppConfig.Failure.invalid(key.rawValue) }
-        let optionalSizes: [(CodingKeys, Double?)] = [(.tileMinWidth, tileMinWidth), (.roomCardMinWidth, roomCardMinWidth)]
+        let optionalSizes: [(CodingKeys, Double?)] = [
+            (.tileMinWidth, tileMinWidth), (.roomCardMinWidth, roomCardMinWidth), (.formMaxWidth, formMaxWidth)]
         for (key, value) in optionalSizes where (value ?? 0) < 0 { throw AppConfig.Failure.invalid(key.rawValue) }
         if let heard = briturnBLEHeardSeconds, heard <= 0 {
             throw AppConfig.Failure.invalid(CodingKeys.briturnBLEHeardSeconds.rawValue)
@@ -83,7 +86,7 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case roomGridColumns, tileGridColumns, tileMinHeight, tileMinWidth, roomCardMinWidth, gridSpacing, cornerRadius, onNowChipWidth
+        case roomGridColumns, tileGridColumns, tileMinHeight, tileMinWidth, roomCardMinWidth, formMaxWidth, gridSpacing, cornerRadius, onNowChipWidth
         case briturnWheelSize, briturnKnobSize, briturnHueSteps, briturnDisabledOpacity
         case briturnBarWidth, briturnBarHeight, briturnBarCornerRadius
         case briturnSendDebounceSeconds, briturnHapticStepPercent, briturnBLEHeardSeconds

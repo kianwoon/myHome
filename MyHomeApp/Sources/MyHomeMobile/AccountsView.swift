@@ -32,6 +32,9 @@ struct AccountsView: View {
                         .padding(.top, 4)
                 }
                 .padding()
+                // On iPad the cards would stretch edge to edge: cap and centre them.
+                .frame(maxWidth: session.settings?.home.formMaxWidth.map { CGFloat($0) } ?? .infinity)
+                .frame(maxWidth: .infinity)
             }
             .navigationTitle("accounts.nav.title")
             .navigationBarTitleDisplayMode(.inline)
