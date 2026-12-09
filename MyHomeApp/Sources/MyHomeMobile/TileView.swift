@@ -11,9 +11,25 @@ enum HomeText {
     }
 }
 
-/// Columns for a grid: `count` flexible columns separated by the layout spacing.
-func gridColumns(_ count: Int, _ layout: HomeLayout) -> [GridItem] {
-    Array(repeating: GridItem(.flexible(), spacing: layout.gridSpacing), count: count)
+/// Columns for a grid: `count` flexible columns separated by the layout spacing. In regular
+/// width (iPad) with a configured `minWidth`, as many columns as fit that width instead.
+func gridColumns(_ count: Int, _ layout: HomeLayout, minWidth: Double?, regular: Bool) -> [GridItem] {
+    if regular, let minWidth {
+        return [GridItem(.adaptive(minimum: minWidth), spacing: layout.gridSpacing)]
+    }
+    return Array(repeating: GridItem(.flexible(), spacing: layout.gridSpacing), count: count)
+}
+
+extension HomeLayout {
+    /// Columns of a device-tile grid at the given horizontal size class.
+    func tileColumns(_ sizeClass: UserInterfaceSizeClass?) -> [GridItem] {
+        gridColumns(tileGridColumns, self, minWidth: tileMinWidth, regular: sizeClass == .regular)
+    }
+
+    /// Columns of the room-card grid at the given horizontal size class.
+    func roomColumns(_ sizeClass: UserInterfaceSizeClass?) -> [GridItem] {
+        gridColumns(roomGridColumns, self, minWidth: roomCardMinWidth, regular: sizeClass == .regular)
+    }
 }
 
 /// The look of one device / light-group tile: icon, name and state. It is

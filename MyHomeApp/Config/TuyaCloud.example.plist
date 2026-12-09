@@ -60,6 +60,13 @@
         <integer>2</integer>
         <key>tileMinHeight</key>
         <real>96</real>
+        <!-- Optional. On iPad (regular width) the grids fit as many columns as
+             these minimum widths allow; leave them out to keep the fixed
+             column counts above everywhere. -->
+        <key>tileMinWidth</key>
+        <real>160</real>
+        <key>roomCardMinWidth</key>
+        <real>220</real>
         <key>gridSpacing</key>
         <real>12</real>
         <key>cornerRadius</key>

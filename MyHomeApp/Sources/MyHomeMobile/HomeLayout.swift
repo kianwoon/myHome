@@ -2,13 +2,19 @@ import Foundation
 
 /// Layout numbers and icon tables for the Home / Rooms screens, read from the
 /// plist's `home` dictionary. Nothing is defaulted in code, except that an
-/// absent `speakerIcon` (a plist older than speaker support) reads as `genericDeviceIcon`.
+/// absent `speakerIcon` (a plist older than speaker support) reads as `genericDeviceIcon`,
+/// and absent `tileMinWidth` / `roomCardMinWidth` keep the fixed column counts on iPad.
 struct HomeLayout: Decodable, Equatable, Sendable {
     /// Columns of the Rooms tab's room-card grid.
     let roomGridColumns: Int
     /// Columns of every device-tile grid (room detail, favorites).
     let tileGridColumns: Int
     let tileMinHeight: Double
+    /// Narrowest a device tile / room card may get in regular width (iPad), where the grids
+    /// fit as many columns as that allows. Optional so an older plist keeps decoding; when
+    /// absent the fixed column counts above apply at every width.
+    let tileMinWidth: Double?
+    let roomCardMinWidth: Double?
     let gridSpacing: Double
     let cornerRadius: Double
     /// Width of one chip in the "On now" strip.
@@ -61,6 +67,8 @@ struct HomeLayout: Decodable, Equatable, Sendable {
             (.tileMinHeight, tileMinHeight), (.onNowChipWidth, onNowChipWidth),
             (.gridSpacing, gridSpacing), (.cornerRadius, cornerRadius)]
         for (key, value) in sizes where value < 0 { throw AppConfig.Failure.invalid(key.rawValue) }
+        let optionalSizes: [(CodingKeys, Double?)] = [(.tileMinWidth, tileMinWidth), (.roomCardMinWidth, roomCardMinWidth)]
+        for (key, value) in optionalSizes where (value ?? 0) < 0 { throw AppConfig.Failure.invalid(key.rawValue) }
         let symbols: [(CodingKeys, String)] = [
             (.genericDeviceIcon, genericDeviceIcon), (.lightGroupIcon, lightGroupIcon), (.roomIcon, roomIcon)]
         for (key, value) in symbols where value.isEmpty { throw AppConfig.Failure.invalid(key.rawValue) }
@@ -68,7 +76,7 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case roomGridColumns, tileGridColumns, tileMinHeight, gridSpacing, cornerRadius, onNowChipWidth
+        case roomGridColumns, tileGridColumns, tileMinHeight, tileMinWidth, roomCardMinWidth, gridSpacing, cornerRadius, onNowChipWidth
         case briturnWheelSize, briturnKnobSize, briturnHueSteps, briturnDisabledOpacity
         case briturnBarWidth, briturnBarHeight, briturnBarCornerRadius
         case briturnSendDebounceSeconds, briturnHapticStepPercent

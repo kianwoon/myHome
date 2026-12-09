@@ -10,6 +10,7 @@ struct RoomsTab: View {
     let layout: HomeLayout
     @State private var query = ""
     @State private var showAddSpeaker = false
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -63,7 +64,7 @@ struct RoomsTab: View {
         }
         if !items.isEmpty {
             Text("rooms.search.devices").font(.title3.weight(.semibold))
-            LazyVGrid(columns: gridColumns(layout.tileGridColumns, layout), spacing: layout.gridSpacing) {
+            LazyVGrid(columns: layout.tileColumns(sizeClass), spacing: layout.gridSpacing) {
                 ForEach(items) { item in
                     ItemTile(context: context, item: item, layout: layout)
                 }
@@ -75,7 +76,7 @@ struct RoomsTab: View {
     }
 
     private func roomGrid(_ rooms: [HomeRoom]) -> some View {
-        LazyVGrid(columns: gridColumns(layout.roomGridColumns, layout), spacing: layout.gridSpacing) {
+        LazyVGrid(columns: layout.roomColumns(sizeClass), spacing: layout.gridSpacing) {
             ForEach(rooms) { room in
                 RoomCard(context: context, room: room, layout: layout)
             }
@@ -145,11 +146,12 @@ struct RoomDetailView: View {
     @ObservedObject var context: HomeContext
     let roomID: String
     let layout: HomeLayout
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         ScrollView {
             if let room = context.room(id: roomID) {
-                LazyVGrid(columns: gridColumns(layout.tileGridColumns, layout), spacing: layout.gridSpacing) {
+                LazyVGrid(columns: layout.tileColumns(sizeClass), spacing: layout.gridSpacing) {
                     ForEach(room.items) { item in
                         ItemTile(context: context, item: item, layout: layout)
                     }

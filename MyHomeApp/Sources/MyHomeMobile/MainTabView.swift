@@ -1,5 +1,28 @@
 import SwiftUI
 
+/// The app's top-level sections, as tabs (compact) or sidebar rows (regular).
+enum MainSection: String, CaseIterable, Identifiable {
+    case home, rooms, voice
+
+    var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .home: "tab.home"
+        case .rooms: "tab.rooms"
+        case .voice: "tab.voice"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .home: "house"
+        case .rooms: "square.grid.2x2"
+        case .voice: "mic"
+        }
+    }
+}
+
 /// The signed-in app: Home, Rooms and Voice tabs over one shared HomeContext.
 /// The context belongs to `HomeServices` (not to a tab or this view), so the
 /// tabs and the Siri intents all see the same state.
@@ -8,6 +31,9 @@ struct MainTabView: View {
     @ObservedObject var session: SessionModel
     @ObservedObject private var context: HomeContext
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// The sidebar selection, restored with the scene.
+    @SceneStorage("mainSection") private var section: MainSection = .home
     /// False until the first activation, whose states the launch load reads.
     @State private var returningToForeground = false
     let onAccounts: () -> Void
@@ -22,13 +48,9 @@ struct MainTabView: View {
     var body: some View {
         // Settings are present whenever a session is: a config problem never reaches this view.
         if let layout = session.settings?.home {
-            TabView {
-                HomeView(context: context, layout: layout, onAccounts: onAccounts)
-                    .tabItem { Label("tab.home", systemImage: "house") }
-                RoomsTab(context: context, layout: layout)
-                    .tabItem { Label("tab.rooms", systemImage: "square.grid.2x2") }
-                VoiceView(services: services)
-                    .tabItem { Label("tab.voice", systemImage: "mic") }
+            // One container at a time (tabs compact, sidebar regular), so the tasks below run once.
+            Group {
+                if sizeClass == .regular { sidebarLayout(layout) } else { tabLayout(layout) }
             }
             .task(id: isTuyaConnected) {
                 await context.syncTuya(connected: isTuyaConnected)
@@ -43,6 +65,36 @@ struct MainTabView: View {
                 returningToForeground = true
                 await context.pollWhileActive()
             }
+        }
+    }
+
+    /// Compact width (iPhone, narrow iPad window): the tab bar.
+    private func tabLayout(_ layout: HomeLayout) -> some View {
+        TabView {
+            ForEach(MainSection.allCases) { item in
+                content(item, layout)
+                    .tabItem { Label(item.title, systemImage: item.symbol) }
+            }
+        }
+    }
+
+    /// Regular width (iPad): the sections in a sidebar, the chosen one in the detail column.
+    private func sidebarLayout(_ layout: HomeLayout) -> some View {
+        NavigationSplitView {
+            List(MainSection.allCases, selection: Binding<MainSection?>(
+                get: { section }, set: { if let new = $0 { section = new } })) { item in
+                Label(item.title, systemImage: item.symbol)
+            }
+        } detail: {
+            content(section, layout)
+        }
+    }
+
+    @ViewBuilder private func content(_ item: MainSection, _ layout: HomeLayout) -> some View {
+        switch item {
+        case .home: HomeView(context: context, layout: layout, onAccounts: onAccounts)
+        case .rooms: RoomsTab(context: context, layout: layout)
+        case .voice: VoiceView(services: services)
         }
     }
 

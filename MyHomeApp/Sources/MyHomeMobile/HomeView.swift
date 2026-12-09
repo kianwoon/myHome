@@ -7,6 +7,7 @@ struct HomeView: View {
     let layout: HomeLayout
     let onAccounts: () -> Void
     @State private var confirmAllOff = false
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         NavigationStack {
@@ -94,7 +95,7 @@ struct HomeView: View {
             if context.favoriteItems.isEmpty {
                 Text("home.favorites.empty").font(.callout).foregroundStyle(.secondary)
             } else {
-                LazyVGrid(columns: gridColumns(layout.tileGridColumns, layout), spacing: layout.gridSpacing) {
+                LazyVGrid(columns: layout.tileColumns(sizeClass), spacing: layout.gridSpacing) {
                     ForEach(context.favoriteItems) { item in
                         ItemTile(context: context, item: item, layout: layout)
                     }
