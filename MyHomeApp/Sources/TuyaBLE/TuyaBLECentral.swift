@@ -212,6 +212,7 @@ public final class TuyaBLECentralTransport: NSObject, TuyaBLETransport, @uncheck
                 queue.async { [self] in
                     guard connected else { done.resume(throwing: TuyaBLEError.disconnected); return }
                     let data = Data(fragment)
+                    TuyaBLELog.ble.info("link: writing fragment of \(fragment.count, privacy: .public) bytes")
                     if characteristic.properties.contains(.write) {
                         pendingWrite = done
                         peripheral.writeValue(data, for: characteristic, type: .withResponse)
@@ -336,6 +337,8 @@ extension TuyaBLECentralTransport: CBCentralManagerDelegate, CBPeripheralDelegat
     }
 
     public func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        let code = (error as NSError?)?.code ?? 0
+        TuyaBLELog.ble.info("link: disconnected, CBError code \(code, privacy: .public)")
         registry.removeLink(for: peripheral.identifier)?.closed()
         fail(peripheral.identifier, TuyaBLEError.disconnected)
     }
@@ -438,6 +441,7 @@ extension TuyaBLECentralTransport: CBCentralManagerDelegate, CBPeripheralDelegat
     public func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
         guard let link = registry.links[peripheral.identifier], let pending = link.pendingWrite else { return }
         link.pendingWrite = nil
+        TuyaBLELog.ble.info("link: write acknowledged, ATT error code \((error as NSError?)?.code ?? 0, privacy: .public)")
         if error == nil { pending.resume() } else { pending.resume(throwing: TuyaBLEError.writeFailed("radio")) }
     }
 

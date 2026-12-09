@@ -137,7 +137,7 @@ public actor TuyaBLESession: CustomReflectable {
         let reply = try await request(.deviceInfo, isV4 ? handshake.deviceInfoPayload : [])
         guard reply.code == .deviceInfo else { throw TuyaBLEError.deviceInfoInvalid }
         let info = try TuyaBLEDeviceInfo(payload: reply.payload)
-        TuyaBLELog.ble.info("handshake: device info received, protocol \(info.protocolVersion), bound \(info.bound)")
+        TuyaBLELog.ble.info("handshake: device info received, protocol \(info.protocolVersion), bound \(info.bound), flags \(reply.payload.count > 4 ? reply.payload[4] : 0), minor \(reply.payload.count > 3 ? reply.payload[3] : 0), byte54 \(reply.payload.count > 54 ? reply.payload[54] : 0), length \(reply.payload.count)")
         guard info.protocolVersion == expectedProtocol else {
             throw TuyaBLEError.unsupportedProtocol(info.protocolVersion)
         }
