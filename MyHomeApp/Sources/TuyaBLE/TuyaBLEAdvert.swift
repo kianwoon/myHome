@@ -67,7 +67,9 @@ public enum TuyaBLEAdvertDecoder {
     static let versionIndex = 3
     static let ciphertextStart = 8
     static let boundMask: UInt8 = 0x80
-    static let productIDServiceDataType: UInt8 = 0
+    /// Service-data type bytes that carry the product id. ha_tuya_ble accepts only 0, but a live
+    /// v3.3 heater (2026-12-09) sends 1, and its id decrypts the same way (md5 of the bytes after it).
+    static let productIDServiceDataTypes: Set<UInt8> = [0, 1]
 
     public static func decode(_ advert: TuyaBLEAdvertisement) -> TuyaBLEAdvertDecoding {
         guard let service = advert.serviceData[TuyaBLEWire.advertServiceUUID] else {
@@ -82,7 +84,7 @@ public enum TuyaBLEAdvertDecoder {
         }
         let version = mfr[versionIndex]
         guard version == TuyaBLEWire.supportedProtocolVersion else { return .unsupported(.protocolVersion(version)) }
-        guard service.count > 1, service[0] == productIDServiceDataType else { return .undecodable("service data") }
+        guard service.count > 1, productIDServiceDataTypes.contains(service[0]) else { return .undecodable("service data") }
         let cipher = Array(mfr.dropFirst(ciphertextStart))
         guard !cipher.isEmpty, cipher.count % TuyaBLEWire.blockSize == 0 else { return .undecodable("ciphertext") }
         let key = TuyaBLECrypto.md5(Array(service.dropFirst()))

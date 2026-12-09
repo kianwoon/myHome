@@ -251,6 +251,16 @@ final class TuyaBLEProtocolTests: XCTestCase {
                        .supported(TuyaBLEAdvertInfo(bound: false, protocolVersion: 3, deviceUUID: uuid)))
     }
 
+    /// Service-data type 1 (seen on a live heater) carries the product id like type 0.
+    func testAdvertServiceDataTypeOneDecodesLikeTypeZero() {
+        var bound = vectors.dict("adverts")["bound"] as! [String: Any]
+        var service = bound.bytes("serviceDataHex")
+        service[0] = 1
+        bound["serviceDataHex"] = service.map { String(format: "%02x", $0) }.joined()
+        XCTAssertEqual(decode(bound),
+                       .supported(TuyaBLEAdvertInfo(bound: true, protocolVersion: 3, deviceUUID: vectors.string("uuid"))))
+    }
+
     func testAdvertOtherVersionAndFD50AreUnsupportedNotGuessed() {
         XCTAssertEqual(decode(vectors.dict("adverts")["version2"] as! [String: Any]), .unsupported(.protocolVersion(2)))
         let fd50 = TuyaBLEAdvertisement(serviceData: ["FD50": [1, 2, 3]])
@@ -273,8 +283,8 @@ final class TuyaBLEProtocolTests: XCTestCase {
         foreign[0] = 0x4C
         XCTAssertEqual(TuyaBLEAdvertDecoder.decode(TuyaBLEAdvertisement(serviceData: ["A201": service], manufacturerData: foreign)),
                        .undecodable("manufacturer data"))
-        // Service data type byte other than 0 (product id).
-        XCTAssertEqual(TuyaBLEAdvertDecoder.decode(TuyaBLEAdvertisement(serviceData: ["A201": [1] + service.dropFirst()], manufacturerData: mfr)),
+        // Service data type byte that carries no product id (only 0 and 1 do).
+        XCTAssertEqual(TuyaBLEAdvertDecoder.decode(TuyaBLEAdvertisement(serviceData: ["A201": [2] + service.dropFirst()], manufacturerData: mfr)),
                        .undecodable("service data"))
         // Wrong product id decrypts to garbage that is not text.
         let wrong = TuyaBLEAdvertDecoder.decode(TuyaBLEAdvertisement(serviceData: ["A201": [0, 1, 2, 3]], manufacturerData: mfr))
