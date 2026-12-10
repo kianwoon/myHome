@@ -13,6 +13,8 @@ struct SpeakerPage: View {
     @State private var commitTask: Task<Void, Never>?
     @State private var refreshing = false
     @State private var confirmRemove = false
+    @State private var renaming = false
+    @State private var newName = ""
 
     private var model: SpeakerModel { context.speakers }
     private var state: KEFState? { model.state(id) }
@@ -44,6 +46,11 @@ struct SpeakerPage: View {
                     dismiss()
                 }
             } message: { Text("speaker.remove.note") }
+            .alert("speaker.rename", isPresented: $renaming) {
+                TextField("speaker.rename.prompt", text: $newName)
+                Button("speaker.rename.save") { model.update(id, name: newName) }
+                Button("common.cancel", role: .cancel) {}
+            }
         }
         .task { await model.refresh(id, manual: true) }
     }
@@ -138,6 +145,10 @@ struct SpeakerPage: View {
                 }
             } label: { Text(refreshing ? "speaker.refreshing" : "speaker.refresh") }
                 .disabled(refreshing)
+            Button("speaker.rename") {
+                newName = model.record(id)?.name ?? ""
+                renaming = true
+            }
             Button("speaker.remove", role: .destructive) { confirmRemove = true }
         }
     }

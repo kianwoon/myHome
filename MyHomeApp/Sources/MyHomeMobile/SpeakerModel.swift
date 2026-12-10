@@ -110,9 +110,11 @@ final class SpeakerModel: ObservableObject {
         return record
     }
 
-    func update(_ id: String, address: String? = nil, room: String? = nil) {
+    /// A blank name is ignored (the speaker keeps the one it has).
+    func update(_ id: String, address: String? = nil, room: String? = nil, name: String? = nil) {
         guard var record = records[id] else { return }
         if let address { record.address = address }
+        if let name = name?.trimmingCharacters(in: .whitespaces), !name.isEmpty { record.name = name }
         if let room { record.room = room }
         records[id] = record
         save()

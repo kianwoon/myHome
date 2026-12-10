@@ -90,8 +90,10 @@ final class CastModel: ObservableObject {
         return record
     }
 
-    func update(_ id: String, room: String? = nil) {
+    /// A blank name is ignored (the speaker keeps the one it has).
+    func update(_ id: String, room: String? = nil, name: String? = nil) {
         guard var record = records[id] else { return }
+        if let name = name?.trimmingCharacters(in: .whitespaces), !name.isEmpty { record.name = name }
         if let room { record.room = room }
         records[id] = record
         save()
