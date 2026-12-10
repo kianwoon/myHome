@@ -136,12 +136,12 @@ extension HomeToolbox {
         case .failure(let failure): return failure.json
         case .success(let converted): sent = converted
         }
-        guard model.busyDp == nil else { return Self.status("busy") }
-        await model.set(dpId: datapoint.dpId, value: sent)
-        let confirmed = model.errorCode == nil && model.dpValues[datapoint.dpId]?.sameValue(as: sent) == true
+        let outcome = await writeDatapoint(model, dpId: datapoint.dpId, value: sent)
+        if outcome == .busy { return Self.status("busy") }
         var fields: [String: JSONValue] = ["target": .string(row.device.name), "control": .string(datapoint.label)]
         if let shown = Self.shownValue(sent, for: datapoint) { fields["value"] = shown }
-        return Self.status(confirmed ? "done" : (model.errorCode ?? "not_confirmed"), fields)
+        if case .unconfirmed(let code) = outcome { return Self.status(code ?? "not_confirmed", fields) }
+        return Self.status("done", fields)
     }
 
     private static func brief(_ control: DatapointControl) -> JSONValue {
@@ -294,23 +294,15 @@ extension HomeToolbox {
         case .room(let room): groups = room.groups
         case .item(.device), .item(.speaker), .item(.cast): return Self.status("not_a_light", ["target": .string(resolved.name)])
         }
-        let briturn = context.briturn
-        var applied = 0, supported = 0
-        for stale in groups {
-            let group = briturn.groups.first { $0.id == stale.id } ?? stale
-            guard let change = request.adjustment(currentBrightness: group.representativeState?.brightnessPercent),
-                  !group.controllable.isEmpty, group.controllable.contains(where: { change.isSupported(by: $0) }) else { continue }
-            supported += 1
-            guard briturn.busyID == nil else { continue }
-            if await briturn.adjust(group, change) { applied += 1 }
-        }
+        let outcome = await applyLight(request, to: groups)
+        let applied = outcome.applied, supported = outcome.supported
         var fields: [String: JSONValue] = ["target": .string(resolved.name)]
         if let level = request.brightness { fields["brightness"] = .number(Double(level)) }
         if let level = request.whiteTemperature { fields["white_temperature"] = .number(Double(level)) }
         if let rgb = request.colour { fields["color"] = .string(BriturnColour.hex(rgb)) }
         guard supported > 0 else { return Self.status("unsupported", fields) }
         if applied == supported { return Self.status("done", fields) }
-        if applied == 0 { return Self.status(briturn.errorCode ?? "failed", fields) }
+        if applied == 0 { return Self.status(outcome.errorCode ?? "failed", fields) }
         fields["lightGroupsChanged"] = .number(Double(applied))
         fields["of"] = .number(Double(supported))
         return Self.status("partial", fields)

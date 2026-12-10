@@ -27,5 +27,12 @@ struct MyHomeShortcuts: AppShortcutsProvider {
                 "Switch off \(\.$target) in \(.applicationName)"],
             shortTitle: "intent.shortcut.off",
             systemImageName: "power.dotted")
+        AppShortcut(
+            intent: RunSceneIntent(),
+            phrases: [
+                "Run \(\.$scene) in \(.applicationName)",
+                "Start \(\.$scene) with \(.applicationName)"],
+            shortTitle: "intent.shortcut.scene",
+            systemImageName: "sparkles")
     }
 }

@@ -4,6 +4,8 @@ import SwiftUI
 /// favorites grid. The Accounts button stays here.
 struct HomeView: View {
     @ObservedObject var context: HomeContext
+    @ObservedObject var scenes: SceneStore
+    @ObservedObject var runs: SceneRunModel
     let layout: HomeLayout
     let onAccounts: () -> Void
     @State private var confirmAllOff = false
@@ -15,6 +17,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: layout.gridSpacing) {
                     Text(HomeText.devicesOn(context.onCount)).font(.title3.weight(.semibold))
                     if !context.onNowItems.isEmpty { onNow }
+                    SceneStrip(scenes: scenes, runs: runs, layout: layout)
                     favorites
                     ErrorLines(context: context)
                 }

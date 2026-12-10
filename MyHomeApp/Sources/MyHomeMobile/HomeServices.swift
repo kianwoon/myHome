@@ -21,6 +21,9 @@ final class HomeServices {
     let speakers: SpeakerModel
     let casts: CastModel
     let context: HomeContext
+    /// The user's scenes and the one gate scenes run through; shared by the UI and Siri.
+    let scenes: SceneStore
+    let sceneRuns: SceneRunModel
     /// Nil when the plist has no usable settings (the config screen shows instead).
     let models: ModelSettingsStore?
     private let agentSettings: Result<HomeAgentSettings, AppConfig.Failure>
@@ -42,6 +45,10 @@ final class HomeServices {
         session.onSignOut = { tuyaBLE?.forgetStoredSecKeys() }
         context = HomeContext(session: session, briturn: briturn, speakers: speakers, casts: casts,
                               favorites: FavoritesStore(), assignments: RoomAssignments(), tuyaBLE: tuyaBLE)
+        scenes = SceneStore()
+        // Siri learns the scene names as phrase values.
+        scenes.onNamesChanged = { MyHomeShortcuts.updateAppShortcutParameters() }
+        sceneRuns = SceneRunModel(context: context)
         // Bluetooth listens only while Tuya is signed in, whichever screen is showing: driven by
         // the session itself, so a sign-out releases the links even after the tabs are gone.
         let sessionPhase = session.$phase

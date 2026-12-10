@@ -1,0 +1,61 @@
+import SwiftUI
+
+/// Edits one scene: its name and its steps (target, action, value), with
+/// reordering, deletion and a Run button. Every change is saved at once.
+struct SceneEditorView: View {
+    let sceneID: UUID
+    @ObservedObject var scenes: SceneStore
+    @ObservedObject var runs: SceneRunModel
+    @ObservedObject var context: HomeContext
+
+    private var options: SceneOptions { SceneOptions(context: context) }
+
+    var body: some View {
+        if let scene = scenes.scene(id: sceneID) {
+            Form {
+                Section {
+                    TextField("scene.name.placeholder", text: Binding(
+                        get: { scene.name }, set: { name in edit { $0.name = name } }))
+                }
+                Section("scene.steps") {
+                    ForEach(scene.steps) { step in
+                        SceneStepRow(step: step, options: options) { changed in
+                            edit { scene in
+                                if let index = scene.steps.firstIndex(where: { $0.id == changed.id }) { scene.steps[index] = changed }
+                            }
+                        }
+                    }
+                    .onMove { source, destination in edit { $0.steps.move(fromOffsets: source, toOffset: destination) } }
+                    .onDelete { offsets in edit { $0.steps.remove(atOffsets: offsets) } }
+                    Button("scene.addStep", action: addStep).disabled(options.groups.isEmpty)
+                }
+                Section {
+                    HStack {
+                        Button("scenes.run") { runs.start(scene) }
+                            .disabled(runs.isRunning || scene.steps.isEmpty)
+                        if runs.runningId == scene.id { ProgressView() }
+                    }
+                    if let result = runs.result, runs.resultSceneId == scene.id { SceneResultText(result: result) }
+                }
+            }
+            .navigationTitle(scene.displayName)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { if !scene.steps.isEmpty { EditButton() } }
+        }
+    }
+
+    /// Applies a change to the stored scene.
+    private func edit(_ change: (inout MobileScene) -> Void) {
+        guard var scene = scenes.scene(id: sceneID) else { return }
+        change(&scene)
+        scenes.update(scene)
+    }
+
+    /// Appends a step for the first target that offers anything, starting on its first choice.
+    private func addStep() {
+        guard let target = options.groups.first?.targets.first,
+              let choice = options.choices(for: target).first else { return }
+        let step = MobileSceneStep(targetKey: target.key, action: options.defaultAction(choice, target: target))
+        edit { $0.steps.append(step) }
+    }
+}
