@@ -64,9 +64,10 @@ struct MainTabView: View {
                 context.briturn.setForeground(scenePhase == .active)
                 context.tuyaBLE?.setForeground(scenePhase == .active)
                 guard scenePhase == .active else { return }
-                // Back in front: what changed meanwhile shows at once, then
-                // the regular poll takes over until the app leaves again.
-                if returningToForeground { await context.briturn.pollStates() }
+                // Back in front: the same full refresh as pull-to-refresh, so
+                // every device shows what changed meanwhile; then the regular
+                // poll takes over until the app leaves again.
+                if returningToForeground { await context.refresh(userInitiated: true) }
                 returningToForeground = true
                 await context.pollWhileActive()
             }
