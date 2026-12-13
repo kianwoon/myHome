@@ -103,7 +103,8 @@ final class BriturnAddProtocolTests: XCTestCase {
         XCTAssertTrue(state.keys.contains("mskey"))   // names only
         let cloud = state.cloudFields()
         XCTAssertEqual(cloud["moduleId"] as? String, "M1")
-        XCTAssertEqual(cloud["version"] as? Int, 3)
+        XCTAssertEqual(cloud["firmwareVer"] as? Int, 3)   // cmd 7 lver is the cloud's firmwareVer
+        XCTAssertNil(cloud["version"])
         XCTAssertEqual(cloud["iconFlag"] as? Int, 2)
         XCTAssertEqual(cloud["aesVer"] as? Int, 1)
         XCTAssertFalse(String(describing: state).contains("SECRET"))

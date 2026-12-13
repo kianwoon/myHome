@@ -81,16 +81,28 @@ public struct BriturnNetState: Equatable, Sendable {
     let passthrough: [String: PassthroughValue]
 
     /// Reply key -> cloud add-body key for the values that may go to the cloud (non-secret).
-    /// The field sources are unconfirmed (doc section 7).
+    /// Verified 2026-12-14 against the account's existing records of the same light: the cloud keeps
+    /// cmd 7's `lver` text as `firmwareVer` and its `MID` as `moduleID`.
     static let forwardedKeys: [(reply: String, cloud: String)] = [
-        ("MID", "moduleId"), ("lver", "version"), ("aesVer", "aesVer"), ("iconFlage", "iconFlag")]
+        ("MID", "moduleId"), ("lver", "firmwareVer"), ("aesVer", "aesVer"), ("iconFlage", "iconFlag")]
+    /// A value the light sends for "none" (live: `iconFlage` "-"); never forwarded.
+    static let absentMarker = "-"
+    /// `lver` is `<productId hex>_<build>_<date>_<module>`; the cloud's productId is that first part.
+    static let lverSeparator: Character = "_"
+    static let lverProductRadix = 16
+
+    /// The productId the light itself reports (the hex prefix of `lver`), nil when absent.
+    public var lverProductID: Int? {
+        guard let text = lverText, let head = text.split(separator: Self.lverSeparator).first else { return nil }
+        return Int(head, radix: Self.lverProductRadix)
+    }
 
     public var isSuccess: Bool { code == 0 }
 
     /// A cloud-body fragment: the light's own values under the cloud's key names.
     public func cloudFields() -> [String: Any] {
         var out: [String: Any] = [:]
-        for (key, value) in passthrough { out[key] = value.any }
+        for (key, value) in passthrough where value != .string(Self.absentMarker) { out[key] = value.any }
         return out
     }
 }

@@ -64,6 +64,8 @@ public actor BriturnAddFlow {
     private var lastNetState: BriturnNetState?
     /// The account's home, resolved by `prepare()` before the light is touched.
     private var preparedHome: Int?
+    /// `version` borrowed from a light of the same product already in the home (nil: none, left out).
+    private var preparedVersion: Int?
 
     /// `knownMACs`: the account's lights, 12 lowercase hex digits each (a light already there is refused).
     public init(transport: any BriturnProvisionTransport, cloud: any BriturnAddCloud, config: BriturnAddConfig,
@@ -327,7 +329,12 @@ public actor BriturnAddFlow {
         }
         if let mac, knownMACs.contains(mac) { throw Abort.failure(.lightAlreadyInHome) }
         if let seconds = state.secondsSincePowerOn { log.add("light powered for \(seconds)s (the Android app rejects > 300 on the legacy path)") }
-        preparedHome = try await cloud.firstHomeID()
+        let home = try await cloud.firstHomeID()
+        preparedHome = home
+        if let product = state.lverProductID ?? advert.productID as Int? {
+            preparedVersion = await cloud.referenceVersion(homeID: home, productID: product, moduleID: state.moduleID)
+            log.add("productId \(product) (\(state.lverProductID == nil ? "advert" : "lver")), version \(preparedVersion.map(String.init) ?? "none in home")")
+        }
         try Task.checkCancellation()
     }
 
@@ -395,9 +402,13 @@ public actor BriturnAddFlow {
     /// The add-body fields. Unknown sources (securityId, attributes, extend, icType) are left out.
     private func addFields(netState: BriturnNetState?, uuid: String?) throws -> BriturnAddFields {
         guard let advert, let homeID = preparedHome else { throw Abort.failure(.link("no-advert-identity")) }
+        // Live (2026-12-14) the advert's productId/firmware offsets were wrong on iOS; the light's own
+        // cmd 7 values match the account's existing records, so they win.
         var extra = netState?.cloudFields() ?? [:]
-        extra["firmwareVer"] = advert.firmwareVersion
-        return BriturnAddFields(homeID: homeID, name: name, mac: cloudMAC(netState), productID: advert.productID,
+        if extra["firmwareVer"] == nil { extra["firmwareVer"] = advert.firmwareVersion }
+        if let preparedVersion { extra["version"] = preparedVersion }
+        let product = (netState ?? lastNetState)?.lverProductID ?? advert.productID
+        return BriturnAddFields(homeID: homeID, name: name, mac: cloudMAC(netState), productID: product,
                                 uuid: uuid, extra: extra)
     }
 

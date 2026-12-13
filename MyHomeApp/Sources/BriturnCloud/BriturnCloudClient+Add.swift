@@ -9,6 +9,7 @@ public enum BriturnAddEndpoint {
     public static let wifiAdd = "/app/device/wifi/add"
     public static let bleAdd = "/app/device/ble/add"
     public static let homeList = "/app/home/list"
+    public static let deviceList = "/app/device/list"
     /// Cloud entity type of a Wi-Fi light and of a Bluetooth-only one.
     public static let wifiEntityType = "TCP_WF"
     public static let bluetoothEntityType = "BLE"
@@ -69,6 +70,13 @@ public protocol BriturnAddCloud: Sendable {
     func wifiServers() async throws -> BriturnAddServers
     func addWifiLight(_ fields: BriturnAddFields) async throws -> BriturnAddResult
     func addBluetoothLight(_ fields: BriturnAddFields, encryptType: String) async throws -> BriturnAddResult
+    /// `version` of a light already in the home with the same product and module (the light's own
+    /// replies carry no such number); nil when there is none or the read fails.
+    func referenceVersion(homeID: Int, productID: Int, moduleID: String?) async -> Int?
+}
+
+public extension BriturnAddCloud {
+    func referenceVersion(homeID: Int, productID: Int, moduleID: String?) async -> Int? { nil }
 }
 
 public enum BriturnAddBody {
@@ -136,6 +144,21 @@ extension BriturnCloudClient: BriturnAddCloud {
         let response = try await call(BriturnAddEndpoint.wifiServer, [:])
         guard let data = response["data"] as? [String: Any] else { throw BriturnCloudError.invalidResponse }
         return BriturnAddServers(values: data.compactMapValues { $0 as? String })
+    }
+
+    public func referenceVersion(homeID: Int, productID: Int, moduleID: String?) async -> Int? {
+        guard let response = try? await call(BriturnAddEndpoint.deviceList, ["homeId": homeID]),
+              let items = response["data"] as? [[String: Any]] else { return nil }
+        return Self.referenceVersion(in: items, productID: productID, moduleID: moduleID)
+    }
+
+    static func referenceVersion(in items: [[String: Any]], productID: Int, moduleID: String?) -> Int? {
+        items.lazy.compactMap { item -> Int? in
+            guard BriturnCloudDevice.integer(item["productId"]) == productID else { return nil }
+            let property = (item["entityData"] as? [String: Any])?["property"] as? [String: Any]
+            if let moduleID, let theirs = property?["moduleID"] as? String, theirs != moduleID { return nil }
+            return BriturnCloudDevice.integer(item["version"])
+        }.first
     }
 
     public func addWifiLight(_ fields: BriturnAddFields) async throws -> BriturnAddResult {
