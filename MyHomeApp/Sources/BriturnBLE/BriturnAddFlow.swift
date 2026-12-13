@@ -187,6 +187,10 @@ public actor BriturnAddFlow {
             } catch {
                 lastCode = Self.cloudCode(error)
                 log.add("cloud wifi/add #\(attempt) failed: \(lastCode ?? "?")")
+                // The cloud refused the request itself (not "not online yet"): asking again won't change it.
+                if case BriturnCloudError.invalidResponse? = error as? BriturnCloudError {
+                    return .failed(.cloud(lastCode ?? Self.cloudCode(error)))
+                }
             }
             if attempt < config.cloudPollAttempts {
                 try await Task.sleep(for: .seconds(config.cloudPollIntervalSeconds))

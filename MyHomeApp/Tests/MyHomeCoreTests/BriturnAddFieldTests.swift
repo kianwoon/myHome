@@ -28,6 +28,11 @@ final class BriturnAddFieldTests: XCTestCase {
         XCTAssertEqual(fields["aesVer"] as? Int, 1)
     }
 
+    func testMacIdGoesToTheCloudAsSecurityId() {
+        let fields = netState(#"{"code":0,"payload":{"MID":"M-1","MACID":"FAKE-SEC-ID"}}"#)?.cloudFields() ?? [:]
+        XCTAssertEqual(fields["securityId"] as? String, "FAKE-SEC-ID")
+    }
+
     func testReferenceVersionComesFromAMatchingLightInTheHome() {
         let items: [[String: Any]] = [
             ["productId": 12, "version": 3, "entityData": ["property": ["moduleID": "M-1"]]],
