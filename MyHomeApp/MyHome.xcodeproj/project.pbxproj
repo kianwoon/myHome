@@ -80,6 +80,7 @@
 		7FA15EFB9A26D2D48C02A9A1 /* BriturnBrightnessBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = C11DC4CDCF02DA2CE18064A3 /* BriturnBrightnessBar.swift */; };
 		80F79B33D5B2E651E015E8B1 /* SceneIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95C44944D2DADF168056C9EA /* SceneIntents.swift */; };
 		81650ECAD1C1D50F9808AC70 /* BriturnGrouping.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DAFEC5FCD721C107D082075 /* BriturnGrouping.swift */; };
+		864FAE246C8ACE1D7223C81F /* AddBriturnDeviceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED1FF91FE97769ABB6EEC066 /* AddBriturnDeviceView.swift */; };
 		8D5E22D24FF3B2A27E03400B /* MyHomeMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DC34A9C50598E83EDA97EF6 /* MyHomeMobileApp.swift */; };
 		8E008474DB8790F2D7D5CBE2 /* HomeTargets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12ED8BB9A550B93F8DF5EF51 /* HomeTargets.swift */; };
 		8F17915CBCC11A6A0D470EB3 /* TuyaCloud in Frameworks */ = {isa = PBXBuildFile; productRef = 661A006B14398BBA2A1B4F26 /* TuyaCloud */; };
@@ -109,6 +110,7 @@
 		AF08B4612C3CF088E4F2742D /* DiagnosticLaunch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BE7DF252AF7843C9815291A /* DiagnosticLaunch.swift */; };
 		AF8DC13EA1AA975EED1398E2 /* DatapointRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3128E4E2FC710B46421BD6E9 /* DatapointRow.swift */; };
 		AFE0837E2DCCD472CD467BF3 /* HomeLayout+Icons.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB1D40E81EC5A530B4122311 /* HomeLayout+Icons.swift */; };
+		B04E6A89FABE4921046D47E9 /* BriturnModel+Add.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF76E0AF7AB55FE75A6010A /* BriturnModel+Add.swift */; };
 		B15E23D6D41B75C3E3E192A3 /* HomeToolbox+Actions.swift in Sources */ = {isa = PBXBuildFile; fileRef = D49A6569651C636839A42928 /* HomeToolbox+Actions.swift */; };
 		B229C12FFB512A0FDA6A9A39 /* AddTuyaDeviceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A776369B195F0265AFD18C95 /* AddTuyaDeviceView.swift */; };
 		B2F12B66001169AD74BC4B47 /* SceneStepRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEB42F1F38644F023914BAD9 /* SceneStepRow.swift */; };
@@ -120,6 +122,7 @@
 		C1B6013FB474F8720C1DFB18 /* AddSpeakerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 989E1E0299C619A61A31360A /* AddSpeakerView.swift */; };
 		C36B26CB918463DC9C2EACE4 /* SceneIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85A9FD3374B04463546F74BD /* SceneIntents.swift */; };
 		C3E075CE935FAC31A677C906 /* ScheduleSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6F42298384742B657F3B1FC /* ScheduleSection.swift */; };
+		C4176D7FFAFEFB2EADABCBCF /* AddBriturnDeviceModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0D00E880F1B49652950B7F4 /* AddBriturnDeviceModel.swift */; };
 		C931001078DB0AA05749D1E5 /* CastModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 083B82DCC720E9C5ADC083B7 /* CastModel.swift */; };
 		C9AA8FACC9C00FD58EBD4B21 /* ModelSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D61CFCEA3A92B48DD4B4616 /* ModelSettingsStore.swift */; };
 		CB5C3BB9FA96807550826556 /* KEFControl in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9C54751CE251EA59EF0CB1 /* KEFControl */; };
@@ -254,6 +257,7 @@
 		C6A499307823E72FDCB3EA9E /* HomePreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomePreferences.swift; sourceTree = "<group>"; };
 		C7ED6EB01E6BE0488E13604C /* HomeToolbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeToolbox.swift; sourceTree = "<group>"; };
 		CDB38CF60ED2D1D33C25EFBF /* MyHomeMobile.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = MyHomeMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CEF76E0AF7AB55FE75A6010A /* BriturnModel+Add.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BriturnModel+Add.swift"; sourceTree = "<group>"; };
 		CF984A0B0BC1BB9C22EF14E3 /* DeviceModel+Display.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DeviceModel+Display.swift"; sourceTree = "<group>"; };
 		D018C2E47FF01B3E3670F1E6 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D48416B1996D9F389EFCD501 /* HotkeyHUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyHUD.swift; sourceTree = "<group>"; };
@@ -275,6 +279,8 @@
 		EAFB83D06A908E1C855FEC8D /* TileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TileView.swift; sourceTree = "<group>"; };
 		EB1D40E81EC5A530B4122311 /* HomeLayout+Icons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HomeLayout+Icons.swift"; sourceTree = "<group>"; };
 		EC116BFBB8AB47D767CE420A /* AssistantSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantSettingsView.swift; sourceTree = "<group>"; };
+		ED1FF91FE97769ABB6EEC066 /* AddBriturnDeviceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddBriturnDeviceView.swift; sourceTree = "<group>"; };
+		F0D00E880F1B49652950B7F4 /* AddBriturnDeviceModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddBriturnDeviceModel.swift; sourceTree = "<group>"; };
 		F1E72525B7B501D3D2AC0806 /* SpeechEngineSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechEngineSettingsView.swift; sourceTree = "<group>"; };
 		F23FE5FB82F41E5A40350BBB /* SceneOptions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneOptions.swift; sourceTree = "<group>"; };
 		F35986061F0DA976BABCF434 /* AppServices+SceneScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppServices+SceneScheduler.swift"; sourceTree = "<group>"; };
@@ -342,6 +348,8 @@
 				8967CCD5BE4AE6ECC99DBBA0 /* AccountCard.swift */,
 				696753BB67D8E4E45C9489BE /* AccountsView.swift */,
 				B32BBA8FE8AB9B27252F80DB /* ActivationSettings.swift */,
+				F0D00E880F1B49652950B7F4 /* AddBriturnDeviceModel.swift */,
+				ED1FF91FE97769ABB6EEC066 /* AddBriturnDeviceView.swift */,
 				989E1E0299C619A61A31360A /* AddSpeakerView.swift */,
 				48EAED972B1E49E47D92896C /* AddTuyaDeviceModel.swift */,
 				A776369B195F0265AFD18C95 /* AddTuyaDeviceView.swift */,
@@ -361,6 +369,7 @@
 				DD7B3F4DE32C0757985935D4 /* BriturnLightPage.swift */,
 				91DB8A969478F1A9B5194CC2 /* BriturnLightSubject.swift */,
 				E1CD6E79E4EE874FA996C6B9 /* BriturnModel.swift */,
+				CEF76E0AF7AB55FE75A6010A /* BriturnModel+Add.swift */,
 				2ABDBF412A7CED5B7653571C /* BriturnViews.swift */,
 				083B82DCC720E9C5ADC083B7 /* CastModel.swift */,
 				7E6905FE50563C73EE4214FF /* CastPage.swift */,
@@ -675,6 +684,8 @@
 				3FBFEBA3362310BC2C631393 /* AccountCard.swift in Sources */,
 				AEBCACE0FD578481BE57E315 /* AccountsView.swift in Sources */,
 				A65E8DFBAC98BE6F16AC3F29 /* ActivationSettings.swift in Sources */,
+				C4176D7FFAFEFB2EADABCBCF /* AddBriturnDeviceModel.swift in Sources */,
+				864FAE246C8ACE1D7223C81F /* AddBriturnDeviceView.swift in Sources */,
 				C1B6013FB474F8720C1DFB18 /* AddSpeakerView.swift in Sources */,
 				0B8861B9EDD4A849577C5BAC /* AddTuyaDeviceModel.swift in Sources */,
 				B229C12FFB512A0FDA6A9A39 /* AddTuyaDeviceView.swift in Sources */,
@@ -692,6 +703,7 @@
 				81650ECAD1C1D50F9808AC70 /* BriturnGrouping.swift in Sources */,
 				32A6A776771E4CA73BC5801B /* BriturnLightPage.swift in Sources */,
 				72327ED2EA0A87919E6027D8 /* BriturnLightSubject.swift in Sources */,
+				B04E6A89FABE4921046D47E9 /* BriturnModel+Add.swift in Sources */,
 				526FB1E4360AF0D522EF7FB5 /* BriturnModel.swift in Sources */,
 				0A6BC97B52C02CAFE844A6EE /* BriturnViews.swift in Sources */,
 				C931001078DB0AA05749D1E5 /* CastModel.swift in Sources */,

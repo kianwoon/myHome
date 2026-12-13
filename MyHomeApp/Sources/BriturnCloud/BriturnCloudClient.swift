@@ -261,18 +261,18 @@ public actor BriturnCloudClient {
         }
     }
 
-    private func acquireSessionOperation() async {
+    func acquireSessionOperation() async {
         if operationInProgress {
             await withCheckedContinuation { sessionWaiters.append($0) }
         } else { operationInProgress = true }
     }
 
-    private func releaseSessionOperation() {
+    func releaseSessionOperation() {
         if sessionWaiters.isEmpty { operationInProgress = false }
         else { sessionWaiters.removeFirst().resume() }
     }
 
-    private func authenticatedPost(path: String, body: [String: Any]) async throws -> [String: Any] {
+    func authenticatedPost(path: String, body: [String: Any]) async throws -> [String: Any] {
         try Task.checkCancellation()
         guard let saved = try storage.load() else { throw BriturnCloudError.unauthorized }
         let config = try requireConfig()

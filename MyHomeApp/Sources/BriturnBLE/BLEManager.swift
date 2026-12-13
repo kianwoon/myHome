@@ -193,6 +193,12 @@ public final class BLEManager: NSObject, ObservableObject {
     /// True when this run has discovered a peripheral for `id` (stale persisted entries are not live).
     public func hasPeripheral(id: String) -> Bool { core.hasPeripheral(id: id) }
 
+    /// The identity fields of the latest advert heard from `id` (nil when none parsed).
+    public func advertInfo(for id: String) -> BLEAdvertInfo? { core.advertInfo(for: id) }
+
+    /// A held-link session to the light behind `id` for the add-device commands.
+    public func provisionLink(for id: String) -> BLEProvisionLink { BLEProvisionLink(core: core, id: id) }
+
     /// When the latest advert for `id` was heard this run (nil if never).
     public func lastAdvert(for id: String) -> Date? { core.lastAdvert(for: id) }
 

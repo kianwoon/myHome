@@ -74,11 +74,11 @@ final class BriturnModel: ObservableObject {
     @Published private(set) var signingIn = false
 
     let defaultRegion: BriturnCloudRegion?
-    private let client: BriturnCloudClient?
-    private let settings: AppSettings?
+    let client: BriturnCloudClient?
+    let settings: AppSettings?
     private var initialRefresh: Task<Void, Never>?
     /// Bluetooth route; nil when the plist has no `briturnBLEHeardSeconds` (cloud only).
-    private let ble: BriturnBLERoute?
+    let ble: BriturnBLERoute?
     /// Whether the app is in front: Bluetooth scans only then.
     private var foreground = false
     /// Last good cloud reading per light, and when one last landed: what the launch cache holds.

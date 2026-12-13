@@ -206,6 +206,66 @@
         <key>signalOkDbm</key>
         <integer>-75</integer>
     </dict>
+    <!-- Optional. Adding a NEW Briturn (LEDnetWF) light over Bluetooth (docs/briturn-add-device.md): the
+         nearby screen's "Add..." for a Briturn light. Leave the whole dictionary out and there is no such
+         button. Every value is read at runtime.
+           connectTimeoutSeconds / replyTimeoutSeconds   opening the link; waiting for one reply (the Android app uses 20 / 15)
+           scanMaxNetworks              networks listed by "Scan nearby Wi-Fi" (strongest first)
+           disconnectSettleSeconds      pause after "disconnect Wi-Fi" (cmd 2) before the router is set (the Android app waits 3)
+           joinPollIntervalSeconds / joinPollAttempts   router-join poll (cmd 3): the Android app polls 30 times, 2 s apart
+           joinSuccessStates            cmd 3 states that mean "joined" (Android: 4 and 6)
+           serverKey                    which key of /app/device/wifi/server is pushed with cmd 5: server or serverOld (unconfirmed)
+           serverApp                    optional "app" field of cmd 5 (value unknown; leave out to omit it)
+           netStatePollIntervalSeconds / netStatePollAttempts   cmd 7 poll after cmd 5
+           cloudPollIntervalSeconds / cloudPollAttempts         /app/device/wifi/add poll until the light is online (Android: every 5 s)
+           protocol2Manufacturers       manufacturer ids that use cmd 28 (a raw byte) instead of cmd 9 (0x5A57, 0x5A61)
+           wifiBleManufacturers         manufacturer ids of Wi-Fi + Bluetooth lights, encryptType TYPE_1 (0x5A4C-0x5A50, 0x5A52, 0x5A53) -->
+
+    <key>briturnAdd</key>
+    <dict>
+        <key>connectTimeoutSeconds</key>
+        <real>20</real>
+        <key>replyTimeoutSeconds</key>
+        <real>15</real>
+        <key>scanMaxNetworks</key>
+        <integer>20</integer>
+        <key>disconnectSettleSeconds</key>
+        <real>3</real>
+        <key>joinPollIntervalSeconds</key>
+        <real>2</real>
+        <key>joinPollAttempts</key>
+        <integer>30</integer>
+        <key>joinSuccessStates</key>
+        <array>
+            <integer>4</integer>
+            <integer>6</integer>
+        </array>
+        <key>serverKey</key>
+        <string>server</string>
+        <key>netStatePollIntervalSeconds</key>
+        <real>2</real>
+        <key>netStatePollAttempts</key>
+        <integer>10</integer>
+        <key>cloudPollIntervalSeconds</key>
+        <real>5</real>
+        <key>cloudPollAttempts</key>
+        <integer>12</integer>
+        <key>protocol2Manufacturers</key>
+        <array>
+            <integer>23127</integer>
+            <integer>23137</integer>
+        </array>
+        <key>wifiBleManufacturers</key>
+        <array>
+            <integer>23116</integer>
+            <integer>23117</integer>
+            <integer>23118</integer>
+            <integer>23119</integer>
+            <integer>23120</integer>
+            <integer>23122</integer>
+            <integer>23123</integer>
+        </array>
+    </dict>
     <!-- Optional. Adding an UNBOUND Tuya Wi-Fi + Bluetooth device (deviceType 404, protocol 4,
          Security V2) to the home over Bluetooth alone (docs/tuya-ble-activation.md). Leave the whole
          dictionary out and the nearby screen has no "Add" button. Every value is read at runtime.

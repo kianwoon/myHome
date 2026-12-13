@@ -11,7 +11,7 @@ import Foundation
 /// to the cloud exactly as before.
 @MainActor
 final class BriturnBLERoute {
-    private let manager: BLEManager
+    let manager: BLEManager
     /// A light counts as in range this long after its last advert.
     private let heardWithin: TimeInterval
     /// Row ids that may be matched (rows with a MAC: a no-MAC id ends in a decimal device id).
@@ -85,6 +85,12 @@ final class BriturnBLERoute {
     }
 
     func isLive(_ rowID: String) -> Bool { liveKey(for: rowID) != nil }
+
+    /// Heard lights that no row of the account claims by name: candidates for "Add...".
+    var unclaimedLights: [BLELight] {
+        let claimed = Set(keysByRow.values.flatMap { $0 })
+        return manager.lights.filter { !claimed.contains($0.id) }
+    }
 
     /// The latest advert-decoded state of the row's live light.
     func state(for rowID: String) -> BriturnState? {

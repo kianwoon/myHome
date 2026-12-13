@@ -68,9 +68,13 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
     private var statesDirty = false
     private var powerDirty = false
     private var flushScheduled = false
+    /// Held add-device sessions: raw notify frames go to the observer (nil = the link dropped) and
+    /// the idle disconnect leaves the link alone until `provisionClose`.
+    private var provisionObservers: [UUID: (Data?) -> Void] = [:]
 
     // MARK: lock-protected (read synchronously from the main actor)
     private let lock = NSLock()
+    private var sharedAdverts: [String: BLEAdvertInfo] = [:]
     private var sharedLiveIDs: Set<String> = []
     private var sharedDiagnostics = BLEDiagnostics()
     private var sharedLastAdvert: [String: Date] = [:]
@@ -108,7 +112,7 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
             // never fire (iOS suspends the app): drop idle links now so no light stays held.
             for peripheral in peripherals.values where peripheral.state != .disconnected {
                 let key = peripheral.identifier
-                guard connectRequests[key]?.isEmpty ?? true else { continue }
+                guard connectRequests[key]?.isEmpty ?? true, provisionObservers[key] == nil else { continue }
                 disconnectTasks[key]?.cancel()
                 notifyReady[key] = false
                 central.cancelPeripheralConnection(peripheral)
@@ -131,6 +135,8 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
     }
 
     func hasPeripheral(id: String) -> Bool { locked { sharedLiveIDs.contains(id) } }
+    /// The identity fields of the latest advert heard from `id` (nil when none parsed).
+    func advertInfo(for id: String) -> BLEAdvertInfo? { locked { sharedAdverts[id] } }
     var diagnostics: BLEDiagnostics { locked { sharedDiagnostics } }    /// Time the latest accepted advert (or notify frame) for `id` was heard this run.
     func lastAdvert(for id: String) -> Date? { locked { sharedLastAdvert[id] } }
 
@@ -242,7 +248,7 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
         let key = peripheral.identifier
         disconnectTasks[key]?.cancel()
         let item = DispatchWorkItem { [weak self] in
-            guard let self, self.connectRequests[key]?.isEmpty ?? true else { return }
+            guard let self, self.connectRequests[key]?.isEmpty ?? true, self.provisionObservers[key] == nil else { return }
             BLELog.ble.notice("MyHome: BLE idle disconnect id=\(self.label(peripheral), privacy: .public)")
             self.notifyReady[key] = false
             self.central?.cancelPeripheralConnection(peripheral)
@@ -309,6 +315,58 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
         writeChars[key] = nil
         disconnectTasks[key]?.cancel()
         disconnectTasks[key] = nil
+    }
+
+    // MARK: - Held add-device session (raw frames; see BLEProvisionLink)
+
+    /// Connects to `id` and holds the link until `provisionClose`; notify frames go to `observer`.
+    /// `completion` gets nil on success or the failure reason.
+    func provisionOpen(id: String, observer: @escaping (Data?) -> Void, completion: @escaping (String?) -> Void) {
+        queue.async { [self] in
+            guard let peripheral = peripherals[id], let central else {
+                completion("no-live-peripheral")
+                return
+            }
+            provisionObservers[peripheral.identifier] = observer
+            connectAndThen(peripheral, central) { failure in
+                if failure != nil { self.provisionObservers[peripheral.identifier] = nil }
+                completion(failure)
+            }
+        }
+    }
+
+    /// Wraps `payload` as `command` in the given header version, splits it to the link's write size
+    /// and writes the frames in order (acknowledged writes). `completion` gets nil or a reason.
+    func provisionSend(id: String, command: UInt8, payload: [UInt8], version: UInt8,
+                       completion: @escaping (String?) -> Void) {
+        queue.async { [self] in
+            guard let peripheral = peripherals[id], peripheral.state == .connected,
+                  let writeChar = writeChars[peripheral.identifier] else {
+                completion("not-connected")
+                return
+            }
+            seq = seq &+ 1
+            // iOS reports a large acknowledged-write size whatever the MTU (a frame over the MTU would
+            // go as an ATT long write, which the Android app never uses): size from the unacknowledged
+            // length (the MTU payload) and the doc's per-header cap, and log both.
+            let acknowledged = peripheral.maximumWriteValueLength(for: .withResponse)
+            let mtuPayload = peripheral.maximumWriteValueLength(for: .withoutResponse)
+            let maxWrite = min(mtuPayload, version == 1 ? BriturnFrame.maxPacketV1 : BriturnFrame.maxPacketV0)
+            let frames = BriturnFrame.encode(command: command, payload: payload, seq: seq, version: version, maxPacket: maxWrite)
+            BLELog.ble.notice("MyHome: BLE add cmd=\(command, privacy: .public) payloadBytes=\(payload.count, privacy: .public) hdr=\(version, privacy: .public) frames=\(frames.count, privacy: .public) maxWrite=\(maxWrite, privacy: .public) mtuPayload=\(mtuPayload, privacy: .public) ackedMax=\(acknowledged, privacy: .public)")
+            for frame in frames { write(frame, op: "add-\(command)", to: peripheral, characteristic: writeChar) }
+            completion(nil)
+        }
+    }
+
+    /// Releases the hold and drops the link.
+    func provisionClose(id: String) {
+        queue.async { [self] in
+            guard let peripheral = peripherals[id] else { return }
+            provisionObservers[peripheral.identifier] = nil
+            notifyReady[peripheral.identifier] = false
+            central?.cancelPeripheralConnection(peripheral)
+        }
     }
 
     // MARK: - Advert decoding
@@ -466,6 +524,11 @@ extension BLECentralCore: CBCentralManagerDelegate {
 
         ingestAccepted(uuid: peripheral.identifier, peripheral: peripheral, name: name,
                        rssi: RSSI.intValue, mfr: mfr, hasServiceData: hasServiceData)
+        if let all = advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data,
+           let info = BLEAdvertInfo.parse(all) {
+            let id = Self.lightID(for: peripheral.identifier)
+            locked { sharedAdverts[id] = info }
+        }
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
@@ -478,6 +541,7 @@ extension BLECentralCore: CBCentralManagerDelegate {
         let pending = connectRequests[peripheral.identifier]?.count ?? 0
         BLELog.ble.notice("MyHome: BLE didDisconnect id=\(self.label(peripheral), privacy: .public) pending=\(pending, privacy: .public) error=\(error?.localizedDescription ?? "none", privacy: .public)")
         resetLink(peripheral)
+        provisionObservers[peripheral.identifier]?(nil)
         if pending > 0 { finishConnect(peripheral, failure: "disconnected-before-ready") }
     }
 
@@ -565,6 +629,10 @@ extension BLECentralCore: CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        if let observer = provisionObservers[peripheral.identifier], characteristic.uuid == BLEWire.notifyChar {
+            if let data = characteristic.value { observer(data) }
+            return
+        }
         guard let data = characteristic.value, data.count >= 8 else { return }
         // Re-based array: the old ArraySlice kept indices from 8, so the
         // relative subscripts below trapped. Offsets are relative to byte 8.

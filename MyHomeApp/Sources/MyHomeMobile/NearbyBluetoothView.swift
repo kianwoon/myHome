@@ -1,3 +1,4 @@
+import BriturnBLE
 import SwiftUI
 import TuyaBLE
 import UIKit
@@ -71,6 +72,10 @@ struct NearbyBluetoothView: View {
     @State private var copied = false
     @State private var adding: AddTuyaDeviceModel?
     @State private var showAdd = false
+    /// Briturn (LEDnetWF) lights heard that are not on the account, and the add sheet for one of them.
+    @StateObject private var briturnNearby = BriturnNearbyModel()
+    @State private var addingBriturn: AddBriturnDeviceModel?
+    @State private var showAddBriturn = false
     /// Read-only ownership answers by device id, and the devices whose check is running.
     @State private var ownership: [String: TuyaBLEOwnershipCheck] = [:]
     @State private var checking: Set<String> = []
@@ -112,6 +117,13 @@ struct NearbyBluetoothView: View {
                     }
                 }
         }
+        .onAppear { briturnNearby.bind(context.briturn) }
+        .sheet(isPresented: $showAddBriturn, onDismiss: { addingBriturn = nil }) {
+            if let addingBriturn {
+                AddBriturnDeviceView(model: addingBriturn, signalSettings: context.settings?.wifiConnect,
+                                     copiedResetSeconds: pacing?.copiedResetSeconds)
+            }
+        }
         .task {
             guard let route = context.tuyaBLE else { return }
             await model.run(transport: route.makeNearbyTransport(advertBufferLimit: pacing?.advertBufferLimit),
@@ -143,7 +155,16 @@ struct NearbyBluetoothView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if context.tuyaBLE == nil {
+        if !briturnNearby.lights.isEmpty {
+            List {
+                Section("nearby.briturn.title") {
+                    ForEach(briturnNearby.lights) { light in briturnRow(light) }
+                }
+                if !model.devices.isEmpty {
+                    Section { ForEach(model.devices) { device in row(device) } }
+                }
+            }
+        } else if context.tuyaBLE == nil {
             ContentUnavailableView("nearby.unavailable", systemImage: "antenna.radiowaves.left.and.right.slash")
         } else if model.devices.isEmpty, let problem = radioProblem {
             ContentUnavailableView {
@@ -161,6 +182,22 @@ struct NearbyBluetoothView: View {
             List(model.devices) { device in
                 row(device)
             }
+        }
+    }
+
+    /// A Briturn light heard nearby that is not on the account: "Add..." opens the add sheet.
+    private func briturnRow(_ light: BLELight) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(light.name).font(.headline)
+                Spacer()
+                Text("nearby.rssi \(light.rssi)").foregroundStyle(.secondary)
+            }
+            Button("nearby.add") {
+                addingBriturn = AddBriturnDeviceModel(light: light, briturn: context.briturn)
+                showAddBriturn = addingBriturn != nil
+            }
+            .buttonStyle(.bordered)
         }
     }
 

@@ -1,3 +1,4 @@
+import BriturnBLE
 import Foundation
 import TuyaBLE
 
@@ -47,6 +48,9 @@ struct AppSettings: Decodable, Equatable, Sendable {
     /// Pacing of "Connect to Wi-Fi" over Bluetooth. Optional: absent, the device page has no such row.
     let wifiConnect: WifiConnectSettings?
 
+    /// Adding a new Briturn light over Bluetooth. Optional: absent, the nearby screen has no "Add" for Briturn lights.
+    let briturnAdd: BriturnAddConfig?
+
     /// A missing, mistyped or out-of-range key throws a config error naming
     /// the key only.
     static func decode(plist data: Data) throws -> AppSettings {
@@ -90,13 +94,16 @@ struct AppSettings: Decodable, Equatable, Sendable {
         }
         try settings.nearbyBluetooth?.validate()
         try settings.wifiConnect?.validate()
+        do { try settings.briturnAdd?.validate() } catch BriturnAddConfigError.invalid(let key) {
+            throw AppConfig.Failure.invalid(CodingKeys.briturnAdd.rawValue + "." + key)
+        }
         return settings
     }
 
     private enum CodingKeys: String, CodingKey {
         case statusConfirmAttempts, statusConfirmDelaySeconds, statusPollSeconds, launchReadRetrySeconds, deviceSyncEveryPolls
         case segmentedPickerMaxOptions
-        case briturnIdSuffixLength, scheduleCategory, home, voice, tuyaBLE, tuyaBLEActivation, nearbyBluetooth, wifiConnect
+        case briturnIdSuffixLength, scheduleCategory, home, voice, tuyaBLE, tuyaBLEActivation, nearbyBluetooth, wifiConnect, briturnAdd
     }
 
     private static func fieldName(of error: DecodingError) -> String {
