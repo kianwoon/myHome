@@ -98,6 +98,7 @@
     "wifi.hint.24ghz" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Tuya devices only join 2.4 GHz networks. Check the name and password." } } } },
     "menu.favorite" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Favorite" } } } },
     "menu.lights" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Show lights" } } } },
+    "menu.removeFromGroup" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove from group" } } } },
     "menu.removeReset" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove & reset…" } } } },
     "menu.removeReset.action" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove & reset" } } } },
     "menu.removeReset.confirm" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Are you sure you want to remove this device? If removed, it will be reset to factory mode state." } } } },

@@ -176,6 +176,32 @@ final class BriturnModel: ObservableObject {
         phase = .signedOut
     }
 
+    /// Takes one light out of its cloud group (`group/update` with the rest). A group left with a
+    /// single light is dismissed instead, so both lights become their own tiles. Membership is read
+    /// from the cloud, so members this phone does not list are kept. True when the cloud accepted it.
+    func removeFromGroup(id: String) async -> Bool {
+        guard let client = client, let row = rows.first(where: { $0.id == id }),
+              let groupID = row.device.groupID else { return false }
+        let homeID = row.device.homeID
+        do {
+            let groups = try await client.groupMembership(homeID: homeID)
+            let members = groups.first { $0.id == groupID }?.deviceIDs ?? []
+            let rest = members.filter { $0 != row.device.deviceID }
+            if rest.count >= 2 {
+                try await client.updateGroup(homeID: homeID, groupID: groupID, deviceIDs: rest.sorted())
+            } else {
+                try await client.dismissGroup(homeID: homeID, groupID: groupID)
+            }
+            Self.routeLog.notice("MyHome: briturn ungroup id=\(Self.tail(id), privacy: .public) ok left=\(rest.count, privacy: .public)")
+        } catch {
+            Self.routeLog.notice("MyHome: briturn ungroup id=\(Self.tail(id), privacy: .public) failed")
+            handle(error)
+            return false
+        }
+        await refresh()
+        return true
+    }
+
     /// "Remove & reset": the cloud drops the light, then the list is reloaded. The light itself gets no
     /// reset command (Briturn's bytes are unknown). True when the cloud accepted it.
     func resetLight(id: String) async -> Bool {

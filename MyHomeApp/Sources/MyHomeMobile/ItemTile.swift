@@ -17,17 +17,16 @@ struct ItemTile: View {
     @State private var showPage = false
     @State private var showSpeaker = false
     @State private var showCast = false
-    @State private var confirmingReset = false
+    /// The light "Remove & reset…" was chosen for (any light of the tile, grouped or not).
+    @State private var resetTarget: String?
 
     var body: some View {
         content
             .contextMenu { menu }
-            .confirmationDialog("menu.removeReset.confirm", isPresented: $confirmingReset, titleVisibility: .visible) {
+            .confirmationDialog("menu.removeReset.confirm", isPresented: resetConfirming, titleVisibility: .visible) {
                 Button("menu.removeReset.action", role: .destructive) {
-                    // A single-light tile: its one row is the light to remove.
-                    if case .lights(let group) = item, let row = group.rows.first, group.rows.count == 1 {
-                        Task { _ = await context.briturn.resetLight(id: row.id) }
-                    }
+                    if let id = resetTarget { Task { _ = await context.briturn.resetLight(id: id) } }
+                    resetTarget = nil
                 }
             }
             .sheet(isPresented: $showSpeaker) {
@@ -156,8 +155,24 @@ struct ItemTile: View {
             if context.briturn.canGroupLights {
                 Button { showGroupEditor = true } label: { Label("menu.groupLights", systemImage: "square.stack.3d.up") }
             }
-            if group.rows.count == 1, case .signedIn = context.briturn.phase {
-                Button(role: .destructive) { confirmingReset = true } label: { Label("menu.removeReset", systemImage: "trash") }
+            if case .signedIn = context.briturn.phase {
+                if group.rows.count == 1, let row = group.rows.first {
+                    Button(role: .destructive) { resetTarget = row.id } label: { Label("menu.removeReset", systemImage: "trash") }
+                } else {
+                    // A grouped tile: each light gets its own actions.
+                    ForEach(group.rows) { row in
+                        Menu {
+                            if row.device.groupID != nil {
+                                Button { Task { _ = await context.briturn.removeFromGroup(id: row.id) } } label: {
+                                    Label("menu.removeFromGroup", systemImage: "square.stack.3d.up.slash")
+                                }
+                            }
+                            Button(role: .destructive) { resetTarget = row.id } label: {
+                                Label("menu.removeReset", systemImage: "trash")
+                            }
+                        } label: { Label(row.device.name, systemImage: "lightbulb") }
+                    }
+                }
             }
             Menu {
                 Picker("menu.room", selection: roomBinding(group)) {
@@ -168,6 +183,10 @@ struct ItemTile: View {
                 }
             } label: { Label("menu.room", systemImage: "square.grid.2x2") }
         }
+    }
+
+    private var resetConfirming: Binding<Bool> {
+        Binding(get: { resetTarget != nil }, set: { if !$0 { resetTarget = nil } })
     }
 
     private func speakerRoomBinding(_ record: KEFSpeakerRecord) -> Binding<String?> {
