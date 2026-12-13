@@ -38,6 +38,7 @@ HOME_KEY = "home"
 VOICE_KEY = "voice"
 AGENT_KEY = "agent"
 TUYA_BLE_KEY = "tuyaBLE"
+OPTIONAL_SECTION_KEYS = ("nearbyBluetooth", "tuyaBLEActivation")
 
 
 def briturn_env_name(key):
@@ -59,6 +60,8 @@ def main():
     # The optional Bluetooth-first section is copied through as-is; leaving it out of the
     # example (so it is absent here) keeps the feature off.
     tuya_ble = values.pop(TUYA_BLE_KEY, None)
+    # The optional nearby-screen pacing and Bluetooth device-adding dictionaries are copied through too.
+    optional_sections = {key: values.pop(key) for key in OPTIONAL_SECTION_KEYS if key in values}
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     for key in values:
         parser.add_argument("--" + option_name(key), dest=key, help="or env " + env_name(key))
@@ -90,6 +93,7 @@ def main():
     values[AGENT_KEY] = agent
     if tuya_ble is not None:
         values[TUYA_BLE_KEY] = tuya_ble
+    values.update(optional_sections)
     fd = os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "wb") as handle:
         plistlib.dump(values, handle)

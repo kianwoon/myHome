@@ -9,7 +9,7 @@ import CoreBluetooth
 // created (the host has no Bluetooth usage description; TCC would abort the process),
 // mirroring the guard in BriturnBLE's BLEManager.
 
-public final class TuyaBLECentralTransport: NSObject, TuyaBLETransport, @unchecked Sendable {
+public final class TuyaBLECentralTransport: NSObject, TuyaBLETransport, TuyaBLEAvailabilityReporting, @unchecked Sendable {
     nonisolated public static let isUnderXCTest = NSClassFromString("XCTestCase") != nil
 
     private let queue = DispatchQueue(label: "tuyable.central")
@@ -26,10 +26,31 @@ public final class TuyaBLECentralTransport: NSObject, TuyaBLETransport, @uncheck
     /// ("heard within N seconds") needs this: without it each device is reported once per scan.
     private let allowDuplicateAdverts: Bool
 
-    public init(disconnectTimeout: TimeInterval, allowDuplicateAdverts: Bool = false) {
+    /// Adverts a slow consumer may leave unread before the oldest are dropped; nil keeps every one.
+    private let advertBufferLimit: Int?
+
+    public init(disconnectTimeout: TimeInterval, allowDuplicateAdverts: Bool = false, advertBufferLimit: Int? = nil) {
         self.disconnectTimeout = disconnectTimeout
         self.allowDuplicateAdverts = allowDuplicateAdverts
+        self.advertBufferLimit = advertBufferLimit
         super.init()
+    }
+
+    /// What the radio can do right now. `unknown` before anything started the central.
+    public func availability() async -> TuyaBLEAvailability {
+        await withCheckedContinuation { (answer: CheckedContinuation<TuyaBLEAvailability, Never>) in
+            queue.async { [self] in
+                guard let central else { answer.resume(returning: .unknown); return }
+                switch central.state {
+                case .poweredOn: answer.resume(returning: .ready)
+                case .poweredOff: answer.resume(returning: .poweredOff)
+                case .unauthorized: answer.resume(returning: .unauthorized)
+                case .unsupported: answer.resume(returning: .unsupported)
+                case .unknown, .resetting: answer.resume(returning: .unknown)
+                @unknown default: answer.resume(returning: .unknown)
+                }
+            }
+        }
     }
 
     private func ensureCentral() -> CBCentralManager? {
@@ -42,7 +63,9 @@ public final class TuyaBLECentralTransport: NSObject, TuyaBLETransport, @uncheck
     // MARK: - Adverts
 
     public func adverts() -> AsyncStream<TuyaBLEAdvertReport> {
-        AsyncStream { continuation in
+        let policy: AsyncStream<TuyaBLEAdvertReport>.Continuation.BufferingPolicy =
+            advertBufferLimit.map { .bufferingNewest($0) } ?? .unbounded
+        return AsyncStream(bufferingPolicy: policy) { continuation in
             let token = UUID()
             queue.async { [self] in
                 guard ensureCentral() != nil else { continuation.finish(); return }

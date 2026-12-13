@@ -7,16 +7,58 @@ import UIKit
 @MainActor
 final class NearbyBluetoothModel: ObservableObject {
     @Published private(set) var devices: [TuyaBLENearbyDevice] = []
+    /// What the radio can do, when the transport can tell (polled while the screen is up).
+    @Published private(set) var availability: TuyaBLEAvailability = .unknown
     private let scan = TuyaBLENearbyScan()
+    private var pending: [TuyaBLENearbyDevice]?
+    private var lastPublish = Date.distantPast
+    private var flush: Task<Void, Never>?
 
     /// Runs until the calling task is cancelled (the screen going away), which stops the radio scan.
-    func run(transport: TuyaBLETransport) async {
+    /// With `settings` the list is published at most every `publishIntervalSeconds` (the last change
+    /// always follows) and the radio state is polled on the same interval; without, every advert shows.
+    func run(transport: TuyaBLETransport, settings: NearbyBluetoothSettings?) async {
         await scan.clear()
         devices = []
-        await scan.run(transport: transport) { [weak self] list in await self?.show(list) }
+        let interval = settings?.publishIntervalSeconds
+        var poller: Task<Void, Never>?
+        if let reporter = transport as? TuyaBLEAvailabilityReporting, let interval {
+            poller = Task { [weak self] in
+                while !Task.isCancelled {
+                    let state = await reporter.availability()
+                    self?.availability = state
+                    try? await Task.sleep(for: .seconds(interval))
+                }
+            }
+        }
+        defer { poller?.cancel(); flush?.cancel() }
+        await scan.run(transport: transport) { [weak self] list in await self?.show(list, interval: interval) }
     }
 
-    private func show(_ list: [TuyaBLENearbyDevice]) { devices = list }
+    /// Leading edge when the list has been quiet for `interval`, otherwise one trailing publish.
+    private func show(_ list: [TuyaBLENearbyDevice], interval: TimeInterval?) {
+        guard let interval else { devices = list; return }
+        pending = list
+        let wait = interval - Date().timeIntervalSince(lastPublish)
+        if wait <= 0 {
+            publishPending()
+        } else if flush == nil {
+            flush = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(wait))
+                guard !Task.isCancelled else { return }
+                self?.publishPending()
+            }
+        }
+    }
+
+    private func publishPending() {
+        flush?.cancel()
+        flush = nil
+        guard let list = pending else { return }
+        pending = nil
+        devices = list
+        lastPublish = Date()
+    }
 }
 
 /// Diagnostic screen: every Tuya advert heard, including devices not on the account (for example
@@ -27,6 +69,10 @@ struct NearbyBluetoothView: View {
     @StateObject private var model = NearbyBluetoothModel()
     @State private var expanded: Set<String> = []
     @State private var copied = false
+    @State private var adding: AddTuyaDeviceModel?
+    @State private var showAdd = false
+
+    private var pacing: NearbyBluetoothSettings? { context.settings?.nearbyBluetooth }
 
     /// Account device names by uuid, to tell a device that is already in the home from one that is not.
     private var knownNames: [String: String] {
@@ -52,6 +98,7 @@ struct NearbyBluetoothView: View {
                         Button {
                             UIPasteboard.general.string = report
                             copied = true
+                            scheduleCopiedReset()
                         } label: {
                             Label(copied ? "nearby.copied" : "nearby.copy", systemImage: "doc.on.doc")
                         }
@@ -64,13 +111,42 @@ struct NearbyBluetoothView: View {
         }
         .task {
             guard let route = context.tuyaBLE else { return }
-            await model.run(transport: route.makeNearbyTransport())
+            await model.run(transport: route.makeNearbyTransport(advertBufferLimit: pacing?.advertBufferLimit),
+                            settings: pacing)
+        }
+        .sheet(isPresented: $showAdd, onDismiss: { adding = nil }) {
+            if let adding { AddTuyaDeviceView(model: adding, copiedResetSeconds: pacing?.copiedResetSeconds) }
+        }
+    }
+
+    /// Puts "Copied" back to the button's normal label after a moment.
+    private func scheduleCopiedReset() {
+        guard let seconds = pacing?.copiedResetSeconds else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            copied = false
+        }
+    }
+
+    /// The reason the radio cannot scan, when the transport said so.
+    private var radioProblem: LocalizedStringKey? {
+        switch model.availability {
+        case .poweredOff: return "nearby.bluetoothOff"
+        case .unauthorized: return "nearby.unauthorized"
+        case .unsupported: return "nearby.unsupported"
+        case .unknown, .ready: return nil
         }
     }
 
     @ViewBuilder private var content: some View {
         if context.tuyaBLE == nil {
             ContentUnavailableView("nearby.unavailable", systemImage: "antenna.radiowaves.left.and.right.slash")
+        } else if model.devices.isEmpty, let problem = radioProblem {
+            ContentUnavailableView {
+                Label("nearby.title", systemImage: "antenna.radiowaves.left.and.right.slash")
+            } description: {
+                Text(problem)
+            }
         } else if model.devices.isEmpty {
             ContentUnavailableView {
                 Label("nearby.title", systemImage: "antenna.radiowaves.left.and.right")
@@ -85,6 +161,26 @@ struct NearbyBluetoothView: View {
     }
 
     private func row(_ device: TuyaBLENearbyDevice) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            rowDetails(device)
+            if canOfferAdd(device) {
+                Button("nearby.add") {
+                    adding = AddTuyaDeviceModel(device: device, context: context)
+                    showAdd = adding != nil
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+    }
+
+    /// An unbound protocol 4 device, with Tuya signed in and the activation configured.
+    private func canOfferAdd(_ device: TuyaBLENearbyDevice) -> Bool {
+        guard let uuid = device.deviceUUID, device.protocolVersion == TuyaBLEWire.protocolVersion4,
+              knownNames[uuid] == nil else { return false }
+        return context.settings?.tuyaBLEActivation != nil && context.session.service != nil
+    }
+
+    private func rowDetails(_ device: TuyaBLENearbyDevice) -> some View {
         let isOpen = expanded.contains(device.id)
         return Button {
             if isOpen { expanded.remove(device.id) } else { expanded.insert(device.id) }

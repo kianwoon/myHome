@@ -35,6 +35,12 @@ struct AppSettings: Decodable, Equatable, Sendable {
     /// when absent Bluetooth is not used and every command goes over the cloud as before.
     let tuyaBLE: TuyaBLERouterConfig?
 
+    /// Adding an unbound Tuya device over Bluetooth. Optional: absent, the nearby screen has no "Add".
+    let tuyaBLEActivation: TuyaBLEActivationSettings?
+
+    /// Pacing of the "Nearby Bluetooth devices" screen. Optional: absent, it publishes every advert.
+    let nearbyBluetooth: NearbyBluetoothSettings?
+
     /// A missing, mistyped or out-of-range key throws a config error naming
     /// the key only.
     static func decode(plist data: Data) throws -> AppSettings {
@@ -70,13 +76,17 @@ struct AppSettings: Decodable, Equatable, Sendable {
         do { try settings.tuyaBLE?.validate() } catch {
             throw AppConfig.Failure.invalid(CodingKeys.tuyaBLE.rawValue)
         }
+        do { try settings.tuyaBLEActivation?.validate() } catch {
+            throw AppConfig.Failure.invalid(CodingKeys.tuyaBLEActivation.rawValue)
+        }
+        try settings.nearbyBluetooth?.validate()
         return settings
     }
 
     private enum CodingKeys: String, CodingKey {
         case statusConfirmAttempts, statusConfirmDelaySeconds, statusPollSeconds, deviceSyncEveryPolls
         case segmentedPickerMaxOptions
-        case briturnIdSuffixLength, scheduleCategory, home, voice, tuyaBLE
+        case briturnIdSuffixLength, scheduleCategory, home, voice, tuyaBLE, tuyaBLEActivation, nearbyBluetooth
     }
 
     private static func fieldName(of error: DecodingError) -> String {

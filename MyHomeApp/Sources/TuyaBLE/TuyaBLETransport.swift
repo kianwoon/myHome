@@ -26,6 +26,17 @@ public protocol TuyaBLETransport: Sendable {
     func connect(_ peripheralID: String, timeout: TimeInterval, protocolVersion: UInt8) async throws -> TuyaBLELink
 }
 
+/// Whether the radio can be used, as far as a transport can tell.
+public enum TuyaBLEAvailability: Equatable, Sendable {
+    case unknown, ready, poweredOff, unauthorized, unsupported
+}
+
+/// Optional side of a transport that knows the radio's state (the CoreBluetooth one). Kept apart
+/// so other transports and fakes need not implement it.
+public protocol TuyaBLEAvailabilityReporting: Sendable {
+    func availability() async -> TuyaBLEAvailability
+}
+
 extension TuyaBLETransport {
     /// Transports with a single GATT layout ignore the protocol version.
     public func connect(_ peripheralID: String, timeout: TimeInterval, protocolVersion: UInt8) async throws -> TuyaBLELink {

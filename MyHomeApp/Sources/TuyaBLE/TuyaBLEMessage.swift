@@ -14,6 +14,9 @@ public enum TuyaBLECode: UInt16, Sendable {
     case deviceStatus = 0x0003
     /// Protocol 4 datapoint write (version 0, seq u32, records with a 2-byte length).
     case sendDPsV4 = 0x0027
+    /// Wi-Fi combo devices: read the device's facts (26), deliver the cloud keys (27).
+    case fetchWifiInfo = 0x001A
+    case sendActivateInfo = 0x001B
     case receiveDP = 0x8001
     case receiveTimeDP = 0x8003
     case receiveSignDP = 0x8004
@@ -68,9 +71,23 @@ public enum TuyaBLESecurity: Equatable, Sendable {
     case classic
     /// Flags 14/15 (Security V2), keyed with the whole local key plus the cloud sec_key.
     case v2
+    /// Flags 11/12: an unbound device, keyed by the cloud's per-device key (no credentials).
+    case activation
 
-    var loginFlag: UInt8 { self == .v2 ? TuyaBLEWire.securityFlagLoginV2 : TuyaBLEWire.securityFlagLogin }
-    var sessionFlag: UInt8 { self == .v2 ? TuyaBLEWire.securityFlagSessionV2 : TuyaBLEWire.securityFlagSession }
+    var loginFlag: UInt8 {
+        switch self {
+        case .classic: return TuyaBLEWire.securityFlagLogin
+        case .v2: return TuyaBLEWire.securityFlagLoginV2
+        case .activation: return TuyaBLEWire.securityFlagActivationInfo
+        }
+    }
+    var sessionFlag: UInt8 {
+        switch self {
+        case .classic: return TuyaBLEWire.securityFlagSession
+        case .v2: return TuyaBLEWire.securityFlagSessionV2
+        case .activation: return TuyaBLEWire.securityFlagActivationSession
+        }
+    }
 }
 
 /// Login and session keys for one connection. Redacted when printed.
@@ -78,6 +95,9 @@ public struct TuyaBLEKeys: Sendable, CustomStringConvertible, CustomDebugStringC
     let login: [UInt8]
     private(set) var session: [UInt8]?
     let security: TuyaBLESecurity
+    /// Activation only: the DEVICE_INFO request is sealed with this IV (the cloud's `random`),
+    /// not a fresh one. Nil for every other schedule.
+    private(set) var fixedLoginIV: [UInt8]?
 
     /// Key material hashed into the login key and (with srand) the session key.
     /// Classic: the first six local-key characters. V2: local key + sec_key; without a valid
@@ -90,6 +110,22 @@ public struct TuyaBLEKeys: Sendable, CustomStringConvertible, CustomDebugStringC
     init(credentials: TuyaBLECredentials, security: TuyaBLESecurity = .classic) {
         self.security = security
         login = TuyaBLECrypto.md5(Self.material(credentials, security))
+    }
+
+    /// Activation keys (flags 11/12): `activationKey` is the cloud's hex-decoded key and
+    /// `fixedIV` its hex-decoded `random`; both must be one AES block.
+    init(activationKey: [UInt8], fixedIV: [UInt8]) throws {
+        guard activationKey.count == TuyaBLEWire.blockSize, fixedIV.count == TuyaBLEWire.blockSize else {
+            throw TuyaBLEError.invalidValue("activation key size")
+        }
+        security = .activation
+        login = activationKey
+        fixedLoginIV = fixedIV
+    }
+
+    /// Derives the activation session key, md5(login key + srand).
+    mutating func deriveActivationSession(srand: [UInt8]) {
+        session = TuyaBLECrypto.md5(login + srand)
     }
 
     /// Derives the session key once the DEVICE_INFO reply supplied `srand`.
@@ -143,9 +179,11 @@ enum TuyaBLEMessageCodec {
     static func seal(_ message: TuyaBLEMessage, keys: TuyaBLEKeys, iv: [UInt8]) throws -> [UInt8] {
         let flag: UInt8
         let key: [UInt8]
+        var iv = iv
         if message.code == .deviceInfo {
             flag = keys.security.loginFlag
             key = keys.login
+            if let fixed = keys.fixedLoginIV { iv = fixed }
         } else {
             guard let session = keys.session else { throw TuyaBLEError.decryptFailed }
             flag = keys.security.sessionFlag

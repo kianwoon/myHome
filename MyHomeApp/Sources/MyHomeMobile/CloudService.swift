@@ -3,7 +3,7 @@ import TuyaCloud
 
 /// The slice of TuyaCloudClient the app uses, so view models can be tested
 /// with a fake. TuyaCloudClient conforms as-is.
-protocol CloudService: Sendable {
+protocol CloudService: Sendable, TuyaActivationService {
     func login() async throws
     func sendEmailCode() async throws
     func login(withCode code: String) async throws

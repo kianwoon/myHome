@@ -25,6 +25,10 @@ public enum TuyaBLEWire {
     /// Security V2 (keys include the cloud sec_key): device-info login and session flags.
     public static let securityFlagLoginV2: UInt8 = 14
     public static let securityFlagSessionV2: UInt8 = 15
+    /// Activation of an unbound Security V2 device: DEVICE_INFO login flag (key and IV from the
+    /// cloud) and session flag (key = md5(login key + srand)).
+    public static let securityFlagActivationInfo: UInt8 = 11
+    public static let securityFlagActivationSession: UInt8 = 12
     /// The protocol version of the classic (A201, 2B10/2B11) layout.
     public static let supportedProtocolVersion: UInt8 = 3
     /// Protocol 4 (FD50 layout).

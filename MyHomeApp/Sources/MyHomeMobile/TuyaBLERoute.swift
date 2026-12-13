@@ -22,6 +22,8 @@ final class TuyaBLERoute: ObservableObject {
     private var secKeys: [String: String] = [:]
     private let store: SecretStore
     static let secKeyItemPrefix = "bleSecKey."
+    /// The local key of a device added over Bluetooth, kept beside its secKey (same index).
+    static let localKeyItemPrefix = "bleLocalKey."
     /// Keychain item listing the device ids that have a stored key, so sign-out can remove them
     /// all (the Keychain cannot be enumerated through `SecretStore`).
     static let secKeyIndexKey = "bleSecKeyIndex"
@@ -44,8 +46,19 @@ final class TuyaBLERoute: ObservableObject {
     /// A separate listen-only radio for the "Nearby Bluetooth devices" screen: it works signed out,
     /// reports every advert (so signal strength stays current) and never connects. The screen
     /// drops it when it closes, which stops its scan.
-    func makeNearbyTransport() -> TuyaBLETransport {
-        TuyaBLECentralTransport(disconnectTimeout: config.disconnectTimeoutSeconds, allowDuplicateAdverts: true)
+    func makeNearbyTransport(advertBufferLimit: Int? = nil) -> TuyaBLETransport {
+        TuyaBLECentralTransport(disconnectTimeout: config.disconnectTimeoutSeconds, allowDuplicateAdverts: true,
+                                advertBufferLimit: advertBufferLimit)
+    }
+
+    /// The radio the add-a-device screen connects through (one per screen, dropped with it).
+    func makeActivationTransport() -> TuyaBLETransport {
+        TuyaBLECentralTransport(disconnectTimeout: config.disconnectTimeoutSeconds)
+    }
+
+    /// Keychain storage for the keys a device added over Bluetooth is given.
+    func makeActivationKeyStore() -> TuyaBLEActivationKeyStore {
+        KeychainActivationKeyStore(store: store)
     }
 
     /// Called by the scene: Bluetooth scans only while the app is in front.
@@ -84,7 +97,10 @@ final class TuyaBLERoute: ObservableObject {
 
     /// Explicit user sign-out: removes every stored key (the ids come from the index item).
     func forgetStoredSecKeys() {
-        for id in storedDeviceIDs() { store.remove(Self.secKeyItemPrefix + id) }
+        for id in storedDeviceIDs() {
+            store.remove(Self.secKeyItemPrefix + id)
+            store.remove(Self.localKeyItemPrefix + id)
+        }
         store.remove(Self.secKeyIndexKey)
         secKeys = [:]
         secKeyUnavailable = []

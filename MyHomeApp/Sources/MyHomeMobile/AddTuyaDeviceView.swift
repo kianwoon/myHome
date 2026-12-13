@@ -1,0 +1,110 @@
+import SwiftUI
+import TuyaBLE
+import UIKit
+
+/// Adds an unbound Tuya device to the home over Bluetooth, in three stages the user starts one at a
+/// time. The diagnostic log (API names, result codes, byte lengths, flag bits; never a key) can be copied.
+struct AddTuyaDeviceView: View {
+    @StateObject private var model: AddTuyaDeviceModel
+    /// How long "Copied" stays; nil keeps it.
+    private let copiedResetSeconds: Double?
+    @Environment(\.dismiss) private var dismiss
+    @State private var copied = false
+
+    init(model: AddTuyaDeviceModel, copiedResetSeconds: Double?) {
+        _model = StateObject(wrappedValue: model)
+        self.copiedResetSeconds = copiedResetSeconds
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text("add.explain")
+                    if let name = model.device.localName, !name.isEmpty { Text(name).font(.headline) }
+                }
+                Section("add.stages") {
+                    stageButton("add.stage.check", .check, enabled: true)
+                    stageButton("add.stage.add", .add, enabled: model.canAdd && !model.hasRecord)
+                    stageButton(model.sendIsRetryVerify ? "add.stage.retryVerify" : "add.stage.send", .send,
+                                enabled: model.canSend || model.sendIsRetryVerify)
+                    if model.isRunning {
+                        Button("add.abort", role: .destructive) { model.abort() }
+                    }
+                    if model.hasRecord && !model.isRunning {
+                        Button("add.remove", role: .destructive) { model.removeRecord() }
+                    }
+                }
+                if !model.checkLines.isEmpty {
+                    Section("add.check") {
+                        Text(model.checkLines.joined(separator: "\n")).font(.caption.monospaced()).textSelection(.enabled)
+                    }
+                }
+                if !model.steps.isEmpty {
+                    Section("add.steps") {
+                        ForEach(model.steps, id: \.step) { row in
+                            HStack {
+                                Text(row.step.rawValue)
+                                Spacer()
+                                status(row.status)
+                            }
+                        }
+                    }
+                }
+                if let message = model.message {
+                    Section { Text(message).font(.callout.monospaced()).textSelection(.enabled) }
+                }
+                if model.finished {
+                    Section { Label("add.done", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+                }
+            }
+            .navigationTitle("add.title")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("accounts.done") {
+                        Task {
+                            await model.close()
+                            dismiss()
+                        }
+                    }
+                }
+                ToolbarItem(placement: .bottomBar) {
+                    Button {
+                        UIPasteboard.general.string = model.logText
+                        copied = true
+                        scheduleCopiedReset()
+                    } label: {
+                        Label(copied ? "nearby.copied" : "add.copyLog", systemImage: "doc.on.doc")
+                    }
+                }
+            }
+        }
+        .interactiveDismissDisabled(model.needsCareOnClose)
+    }
+
+    private func stageButton(_ title: LocalizedStringKey, _ stage: AddTuyaDeviceModel.Stage, enabled: Bool) -> some View {
+        Button(title) { model.start(stage) }
+            .disabled(!enabled || model.isRunning)
+    }
+
+    @ViewBuilder private func status(_ status: TuyaBLEActivationStatus) -> some View {
+        switch status {
+        case .started: ProgressView()
+        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        case .failed(let reason):
+            HStack {
+                Text(reason).font(.caption).foregroundStyle(.red).lineLimit(2)
+                Image(systemName: "xmark.octagon.fill").foregroundStyle(.red)
+            }
+        }
+    }
+
+    private func scheduleCopiedReset() {
+        guard let seconds = copiedResetSeconds else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            copied = false
+        }
+    }
+}

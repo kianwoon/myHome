@@ -162,6 +162,94 @@
         <key>disconnectTimeoutSeconds</key>
         <real>3</real>
     </dict>
+    <!-- Optional. Pacing of the "Nearby Bluetooth devices" screen. Leave it out to publish
+         every advert, keep the advert stream unbounded and leave "Copied" on the button.
+           publishIntervalSeconds  the list republishes at most this often (the last change always follows);
+                                   also how often the radio state (off / not allowed) is re-read
+           copiedResetSeconds      how long "Copied" stays on the copy button
+           advertBufferLimit       adverts a slow screen may leave unread before the oldest are dropped -->
+    <key>nearbyBluetooth</key>
+    <dict>
+        <key>publishIntervalSeconds</key>
+        <real>0.5</real>
+        <key>copiedResetSeconds</key>
+        <real>2</real>
+        <key>advertBufferLimit</key>
+        <integer>64</integer>
+    </dict>
+    <!-- Optional. Adding an UNBOUND Tuya Wi-Fi + Bluetooth device (deviceType 404, protocol 4,
+         Security V2) to the home over Bluetooth alone (docs/tuya-ble-activation.md). Leave the whole
+         dictionary out and the nearby screen has no "Add" button. Every value is read at runtime.
+         api: the cloud calls (name + version) and the secure-channel meta value.
+         ble:
+           findTimeoutSeconds / connectTimeoutSeconds / responseTimeoutSeconds   seconds
+           chunkTimeoutSeconds      waiting for the reply to one key-delivery chunk (the SDK waits 10)
+           pairMarker               PAIR byte after the beacon byte: 1 = Android SDK 5.17.2 layout, 5 = Smart Life 4.8 capture
+           pairTrailerHex           bytes after the PAIR verify field: empty = SDK layout, 020001 = capture layout
+           tokenStart / tokenEnd    the activation token is sent as token[tokenStart..<tokenEnd] (when it is that long)
+           packetMaxSizeFloor       smallest key-delivery packet size, whatever the device reports
+           timeZoneStyle            offset ("+08:00") or identifier ("Region/City") for the token call
+           wifiActiveResultCode     the activation answer meaning "already activated over Wi-Fi" (no keys sent)
+           deviceInfoMarker / deviceInfoCapacity   optional overrides of the first request (default: as the normal session) -->
+    <key>tuyaBLEActivation</key>
+    <dict>
+        <key>api</key>
+        <dict>
+            <key>tokenAction</key>
+            <string>s.m.gw.token.create</string>
+            <key>tokenVersion</key>
+            <string>1.0</string>
+            <key>authKeyAction</key>
+            <string>m.thing.device.auth.key.get</string>
+            <key>authKeyVersion</key>
+            <string>3.0</string>
+            <key>activateAction</key>
+            <string>thing.m.dm.device.active</string>
+            <key>activateVersion</key>
+            <string>1.0</string>
+            <key>metaAction</key>
+            <string>thing.m.device.meta.save</string>
+            <key>metaVersion</key>
+            <string>1.0</string>
+            <key>metaKey</key>
+            <string>btScyChannel</string>
+            <key>metaValue</key>
+            <string>{"enable":1,"version":"1.0"}</string>
+            <key>removeAction</key>
+            <string>thing.m.device.reset</string>
+            <key>removeVersion</key>
+            <string>3.0</string>
+            <key>deviceAction</key>
+            <string>thing.m.device.get</string>
+            <key>deviceVersion</key>
+            <string>4.1</string>
+        </dict>
+        <key>ble</key>
+        <dict>
+            <key>findTimeoutSeconds</key>
+            <real>15</real>
+            <key>connectTimeoutSeconds</key>
+            <real>10</real>
+            <key>responseTimeoutSeconds</key>
+            <real>10</real>
+            <key>chunkTimeoutSeconds</key>
+            <real>10</real>
+            <key>pairMarker</key>
+            <integer>1</integer>
+            <key>pairTrailerHex</key>
+            <string></string>
+            <key>tokenStart</key>
+            <integer>2</integer>
+            <key>tokenEnd</key>
+            <integer>10</integer>
+            <key>packetMaxSizeFloor</key>
+            <integer>20</integer>
+            <key>timeZoneStyle</key>
+            <string>offset</string>
+            <key>wifiActiveResultCode</key>
+            <string>WIFI_ACTIVE</string>
+        </dict>
+    </dict>
     <!-- Voice tab and Siri. voiceIdentifier (an AVSpeechSynthesisVoice id) and
          speechRate (0...1) are optional: leave them out for the system default.
          toolDescriptions is what the model reads about each app tool. -->
