@@ -166,7 +166,8 @@ public actor TuyaBLENearbyScan {
 public enum TuyaBLENearbyReport {
     /// `knownNames` maps a device uuid to the name it has on the account.
     public static func diagnosticsText(devices: [TuyaBLENearbyDevice], knownNames: [String: String] = [:],
-                                       generatedAt: Date = Date()) -> String {
+                                       generatedAt: Date = Date(),
+                                       ownership: [String: TuyaBLEOwnershipCheck] = [:]) -> String {
         let formatter = ISO8601DateFormatter()
         var lines = ["nearby-bluetooth report",
                      "generated: \(formatter.string(from: generatedAt))",
@@ -175,6 +176,10 @@ public enum TuyaBLENearbyReport {
             lines.append("")
             lines.append("[\(index + 1)] name: \(device.localName ?? "-")")
             lines.append(contentsOf: detailLines(device, knownNames: knownNames))
+            if let check = ownership[device.id] {
+                lines.append("  ownership bind status: \(check.bindStatus)")
+                lines.append("  ownership reset key: \(check.resetKey)")
+            }
         }
         return lines.joined(separator: "\n")
     }

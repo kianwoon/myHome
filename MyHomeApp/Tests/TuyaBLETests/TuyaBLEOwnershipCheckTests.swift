@@ -29,6 +29,15 @@ final class TuyaBLEOwnershipCheckTests: XCTestCase {
         XCTAssertEqual(cloud.resetKeyRequests.count, 1)
     }
 
+    func testReportCarriesTheAnswerOfACheckedDeviceOnly() async throws {
+        let cloud = FakeActivationCloud(recorder: OrderRecorder())
+        cloud.failResetKey = true
+        let check = await TuyaBLEOwnershipCheck.run(cloud: cloud, uuid: ActivationFixture.uuid, productIDRaw: product)
+        let empty = TuyaBLENearbyReport.diagnosticsText(devices: [], ownership: ["x": check])
+        XCTAssertFalse(empty.contains("ownership"))
+        XCTAssertTrue(String(describing: check.resetKey).contains("DEVICE_ALREADY_BIND"))
+    }
+
     func testUnconfiguredBindStatusAndGrantedKeyNeverExposeTheKey() async {
         let cloud = FakeActivationCloud(recorder: OrderRecorder())
         cloud.bindStatusAnswer = nil

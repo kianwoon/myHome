@@ -85,7 +85,7 @@ struct NearbyBluetoothView: View {
     }
 
     private var report: String {
-        TuyaBLENearbyReport.diagnosticsText(devices: model.devices, knownNames: knownNames)
+        TuyaBLENearbyReport.diagnosticsText(devices: model.devices, knownNames: knownNames, ownership: ownership)
     }
 
     var body: some View {
