@@ -11,6 +11,7 @@ struct ScenesView: View {
     var body: some View {
         NavigationStack(path: $path) {
             List {
+                if runs.waitEndsAt != nil { Section { SceneWaitingText(runs: runs) } }
                 if let result = runs.result, runs.resultSceneId != nil {
                     Section { SceneResultText(result: result) }
                 }
@@ -64,21 +65,39 @@ struct ScenesView: View {
     }
 }
 
-/// The play button of a scene: a spinner while that scene runs, disabled while any scene runs.
+/// The play button of a scene. While that scene runs it becomes Stop; it is disabled while another scene runs.
 struct RunSceneButton: View {
     let scene: MobileScene
     @ObservedObject var runs: SceneRunModel
 
     var body: some View {
-        Button { runs.start(scene) } label: {
-            if runs.runningId == scene.id {
-                ProgressView()
+        let running = runs.runningId == scene.id
+        Button { if running { runs.stop() } else { runs.start(scene) } } label: {
+            if running {
+                Label("scenes.stop", systemImage: "stop.fill").labelStyle(.iconOnly)
             } else {
                 Label("scenes.run", systemImage: "play.fill").labelStyle(.iconOnly)
             }
         }
         .buttonStyle(.borderless)
-        .disabled(runs.isRunning || scene.steps.isEmpty)
+        .disabled((runs.isRunning && !running) || scene.steps.isEmpty)
+    }
+}
+
+/// "Waiting 0:12" with a live countdown while a scene is in a wait step; nothing otherwise.
+struct SceneWaitingText: View {
+    @ObservedObject var runs: SceneRunModel
+
+    var body: some View {
+        if let endsAt = runs.waitEndsAt {
+            HStack {
+                Image(systemName: "clock")
+                Text("scene.waiting")
+                Text(endsAt, style: .timer).monospacedDigit()
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
+        }
     }
 }
 

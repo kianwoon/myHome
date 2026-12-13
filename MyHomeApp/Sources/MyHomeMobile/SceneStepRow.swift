@@ -12,6 +12,28 @@ struct SceneStepRow: View {
     private var target: HomeTarget? { options.target(key: step.targetKey) }
 
     var body: some View {
+        if case .wait(let seconds) = step.action {
+            waitRow(seconds)
+        } else {
+            deviceRow
+        }
+    }
+
+    /// A wait: a clock and a stepper over whole seconds, held between one and the configured maximum.
+    @ViewBuilder
+    private func waitRow(_ seconds: Int) -> some View {
+        if let settings = options.sceneSettings {
+            let held = settings.clampedWait(seconds)
+            Stepper(value: Binding(get: { held }, set: { onChange(MobileSceneStep(id: step.id, waitSeconds: settings.clampedWait($0))) }),
+                    in: 1...settings.maxWaitSeconds, step: settings.waitStepSeconds) {
+                Label("scene.wait.seconds \(held)", systemImage: "clock")
+            }
+        } else {
+            Label("scene.wait.seconds \(seconds)", systemImage: "clock").foregroundStyle(.secondary)
+        }
+    }
+
+    private var deviceRow: some View {
         VStack(alignment: .leading) {
             let groups = options.groups
             Picker("scene.step.target", selection: Binding(get: { step.targetKey }, set: retarget)) {

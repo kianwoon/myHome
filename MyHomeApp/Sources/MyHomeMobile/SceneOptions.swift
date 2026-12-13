@@ -90,7 +90,8 @@ struct SceneOptions {
         case .light(.brightness): return .light(.brightness)
         case .light(.white): return .light(.white)
         case .light(.colour): return .light(.colour)
-        case .unsupported: return nil
+        // A wait is not a choice on a target; the editor gives it its own row.
+        case .wait, .unsupported: return nil
         }
     }
 
@@ -132,9 +133,13 @@ struct SceneOptions {
         case .light(.brightness(let level)): return String(localized: "scene.light.brightness \(level)")
         case .light(.white(let cct, let level)): return String(localized: "scene.light.white \(cct) \(level)")
         case .light(.colour(let hex, let level)): return String(localized: "scene.light.colour \(hex) \(level)")
+        case .wait(let seconds): return String(localized: "scene.summary.wait \(seconds)")
         case .unsupported: return String(localized: "scene.action.unsupported")
         }
     }
+
+    /// The plist's wait settings; nil when the section is absent.
+    var sceneSettings: SceneSettings? { context.settings?.scenes }
 
     static func onOff(_ on: Bool) -> String {
         String(localized: on ? "device.value.on" : "device.value.off")

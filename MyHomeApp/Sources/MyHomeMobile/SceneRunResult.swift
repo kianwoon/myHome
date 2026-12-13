@@ -33,10 +33,14 @@ enum SceneStepStatus: Equatable {
     /// Sent, nothing from the device confirms it yet.
     case unconfirmed
     case failed(SceneFailure)
+    /// A wait cut short because the run was stopped. Not a failure of any target.
+    case stopped
 
     var wasSent: Bool {
-        if case .failed = self { return false }
-        return true
+        switch self {
+        case .failed, .stopped: return false
+        case .done, .unconfirmed: return true
+        }
     }
 }
 
@@ -47,6 +51,8 @@ struct SceneStepOutcome: Identifiable, Equatable {
     /// What the step asked for, worded for the screen ("Brightness 40%").
     let summary: String
     let status: SceneStepStatus
+    /// A wait step: it has no target, so its line is worded without one.
+    var isWait = false
     var id: UUID { stepId }
 }
 
@@ -54,6 +60,8 @@ struct SceneStepOutcome: Identifiable, Equatable {
 struct SceneRunResult: Equatable {
     let sceneName: String
     let outcomes: [SceneStepOutcome]
+    /// The user stopped the run before it finished.
+    var wasStopped = false
 
     var sentCount: Int { outcomes.filter { $0.status.wasSent }.count }
     var allSent: Bool { !outcomes.isEmpty && sentCount == outcomes.count }
@@ -74,6 +82,7 @@ struct SceneRunResult: Equatable {
     /// a scene such as Good night mostly switches things off.
     var spokenText: String {
         if outcomes.isEmpty { return String(localized: "scene.spoken.noSteps \(sceneName)") }
+        if wasStopped { return String(localized: "scene.spoken.stopped \(sceneName)") }
         if allSent { return String(localized: "scene.spoken.done \(sceneName)") }
         // Several missing targets share one name: say each problem once.
         var said = Set<String>()
@@ -87,15 +96,19 @@ struct SceneRunResult: Equatable {
     /// The full per-step account for the screen.
     var detailText: String {
         if outcomes.isEmpty { return String(localized: "scene.detail.noSteps \(sceneName)") }
-        var lines = [String(localized: "scene.detail.header \(sceneName) \(sentCount) \(outcomes.count)")]
+        var lines = [wasStopped ? String(localized: "scene.detail.stopped \(sceneName) \(sentCount) \(outcomes.count)")
+                                : String(localized: "scene.detail.header \(sceneName) \(sentCount) \(outcomes.count)")]
         for outcome in outcomes {
             let state: String
             switch outcome.status {
             case .done: state = String(localized: "scene.status.done")
             case .unconfirmed: state = String(localized: "scene.status.unconfirmed")
             case .failed(let failure): state = failure.phrase
+            case .stopped: state = String(localized: "scene.status.stopped")
             }
-            lines.append(String(localized: "scene.detail.line \(outcome.targetName) \(outcome.summary) \(state)"))
+            lines.append(outcome.isWait
+                ? String(localized: "scene.detail.wait \(outcome.summary) \(state)")
+                : String(localized: "scene.detail.line \(outcome.targetName) \(outcome.summary) \(state)"))
         }
         return lines.joined(separator: "\n")
     }

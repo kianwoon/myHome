@@ -16,6 +16,7 @@ struct SceneStrip: View {
                         ForEach(scenes.scenes) { scene in button(scene) }
                     }
                 }
+                SceneWaitingText(runs: runs)
                 if let result = runs.result {
                     Text(result.spokenText)
                         .font(.caption)
@@ -26,13 +27,15 @@ struct SceneStrip: View {
     }
 
     private func button(_ scene: MobileScene) -> some View {
-        Button { runs.start(scene) } label: {
+        let running = runs.runningId == scene.id
+        // Tapping the running scene stops it.
+        return Button { if running { runs.stop() } else { runs.start(scene) } } label: {
             HStack(spacing: layout.gridSpacing / 4) {
-                if runs.runningId == scene.id { ProgressView() }
+                if running { ProgressView() }
                 Text(scene.displayName).lineLimit(1)
             }
         }
         .buttonStyle(.bordered)
-        .disabled(runs.isRunning || scene.steps.isEmpty)
+        .disabled((runs.isRunning && !running) || scene.steps.isEmpty)
     }
 }
