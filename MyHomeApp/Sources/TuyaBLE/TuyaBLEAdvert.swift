@@ -58,6 +58,18 @@ public struct TuyaBLEV4AdvertInfo: Equatable, Sendable {
     public let securityV2Supported: Bool
     /// Frame control byte 1 bit 3: Security V2 keys are provisioned (only flags 14/15 are accepted).
     public let securityV2Enabled: Bool
+    /// The raw product bytes of the FD50 service data (after the 4-byte record header): the SDK's
+    /// `productIdRaw`, which the cloud's bind-status and reset-key calls take as upper-case hex.
+    public let productIDRaw: [UInt8]
+
+    public init(deviceUUID: String, bound: Bool, securityV2Supported: Bool, securityV2Enabled: Bool,
+                productIDRaw: [UInt8] = []) {
+        self.deviceUUID = deviceUUID
+        self.bound = bound
+        self.securityV2Supported = securityV2Supported
+        self.securityV2Enabled = securityV2Enabled
+        self.productIDRaw = productIDRaw
+    }
 }
 
 public enum TuyaBLEUnsupportedReason: Equatable, Sendable {
@@ -185,6 +197,7 @@ public enum TuyaBLEAdvertDecoder {
             deviceUUID: uuid,
             bound: first & v4BoundBit != 0,
             securityV2Supported: service[1] & v4SecurityV2SupportedBit != 0,
-            securityV2Enabled: service[1] & v4SecurityV2EnabledBit != 0))
+            securityV2Enabled: service[1] & v4SecurityV2EnabledBit != 0,
+            productIDRaw: Array(service[v4RecordHeaderSize...])))
     }
 }

@@ -70,6 +70,19 @@ final class TuyaBLEActivatorTests: XCTestCase {
         XCTAssertEqual(phase, .checked)
     }
 
+    func testReleaseIsRefusedOnceTheCloudRecordExists() async throws {
+        let rig = try makeRig(deviceCount: 2)
+        _ = try await rig.activator.check()
+        try await rig.activator.addToHome()
+        do {
+            _ = try await rig.activator.release()
+            XCTFail("release must be refused after add")
+        } catch let error as TuyaBLEActivationError {
+            XCTAssertEqual(error, .wrongOrder("release after add"))
+        }
+        XCTAssertFalse(rig.recorder.all.contains("cloud:resetKey"))
+    }
+
     func testCheckReportsADecryptFailureAndRefusesStageTwo() async throws {
         let rig = try makeRig(deviceCount: 2, wrongReplyKey: true)
         let check = try await rig.activator.check()

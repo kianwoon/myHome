@@ -7,9 +7,16 @@ import TuyaCloud
 /// runs only on its own tap, can be aborted, and reports every step. Nothing advances by itself.
 @MainActor
 final class AddTuyaDeviceModel: ObservableObject {
-    enum Stage: Equatable { case check, add, send }
+    enum Stage: Equatable { case release, check, add, send }
+
+    /// What the release stage reported, for the sheet's hint.
+    enum ReleaseNotice: Equatable { case sent, refused(UInt8) }
 
     let device: TuyaBLENearbyDevice
+    /// The latest advert heard from this device (the sheet's header follows it, so the bound bit can be
+    /// watched flipping after a release).
+    @Published private(set) var current: TuyaBLENearbyDevice
+    @Published private(set) var releaseNotice: ReleaseNotice?
     private let context: HomeContext
     private let settings: TuyaBLEActivationSettings
     private let log = TuyaBLEActivationLog()
@@ -34,9 +41,19 @@ final class AddTuyaDeviceModel: ObservableObject {
         guard let settings = context.settings?.tuyaBLEActivation, device.deviceUUID != nil,
               context.session.service != nil, context.tuyaBLE != nil else { return nil }
         self.device = device
+        self.current = device
         self.context = context
         self.settings = settings
     }
+
+    /// Follows the nearby scan: keeps the latest advert of this device.
+    func update(_ devices: [TuyaBLENearbyDevice]) {
+        guard let latest = devices.first(where: { $0.peripheralID == device.peripheralID }), latest != current else { return }
+        current = latest
+    }
+
+    /// The advert still says the device holds a binding: a release is recommended before Check.
+    var releaseRecommended: Bool { (current.advertBoundBit ?? current.bound) == true }
 
     var logText: String { log.text }
     var isRunning: Bool { running != nil }
@@ -52,6 +69,7 @@ final class AddTuyaDeviceModel: ObservableObject {
         guard running == nil else { return }
         running = stage
         message = nil
+        releaseNotice = nil
         steps = []
         task = Task { [weak self] in await self?.perform(stage) }
     }
@@ -92,6 +110,16 @@ final class AddTuyaDeviceModel: ObservableObject {
         do {
             let activator = try await ensureActivator()
             switch stage {
+            case .release:
+                let outcome = try await activator.release()
+                // A released device must be checked again before anything is added.
+                checkLines = []
+                canAdd = false
+                if case .refused(let status) = outcome {
+                    releaseNotice = .refused(status)
+                } else {
+                    releaseNotice = .sent
+                }
             case .check:
                 let check = try await activator.check()
                 checkLines = check.summaryLines
@@ -134,7 +162,9 @@ final class AddTuyaDeviceModel: ObservableObject {
         let homes = try await service.activationHomes()
         guard let home = homes.first else { throw TuyaCloudError.noHome }
         let target = TuyaBLEActivationTarget(peripheralID: device.peripheralID, uuid: uuid,
-                                             securityV2Supported: device.securityV2Supported)
+                                             securityV2Supported: device.securityV2Supported,
+                                             securityV2Enabled: device.securityV2Enabled,
+                                             productIDRaw: device.productIDRaw)
         log.add("home chosen: first of \(homes.count)")
         let made = TuyaBLEActivator(
             target: target, homeID: home.id,

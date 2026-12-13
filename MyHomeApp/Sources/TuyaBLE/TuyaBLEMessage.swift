@@ -17,6 +17,8 @@ public enum TuyaBLECode: UInt16, Sendable {
     /// Wi-Fi combo devices: read the device's facts (26), deliver the cloud keys (27).
     case fetchWifiInfo = 0x001A
     case sendActivateInfo = 0x001B
+    /// Release of a stale binding (SDK code 20, empty payload; the reply's first byte 0 = done).
+    case release = 0x0014
     case receiveDP = 0x8001
     case receiveTimeDP = 0x8003
     case receiveSignDP = 0x8004
@@ -73,12 +75,15 @@ public enum TuyaBLESecurity: Equatable, Sendable {
     case v2
     /// Flags 11/12: an unbound device, keyed by the cloud's per-device key (no credentials).
     case activation
+    /// The release frame (code 20): one key and one IV for every frame, under the given flag (16 or 1).
+    case release(flag: UInt8)
 
     var loginFlag: UInt8 {
         switch self {
         case .classic: return TuyaBLEWire.securityFlagLogin
         case .v2: return TuyaBLEWire.securityFlagLoginV2
         case .activation: return TuyaBLEWire.securityFlagActivationInfo
+        case .release(let flag): return flag
         }
     }
     var sessionFlag: UInt8 {
@@ -86,7 +91,12 @@ public enum TuyaBLESecurity: Equatable, Sendable {
         case .classic: return TuyaBLEWire.securityFlagSession
         case .v2: return TuyaBLEWire.securityFlagSessionV2
         case .activation: return TuyaBLEWire.securityFlagActivationSession
+        case .release(let flag): return flag
         }
+    }
+    var isRelease: Bool {
+        if case .release = self { return true }
+        return false
     }
 }
 
@@ -124,6 +134,16 @@ public struct TuyaBLEKeys: Sendable, CustomStringConvertible, CustomDebugStringC
         security = .activation
         login = activationKey
         fixedLoginIV = fixedIV
+    }
+
+    /// Release keys (code 20): the cloud's hex-decoded key and `random`, both one AES block, under `flag`.
+    init(releaseKey: [UInt8], iv: [UInt8], flag: UInt8) throws {
+        guard releaseKey.count == TuyaBLEWire.blockSize, iv.count == TuyaBLEWire.blockSize else {
+            throw TuyaBLEError.invalidValue("release key size")
+        }
+        security = .release(flag: flag)
+        login = releaseKey
+        fixedLoginIV = iv
     }
 
     /// Prepares the flags 14/15 keys, md5(localKey + secKey) and md5(localKey + secKey + srand), for opening replies.
@@ -189,7 +209,7 @@ enum TuyaBLEMessageCodec {
         let flag: UInt8
         let key: [UInt8]
         var iv = iv
-        if message.code == .deviceInfo {
+        if message.code == .deviceInfo || keys.security.isRelease {
             flag = keys.security.loginFlag
             key = keys.login
             if let fixed = keys.fixedLoginIV { iv = fixed }
@@ -212,6 +232,8 @@ enum TuyaBLEMessageCodec {
         let flag = body[0]
         let key: [UInt8]
         switch flag {
+        // The SDK's unbind receiver opens a reply with the release key whatever its flag says.
+        case _ where keys.security.isRelease: key = keys.login
         case keys.security.loginFlag: key = keys.login
         case keys.security.sessionFlag:
             guard let session = keys.session else { throw TuyaBLEError.decryptFailed }

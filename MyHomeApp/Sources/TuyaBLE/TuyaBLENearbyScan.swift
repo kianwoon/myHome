@@ -23,6 +23,8 @@ public struct TuyaBLENearbyDevice: Equatable, Sendable, Identifiable {
     public let flagsText: String?
     /// Protocol 4: the first two FD50 service-data bytes (version/bound nibble, frame control) in hex and binary.
     public let frameControlText: String?
+    /// Protocol 4: the first FD50 service-data byte itself (fc0); its bit 3 is the advert's bound bit.
+    public let frameControlByte0: UInt8?
 
     /// Bytes shown as frame control: the version/bound byte and the Security V2 capability byte.
     static let frameControlBytes = 2
@@ -45,8 +47,10 @@ public struct TuyaBLENearbyDevice: Equatable, Sendable, Identifiable {
         }
         if let fd50 = advert.serviceData[TuyaBLEWire.advertServiceUUIDNew], fd50.count >= Self.frameControlBytes {
             frameControlText = Self.bits(Array(fd50.prefix(Self.frameControlBytes)))
+            frameControlByte0 = fd50[0]
         } else {
             frameControlText = nil
+            frameControlByte0 = nil
         }
     }
 
@@ -97,6 +101,23 @@ public struct TuyaBLENearbyDevice: Equatable, Sendable, Identifiable {
     public var securityV2Enabled: Bool? {
         if case .protocol4(let info) = decoding { return info.securityV2Enabled }
         return nil
+    }
+
+    /// Protocol 4: the raw product bytes of the FD50 service data (see `TuyaBLEV4AdvertInfo.productIDRaw`).
+    public var productIDRaw: [UInt8]? {
+        if case .protocol4(let info) = decoding { return info.productIDRaw }
+        return nil
+    }
+
+    /// Protocol 4: fc0 as "0x4B".
+    public var frameControlByte0Text: String? {
+        frameControlByte0.map { String(format: "0x%02X", $0) }
+    }
+
+    /// Protocol 4: the bound bit read from the raw fc0, so it shows even when the advert did not decode.
+    /// Nil without an FD50 record (then `bound` is the decoder's).
+    public var advertBoundBit: Bool? {
+        frameControlByte0.map { $0 & TuyaBLEAdvertDecoder.v4BoundBit != 0 }
     }
 
     /// The decoder's verdict as a short identifier, with the reason when it gave up

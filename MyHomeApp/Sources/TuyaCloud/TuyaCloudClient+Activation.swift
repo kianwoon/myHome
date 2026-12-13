@@ -23,11 +23,23 @@ public struct TuyaActivationAPIConfig: Sendable, Codable, Equatable {
     public var removeVersion: String
     public var deviceAction: String
     public var deviceVersion: String
+    /// Release of a stale binding (`m.thing.device.reset.key.get`) and the diagnostic bind-status call
+    /// (`thing.m.device.bind.status.get`). Optional so an older config still decodes: without the reset
+    /// pair the release stage reports a config error; without the bind-status pair it skips that call.
+    public var resetKeyAction: String?
+    public var resetKeyVersion: String?
+    public var bindStatusAction: String?
+    public var bindStatusVersion: String?
 
     public init(tokenAction: String, tokenVersion: String, authKeyAction: String, authKeyVersion: String,
                 activateAction: String, activateVersion: String, metaAction: String, metaVersion: String,
                 metaKey: String, metaValue: String, removeAction: String, removeVersion: String,
-                deviceAction: String, deviceVersion: String) {
+                deviceAction: String, deviceVersion: String, resetKeyAction: String? = nil,
+                resetKeyVersion: String? = nil, bindStatusAction: String? = nil, bindStatusVersion: String? = nil) {
+        self.resetKeyAction = resetKeyAction
+        self.resetKeyVersion = resetKeyVersion
+        self.bindStatusAction = bindStatusAction
+        self.bindStatusVersion = bindStatusVersion
         self.tokenAction = tokenAction
         self.tokenVersion = tokenVersion
         self.authKeyAction = authKeyAction
@@ -58,6 +70,27 @@ public struct TuyaActivationAPIConfig: Sendable, Codable, Equatable {
         for (name, value) in required where value.trimmingCharacters(in: .whitespaces).isEmpty {
             throw TuyaCloudError.config(name)
         }
+    }
+
+    /// The reset-key call's name and version, or a config error naming the empty field.
+    func resetKeyCall() throws -> (action: String, version: String) {
+        try Self.pair(("resetKeyAction", resetKeyAction), ("resetKeyVersion", resetKeyVersion))
+    }
+
+    /// The bind-status call's name and version; nil when it is not configured (both empty), a config
+    /// error when only one of the two is.
+    func bindStatusCall() throws -> (action: String, version: String)? {
+        let action = bindStatusAction?.trimmingCharacters(in: .whitespaces) ?? ""
+        let version = bindStatusVersion?.trimmingCharacters(in: .whitespaces) ?? ""
+        if action.isEmpty && version.isEmpty { return nil }
+        return try Self.pair(("bindStatusAction", bindStatusAction), ("bindStatusVersion", bindStatusVersion))
+    }
+
+    private static func pair(_ action: (String, String?), _ version: (String, String?)) throws -> (action: String, version: String) {
+        for (name, value) in [action, version] where (value ?? "").trimmingCharacters(in: .whitespaces).isEmpty {
+            throw TuyaCloudError.config(name)
+        }
+        return (action.1 ?? "", version.1 ?? "")
     }
 }
 
@@ -106,6 +139,12 @@ public protocol TuyaActivationService: Sendable {
     func activationSaveMeta(devId: String, api: TuyaActivationAPIConfig) async throws
     func activationDeviceKeys(devId: String, api: TuyaActivationAPIConfig) async throws -> TuyaActivationDeviceKeys
     func activationRemove(devId: String, api: TuyaActivationAPIConfig) async throws
+    /// The key (`resetKey`) and IV (`random`) of the release frame.
+    func activationResetKey(uuid: String, mac: String, encryptedValue: String,
+                            api: TuyaActivationAPIConfig) async throws -> (key: String, iv: String)
+    /// Whether the cloud holds a binding for the device; nil when the call is not configured.
+    func activationBindStatus(uuid: String, mac: String, encryptValue: String,
+                              api: TuyaActivationAPIConfig) async throws -> Bool?
 }
 
 extension TuyaCloudClient: TuyaActivationService {
@@ -117,6 +156,10 @@ extension TuyaCloudClient: TuyaActivationService {
     static let macKey = "mac"
     static let encryptedAuthKeyKey = "encryptedAuthKey"
     static let randomKey = "random"
+    static let resetKeyKey = "resetKey"
+    /// The reset-key call names its field `encryptedValue`; the bind-status call names it `encryptValue`.
+    static let encryptedValueKey = "encryptedValue"
+    static let encryptValueKey = "encryptValue"
     static let devIdKey = "devId"
     static let metasKey = "metas"
     static let resetFactoryKey = "resetFactory"
@@ -207,6 +250,29 @@ extension TuyaCloudClient: TuyaActivationService {
             api.removeAction, version: api.removeVersion,
             payload: [Self.devIdKey: .string(devId), Self.resetFactoryKey: false]))
         if result == .bool(false) { throw TuyaCloudError(code: "REMOVE_FAILED") }
+    }
+
+    public func activationResetKey(uuid: String, mac: String, encryptedValue: String,
+                                   api: TuyaActivationAPIConfig) async throws -> (key: String, iv: String) {
+        let call = try api.resetKeyCall()
+        let result = try await deviceCall(TuyaCall(
+            call.action, version: call.version,
+            payload: [Self.uuidKey: .string(uuid), Self.macKey: .string(mac), Self.encryptedValueKey: .string(encryptedValue)]))
+        guard let object = result.objectValue else { throw TuyaCloudError.badResponse() }
+        try Self.checkErrorCode(object)
+        guard let key = object[Self.resetKeyKey]?.stringValue, !key.isEmpty,
+              let iv = object[Self.randomKey]?.stringValue, !iv.isEmpty else { throw TuyaCloudError.badResponse() }
+        return (key, iv)
+    }
+
+    public func activationBindStatus(uuid: String, mac: String, encryptValue: String,
+                                     api: TuyaActivationAPIConfig) async throws -> Bool? {
+        guard let call = try api.bindStatusCall() else { return nil }
+        let result = try await deviceCall(TuyaCall(
+            call.action, version: call.version,
+            payload: [Self.uuidKey: .string(uuid), Self.macKey: .string(mac), Self.encryptValueKey: .string(encryptValue)]))
+        guard case .bool(let bound) = result else { throw TuyaCloudError.badResponse() }
+        return bound
     }
 
     /// An answer can carry its own failure inside a successful reply.

@@ -74,6 +74,83 @@ final class TuyaActivationCloudTests: XCTestCase {
         }
     }
 
+    private var releaseApi: TuyaActivationAPIConfig {
+        var config = api
+        config.resetKeyAction = "test.resetkey"
+        config.resetKeyVersion = "1.4"
+        config.bindStatusAction = "test.bindstatus"
+        config.bindStatusVersion = "1.5"
+        return config
+    }
+
+    func testResetKeyCallPostsUUIDMacAndEncryptedValueUnderTheConfiguredName() async throws {
+        let (client, transport) = try await client([ok(["resetKey": "aabb", "random": "ccdd"])])
+        let pair = try await client.activationResetKey(uuid: "fakeuuid01234567", mac: "", encryptedValue: "ABCD010F", api: releaseApi)
+        XCTAssertEqual(pair.key, "aabb")
+        XCTAssertEqual(pair.iv, "ccdd")
+        let sent = query(transport.requests[0])
+        XCTAssertEqual(sent["a"], "test.resetkey")
+        XCTAssertEqual(sent["v"], "1.4")
+        let body = try postData(transport.requests[0])
+        XCTAssertEqual(body.objectValue?.keys, ["uuid", "mac", "encryptedValue"])
+        XCTAssertEqual(body["uuid"].text, "fakeuuid01234567")
+        XCTAssertEqual(body["mac"], .string(""))
+        XCTAssertEqual(body["encryptedValue"].text, "ABCD010F", "the reset-key call says encryptedValue, not encryptValue")
+    }
+
+    func testResetKeyErrorInsideTheAnswerAndMissingFieldsAreErrors() async throws {
+        let (client, _) = try await client([ok(["errorCode": "DEVICE_ALREADY_BIND", "resetKey": "aabb", "random": "ccdd"])])
+        do {
+            _ = try await client.activationResetKey(uuid: "u", mac: "", encryptedValue: "AA", api: releaseApi)
+            XCTFail("expected a throw")
+        } catch let error as TuyaCloudError {
+            XCTAssertEqual(error.code, "DEVICE_ALREADY_BIND")
+        }
+        let (second, _) = try await self.client([ok(["random": "ccdd"])])
+        do {
+            _ = try await second.activationResetKey(uuid: "u", mac: "", encryptedValue: "AA", api: releaseApi)
+            XCTFail("expected a throw")
+        } catch {}
+    }
+
+    func testResetKeyWithoutItsConfigIsAConfigErrorBeforeAnyRequest() async throws {
+        let (client, transport) = try await client([ok(["resetKey": "aabb", "random": "ccdd"])])
+        do {
+            _ = try await client.activationResetKey(uuid: "u", mac: "", encryptedValue: "AA", api: api)
+            XCTFail("expected a throw")
+        } catch let error as TuyaCloudError {
+            XCTAssertEqual(error.code, "CONFIG_INVALID:resetKeyAction")
+        }
+        XCTAssertEqual(transport.requests.count, 0)
+        XCTAssertNoThrow(try api.validate(), "the release names are optional for the rest of the activation")
+    }
+
+    func testBindStatusPostsEncryptValueAndReadsTheBoolean() async throws {
+        let (client, transport) = try await client([ok(.bool(true))])
+        let bound = try await client.activationBindStatus(uuid: "u", mac: "", encryptValue: "ABCD010F", api: releaseApi)
+        XCTAssertEqual(bound, true)
+        XCTAssertEqual(query(transport.requests[0])["a"], "test.bindstatus")
+        XCTAssertEqual(query(transport.requests[0])["v"], "1.5")
+        let body = try postData(transport.requests[0])
+        XCTAssertEqual(body.objectValue?.keys, ["uuid", "mac", "encryptValue"])
+        XCTAssertEqual(body["encryptValue"].text, "ABCD010F")
+    }
+
+    func testBindStatusIsSkippedWhenNotConfiguredAndAHalfConfigIsAnError() async throws {
+        let (client, transport) = try await client([ok(.bool(true))])
+        let skipped = try await client.activationBindStatus(uuid: "u", mac: "", encryptValue: "AA", api: api)
+        XCTAssertNil(skipped)
+        XCTAssertEqual(transport.requests.count, 0)
+        var half = api
+        half.bindStatusAction = "test.bindstatus"
+        do {
+            _ = try await client.activationBindStatus(uuid: "u", mac: "", encryptValue: "AA", api: half)
+            XCTFail("expected a throw")
+        } catch let error as TuyaCloudError {
+            XCTAssertEqual(error.code, "CONFIG_INVALID:bindStatusVersion")
+        }
+    }
+
     func testActivateSendsTheFieldsInOrderAndKeepsTheAnswerTypes() async throws {
         let answer = ok(["devId": "vdev-fake-1", "localKey": "lk-fake-0123456789", "secKey": "sk-fake-0123456789",
                          "resultCode": "BLE_ACTIVE", "relyCloud": false, "capability": 5, "resetFactory": false,
@@ -164,6 +241,10 @@ final class TuyaActivationCloudTests: XCTestCase {
         try decoded.validate()
         XCTAssertEqual(decoded.removeAction, "thing.m.device.reset")
         XCTAssertEqual(decoded.deviceVersion, "4.1")
+        XCTAssertEqual(try decoded.resetKeyCall().action, "m.thing.device.reset.key.get")
+        XCTAssertEqual(try decoded.resetKeyCall().version, "1.0")
+        XCTAssertEqual(try XCTUnwrap(decoded.bindStatusCall()).action, "thing.m.device.bind.status.get")
+        XCTAssertEqual(try XCTUnwrap(decoded.bindStatusCall()).version, "1.1")
     }
 
     func testAnEmptyConfigBlocksTheCallBeforeAnyRequest() async throws {

@@ -16,7 +16,18 @@ struct TuyaActivationAdapter: TuyaBLEActivationCloud {
         case .saveMeta: return "\(api.metaAction) \(api.metaVersion)"
         case .fetchDevice: return "\(api.deviceAction) \(api.deviceVersion)"
         case .remove: return "\(api.removeAction) \(api.removeVersion)"
+        case .resetKey: return "\(api.resetKeyAction ?? "unconfigured") \(api.resetKeyVersion ?? "")"
+        case .bindStatus: return "\(api.bindStatusAction ?? "unconfigured") \(api.bindStatusVersion ?? "")"
         }
+    }
+
+    func resetKey(uuid: String, mac: String, encryptedValue: String) async throws -> TuyaBLEActivationAuthKey {
+        let pair = try await service.activationResetKey(uuid: uuid, mac: mac, encryptedValue: encryptedValue, api: api)
+        return TuyaBLEActivationAuthKey(keyHex: pair.key, ivHex: pair.iv)
+    }
+
+    func bindStatus(uuid: String, mac: String, encryptValue: String) async throws -> Bool? {
+        try await service.activationBindStatus(uuid: uuid, mac: mac, encryptValue: encryptValue, api: api)
     }
 
     func createToken(homeID: String, timeZone: String) async throws -> String {

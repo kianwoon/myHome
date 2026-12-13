@@ -114,6 +114,7 @@ struct NearbyBluetoothView: View {
             await model.run(transport: route.makeNearbyTransport(advertBufferLimit: pacing?.advertBufferLimit),
                             settings: pacing)
         }
+        .onChange(of: model.devices) { _, devices in adding?.update(devices) }
         .sheet(isPresented: $showAdd, onDismiss: { adding = nil }) {
             if let adding { AddTuyaDeviceView(model: adding, copiedResetSeconds: pacing?.copiedResetSeconds) }
         }

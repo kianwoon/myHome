@@ -118,7 +118,7 @@ public struct TuyaBLEActivationConfig: Sendable, Codable, Equatable {
 
 /// The cloud calls, by role (the log names them by their API name when the cloud supplies it).
 public enum TuyaBLEActivationCall: String, CaseIterable, Sendable {
-    case createToken, authKey, activate, saveMeta, fetchDevice, remove
+    case createToken, authKey, activate, saveMeta, fetchDevice, remove, resetKey, bindStatus
 }
 
 /// The cloud calls the activation makes. The host adapts its Tuya client to this. An error a
@@ -138,10 +138,18 @@ public protocol TuyaBLEActivationCloud: Sendable {
     func fetchDevice(devID: String) async throws -> TuyaBLEFetchedDevice
     /// `thing.m.device.reset` without factory reset: removes a half-created record.
     func remove(devID: String) async throws
+    /// `m.thing.device.reset.key.get`: the key (`keyHex` = resetKey) and IV (`ivHex` = random) of the
+    /// release frame. `encryptedValue` is the upper-case hex of the advert's product bytes. Throws when
+    /// the cloud answers with an error code (for example DEVICE_ALREADY_BIND). Secrets.
+    func resetKey(uuid: String, mac: String, encryptedValue: String) async throws -> TuyaBLEActivationAuthKey
+    /// `thing.m.device.bind.status.get`: whether the cloud holds a binding for the device; nil when
+    /// the call is not configured. Diagnostic only: the answer is logged, nothing decides on it.
+    func bindStatus(uuid: String, mac: String, encryptValue: String) async throws -> Bool?
 }
 
 extension TuyaBLEActivationCloud {
     public func apiLabel(_ call: TuyaBLEActivationCall) -> String { call.rawValue }
+    public func bindStatus(uuid: String, mac: String, encryptValue: String) async throws -> Bool? { nil }
 }
 
 /// Where the keys go before they are sent to the device, so a crash between the code-27 ack and the
@@ -157,11 +165,19 @@ public struct TuyaBLEActivationTarget: Equatable, Sendable {
     public let uuid: String
     /// The advert's Security V2 "supported" bit (frame control byte 1 bit 2), when it was decoded.
     public let securityV2Supported: Bool?
+    /// The advert's Security V2 "enabled" bit (frame control byte 1 bit 3). With "supported" it picks the
+    /// release frame's flag (16, else 1).
+    public let securityV2Enabled: Bool?
+    /// The FD50 product bytes, which the release's cloud calls take as hex. Nil: release cannot run.
+    public let productIDRaw: [UInt8]?
 
-    public init(peripheralID: String, uuid: String, securityV2Supported: Bool?) {
+    public init(peripheralID: String, uuid: String, securityV2Supported: Bool?,
+                securityV2Enabled: Bool? = nil, productIDRaw: [UInt8]? = nil) {
         self.peripheralID = peripheralID
         self.uuid = uuid
         self.securityV2Supported = securityV2Supported
+        self.securityV2Enabled = securityV2Enabled
+        self.productIDRaw = productIDRaw
     }
 }
 

@@ -93,6 +93,10 @@ actor TuyaBLEActivationLink {
             let message = try TuyaBLEMessageCodec.open(frame.body, keys: keys)
             if message.responseTo != 0, let waiter = waiters.removeValue(forKey: message.responseTo) {
                 waiter.fulfil(.success(message))
+            } else if keys.security.isRelease, message.code == .release,
+                      let seq = waiters.keys.min(), let waiter = waiters.removeValue(forKey: seq) {
+                // The SDK takes any code-20 message as the answer to its release, whatever its ack number.
+                waiter.fulfil(.success(message))
             }
         } catch {
             // A reply that cannot be opened (wrong key, bad CRC) will never match: fail fast.

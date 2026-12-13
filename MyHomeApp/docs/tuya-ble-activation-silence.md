@@ -151,3 +151,29 @@ Request construction matches the SDK (Q1/Q2/Q4 no-diff), so there is no confirme
 Adding the `reset.key.get` + code-20/flag-16 unbind would be a blind third attempt against
 unverified device state; do it only after the advert/bind-status check reports the device bound, and
 verify each step against a live bind-status response and the advert flipping to `0x43`.
+
+---
+
+## Release stage (implemented)
+
+`TuyaBLEActivator.release()` is stage 0 (the sheet's "Release old binding" button, before Check). Verified
+against SDK 5.17.2 `jx-ble/.../sdk/`:
+
+- Flag choice: `ResetDeviceManager.sendResetDeviceCode` (:446-459) uses Security V2 only when the advert's
+  frame-control byte 1 has bit 2 (supported, SDK flag 512) and bit 3 (enabled, 1024) both set (`dpqdqbp` :313-325);
+  then `reset.key.get` 1.0 `{uuid, mac, encryptedValue}` (`pdbbqdp.java:181-187`; the key is `resetKey`, the IV is
+  `random`, :162-165) and flag 16. Otherwise the SDK calls `thing.m.device.auth.key.get` 2.0 with a gid (`pdbbqdp.java:262-269`,
+  not our configured auth-key call) and seals with flag 1; that path is NOT implemented: Release refuses a device whose
+  advert lacks Security V2 supported + enabled, with a message, before any cloud call.
+- `encryptedValue` = upper-case hex of `productIdRaw` = the FD50 product bytes after the 4-byte record header
+  (`dpqdqbp` :335-363, `qpqbqdb.pppbppp` :48-50). `mac` is "" unless the advert is in MAC mode (capability 32, not decoded).
+- Frame: `sendUnBindCmd` (:475-484): `ppqdbpp.bdpdqbp(key, flag, iv, ppqdbpp.bdpdqbp(sn=1, ack=0, code=20, [], 0))`
+  = `[flag][iv][AES-CBC(zero-padded)]`, fragmented with header version 2 at 20 bytes. It is the first frame on the
+  link: no DEVICE_INFO before it. Connect, enable notify, wait 200 ms (:92-96), then send.
+- Result: the SDK counts all fragment writes acknowledged as success (:176-195), waits 1000 ms and disconnects
+  (:432-440). The reply (code 20, first byte 0 = done, `UnbindForceRep`) is only logged (:507-527); the receiver
+  opens it with the release key whatever its flag (`ppbpddp`, `qqdqqpd.bdpdqbp`), and takes any code-20 message as the
+  answer, whatever its ack number, so the link does the same in release mode. (`Ret.parse`, which decrypts and splits
+  the reply, was not read: the reply's flag and ack are inferred from the receiver, not seen.)
+- Inferred, not in the SDK: whether the device reboots after the release; our order (cloud key first, then
+  connect; the SDK connects first); the bind-status call is made for the log only (the SDK uses it to decide).

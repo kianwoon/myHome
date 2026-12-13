@@ -2,7 +2,9 @@ import Foundation
 
 // BLE activation of an UNBOUND Wi-Fi + BLE (deviceType 404, protocol 4, Security V2) Tuya device,
 // the "PlugPlay" path of docs/tuya-ble-activation.md, in three stages that the caller starts one
-// at a time (nothing advances by itself):
+// at a time (nothing advances by itself), after an optional stage 0:
+//   release    for a device that still holds a stale binding (advert bound bit set): the cloud's reset key,
+//              then one code-20 frame (docs/tuya-ble-activation-silence.md, "Release stage"). Check again after.
 //   check      cloud token + auth key, DEVICE_INFO under flag 11, disconnect. Nothing is written to the device.
 //   addToHome  DEVICE_INFO, PAIR with zero keys (flag 12), code 26, cloud activate (+ meta save).
 //   sendKeys   code 27 (the cloud's keys, chunked), cloud device fetch, then a normal flags-14/15 login.
@@ -11,6 +13,19 @@ import Foundation
 public enum TuyaBLEActivationStep: String, CaseIterable, Sendable {
     case token, authKey, find, connect, deviceInfo, pair, wifiInfo, activate, saveMeta
     case storeKeys, sendKeys, fetchDevice, verify, cleanup
+    /// Stage 0 (release): the cloud's reset key, then the code-20 frame.
+    case resetKey, release
+}
+
+/// What the release stage learned. Only a failure to find, connect or write throws instead.
+public enum TuyaBLEReleaseOutcome: Equatable, Sendable {
+    /// The device answered code 20 with status 0.
+    case confirmed
+    /// The device answered code 20 with another status: nothing was released.
+    case refused(UInt8)
+    /// The frame was written but no readable answer came (silence, a disconnect, a reply that would
+    /// not open). The SDK counts the write as success and so does this.
+    case sent(String)
 }
 
 public enum TuyaBLEActivationStatus: Equatable, Sendable {
@@ -75,6 +90,8 @@ private final class WrittenFlag: @unchecked Sendable {
 
 public actor TuyaBLEActivator {
     public enum Phase: String, Sendable { case idle, checked, added, keysSent, verified }
+    /// The release calls name no MAC: the advert's MAC mode is not decoded, and the SDK sends the uuid in that case too.
+    static let noMac = ""
 
     private let target: TuyaBLEActivationTarget
     private let homeID: String
@@ -132,6 +149,103 @@ public actor TuyaBLEActivator {
     public var recordRemoved: Bool { removed }
     /// True when stage 3 failed in a way that leaves it unknown whether the device holds the keys.
     public var keysAmbiguous: Bool { ambiguous }
+
+    // MARK: - Stage 0
+
+    /// Releases a device that still holds a stale or foreign binding, as the Tuya SDK's
+    /// `ResetDeviceManager` does before it activates one: the cloud's reset key (or, without Security V2,
+    /// its auth key), then one code-20 frame with an empty payload. Needs a fresh Check afterwards.
+    public func release() async throws -> TuyaBLEReleaseOutcome {
+        guard created == nil, !removed else { throw TuyaBLEActivationError.wrongOrder("release after add") }
+        phase = .idle
+        lastCheck = nil
+        await closeLink()
+        let flag = TuyaBLEWire.securityFlagRelease
+        log.add("== stage 0: release (uuid length \(target.uuid.count), advert v2 supported: \(String(describing: target.securityV2Supported)), enabled: \(String(describing: target.securityV2Enabled)), flag \(flag), product bytes \(target.productIDRaw?.count ?? 0))")
+        do {
+            // The SDK releases without Security V2 under flag 1 with another cloud call (not implemented).
+            guard target.securityV2Supported == true, target.securityV2Enabled == true else {
+                throw TuyaBLEActivationError.failed(
+                    step: TuyaBLEActivationStep.resetKey.rawValue,
+                    reason: "release needs Security V2 supported and enabled in the advert; the other SDK path is not implemented")
+            }
+            let keys = try await releaseKeys(flag: flag)
+            let id = try await step(.find) { try await findPeripheral() }
+            peripheralID = id
+            let raw = try await step(.connect) {
+                try await transport.connect(id, timeout: config.connectTimeoutSeconds, protocolVersion: TuyaBLEWire.protocolVersion4)
+            }
+            let handshake = TuyaBLEHandshake(
+                deviceInfoMarker: TuyaBLEWire.releaseHeaderVersion << TuyaBLEWire.headerMarkerVersionShift)
+            let active = TuyaBLEActivationLink(link: raw, keys: keys, handshake: handshake, ivSource: ivSource,
+                                               responseTimeout: config.responseTimeoutSeconds)
+            await active.start()
+            link = active
+            let outcome = try await sendRelease(active, flag: flag)
+            await closeLink()
+            return outcome
+        } catch {
+            await closeLink()
+            throw error
+        }
+    }
+
+    /// The cloud key and IV of the release frame (secrets, registered with the log).
+    private func releaseKeys(flag: UInt8) async throws -> TuyaBLEKeys {
+        try await step(.resetKey) {
+            guard let product = target.productIDRaw, !product.isEmpty else {
+                throw TuyaBLEActivationError.failed(step: TuyaBLEActivationStep.resetKey.rawValue,
+                                                    reason: "no product bytes in the advert")
+            }
+            let productHex = TuyaBLEActivationFrames.hex(product).uppercased()
+            await logBindStatus(productHex: productHex)
+            log.add("api \(cloud.apiLabel(.resetKey))")
+            let auth = try await cloud.resetKey(uuid: target.uuid, mac: Self.noMac, encryptedValue: productHex)
+            log.register(secret: auth.keyHex)
+            log.register(secret: auth.ivHex)
+            guard let key = TuyaBLEActivationFrames.hexDecode(auth.keyHex),
+                  let iv = TuyaBLEActivationFrames.hexDecode(auth.ivHex) else {
+                throw TuyaBLEActivationError.failed(step: TuyaBLEActivationStep.resetKey.rawValue, reason: "key is not hex")
+            }
+            log.register(secret: key)
+            log.register(secret: iv)
+            log.add("resetKey: key \(key.count) bytes, iv \(iv.count) bytes")
+            return try TuyaBLEKeys(releaseKey: key, iv: iv, flag: flag)
+        }
+    }
+
+    /// The SDK asks the cloud whether it holds a binding before it releases; here the answer is only logged.
+    private func logBindStatus(productHex: String) async {
+        do {
+            log.add("api \(cloud.apiLabel(.bindStatus))")
+            let bound = try await cloud.bindStatus(uuid: target.uuid, mac: Self.noMac, encryptValue: productHex)
+            log.add("bindStatus: \(bound.map { "cloud holds a binding: \($0)" } ?? "not configured")")
+        } catch {
+            log.add("bindStatus: failed \(describe(error)) (ignored)")
+        }
+    }
+
+    /// One code-20 frame. Written is success (as the SDK has it); a readable answer refines it.
+    private func sendRelease(_ active: TuyaBLEActivationLink, flag: UInt8) async throws -> TuyaBLEReleaseOutcome {
+        try await step(.release) {
+            let written = WrittenFlag()
+            log.add("ble RELEASE code \(TuyaBLECode.release.rawValue) flag \(flag), empty payload, header version \(TuyaBLEWire.releaseHeaderVersion)")
+            let outcome: TuyaBLEReleaseOutcome
+            do {
+                let reply = try await active.request(.release, [], onWritten: { written.set() })
+                if let status = reply.payload.first {
+                    outcome = status == 0 ? .confirmed : .refused(status)
+                } else {
+                    outcome = .sent("reply without a status byte")
+                }
+            } catch {
+                if error is CancellationError || !written.isSet { throw error }
+                outcome = .sent(describe(error))
+            }
+            log.add("release: \(outcome)")
+            return outcome
+        }
+    }
 
     // MARK: - Stage 1
 

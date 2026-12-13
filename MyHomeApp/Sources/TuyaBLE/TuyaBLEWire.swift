@@ -29,6 +29,11 @@ public enum TuyaBLEWire {
     /// cloud) and session flag (key = md5(login key + srand)).
     public static let securityFlagActivationInfo: UInt8 = 11
     public static let securityFlagActivationSession: UInt8 = 12
+    /// Release (code 20, SDK `ResetDeviceManager.sendUnBindCmd`) of a device whose advert announces
+    /// Security V2 supported and enabled: flag 16, key = the cloud's `resetKey`, IV = its `random`,
+    /// header version 2 on 20-byte fragments.
+    public static let securityFlagRelease: UInt8 = 16
+    public static let releaseHeaderVersion: UInt8 = 2
     /// The protocol version of the classic (A201, 2B10/2B11) layout.
     public static let supportedProtocolVersion: UInt8 = 3
     /// Protocol 4 (FD50 layout).

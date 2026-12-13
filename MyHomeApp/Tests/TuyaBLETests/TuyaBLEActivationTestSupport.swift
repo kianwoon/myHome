@@ -9,6 +9,10 @@ import XCTest
 enum ActivationFixture {
     static let key11 = [UInt8](repeating: 0x11, count: 16)
     static let iv = [UInt8](repeating: 0x22, count: 16)
+    /// The release frame's key (`resetKey`) and IV (`random`), and the advert's product bytes.
+    static let resetKey = [UInt8](repeating: 0x33, count: 16)
+    static let resetRandom = [UInt8](repeating: 0x44, count: 16)
+    static let productBytes: [UInt8] = [0xAB, 0xCD, 0x01, 0x0F]
     static let srand: [UInt8] = [0xA1, 0xB2, 0xC3, 0xD4, 0xE5, 0xF6]
     static let authKey: [UInt8] = (0..<32).map { UInt8(0x40 + $0) }
     static let uuid = "fakeuuid01234567"
@@ -245,6 +249,94 @@ final class FakeActivationCloud: TuyaBLEActivationCloud, @unchecked Sendable {
         recorder.add("cloud:remove")
         lock.lock(); removed.append(devID); lock.unlock()
         if failRemove { throw FakeCloudFailure(detail: "REMOVE") }
+    }
+
+    var failResetKey = false
+    /// What the bind-status call answers; nil = "not configured". `failBindStatus` makes it throw.
+    var bindStatusAnswer: Bool? = false
+    var failBindStatus = false
+    private(set) var resetKeyRequests: [(uuid: String, mac: String, encryptedValue: String)] = []
+    private(set) var bindStatusRequests: [(uuid: String, mac: String, encryptValue: String)] = []
+
+    func resetKey(uuid: String, mac: String, encryptedValue: String) async throws -> TuyaBLEActivationAuthKey {
+        recorder.add("cloud:resetKey")
+        lock.lock(); resetKeyRequests.append((uuid, mac, encryptedValue)); lock.unlock()
+        if failResetKey { throw FakeCloudFailure(detail: "DEVICE_ALREADY_BIND") }
+        return TuyaBLEActivationAuthKey(keyHex: TuyaBLEActivationFrames.hex(ActivationFixture.resetKey),
+                                        ivHex: TuyaBLEActivationFrames.hex(ActivationFixture.resetRandom))
+    }
+
+    func bindStatus(uuid: String, mac: String, encryptValue: String) async throws -> Bool? {
+        recorder.add("cloud:bindStatus")
+        lock.lock(); bindStatusRequests.append((uuid, mac, encryptValue)); lock.unlock()
+        if failBindStatus { throw FakeCloudFailure(detail: "BIND_STATUS") }
+        return bindStatusAnswer
+    }
+}
+
+/// The device side of the release: opens the one code-20 frame with the cloud's reset key (any flag it
+/// reports is recorded), and answers as scripted.
+final class ReleaseDevice: TuyaBLELink, @unchecked Sendable {
+    enum Behaviour {
+        case replyStatus(UInt8), silent, disconnectAfterWrite, replyEmpty, replyUnderOtherKey
+        /// A code-20 answer whose ack number is 0 (it answers none of our sequence numbers).
+        case replyRefusedWithoutAck(UInt8)
+    }
+
+    let notifications: AsyncStream<[UInt8]>
+    private let sink: AsyncStream<[UInt8]>.Continuation
+    private let lock = NSLock()
+    private var reassembler = TuyaBLEReassembler()
+    private let keys: TuyaBLEKeys
+    private let behaviour: Behaviour
+    private(set) var received: [TuyaBLEMessage] = []
+    private(set) var flags: [UInt8] = []
+    private(set) var headerVersions: [UInt8] = []
+    private(set) var ivs: [[UInt8]] = []
+    private(set) var disconnected = false
+
+    init(flag: UInt8 = TuyaBLEWire.securityFlagRelease, key: [UInt8] = ActivationFixture.resetKey,
+         iv: [UInt8] = ActivationFixture.resetRandom, behaviour: Behaviour) throws {
+        keys = try TuyaBLEKeys(releaseKey: key, iv: iv, flag: flag)
+        self.behaviour = behaviour
+        var captured: AsyncStream<[UInt8]>.Continuation!
+        notifications = AsyncStream { captured = $0 }
+        sink = captured
+    }
+
+    var messages: [TuyaBLEMessage] { lock.lock(); defer { lock.unlock() }; return received }
+
+    func write(_ fragment: [UInt8]) async throws {
+        guard let frame = try reassembler.feed(fragment) else { return }
+        let message = try TuyaBLEMessageCodec.open(frame.body, keys: keys)
+        lock.lock()
+        received.append(message)
+        flags.append(frame.body[0])
+        ivs.append(Array(frame.body[1...TuyaBLEWire.blockSize]))
+        headerVersions.append(frame.protocolVersion)
+        lock.unlock()
+        switch behaviour {
+        case .replyStatus(let status): push([status], responseTo: message.seq, keys: keys)
+        case .replyEmpty: push([], responseTo: message.seq, keys: keys)
+        case .replyRefusedWithoutAck(let status): push([status], responseTo: 0, keys: keys)
+        case .replyUnderOtherKey:
+            let other = try TuyaBLEKeys(releaseKey: [UInt8](repeating: 0x99, count: 16), iv: ActivationFixture.resetRandom,
+                                        flag: TuyaBLEWire.securityFlagRelease)
+            push([0], responseTo: message.seq, keys: other)
+        case .disconnectAfterWrite: sink.finish()
+        case .silent: break
+        }
+    }
+
+    func disconnect() async {
+        disconnected = true
+        sink.finish()
+    }
+
+    private func push(_ payload: [UInt8], responseTo: UInt32, keys: TuyaBLEKeys) {
+        let message = TuyaBLEMessage(seq: 100, responseTo: responseTo, code: .release, payload: payload)
+        let body = try! TuyaBLEMessageCodec.seal(message, keys: keys, iv: [UInt8](repeating: 7, count: 16))
+        for fragment in TuyaBLEWire.fragment(body, protocolVersion: TuyaBLEWire.releaseHeaderVersion) { sink.yield(fragment) }
     }
 }
 

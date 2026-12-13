@@ -22,8 +22,14 @@ struct AddTuyaDeviceView: View {
                 Section {
                     Text("add.explain")
                     if let name = model.device.localName, !name.isEmpty { Text(name).font(.headline) }
+                    if let fc0 = model.current.frameControlByte0Text {
+                        Text(verbatim: "fc0 \(fc0), bound bit \(model.releaseRecommended ? "set" : "clear")")
+                            .font(.caption.monospaced())
+                    }
                 }
                 Section("add.stages") {
+                    stageButton(model.releaseRecommended ? "add.stage.releaseRecommended" : "add.stage.release", .release,
+                                enabled: !model.hasRecord)
                     stageButton("add.stage.check", .check, enabled: true)
                     stageButton("add.stage.add", .add, enabled: model.canAdd && !model.hasRecord)
                     stageButton(model.sendIsRetryVerify ? "add.stage.retryVerify" : "add.stage.send", .send,
@@ -48,6 +54,14 @@ struct AddTuyaDeviceView: View {
                                 Spacer()
                                 status(row.status)
                             }
+                        }
+                    }
+                }
+                if let notice = model.releaseNotice {
+                    Section {
+                        switch notice {
+                        case .sent: Text("add.release.sent")
+                        case .refused: Text("add.release.refused")
                         }
                     }
                 }

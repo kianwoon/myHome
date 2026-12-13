@@ -24,7 +24,8 @@ final class TuyaBLEProtocol4Tests: XCTestCase {
 
     private func info(bound: Bool, supported: Bool, enabled: Bool, uuid: String? = nil) -> TuyaBLEAdvertDecoding {
         .protocol4(TuyaBLEV4AdvertInfo(deviceUUID: uuid ?? vectors.string("uuid"), bound: bound,
-                                       securityV2Supported: supported, securityV2Enabled: enabled))
+                                       securityV2Supported: supported, securityV2Enabled: enabled,
+                                       productIDRaw: Array("fakepid4".utf8)))
     }
 
     func testBoundFanAdvertDecodesBitsAndUUID() {

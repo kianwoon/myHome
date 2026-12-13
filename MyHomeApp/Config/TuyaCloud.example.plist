@@ -226,6 +226,17 @@
             <string>thing.m.device.get</string>
             <key>deviceVersion</key>
             <string>4.1</string>
+            <!-- Optional, for the "Release old binding" step (Tuya SDK 5.17.2 ResetDeviceManager):
+                 resetKey*    m.thing.device.reset.key.get 1.0 {uuid, mac, encryptedValue}; without it Release reports a config error
+                 bindStatus*  thing.m.device.bind.status.get 1.1 {uuid, mac, encryptValue}; its answer is only logged; leave out to skip -->
+            <key>resetKeyAction</key>
+            <string>m.thing.device.reset.key.get</string>
+            <key>resetKeyVersion</key>
+            <string>1.0</string>
+            <key>bindStatusAction</key>
+            <string>thing.m.device.bind.status.get</string>
+            <key>bindStatusVersion</key>
+            <string>1.1</string>
         </dict>
         <key>ble</key>
         <dict>
