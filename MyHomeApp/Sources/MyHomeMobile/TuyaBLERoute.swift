@@ -10,6 +10,7 @@ import TuyaCloud
 @MainActor
 final class TuyaBLERoute: ObservableObject {
     private let router: TuyaBLERouter
+    private let config: TuyaBLERouterConfig
     /// Uuids of devices heard recently (or linked), so a tile the cloud calls offline can still
     /// switch over Bluetooth. Refreshed by `refreshNearby()` on the app's status poll.
     @Published private(set) var nearby: Set<String> = []
@@ -35,8 +36,16 @@ final class TuyaBLERoute: ObservableObject {
     /// `router` defaults to the CoreBluetooth one: it creates no central (and asks for no
     /// permission) until the first `start()`.
     init(config: TuyaBLERouterConfig, store: SecretStore, router: TuyaBLERouter? = nil) {
+        self.config = config
         self.store = store
         self.router = router ?? TuyaBLERouter.live(config: config)
+    }
+
+    /// A separate listen-only radio for the "Nearby Bluetooth devices" screen: it works signed out,
+    /// reports every advert (so signal strength stays current) and never connects. The screen
+    /// drops it when it closes, which stops its scan.
+    func makeNearbyTransport() -> TuyaBLETransport {
+        TuyaBLECentralTransport(disconnectTimeout: config.disconnectTimeoutSeconds, allowDuplicateAdverts: true)
     }
 
     /// Called by the scene: Bluetooth scans only while the app is in front.

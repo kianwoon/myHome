@@ -10,6 +10,7 @@ struct RoomsTab: View {
     let layout: HomeLayout
     @State private var query = ""
     @State private var showAddSpeaker = false
+    @State private var showNearby = false
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -38,10 +39,16 @@ struct RoomsTab: View {
             .searchable(text: $query, prompt: Text("rooms.search"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showAddSpeaker = true } label: { Label("speaker.add", systemImage: "plus") }
+                    Menu {
+                        Button { showAddSpeaker = true } label: { Label("speaker.add", systemImage: "hifispeaker") }
+                        Button { showNearby = true } label: {
+                            Label("nearby.title", systemImage: "antenna.radiowaves.left.and.right")
+                        }
+                    } label: { Label("rooms.add", systemImage: "plus") }
                 }
             }
             .sheet(isPresented: $showAddSpeaker) { AddSpeakerView(context: context, layout: layout) }
+            .sheet(isPresented: $showNearby) { NearbyBluetoothView(context: context) }
         }
     }
 

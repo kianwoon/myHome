@@ -34,6 +34,7 @@
 		3F7923A8ACF1B2BE4DC30F34 /* VoiceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C17B0A357BB56F631A5FB7DD /* VoiceView.swift */; };
 		3FBFEBA3362310BC2C631393 /* AccountCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8967CCD5BE4AE6ECC99DBBA0 /* AccountCard.swift */; };
 		426837FD7872C1A3162376D4 /* BriturnCloud in Frameworks */ = {isa = PBXBuildFile; productRef = EF82370C420786B85961AB11 /* BriturnCloud */; };
+		42D0A3A586FC89C93CE09B61 /* NearbyBluetoothView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB763A87D760C516F74F918 /* NearbyBluetoothView.swift */; };
 		43FD135660E06B49E59462F5 /* KEFSpeakerCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75068B0AAD80282154960A73 /* KEFSpeakerCard.swift */; };
 		48A91FAA01BFA6D44655B236 /* SetPowerIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51F54813B73AC6E92E46E9C6 /* SetPowerIntent.swift */; };
 		499AA675227E7CC3966061E0 /* ScenesSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E8F21CAA352B4BA1836D2F5 /* ScenesSettingsView.swift */; };
@@ -188,6 +189,7 @@
 		59E83296605FD6C152C0BFCD /* AskMyHomeIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskMyHomeIntent.swift; sourceTree = "<group>"; };
 		5A40831232019FE17DFCE541 /* AppServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppServices.swift; sourceTree = "<group>"; };
 		5E8F21CAA352B4BA1836D2F5 /* ScenesSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenesSettingsView.swift; sourceTree = "<group>"; };
+		5FB763A87D760C516F74F918 /* NearbyBluetoothView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyBluetoothView.swift; sourceTree = "<group>"; };
 		61E3AF12D4C07AE1EE34FA31 /* JevSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JevSettingsView.swift; sourceTree = "<group>"; };
 		64277F237E4D210A95445AAB /* WakeWordSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeWordSettingsView.swift; sourceTree = "<group>"; };
 		64C3F8E8CCF8C9F524CECB36 /* AddCastSpeakerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddCastSpeakerView.swift; sourceTree = "<group>"; };
@@ -376,6 +378,7 @@
 				E1CF3BFD368B979BB1F405AB /* ModelSettingsView.swift */,
 				4DC34A9C50598E83EDA97EF6 /* MyHomeMobileApp.swift */,
 				9D6EE283E3CE9C9608DE676F /* MyHomeShortcuts.swift */,
+				5FB763A87D760C516F74F918 /* NearbyBluetoothView.swift */,
 				43729F5EE44B302D409D6AEC /* PrimaryPowerRule.swift */,
 				6E3BF0DD4041AB951F55D65C /* ProviderFormView.swift */,
 				14830FA001D9D03260F1CF7B /* RoomViews.swift */,
@@ -699,6 +702,7 @@
 				64915307F2F8F9BF331A0C4F /* ModelSettingsView.swift in Sources */,
 				8D5E22D24FF3B2A27E03400B /* MyHomeMobileApp.swift in Sources */,
 				0AEED582BDC93ED5F9E2FD22 /* MyHomeShortcuts.swift in Sources */,
+				42D0A3A586FC89C93CE09B61 /* NearbyBluetoothView.swift in Sources */,
 				329E2AA0F7C9562C53986501 /* PrimaryPowerRule.swift in Sources */,
 				AE6E09F230C6211F92533C85 /* ProviderFormView.swift in Sources */,
 				760556CE36D25E218FC736E0 /* RoomViews.swift in Sources */,
