@@ -17,10 +17,19 @@ struct ItemTile: View {
     @State private var showPage = false
     @State private var showSpeaker = false
     @State private var showCast = false
+    @State private var confirmingReset = false
 
     var body: some View {
         content
             .contextMenu { menu }
+            .confirmationDialog("menu.removeReset.confirm", isPresented: $confirmingReset, titleVisibility: .visible) {
+                Button("menu.removeReset.action", role: .destructive) {
+                    // A single-light tile: its one row is the light to remove.
+                    if case .lights(let group) = item, let row = group.rows.first, group.rows.count == 1 {
+                        Task { _ = await context.briturn.resetLight(id: row.id) }
+                    }
+                }
+            }
             .sheet(isPresented: $showSpeaker) {
                 if case .speaker(let record) = item { SpeakerPage(context: context, id: record.id) }
             }
@@ -146,6 +155,9 @@ struct ItemTile: View {
             Button { showLights = true } label: { Label("menu.lights", systemImage: "list.bullet") }
             if context.briturn.canGroupLights {
                 Button { showGroupEditor = true } label: { Label("menu.groupLights", systemImage: "square.stack.3d.up") }
+            }
+            if group.rows.count == 1, case .signedIn = context.briturn.phase {
+                Button(role: .destructive) { confirmingReset = true } label: { Label("menu.removeReset", systemImage: "trash") }
             }
             Menu {
                 Picker("menu.room", selection: roomBinding(group)) {

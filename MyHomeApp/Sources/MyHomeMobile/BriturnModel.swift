@@ -176,6 +176,25 @@ final class BriturnModel: ObservableObject {
         phase = .signedOut
     }
 
+    /// "Remove & reset": the cloud drops the light, then the list is reloaded. The light itself gets no
+    /// reset command (Briturn's bytes are unknown). True when the cloud accepted it.
+    func resetLight(id: String) async -> Bool {
+        guard let client = client, let row = rows.first(where: { $0.id == id }) else { return false }
+        do {
+            try await client.resetDevice(row.device)
+        } catch {
+            Self.routeLog.notice("MyHome: briturn reset id=\(Self.tail(id), privacy: .public) failed")
+            handle(error)
+            return false
+        }
+        Self.routeLog.notice("MyHome: briturn reset id=\(Self.tail(id), privacy: .public) ok")
+        rows.removeAll { $0.id == id }
+        cloudReadings[id] = nil
+        persistCache()
+        await refresh()
+        return true
+    }
+
     /// Drops every light, reading and the launch cache (sign-out, rejected session, no account).
     private func forgetLights() {
         launchRetry?.cancel()
