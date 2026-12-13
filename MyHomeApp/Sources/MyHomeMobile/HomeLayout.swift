@@ -40,6 +40,9 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     /// in range, both for sending to it over Bluetooth and for trusting its advert state. Optional so
     /// an older plist keeps decoding; when absent Bluetooth is not used and lights go over the cloud only.
     let briturnBLEHeardSeconds: Double?
+    /// A Bluetooth send is only queued, never acknowledged: this many seconds later a light whose
+    /// advert does not show the change gets the same command through the cloud. Absent: no retry.
+    let briturnBLEConfirmSeconds: Double?
     /// SF Symbol for a device whose category and spec match nothing below.
     let genericDeviceIcon: String
     /// SF Symbol for a Briturn light group.
@@ -79,6 +82,9 @@ struct HomeLayout: Decodable, Equatable, Sendable {
         if let heard = briturnBLEHeardSeconds, heard <= 0 {
             throw AppConfig.Failure.invalid(CodingKeys.briturnBLEHeardSeconds.rawValue)
         }
+        if let confirm = briturnBLEConfirmSeconds, confirm <= 0 {
+            throw AppConfig.Failure.invalid(CodingKeys.briturnBLEConfirmSeconds.rawValue)
+        }
         let symbols: [(CodingKeys, String)] = [
             (.genericDeviceIcon, genericDeviceIcon), (.lightGroupIcon, lightGroupIcon), (.roomIcon, roomIcon)]
         for (key, value) in symbols where value.isEmpty { throw AppConfig.Failure.invalid(key.rawValue) }
@@ -89,7 +95,7 @@ struct HomeLayout: Decodable, Equatable, Sendable {
         case roomGridColumns, tileGridColumns, tileMinHeight, tileMinWidth, roomCardMinWidth, formMaxWidth, gridSpacing, cornerRadius, onNowChipWidth
         case briturnWheelSize, briturnKnobSize, briturnHueSteps, briturnDisabledOpacity
         case briturnBarWidth, briturnBarHeight, briturnBarCornerRadius
-        case briturnSendDebounceSeconds, briturnHapticStepPercent, briturnBLEHeardSeconds
+        case briturnSendDebounceSeconds, briturnHapticStepPercent, briturnBLEHeardSeconds, briturnBLEConfirmSeconds
         case genericDeviceIcon, lightGroupIcon, speakerIcon, roomIcon, categoryIcons, specCodeIcons
         case primaryPowerRule
     }

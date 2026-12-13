@@ -108,6 +108,10 @@
              reading as stale after 60). Leave it out to use the cloud only. -->
         <key>briturnBLEHeardSeconds</key>
         <real>60</real>
+        <!-- Seconds after a Bluetooth send to look for the change in the light's advert; a light
+             that does not show it gets the same command through the cloud. Leave out: no retry. -->
+        <key>briturnBLEConfirmSeconds</key>
+        <real>4</real>
         <key>genericDeviceIcon</key>
         <string>power</string>
         <key>lightGroupIcon</key>

@@ -366,25 +366,67 @@ final class BriturnModel: ObservableObject {
         // In-range lights take the change over Bluetooth (like the desktop's BLE-first route, no
         // readback); the rest go to the cloud, whose reply paints their rows.
         let viaBLE = capable.filter { sendOverBLE(change, to: $0.id) }
+        scheduleBLEConfirm(viaBLE.map(\.id), command: .adjust(change))
         let cloudTargets = capable.filter { target in !viaBLE.contains { $0.id == target.id } }
         guard !cloudTargets.isEmpty else { errorCode = nil; return true }
         do {
-            let states: [String: BriturnState]
-            let devices = cloudTargets.map(\.device)
-            switch change {
-            case .brightness(let percent):
-                states = try await client.control(devices: devices, brightness: percent)
-            case .white(let cct, let brightness):
-                states = try await client.control(devices: devices, brightness: brightness, white: true, cct: cct)
-            case .colour(let rgb, let brightness):
-                states = try await client.control(devices: devices, color: rgb, brightness: brightness)
-            }
+            let states = try await cloudSend(change, client: client, devices: cloudTargets.map(\.device))
             for (id, state) in states { apply(state, to: id) }
             errorCode = nil
             return true
         } catch {
             handle(error)
             return false
+        }
+    }
+
+    private func cloudSend(_ change: BriturnAdjustment, client: BriturnCloudClient,
+                           devices: [BriturnCloudDevice]) async throws -> [String: BriturnState] {
+        switch change {
+        case .brightness(let percent):
+            return try await client.control(devices: devices, brightness: percent)
+        case .white(let cct, let brightness):
+            return try await client.control(devices: devices, brightness: brightness, white: true, cct: cct)
+        case .colour(let rgb, let brightness):
+            return try await client.control(devices: devices, color: rgb, brightness: brightness)
+        }
+    }
+
+    /// What was sent over Bluetooth, so the confirm step can tell whether the light took it.
+    private enum BLECommand { case power(Bool), adjust(BriturnAdjustment) }
+
+    /// A Bluetooth send is queued, not acknowledged. After `briturnBLEConfirmSeconds`, a light whose
+    /// advert does not show the change (power: the new on/off; a look change: any change from the
+    /// advert at send time) gets the same command through the cloud. No setting: no retry.
+    private func scheduleBLEConfirm(_ ids: [String], command: BLECommand) {
+        guard let wait = settings?.home.briturnBLEConfirmSeconds, let ble, !ids.isEmpty else { return }
+        let before = Dictionary(ids.map { ($0, ble.state(for: $0)) }, uniquingKeysWith: { first, _ in first })
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            await self?.retryUnconfirmed(ids, command: command, before: before)
+        }
+    }
+
+    private func retryUnconfirmed(_ ids: [String], command: BLECommand, before: [String: BriturnState?]) async {
+        guard let client else { return }
+        let unconfirmed = Set(ids.filter { id in
+            guard let now = ble?.state(for: id) else { return true }
+            switch command {
+            case .power(let on): return now.on != on
+            case .adjust: return now == (before[id] ?? nil)
+            }
+        })
+        let devices = rows.filter { unconfirmed.contains($0.id) }.map(\.device)
+        guard !devices.isEmpty else { return }
+        do {
+            let states: [String: BriturnState]
+            switch command {
+            case .power(let on): states = try await client.control(devices: devices, on: on)
+            case .adjust(let change): states = try await cloudSend(change, client: client, devices: devices)
+            }
+            for (id, state) in states { apply(state, to: id) }
+        } catch {
+            handle(error)
         }
     }
 
@@ -476,6 +518,7 @@ final class BriturnModel: ObservableObject {
         // BLE-first route); the rest go to the cloud. A BLE send is not read back: the adverts
         // that follow correct the optimistic value.
         let viaBLE = targets.filter { ble?.send($0.id, on: value) == true }
+        scheduleBLEConfirm(viaBLE.map(\.id), command: .power(value))
         let cloudTargets = targets.filter { target in !viaBLE.contains { $0.id == target.id } }
         guard !cloudTargets.isEmpty else { errorCode = nil; return }
         do {
