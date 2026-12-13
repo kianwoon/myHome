@@ -493,7 +493,9 @@ public actor BriturnCloudClient {
         sent = Date()
         // An accepted command is not proof of state. Re-query rather than optimistic success.
         let after = try await queryUnlocked(devices: reachable)
-        guard !after.isEmpty else { throw BriturnCloudError.deviceOffline }
+        // The command already went out: an empty read-back means "not confirmed yet", not offline
+        // (live 2026-12-14: an online light's read-back came back empty 0.7 s after the send).
+        guard !after.isEmpty else { throw BriturnCloudError.commandUnconfirmed }
         let confirmed = after.filter { on == nil || $0.value.on == on }
         guard !confirmed.isEmpty else { throw BriturnCloudError.commandUnconfirmed }
         return confirmed

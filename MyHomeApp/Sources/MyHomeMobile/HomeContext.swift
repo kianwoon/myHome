@@ -186,9 +186,9 @@ final class HomeContext: ObservableObject {
             case .device, .speaker, .cast:
                 if let state = isOn(item) { total += 1; if state { on += 1 } }
             case .lights(let group):
-                // A light still being read is neither on nor off: not counted. An offline one is
-                // counted (as off), so a room's total matches the lights it really has.
-                total += group.knownCount + group.offlineCount
+                // Every light of the group counts toward the total (one with no reading counts as
+                // not on), so "1 of 2 on" matches the lights the group really has.
+                total += group.rows.count
                 on += group.onCount
             }
         }
