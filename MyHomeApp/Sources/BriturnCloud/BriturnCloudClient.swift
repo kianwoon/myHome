@@ -432,7 +432,8 @@ public actor BriturnCloudClient {
 
     private func queryUnlocked(devices: [BriturnCloudDevice]) async throws -> [String: BriturnState] {
         var states: [String: BriturnState] = [:]
-        let supported = devices.filter(\.supportsLighting)
+        // A Bluetooth-only light has no cloud state to read.
+        let supported = devices.filter { $0.supportsLighting && !$0.isBluetoothOnly }
         for group in Dictionary(grouping: supported, by: \.entityType).values {
             // Bound cloud requests; never send a whole large installation in one call.
             for start in stride(from: 0, to: group.count, by: 32) {
@@ -459,6 +460,9 @@ public actor BriturnCloudClient {
                         knownStates: [String: BriturnState] = [:]) async throws -> [String: BriturnState] {
         guard !devices.isEmpty else { return [:] }
         guard devices.allSatisfy(\.supportsLighting) else { throw BriturnCloudError.unsupportedDevice }
+        // The cloud cannot reach a Bluetooth-only light: out of Bluetooth range it is offline.
+        let devices = devices.filter { !$0.isBluetoothOnly }
+        guard !devices.isEmpty else { throw BriturnCloudError.deviceOffline }
         let started = Date()
         await acquireSessionOperation()
         defer { releaseSessionOperation() }

@@ -7,6 +7,7 @@ final class FakeLight: BriturnProvisionTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var script: [UInt8: [[UInt8]?]]
     private(set) var sent: [(command: UInt8, payload: [UInt8], version: UInt8)] = []
+    private(set) var timeouts: [TimeInterval] = []
     private(set) var connects = 0
     private(set) var disconnects = 0
     var connectFails = false
@@ -25,6 +26,7 @@ final class FakeLight: BriturnProvisionTransport, @unchecked Sendable {
                  timeout: TimeInterval) async throws -> [UInt8]? {
         lock.lock()
         sent.append((command, payload, version))
+        timeouts.append(timeout)
         var reply: [UInt8]?
         var answers = answersOnlyVersion.map { $0 == version } ?? true
         if var queue = script[command], !queue.isEmpty {
@@ -120,10 +122,31 @@ final class BriturnAddFlowTests: XCTestCase {
         XCTAssertEqual(light.disconnects, 1)
     }
 
-    func testCheckWithoutCmd9Or28ReportsNoBluetoothOnlyMode() async {
+    func testWrongHeaderIsOnlyProbedBrieflyThenTheAnsweringHeaderGetsTheFullTimeout() async throws {
+        let light = light()
+        light.answersOnlyVersion = 1
+        let probing = BriturnAddConfig(
+            connectTimeoutSeconds: 1, replyTimeoutSeconds: 15, scanMaxNetworks: 2, disconnectSettleSeconds: 0,
+            joinPollIntervalSeconds: 0.001, joinPollAttempts: 3, joinSuccessStates: [4, 6], serverKey: "server", serverApp: nil,
+            netStatePollIntervalSeconds: 0.001, netStatePollAttempts: 3, cloudPollIntervalSeconds: 0.001, cloudPollAttempts: 3,
+            protocol2Manufacturers: [0x5A57], wifiBleManufacturers: [0x5A4C], headerProbeSeconds: 4)
+        let flow = BriturnAddFlow(transport: light, cloud: FakeCloud(), config: probing, name: "LEDnetWF-test",
+                                  advert: advert(bleVersion: 7), knownMACs: [], log: BriturnAddLog())
+        let networks = try await flow.scanWifi()
+        XCTAssertFalse(networks.isEmpty)
+        // The advert's version picks header 0, the light answers only header 1: header 0 is probed
+        // for 4 s, then header 1 gets the full 15 s.
+        XCTAssertEqual(light.sent.map(\.version), [0, 1])
+        XCTAssertEqual(light.timeouts, [4, 15])
+    }
+
+    func testBluetoothOnlyModeFollowsTheManufacturerNotTheCmd31List() async {
+        // Live AK001: cmd 31 listed neither 9 nor 28, yet Briturn offers Bluetooth local mode by manufacturer.
         let light = light(extra: [31: [json(#"{"code":0,"payload":["01","03"]}"#)]])
-        let report = await flow(light).check()
-        XCTAssertFalse(report.supportsBluetoothOnly)
+        let report = await flow(light).check()                       // 0x5A4C: a Wi-Fi + BLE manufacturer
+        XCTAssertTrue(report.supportsBluetoothOnly)
+        let other = await flow(self.light(), advert: advert(manufacturer: 0x40)).check()
+        XCTAssertFalse(other.supportsBluetoothOnly)                     // 0x5A40: on neither list
     }
 
     func testCheckFlagsALightAlreadyOnTheAccount() async {

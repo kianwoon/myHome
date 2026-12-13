@@ -375,8 +375,14 @@ final class BriturnModel: ObservableObject {
         // readback; a write the light does not acknowledge is resent through the cloud); the rest
         // go to the cloud, whose reply paints their rows.
         let viaBLE = capable.filter { sendOverBLE(command, to: $0.id, sequence: sequences[$0.id] ?? 0) }
-        let cloudTargets = capable.filter { target in !viaBLE.contains { $0.id == target.id } }
-        guard !cloudTargets.isEmpty else { errorCode = nil; return true }
+        let notSent = capable.filter { target in !viaBLE.contains { $0.id == target.id } }
+        let cloudTargets = notSent.filter { !$0.device.isBluetoothOnly }
+        guard !cloudTargets.isEmpty else {
+            // Only Bluetooth-only lights out of range were left: nothing could be sent.
+            if notSent.isEmpty { errorCode = nil; return true }
+            errorCode = Self.code(BriturnCloudError.deviceOffline)
+            return false
+        }
         logRoute(cloudTargets.map(\.id), via: "cloud")
         let started = Date()
         do {
@@ -473,6 +479,13 @@ final class BriturnModel: ObservableObject {
             return
         }
         guard let client, let row = rows.first(where: { $0.id == id }) else { return }
+        if row.device.isBluetoothOnly {
+            // No cloud route for a Bluetooth-only light: its state is unknown until it is heard again.
+            Self.routeLog.notice("MyHome: briturn cloud retry skipped(bluetooth-only) id=\(name, privacy: .public)")
+            update(id, nil)
+            errorCode = Self.code(BriturnCloudError.deviceOffline)
+            return
+        }
         Self.routeLog.notice("MyHome: briturn cloud retry sent id=\(name, privacy: .public)")
         let started = Date()
         do {
@@ -581,8 +594,15 @@ final class BriturnModel: ObservableObject {
         // that follow correct the optimistic value.
         let sequences = nextSequences(targets.map(\.id))
         let viaBLE = targets.filter { sendOverBLE(.power(value), to: $0.id, sequence: sequences[$0.id] ?? 0) }
-        let cloudTargets = targets.filter { target in !viaBLE.contains { $0.id == target.id } }
-        guard !cloudTargets.isEmpty else { errorCode = nil; return }
+        let notSent = targets.filter { target in !viaBLE.contains { $0.id == target.id } }
+        // A Bluetooth-only light out of Bluetooth range cannot be reached at all: its tile goes back.
+        let unreachable = notSent.filter(\.device.isBluetoothOnly)
+        for target in unreachable { update(target.id, previousByID[target.id] ?? nil) }
+        let cloudTargets = notSent.filter { !$0.device.isBluetoothOnly }
+        guard !cloudTargets.isEmpty else {
+            errorCode = unreachable.isEmpty ? nil : Self.code(BriturnCloudError.deviceOffline)
+            return
+        }
         logRoute(cloudTargets.map(\.id), via: "cloud")
         let started = Date()
         do {

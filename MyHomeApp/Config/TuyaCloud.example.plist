@@ -235,6 +235,10 @@
         <real>20</real>
         <key>replyTimeoutSeconds</key>
         <real>15</real>
+        <!-- Optional: until a light has answered, the first try of a command waits only this long
+             before the other header version is tried (a light answers in ~1.5 s). -->
+        <key>headerProbeSeconds</key>
+        <real>4</real>
         <key>scanMaxNetworks</key>
         <integer>20</integer>
         <key>disconnectSettleSeconds</key>
@@ -274,6 +278,20 @@
             <integer>23120</integer>
             <integer>23122</integer>
             <integer>23123</integer>
+        </array>
+        <!-- Optional: manufacturer ids of Bluetooth-only lights (0x5A53, 0x5A54, 0x5A56, 0x5A57,
+             0x5A5A-0x5A5E). With wifiBleManufacturers, the lights offered "Add over Bluetooth only". -->
+        <key>bleManufacturers</key>
+        <array>
+            <integer>23123</integer>
+            <integer>23124</integer>
+            <integer>23126</integer>
+            <integer>23127</integer>
+            <integer>23130</integer>
+            <integer>23131</integer>
+            <integer>23132</integer>
+            <integer>23133</integer>
+            <integer>23134</integer>
         </array>
     </dict>
     <!-- Optional. Grouping Briturn lights in the cloud: a light tile's "Group lights..." editor. Leave the

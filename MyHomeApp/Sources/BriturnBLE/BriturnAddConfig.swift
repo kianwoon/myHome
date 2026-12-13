@@ -7,6 +7,9 @@ public struct BriturnAddConfig: Decodable, Equatable, Sendable {
     public let connectTimeoutSeconds: Double
     /// Waiting for the reply to one read command (cmd 1, 7, 30, 31, and the cmd 3 poll).
     public let replyTimeoutSeconds: Double
+    /// Optional: until a light has answered, the first try of a command waits only this long before
+    /// the other header version is tried (a light answers in ~1.5 s; the wrong header never does).
+    public let headerProbeSeconds: Double?
     /// Networks shown from "Scan nearby Wi-Fi" (strongest first).
     public let scanMaxNetworks: Int
     /// Pause after "disconnect Wi-Fi" (cmd 2) before the router is set.
@@ -30,6 +33,9 @@ public struct BriturnAddConfig: Decodable, Equatable, Sendable {
     public let protocol2Manufacturers: [Int]
     /// Manufacturer ids of Wi-Fi + Bluetooth lights (`encryptType` TYPE_1; others TYPE_2).
     public let wifiBleManufacturers: [Int]
+    /// Optional: manufacturer ids of Bluetooth-only lights. With `wifiBleManufacturers`, these are
+    /// the lights Briturn's app offers "Bluetooth local mode" for.
+    public let bleManufacturers: [Int]?
 
     public func validate() throws {
         func positive(_ value: Double, _ key: CodingKeys) throws {
@@ -37,6 +43,7 @@ public struct BriturnAddConfig: Decodable, Equatable, Sendable {
         }
         try positive(connectTimeoutSeconds, .connectTimeoutSeconds)
         try positive(replyTimeoutSeconds, .replyTimeoutSeconds)
+        if let headerProbeSeconds { try positive(headerProbeSeconds, .headerProbeSeconds) }
         try positive(joinPollIntervalSeconds, .joinPollIntervalSeconds)
         try positive(netStatePollIntervalSeconds, .netStatePollIntervalSeconds)
         try positive(cloudPollIntervalSeconds, .cloudPollIntervalSeconds)
@@ -52,10 +59,10 @@ public struct BriturnAddConfig: Decodable, Equatable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case connectTimeoutSeconds, replyTimeoutSeconds, scanMaxNetworks, disconnectSettleSeconds
+        case connectTimeoutSeconds, replyTimeoutSeconds, headerProbeSeconds, scanMaxNetworks, disconnectSettleSeconds
         case joinPollIntervalSeconds, joinPollAttempts, joinSuccessStates, serverKey, serverApp
         case netStatePollIntervalSeconds, netStatePollAttempts, cloudPollIntervalSeconds, cloudPollAttempts
-        case protocol2Manufacturers, wifiBleManufacturers
+        case protocol2Manufacturers, wifiBleManufacturers, bleManufacturers
     }
 
     /// Memberwise init for hosts and tests.
@@ -64,9 +71,12 @@ public struct BriturnAddConfig: Decodable, Equatable, Sendable {
                 joinSuccessStates: [Int], serverKey: String, serverApp: String?,
                 netStatePollIntervalSeconds: Double, netStatePollAttempts: Int,
                 cloudPollIntervalSeconds: Double, cloudPollAttempts: Int,
-                protocol2Manufacturers: [Int], wifiBleManufacturers: [Int]) {
+                protocol2Manufacturers: [Int], wifiBleManufacturers: [Int], headerProbeSeconds: Double? = nil,
+                bleManufacturers: [Int]? = nil) {
+        self.bleManufacturers = bleManufacturers
         self.connectTimeoutSeconds = connectTimeoutSeconds
         self.replyTimeoutSeconds = replyTimeoutSeconds
+        self.headerProbeSeconds = headerProbeSeconds
         self.scanMaxNetworks = scanMaxNetworks
         self.disconnectSettleSeconds = disconnectSettleSeconds
         self.joinPollIntervalSeconds = joinPollIntervalSeconds

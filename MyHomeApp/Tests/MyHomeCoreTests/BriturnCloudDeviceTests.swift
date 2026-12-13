@@ -134,6 +134,28 @@ final class BriturnCloudDeviceTests: XCTestCase {
         XCTAssertEqual(bodies.compactMap { $0["type"] as? String }.first, "device.quest")
     }
 
+    func testBluetoothOnlyLightIsALightButNeverReadOrSentThroughTheCloud() async throws {
+        var json = item(id: 3, mac: "0865F0000003")
+        json["entityType"] = "BLE"
+        let ble = try BriturnCloudDevice(json: json, homeID: 7)
+        let wifi = try BriturnCloudDevice(json: item(), homeID: 7)
+        XCTAssertTrue(ble.supportsLighting)
+        XCTAssertTrue(ble.isBluetoothOnly)
+        let states: [[String: Any]] = [["id": 1, "state": stateHex]]
+        let transport = MockTransport([config, reply(states)])
+        let client = BriturnCloudClient(transport: transport, storage: storage())
+        let read = try await client.queryStates(devices: [ble, wifi])
+        XCTAssertEqual(Set(read.keys), [wifi.canonicalID])
+        let body = try JSONSerialization.jsonObject(with: await transport.captured()[1].httpBody!) as! [String: Any]
+        XCTAssertEqual((body["body"] as! [[String: Any]]).count, 1)
+        do {
+            _ = try await client.control(devices: [ble], on: true)
+            XCTFail("a Bluetooth-only light must not be sent through the cloud")
+        } catch BriturnCloudError.deviceOffline {}
+        let sentAfter = await transport.captured().count
+        XCTAssertEqual(sentAfter, 2)
+    }
+
     func testOfflineMemberDoesNotBlockReachableGroupMember() async throws {
         let a = try BriturnCloudDevice(json: item(), homeID: 7)
         let b = try BriturnCloudDevice(json: item(id: 2, mac: "112233445566"), homeID: 7)

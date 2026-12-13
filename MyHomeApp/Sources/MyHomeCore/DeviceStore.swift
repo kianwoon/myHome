@@ -353,7 +353,8 @@ public final class DeviceStore: ObservableObject {
     }
 
     public func isBriturnCloudAvailable(for device: Device) -> Bool {
-        briturnCloudDevices[device.id]?.supportsLighting == true
+        // A Bluetooth-only light ("Bluetooth local mode") is listed by the cloud but not reachable through it.
+        briturnCloudDevices[device.id].map { $0.supportsLighting && !$0.isBluetoothOnly } == true
     }
 
     public enum Reachability: Equatable {

@@ -17,7 +17,10 @@ public struct BriturnCloudDevice: Codable, Equatable {
     public var canonicalID: String {
         macAddress.isEmpty ? "briturn-cloud-\(entityType)-\(deviceID)" : "briturn-\(macAddress)"
     }
-    public var supportsLighting: Bool { entityType == "TCP_WF" && productID == 95 }
+    /// A light added in Briturn's "Bluetooth local mode" (`ble/add`): the cloud only lists it; it is
+    /// controlled and read over Bluetooth alone (Briturn's app hands these to its BLE manager).
+    public var isBluetoothOnly: Bool { entityType == BriturnAddEndpoint.bluetoothEntityType }
+    public var supportsLighting: Bool { (entityType == "TCP_WF" || isBluetoothOnly) && productID == 95 }
 
     static func integer(_ value: Any?) -> Int? {
         guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),

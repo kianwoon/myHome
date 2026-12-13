@@ -98,9 +98,15 @@ public actor BriturnAddFlow {
             }
             report.attributeTypes = attributeTypes
             report.supportedCommands = supported ?? []
-            report.supportsBluetoothOnly = BriturnReplyParser.supportsBluetoothOnly(supported ?? [])
+            // Briturn's app offers Bluetooth local mode by the advert's manufacturer id (Wi-Fi+BLE and
+            // BLE-only lists), not by cmd 31: live, an AK001 light listed neither cmd 9 nor 28.
+            let manufacturer = advert?.manufacturerID
+            let byManufacturer = manufacturer.map {
+                config.wifiBleManufacturers.contains($0) || (config.bleManufacturers ?? []).contains($0)
+            } ?? false
+            report.supportsBluetoothOnly = byManufacturer
             report.answeredHeaderVersion = settled ? version : nil
-            log.add("bluetooth-only supported=\(report.supportsBluetoothOnly) (cmd 9 or 28 in the supported list)")
+            log.add("bluetooth-only supported=\(byManufacturer) (manufacturer 0x\(String(manufacturer ?? 0, radix: 16)); cmd 9/28 listed=\(BriturnReplyParser.supportsBluetoothOnly(supported ?? [])))")
         } catch {
             log.add("check: link failed (\(Self.describe(error)))")
         }
@@ -394,18 +400,31 @@ public actor BriturnAddFlow {
     private func ask(_ command: UInt8, _ payload: [UInt8], expectReply: Bool = true,
                      timeout: TimeInterval = 0, fallback: Bool = false) async throws -> [UInt8]? {
         try Task.checkCancellation()
+        // Until a header version has answered, the first try is only a short probe: the wrong
+        // header never answers (live: every add waited the full reply timeout, then the other
+        // header answered in ~1.5 s), so there is no point waiting the whole timeout on it.
+        let firstTry = fallback && !settled ? min(timeout, config.headerProbeSeconds ?? timeout) : timeout
         do {
             let reply = try await transport.request(command: command, payload: payload, version: version,
-                                                    expectReply: expectReply, timeout: timeout)
+                                                    expectReply: expectReply, timeout: firstTry)
             if expectReply, reply != nil { settled = true }
             return reply
         } catch BriturnProvisionError.timeout where fallback && !settled {
             let other: UInt8 = version == 0 ? 1 : 0
             log.add("cmd \(command): no reply with header \(version); retrying with header \(other)")
-            let reply = try await transport.request(command: command, payload: payload, version: other,
-                                                    expectReply: true, timeout: timeout)
-            if reply != nil { version = other; settled = true; log.add("header \(other) answered; using it from now on") }
-            return reply
+            do {
+                let reply = try await transport.request(command: command, payload: payload, version: other,
+                                                        expectReply: true, timeout: timeout)
+                if reply != nil { version = other; settled = true; log.add("header \(other) answered; using it from now on") }
+                return reply
+            } catch BriturnProvisionError.timeout where firstTry < timeout {
+                // Neither answered: the first header may just be slow, so give it the full wait once.
+                log.add("cmd \(command): header \(other) silent too; retrying header \(version) with the full timeout")
+                let reply = try await transport.request(command: command, payload: payload, version: version,
+                                                        expectReply: true, timeout: timeout)
+                if reply != nil { settled = true }
+                return reply
+            }
         }
     }
 
