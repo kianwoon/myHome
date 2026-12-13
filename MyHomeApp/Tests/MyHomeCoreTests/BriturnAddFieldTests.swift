@@ -28,6 +28,13 @@ final class BriturnAddFieldTests: XCTestCase {
         XCTAssertEqual(fields["aesVer"] as? Int, 1)
     }
 
+    func testServerTextInBothShapes() {
+        XCTAssertEqual(BriturnAddFlow.parseServer("TCP,8816,host.example.net")?.ip, "host.example.net")
+        XCTAssertEqual(BriturnAddFlow.parseServer("TCP,8816,host.example.net")?.port, 8816)
+        XCTAssertEqual(BriturnAddFlow.parseServer("10.0.0.5,8816")?.ip, "10.0.0.5")
+        XCTAssertNil(BriturnAddFlow.parseServer("TCP"))
+    }
+
     func testMacIdGoesToTheCloudAsSecurityId() {
         let fields = netState(#"{"code":0,"payload":{"MID":"M-1","MACID":"FAKE-SEC-ID"}}"#)?.cloudFields() ?? [:]
         XCTAssertEqual(fields["securityId"] as? String, "FAKE-SEC-ID")

@@ -230,11 +230,21 @@ public actor BriturnAddFlow {
         let servers = try await cloud.wifiServers()
         log.add("cloud wifi/server keys: \(servers.values.keys.sorted()); using \(config.serverKey)")
         guard let value = servers.values[config.serverKey] else { throw Abort.failure(.serverUnavailable("key-missing")) }
+        for (key, other) in servers.values.sorted(by: { $0.key < $1.key }) { log.add("cloud wifi/server \(key) = \(other)") }
+        guard let parsed = Self.parseServer(value) else { throw Abort.failure(.serverUnavailable("unparsable")) }
+        log.add("server for cmd 5: \(parsed.ip):\(parsed.port)")
+        return parsed
+    }
+
+    /// Briturn's server text is `<protocol>,<port>,<host>` (live 2026-12-14: working lights report
+    /// `AT+SOCKB` = `TCP,8816,<host>`; sending parts[0] set the new light's host to "TCP"), or the
+    /// older `<host>,<port>`. The host is the part that is neither the port nor the protocol.
+    static func parseServer(_ value: String) -> (ip: String, port: Int)? {
         let parts = value.split(separator: ",", omittingEmptySubsequences: true).map { $0.trimmingCharacters(in: .whitespaces) }
-        guard parts.count >= 2, let port = Int(parts[1]), !parts[0].isEmpty else {
-            throw Abort.failure(.serverUnavailable("unparsable"))
-        }
-        return (parts[0], port)
+        guard let portIndex = parts.firstIndex(where: { Int($0) != nil }), let port = Int(parts[portIndex]) else { return nil }
+        let hostIndex = portIndex + 1 < parts.count ? portIndex + 1 : portIndex - 1
+        guard parts.indices.contains(hostIndex), !parts[hostIndex].isEmpty else { return nil }
+        return (parts[hostIndex], port)
     }
 
     private func pollNetState(sentUUID: String) async throws -> BriturnNetState? {
