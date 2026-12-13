@@ -52,6 +52,16 @@ struct MobileSceneStep: Codable, Identifiable, Equatable {
         self.action = action
     }
 
+    /// A pause step: no target, only the action.
+    init(id: UUID = UUID(), waitSeconds: Int) {
+        self.init(id: id, targetKey: "", action: .wait(seconds: waitSeconds))
+    }
+
+    var isWait: Bool {
+        if case .wait = action { return true }
+        return false
+    }
+
     private enum Keys: String, CodingKey { case id, targetKey, action }
 
     init(from decoder: Decoder) throws {
@@ -62,6 +72,31 @@ struct MobileSceneStep: Codable, Identifiable, Equatable {
     }
 }
 
+/// The `scenes` section of the bundled plist: the numbers behind a "Wait" step.
+struct SceneSettings: Decodable, Equatable, Sendable {
+    /// Seconds a freshly added wait starts with.
+    let defaultWaitSeconds: Int
+    /// The longest wait; a saved or edited value above it is held to it.
+    let maxWaitSeconds: Int
+    /// How many seconds one tap of the editor's stepper moves a wait.
+    let waitStepSeconds: Int
+
+    func validate() throws {
+        guard waitStepSeconds > 0 else { throw AppConfig.Failure.invalid(CodingKeys.waitStepSeconds.rawValue) }
+        guard maxWaitSeconds > 0 else { throw AppConfig.Failure.invalid(CodingKeys.maxWaitSeconds.rawValue) }
+        guard defaultWaitSeconds > 0, defaultWaitSeconds <= maxWaitSeconds else {
+            throw AppConfig.Failure.invalid(CodingKeys.defaultWaitSeconds.rawValue)
+        }
+    }
+
+    /// A wait length held between one second and the maximum.
+    func clampedWait(_ seconds: Int) -> Int {
+        min(max(seconds, 1), maxWaitSeconds)
+    }
+
+    private enum CodingKeys: String, CodingKey { case defaultWaitSeconds, maxWaitSeconds, waitStepSeconds }
+}
+
 /// What a step does to its target.
 enum MobileSceneAction: Codable, Equatable {
     /// On or off, for anything switchable (a room switches everything in it).
@@ -70,11 +105,13 @@ enum MobileSceneAction: Codable, Equatable {
     case datapoint(dpId: String, value: TuyaJSON)
     /// A light group's brightness, white temperature or colour.
     case light(LightLook)
+    /// A pause before the next step. Belongs to no target: its step's `targetKey` is empty.
+    case wait(seconds: Int)
     /// Written by a newer app, or damaged: kept so the user can delete it, never run.
     case unsupported
 
-    private enum Keys: String, CodingKey { case kind, on, dpId, value, look }
-    private enum Kind: String { case power, datapoint, light }
+    private enum Keys: String, CodingKey { case kind, on, dpId, value, look, seconds }
+    private enum Kind: String { case power, datapoint, light, wait }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: Keys.self)
@@ -90,6 +127,9 @@ enum MobileSceneAction: Codable, Equatable {
         case .light:
             let look = (try? container.decodeIfPresent(LightLook.self, forKey: .look)).flatMap { $0 }
             self = look.map(MobileSceneAction.light) ?? .unsupported
+        case .wait:
+            let seconds = (try? container.decodeIfPresent(Int.self, forKey: .seconds)).flatMap { $0 }
+            self = seconds.map { MobileSceneAction.wait(seconds: $0) } ?? .unsupported
         case nil:
             self = .unsupported
         }
@@ -108,6 +148,9 @@ enum MobileSceneAction: Codable, Equatable {
         case .light(let look):
             try container.encode(Kind.light.rawValue, forKey: .kind)
             try container.encode(look, forKey: .look)
+        case .wait(let seconds):
+            try container.encode(Kind.wait.rawValue, forKey: .kind)
+            try container.encode(seconds, forKey: .seconds)
         case .unsupported:
             break
         }

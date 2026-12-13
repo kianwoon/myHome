@@ -27,14 +27,28 @@ struct SceneEditorView: View {
                     }
                     .onMove { source, destination in edit { $0.steps.move(fromOffsets: source, toOffset: destination) } }
                     .onDelete { offsets in edit { $0.steps.remove(atOffsets: offsets) } }
-                    Button("scene.addStep", action: addStep).disabled(options.groups.isEmpty)
+                    HStack {
+                        Button("scene.addStep", action: addStep).disabled(options.groups.isEmpty)
+                        Spacer()
+                        // Without the plist's scenes section there is no default or maximum, so no wait can be added.
+                        if let settings = options.sceneSettings {
+                            Button("scene.addWait") { edit { $0.steps.append(MobileSceneStep(waitSeconds: settings.defaultWaitSeconds)) } }
+                        }
+                    }
+                    .buttonStyle(.borderless)
                 }
                 Section {
                     HStack {
-                        Button("scenes.run") { runs.start(scene) }
-                            .disabled(runs.isRunning || scene.steps.isEmpty)
-                        if runs.runningId == scene.id { ProgressView() }
+                        if runs.runningId == scene.id {
+                            Button("scenes.stop", role: .destructive) { runs.stop() }
+                            Spacer()
+                            ProgressView()
+                        } else {
+                            Button("scenes.run") { runs.start(scene) }
+                                .disabled(runs.isRunning || scene.steps.isEmpty)
+                        }
                     }
+                    SceneWaitingText(runs: runs)
                     if let result = runs.result, runs.resultSceneId == scene.id { SceneResultText(result: result) }
                 }
             }

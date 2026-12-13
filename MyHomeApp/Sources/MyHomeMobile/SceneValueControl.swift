@@ -26,7 +26,7 @@ struct SceneValueControl: View {
             }
         case .light(let look):
             lightControl(look)
-        case .unsupported:
+        case .wait, .unsupported:
             EmptyView()
         }
     }

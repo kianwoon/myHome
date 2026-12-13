@@ -55,6 +55,9 @@ struct AppSettings: Decodable, Equatable, Sendable {
     /// Grouping Briturn lights in the cloud. Optional: absent, the light menu has no "Group lights...".
     let briturnGroups: BriturnGroupsConfig?
 
+    /// Scene "Wait" steps. Optional: absent, the scene editor has no "Add wait" and a saved wait step cannot run.
+    let scenes: SceneSettings?
+
     /// A missing, mistyped or out-of-range key throws a config error naming
     /// the key only.
     static func decode(plist data: Data) throws -> AppSettings {
@@ -98,6 +101,10 @@ struct AppSettings: Decodable, Equatable, Sendable {
         }
         try settings.nearbyBluetooth?.validate()
         try settings.wifiConnect?.validate()
+        do { try settings.scenes?.validate() } catch let failure as AppConfig.Failure {
+            if case .invalid(let key) = failure { throw AppConfig.Failure.invalid(CodingKeys.scenes.rawValue + "." + key) }
+            throw failure
+        }
         do { try settings.briturnAdd?.validate() } catch BriturnAddConfigError.invalid(let key) {
             throw AppConfig.Failure.invalid(CodingKeys.briturnAdd.rawValue + "." + key)
         }
@@ -110,7 +117,7 @@ struct AppSettings: Decodable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case statusConfirmAttempts, statusConfirmDelaySeconds, statusPollSeconds, launchReadRetrySeconds, deviceSyncEveryPolls
         case segmentedPickerMaxOptions
-        case briturnIdSuffixLength, scheduleCategory, home, voice, tuyaBLE, tuyaBLEActivation, nearbyBluetooth, wifiConnect, briturnAdd, briturnGroups
+        case briturnIdSuffixLength, scheduleCategory, home, voice, tuyaBLE, tuyaBLEActivation, nearbyBluetooth, wifiConnect, briturnAdd, briturnGroups, scenes
     }
 
     private static func fieldName(of error: DecodingError) -> String {

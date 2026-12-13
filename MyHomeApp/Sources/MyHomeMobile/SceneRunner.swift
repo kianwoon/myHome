@@ -6,17 +6,31 @@ import TuyaCloud
 /// command is refused while one is in flight. Every step goes through the
 /// same toolbox paths as the agent's tools. A step that definitely failed
 /// (offline, not found, cannot do it, refused) skips the later steps on the
-/// same target; one with an unknown outcome does not.
+/// same target; one with an unknown outcome does not. A wait step sleeps and
+/// carries on; it is never a failure. Cancelling the task stops the run: a
+/// wait in progress ends at once and every later step is skipped.
 @MainActor
 struct SceneRunner {
     let context: HomeContext
+    /// How a wait passes; throws when cancelled. Replaceable so tests need not really wait.
+    var sleep: (Int) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
+    /// Told when a wait starts (with the time it ends) and when it is over (nil).
+    var onWait: (Date?) -> Void = { _ in }
 
     func run(_ scene: MobileScene) async -> SceneRunResult {
         let toolbox = HomeToolbox(context: context)
         let options = SceneOptions(context: context)
         var blocked = Set<String>()
         var outcomes: [SceneStepOutcome] = []
+        var stopped = false
         for step in scene.steps {
+            if Task.isCancelled { stopped = true }
+            if case .wait(let requested) = step.action {
+                let outcome = await wait(step, requested: requested, options: options)
+                if outcome.status == .stopped { stopped = true }
+                outcomes.append(outcome)
+                continue
+            }
             let target = toolbox.targets.target(key: step.targetKey)
             let status: SceneStepStatus
             if blocked.contains(step.targetKey) || Task.isCancelled {
@@ -30,7 +44,27 @@ struct SceneRunner {
                 targetName: target?.name ?? String(localized: "scene.missingDevice"),
                 summary: options.summary(of: step.action, target: target), status: status))
         }
-        return SceneRunResult(sceneName: scene.displayName, outcomes: outcomes)
+        return SceneRunResult(sceneName: scene.displayName, outcomes: outcomes, wasStopped: stopped)
+    }
+
+    /// Sleeps the step's length (held to the configured maximum). It never blocks a target.
+    private func wait(_ step: MobileSceneStep, requested: Int, options: SceneOptions) async -> SceneStepOutcome {
+        func outcome(_ seconds: Int, _ status: SceneStepStatus) -> SceneStepOutcome {
+            SceneStepOutcome(stepId: step.id, targetKey: step.targetKey, targetName: String(localized: "scene.wait.title"),
+                             summary: options.summary(of: .wait(seconds: seconds), target: nil), status: status, isWait: true)
+        }
+        // Without the settings section there is no maximum to hold the wait to, so it is not guessed.
+        guard let settings = options.sceneSettings else { return outcome(requested, .failed(.cannotDo)) }
+        let seconds = settings.clampedWait(requested)
+        if Task.isCancelled { return outcome(seconds, .stopped) }
+        onWait(Date().addingTimeInterval(TimeInterval(seconds)))
+        defer { onWait(nil) }
+        do {
+            try await sleep(seconds)
+            return outcome(seconds, .done)
+        } catch {
+            return outcome(seconds, .stopped)
+        }
     }
 
     private func execute(_ action: MobileSceneAction, on target: HomeTarget?, toolbox: HomeToolbox) async -> SceneStepStatus {
@@ -39,7 +73,7 @@ struct SceneRunner {
         case .power(let on): return status(await toolbox.setPower(target, on: on), target: target)
         case .datapoint(let dpId, let value): return await write(dpId, value, to: target, toolbox: toolbox)
         case .light(let look): return await adjust(look, target: target, toolbox: toolbox)
-        case .unsupported: return .failed(.cannotDo)
+        case .wait, .unsupported: return .failed(.cannotDo)
         }
     }
 
@@ -115,7 +149,11 @@ final class SceneRunModel: ObservableObject {
     @Published private(set) var result: SceneRunResult?
     /// The scene `result` belongs to.
     @Published private(set) var resultSceneId: UUID?
+    /// When the wait step now in progress ends; nil while no wait is running.
+    @Published private(set) var waitEndsAt: Date?
     private let context: HomeContext
+    /// The run in progress, kept so Stop can cancel it.
+    private var runTask: Task<SceneRunResult, Never>?
 
     init(context: HomeContext) {
         self.context = context
@@ -124,16 +162,28 @@ final class SceneRunModel: ObservableObject {
     var isRunning: Bool { runningId != nil }
 
     /// Runs `scene` and returns its result; nil when another run is still going.
+    /// Cancelling the caller (or `stop()`) ends a wait in progress and skips the rest.
     @discardableResult
     func run(_ scene: MobileScene) async -> SceneRunResult? {
         guard runningId == nil else { return nil }
         runningId = scene.id
         result = nil
-        let outcome = await SceneRunner(context: context).run(scene)
+        var runner = SceneRunner(context: context)
+        runner.onWait = { [weak self] endsAt in self?.waitEndsAt = endsAt }
+        let task = Task { await runner.run(scene) }
+        runTask = task
+        let outcome = await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
         result = outcome
         resultSceneId = scene.id
+        waitEndsAt = nil
+        runTask = nil
         runningId = nil
         return outcome
+    }
+
+    /// Stops the run in progress: a wait ends at once and the remaining steps are skipped.
+    func stop() {
+        runTask?.cancel()
     }
 
     /// Fire-and-forget form for buttons.
