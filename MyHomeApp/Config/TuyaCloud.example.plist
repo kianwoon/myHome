@@ -251,7 +251,7 @@
         <key>cloudPollIntervalSeconds</key>
         <real>5</real>
         <key>cloudPollAttempts</key>
-        <integer>12</integer>
+        <integer>36</integer>
         <key>protocol2Manufacturers</key>
         <array>
             <integer>23127</integer>
