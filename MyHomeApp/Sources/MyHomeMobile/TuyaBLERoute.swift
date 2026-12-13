@@ -156,6 +156,17 @@ final class TuyaBLERoute: ObservableObject {
         return fetched
     }
 
+    /// True when a command to this device would go over Bluetooth right now: listening, signed in,
+    /// the device has a key and uuid, it is nearby, and (for protocol 4) its secKey is on hand.
+    /// The caller shows this so a device the cloud calls offline but that is in range reads as
+    /// controllable. Same gates as `set`, minus the dp mapping.
+    func reachable(_ device: TuyaDevice) async -> Bool {
+        guard scanning, !device.key.isEmpty, !device.uuid.isEmpty,
+              await router.isNearby(uuid: device.uuid) else { return false }
+        guard await router.advertisedProtocol(uuid: device.uuid) == TuyaBLEWire.protocolVersion4 else { return true }
+        return await secKey(for: device) != nil
+    }
+
     /// Writes one dp over Bluetooth. True only when the device itself reported the new value;
     /// false means nothing is known to have changed and the caller falls back.
     func set(_ device: TuyaDevice, spec: TuyaProductSpec?, dpId: String, value: TuyaJSON) async -> Bool {

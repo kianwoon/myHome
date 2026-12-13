@@ -117,6 +117,7 @@ final class HomeModel: ObservableObject {
             }
             let model = DeviceModel(row: row, service: service, settings: settings,
                                     onSessionExpired: onSessionExpired, onSessionUsed: onSessionUsed,
+                                    onRenamed: { [weak self] in await self?.refresh() },
                                     bluetooth: bluetooth)
             models[row.id] = model
             // Counts and the "On now" strip read these models' values.

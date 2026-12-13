@@ -16,6 +16,7 @@ protocol CloudService: Sendable, TuyaActivationService {
     func deviceStatus(deviceId: String) async throws -> TuyaJSONObject
     func deviceSecKey(deviceId: String) async throws -> String?
     func publishDPS(deviceId: String, dps: TuyaJSONObject) async throws
+    func renameDevice(deviceId: String, name: String) async throws
     func timerList(deviceId: String, category: String?) async throws -> [TuyaTimerEntry]
     func timerAdd(deviceId: String, body: TuyaTimerBody) async throws -> String
     @discardableResult func timerUpdate(deviceId: String, groupId: String, category: String,

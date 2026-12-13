@@ -23,6 +23,12 @@ final class DeviceModel: ObservableObject {
     @Published private(set) var dpValues: [String: TuyaJSON] = [:]
     @Published private(set) var errorCode: String?
     @Published private(set) var busyDp: String?
+    /// The shown name; starts at the listed name and follows a successful rename, so the title
+    /// updates without waiting for a home refresh.
+    @Published private(set) var deviceName: String
+    /// True when a command would go over Bluetooth right now (nearby, keys on hand). Refreshed on
+    /// `load`: a cloud-"offline" device that is in range is still controllable, and this says so.
+    @Published private(set) var bleReachable = false
 
     let row: DeviceRow
     /// Every shown datapoint (boolean, enum, value, read-only text), by dp id.
@@ -36,13 +42,18 @@ final class DeviceModel: ObservableObject {
     private let settings: AppSettings
     private let onSessionExpired: () -> Void
     private let onSessionUsed: () async -> Void
+    /// Called after a successful rename so the home list picks up the new name.
+    private let onRenamed: () async -> Void
     /// Bluetooth route; nil when the plist has no `tuyaBLE` section (cloud only).
     private let bluetooth: TuyaBLERoute?
 
     init(row: DeviceRow, service: CloudService, settings: AppSettings,
          onSessionExpired: @escaping () -> Void, onSessionUsed: @escaping () async -> Void,
+         onRenamed: @escaping () async -> Void = {},
          bluetooth: TuyaBLERoute? = nil) {
         self.bluetooth = bluetooth
+        self.onRenamed = onRenamed
+        self.deviceName = row.device.name
         self.row = row
         self.service = service
         self.settings = settings
@@ -72,6 +83,25 @@ final class DeviceModel: ObservableObject {
 
     func load() async {
         await readStatus()
+        bleReachable = await bluetooth?.reachable(row.device) ?? false
+    }
+
+    /// Renames the device upstream. Trims, ignores an empty or unchanged name. On success updates
+    /// the shown name and asks the home list to refresh; on failure records the error code.
+    @discardableResult
+    func rename(to proposed: String) async -> Bool {
+        let name = proposed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != deviceName else { return false }
+        do {
+            try await service.renameDevice(deviceId: row.device.id, name: name)
+        } catch {
+            handle(error)
+            return false
+        }
+        deviceName = name
+        errorCode = nil
+        await onRenamed()
+        return true
     }
 
     /// A schedules model for this device, sharing its service and session handling.

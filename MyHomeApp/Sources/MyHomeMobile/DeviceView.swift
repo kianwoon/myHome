@@ -2,9 +2,17 @@ import SwiftUI
 
 struct DeviceView: View {
     @StateObject var model: DeviceModel
+    @State private var renaming = false
+    @State private var newName = ""
 
     var body: some View {
         List {
+            if model.bleReachable {
+                Section {
+                    Label("device.ble.reachable", systemImage: "antenna.radiowaves.left.and.right")
+                        .foregroundStyle(.green)
+                }
+            }
             if let errorCode = model.errorCode {
                 Section { Text(errorCode).foregroundStyle(.red) }
             }
@@ -31,8 +39,18 @@ struct DeviceView: View {
                 }
             }
         }
-        .navigationTitle(model.row.device.name)
+        .navigationTitle(model.deviceName)
         .refreshable { await model.load() }
         .task { await model.load() }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("device.rename") { newName = model.deviceName; renaming = true }
+            }
+        }
+        .alert("device.rename", isPresented: $renaming) {
+            TextField("device.rename.prompt", text: $newName)
+            Button("device.rename.save") { let name = newName; Task { await model.rename(to: name) } }
+            Button("common.cancel", role: .cancel) { }
+        }
     }
 }
