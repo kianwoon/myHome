@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import os
 import Security
 
 public enum BriturnCloudRegion: String, CaseIterable, Codable, Identifiable, Sendable {
@@ -543,8 +544,25 @@ public actor BriturnCloudClient {
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let code = object["code"] as? NSNumber,
               CFGetTypeID(code) != CFBooleanGetTypeID(),
-              code.doubleValue == Double(code.intValue) else { throw BriturnCloudError.invalidResponse }
+              code.doubleValue == Double(code.intValue) else {
+            Self.logUnexpected(path: path, status: response.statusCode, data: data)
+            throw BriturnCloudError.invalidResponse
+        }
         guard code.intValue == 0 else { throw BriturnCloudError.server(code.intValue) }
         return object
+    }
+
+    private static let shapeLog = Logger(subsystem: Bundle.main.bundleIdentifier ?? String(describing: BriturnCloudClient.self),
+                                         category: "briturncloud")
+
+    /// The shape of a reply that did not parse: HTTP status, size, top-level key names and the type
+    /// of `code`/`msg`/`data`. Never a value: a body can carry tokens or account data.
+    private static func logUnexpected(path: String, status: Int, data: Data) {
+        let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let keys = object.map { $0.keys.sorted().joined(separator: ",") } ?? "not a JSON object"
+        let types = ["code", "msg", "data"].map { key in
+            "\(key)=\(object?[key].map { String(describing: type(of: $0)) } ?? "absent")"
+        }.joined(separator: " ")
+        shapeLog.info("unexpected reply \(path, privacy: .public): HTTP \(status, privacy: .public), \(data.count, privacy: .public) bytes, keys [\(keys, privacy: .public)] \(types, privacy: .public)")
     }
 }
