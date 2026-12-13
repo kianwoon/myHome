@@ -32,10 +32,12 @@ extension AssistantCoordinator {
         pending = []
         pendingChoice = nil
         housekeeper?.tools.clearPendingConfirmation()
-        let result = await SceneRunner(controller: controller).run(scene, origin: origin)
-        AppLog.assistant.info("scene reply sent=\(result.sentCount, privacy: .public) of \(result.outcomes.count, privacy: .public)")
-        return AssistantReply(kind: result.anySent ? .executed : .error, text: result.detailText,
-                              source: Self.sceneSource, spoken: result.spokenText)
+        // Returns after the first stage: a scene with a wait goes on in the registry, so voice never blocks on it.
+        let started = await SceneRunRegistry.shared.start(scene, runner: SceneRunner(controller: controller), origin: origin)
+        let result = started.first
+        AppLog.assistant.info("scene reply sent=\(result.sentCount, privacy: .public) of \(result.outcomes.count, privacy: .public) continues=\(started.continues, privacy: .public)")
+        return AssistantReply(kind: started.anySent ? .executed : .error, text: started.detailText,
+                              source: Self.sceneSource, spoken: started.spokenText)
     }
 
     // allow-hardcode: spoken UI copy.

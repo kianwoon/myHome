@@ -80,6 +80,26 @@ public struct SceneStep: Identifiable, Equatable, Hashable, Codable, Sendable {
     /// in a group share the group's name, so they are picked and run as one.
     public var deviceId: String
     public var action: SceneAction
+    /// A timed pause instead of a device action. Added after v3: a stored step
+    /// without the key is a device step. A wait has an empty `deviceId` and a
+    /// placeholder `action` that nothing reads.
+    public var waitSeconds: Int?
+
+    /// True for a "Wait N s" step.
+    public var isWait: Bool { waitSeconds != nil }
+
+    /// A wait step, its length held to the configured range.
+    public static func wait(seconds: Int, id: UUID = UUID()) -> SceneStep {
+        var step = SceneStep(id: id, deviceId: "", action: .power(false))
+        step.waitSeconds = AppSettings.clampedSceneWait(seconds)
+        return step
+    }
+
+    /// "wait 20 s": the wording used in the editor, the HUD and the model's listing.
+    public static func waitText(_ seconds: Int) -> String {
+        // allow-hardcode: UI copy.
+        "wait \(seconds) s"
+    }
 
     // allow-hardcode: storage tag for a group target (not a device id).
     public static let groupPrefix = "briturn-group:"
@@ -95,6 +115,31 @@ public struct SceneStep: Identifiable, Equatable, Hashable, Codable, Sendable {
         self.id = id
         self.deviceId = deviceId
         self.action = action
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, deviceId, action, waitSeconds }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        deviceId = try container.decode(String.self, forKey: .deviceId)
+        action = try container.decode(SceneAction.self, forKey: .action)
+        waitSeconds = try container.decodeIfPresent(Int.self, forKey: .waitSeconds)
+    }
+}
+
+public extension HomeScene {
+    /// Device steps only: the steps that name a device.
+    var deviceSteps: [SceneStep] { steps.filter { !$0.isWait } }
+
+    /// The same scene with every wait held to the configured range (applied when it is saved).
+    func clampingWaits() -> HomeScene {
+        guard steps.contains(where: { $0.isWait }) else { return self }
+        var copy = self
+        for index in copy.steps.indices {
+            if let seconds = copy.steps[index].waitSeconds { copy.steps[index].waitSeconds = AppSettings.clampedSceneWait(seconds) }
+        }
+        return copy
     }
 }
 

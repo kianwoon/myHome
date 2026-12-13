@@ -29,6 +29,9 @@ public enum SceneFailure: Equatable, Sendable {
     }
 }
 
+/// Pauses a scene for a whole number of seconds (a "Wait" step).
+public typealias SceneSleeper = @Sendable (Int) async -> Void
+
 public enum SceneStepStatus: Equatable, Sendable {
     case done
     /// Sent, nothing from the device confirms it yet.
@@ -125,77 +128,83 @@ public struct SceneRunResult: Equatable, Sendable {
 @MainActor
 public struct SceneRunner {
     private let executor: SceneStepExecuting
+    private let sleeper: SceneSleeper
 
-    public init(executor: SceneStepExecuting) {
+    /// `sleeper` pauses a scene's "Wait" steps (whole seconds); tests inject one that does not really wait.
+    public init(executor: SceneStepExecuting, sleeper: @escaping SceneSleeper = SceneRunner.systemSleeper) {
         self.executor = executor
+        self.sleeper = sleeper
     }
 
-    public init(controller: DeviceController) {
+    public init(controller: DeviceController, sleeper: @escaping SceneSleeper = SceneRunner.systemSleeper) {
         self.executor = controller
+        self.sleeper = sleeper
     }
 
+    /// Returns early when the task is cancelled; the runner checks for that after it.
+    public nonisolated static let systemSleeper: SceneSleeper = { seconds in
+        try? await Task.sleep(for: .seconds(seconds))
+    }
+
+    /// The whole scene, waits included: returns once the last stage is done.
+    /// Cancelling the caller cancels the run (every remaining step is skipped).
     public func run(_ scene: HomeScene, origin: CommandOrigin) async -> SceneRunResult {
-        let name = scene.displayName
-        // Steps per device, in first-seen device order; each list keeps the listed order.
-        var order: [String] = []
-        var byDevice: [String: [(index: Int, step: SceneStep)]] = [:]
-        for (index, step) in scene.steps.enumerated() {
-            if byDevice[step.deviceId] == nil { order.append(step.deviceId) }
-            byDevice[step.deviceId, default: []].append((index, step))
-        }
-        AppLog.control.notice("MyHome: scene run steps=\(scene.steps.count, privacy: .public) devices=\(order.count, privacy: .public) origin=\(origin.rawValue, privacy: .public)")
-
-        let executor = self.executor
-        let width = max(executor.sceneParallelDevices, 1)
-        var collected: [(index: Int, outcome: SceneStepOutcome)] = []
-        await withTaskGroup(of: [(Int, SceneStepOutcome)].self) { group in
-            var next = 0
-            func startNext() {
-                guard next < order.count else { return }
-                let steps = byDevice[order[next]] ?? []
-                let deviceId = order[next]
-                next += 1
-                group.addTask { @MainActor in
-                    await Self.runDevice(deviceId, steps: steps, executor: executor, origin: origin)
-                }
-            }
-            for _ in 0..<min(width, order.count) { startNext() }
-            while let finished = await group.next() {
-                collected.append(contentsOf: finished.map { ($0.0, $0.1) })
-                startNext()
-            }
-        }
-        let result = SceneRunResult(sceneName: name, outcomes: collected.sorted { $0.index < $1.index }.map(\.outcome))
-        AppLog.control.notice("MyHome: scene done sent=\(result.sentCount, privacy: .public) of \(result.outcomes.count, privacy: .public)")
-        return result
+        let started = await start(scene, origin: origin)
+        guard let rest = started.rest else { return started.first }
+        return await withTaskCancellationHandler { await rest.value } onCancel: { rest.cancel() }
     }
 
-    /// One device's steps, strictly in order.
-    private static func runDevice(_ deviceId: String, steps: [(index: Int, step: SceneStep)], executor: SceneStepExecuting,
-                                  origin: CommandOrigin) async -> [(Int, SceneStepOutcome)] {
-        var outcomes: [(Int, SceneStepOutcome)] = []
-        var knownName = executor.sceneDeviceName(deviceId)
-        var blocked = false
-        for (index, step) in steps {
-            let report: SceneStepReport
-            if blocked || Task.isCancelled {
-                report = SceneStepReport(status: .failed(.skipped), deviceName: knownName)
-            } else {
-                report = await executor.executeSceneStep(step.action.command, deviceId: deviceId, origin: origin)
-                if let reported = report.deviceName { knownName = reported }
-                // Only a definite failure blocks the device's next steps. A
-                // transport failure with an unknown outcome (a speaker slow to
-                // wake) may still have landed, so the next step is tried.
-                if case .failed(let failure) = report.status, failure != .noResponse { blocked = true }
-            }
-            outcomes.append((index, SceneStepOutcome(stepId: step.id, deviceId: deviceId, deviceName: knownName ?? unknownDeviceName,
-                                                     action: step.action, status: report.status, detail: report.detail)))
+    /// Runs the first stage (everything before the first wait) and returns.
+    /// A scene with a wait continues in `rest`, which resolves to the WHOLE
+    /// run's result; cancel it to skip what is left. `onWait` hears each wait
+    /// begin (its seconds) and end (nil).
+    public func start(_ scene: HomeScene, origin: CommandOrigin,
+                      onWait: (@MainActor (Int?) -> Void)? = nil) async -> SceneRunStart {
+        let run = SceneStagedRun(scene: scene, executor: executor, sleeper: sleeper, origin: origin, onWait: onWait)
+        await run.runStage(0)
+        // Cancelled during the first stage: nothing later may start.
+        if run.stageCount == 1 || Task.isCancelled {
+            run.skipRemaining(from: 1)
+            return SceneRunStart(first: run.result(), rest: nil)
         }
-        return outcomes
+        let first = run.result()
+        let rest = Task { @MainActor in await run.runRest() }
+        return SceneRunStart(first: first, rest: rest)
     }
 
     // allow-hardcode: spoken UI copy for a step whose device is no longer in the registry.
     static let unknownDeviceName = "A device"
+}
+
+/// What `SceneRunner.start` hands back.
+public struct SceneRunStart: Sendable {
+    /// The first stage's outcomes (the whole run when `rest` is nil).
+    public let first: SceneRunResult
+    /// The remaining stages, nil when the scene has no wait to continue through.
+    public let rest: Task<SceneRunResult, Never>?
+
+    public var continues: Bool { rest != nil }
+
+    /// Something went out, or the scene is still to start (it begins with a wait).
+    public var anySent: Bool { first.anySent || (continues && first.outcomes.isEmpty) }
+
+    /// The first stage's spoken outcome, plus that the scene goes on after a wait.
+    public var spokenText: String { Self.spokenText(first, continues: continues) }
+
+    public static func spokenText(_ first: SceneRunResult, continues: Bool) -> String {
+        guard continues else { return first.spokenText }
+        // allow-hardcode: spoken UI copy.
+        if first.outcomes.isEmpty { return "\(first.sceneName) started, waiting" }
+        return first.spokenText + ", continues after a wait"
+    }
+
+    /// The first stage's per-step account, plus the continuation note.
+    public var detailText: String {
+        guard continues else { return first.detailText }
+        // allow-hardcode: wording shown on screen and to the model.
+        let note = "The rest of \(first.sceneName) runs after its wait; those steps are not done yet."
+        return first.outcomes.isEmpty ? note : first.detailText + "\n" + note
+    }
 }
 
 // MARK: - DeviceController as the executor

@@ -84,6 +84,7 @@ struct ScenesSettingsView: View {
     @ObservedObject private var scenes: SceneStore
     @ObservedObject private var store: DeviceStore
     @StateObject private var runModel = SceneRunModel()
+    @ObservedObject private var registry = SceneRunRegistry.shared
     @State private var selection: UUID?
     private let controller: DeviceController
 
@@ -149,20 +150,22 @@ struct ScenesSettingsView: View {
                 phrasesEditor(scene.phrases)
                 Divider()
                 Text("Steps").font(.headline)
-                Text("Steps on the same device run in this order; different devices run together.")
+                Text("Steps on the same device run in this order; different devices run together. A wait holds the steps after it back.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 ForEach(scene.steps) { $step in
-                    stepRow($step, scene: scene)
+                    if step.isWait {
+                        waitRow($step, scene: scene)
+                    } else {
+                        stepRow($step, scene: scene)
+                    }
                 }
                 HStack {
                     Button("Add step") { addStep(to: scene) }
                         .disabled(store.devices.isEmpty)
+                    Button("Add wait") { addWait(to: scene) }
                     Spacer()
-                    Button(runModel.runningId == id ? "Running…" : "Run") {
-                        runModel.run(scene.wrappedValue, controller: controller)
-                    }
-                    .disabled(runModel.isRunning || scene.wrappedValue.steps.isEmpty)
+                    runControls(scene.wrappedValue, id: id)
                 }
                 if let result = runModel.result, runModel.runningId == nil {
                     Text(result.detailText)
@@ -205,6 +208,44 @@ struct ScenesSettingsView: View {
         let all = targets
         guard let target = all.first(where: { controller.sceneOptions(forTarget: $0.id)?.supports(.power) == true }) ?? all.first else { return }
         scene.wrappedValue.steps.append(SceneStep(deviceId: target.id, action: .power(true)))
+    }
+
+    private func addWait(to scene: Binding<HomeScene>) {
+        scene.wrappedValue.steps.append(.wait(seconds: AppSettings.defaultSceneWaitSeconds))
+    }
+
+    /// Run, or "Waiting…" / "Running…" with a Stop button while the scene is going (also when voice or its schedule started it).
+    @ViewBuilder
+    private func runControls(_ scene: HomeScene, id: UUID) -> some View {
+        if let wait = registry.waitState(id) {
+            SceneWaitCountdown(wait: wait).foregroundStyle(.secondary)
+        }
+        SceneStopButton(sceneId: id, registry: registry)
+        Button(registry.isRunning(id) ? "Running…" : "Run") {
+            runModel.run(scene, controller: controller)
+        }
+        .disabled(runModel.isRunning || registry.isRunning(id) || scene.deviceSteps.isEmpty)
+    }
+
+    /// A "Wait N s" row: clock icon, the seconds (typed or stepped, held to the configured range), reorder, delete.
+    private func waitRow(_ step: Binding<SceneStep>, scene: Binding<HomeScene>) -> some View {
+        let seconds = Binding(get: { step.wrappedValue.waitSeconds ?? AppSettings.defaultSceneWaitSeconds },
+                              set: { step.wrappedValue.waitSeconds = AppSettings.clampedSceneWait($0) })
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "clock")
+            Text("Wait")
+            TextField("Seconds", value: seconds, format: .number)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 56)
+            Stepper("Seconds", value: seconds, in: AppSettings.sceneWaitSecondsRange)
+                .labelsHidden()
+            Text("s")
+            Spacer(minLength: 0)
+            Button { move(step.wrappedValue.id, by: -1, in: scene) } label: { Image(systemName: "chevron.up") }
+            Button { move(step.wrappedValue.id, by: 1, in: scene) } label: { Image(systemName: "chevron.down") }
+            Button { scene.wrappedValue.steps.removeAll { $0.id == step.wrappedValue.id } } label: { Image(systemName: "trash") }
+        }
+        .buttonStyle(.borderless)
     }
 
     private func stepRow(_ step: Binding<SceneStep>, scene: Binding<HomeScene>) -> some View {

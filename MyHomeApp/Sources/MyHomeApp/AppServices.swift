@@ -65,7 +65,7 @@ final class AppServices {
         controller.habitRecorder = HabitRecorder(log: commandLog)
         let sceneStore = scenes
         let advisor = HabitAdvisor(log: commandLog, sceneSets: {
-            sceneStore.scenes.map { scene in scene.steps.map { ($0.deviceId, $0.action.command) } }
+            sceneStore.scenes.map { scene in scene.deviceSteps.map { ($0.deviceId, $0.action.command) } }
         })
         habits = advisor
         // A scene saved any way at all (card, voice, editor) takes its routine off the suggestions.
@@ -140,7 +140,7 @@ final class AppServices {
         bindFollowUp()
         reloadHousekeeper()
         // Silent by default: a scheduled run speaks only when the household turned that on.
-        scheduler.onAnnounce = { [weak self] run in self?.responder.speak(run.result.spokenText) }
+        scheduler.onAnnounce = { [weak self] run in self?.responder.speak(run.spokenText) }
     }
 
     // MARK: Output muting while listening
