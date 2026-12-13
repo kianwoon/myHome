@@ -98,11 +98,22 @@ final class ActivationDevice: TuyaBLELink, @unchecked Sendable {
     var chunkReplies: [UInt8?] = [0]
     private var chunkIndex = 0
     var silentOnPair = false
+    /// Answer code-27 chunks under the Security V2 session flag (15) instead of 12, as a device that
+    /// has just stored the cloud's keys may.
+    var chunkReplyUnderBoundFlag = false
+    private var boundKeys: TuyaBLEKeys
 
     init(recorder: OrderRecorder, wrongReplyKey: Bool = false) throws {
         var deviceKeys = try TuyaBLEKeys(activationKey: ActivationFixture.key11, fixedIV: ActivationFixture.iv)
         deviceKeys.deriveActivationSession(srand: ActivationFixture.srand)
         keys = deviceKeys
+        var bound = TuyaBLEKeys(credentials: TuyaBLECredentials(deviceID: ActivationFixture.devID, localKey: ActivationFixture.localKey,
+                                                                uuid: ActivationFixture.uuid, secKey: ActivationFixture.secKey),
+                                security: .v2)
+        bound.deriveSession(credentials: TuyaBLECredentials(deviceID: ActivationFixture.devID, localKey: ActivationFixture.localKey,
+                                                            uuid: ActivationFixture.uuid, secKey: ActivationFixture.secKey),
+                            srand: ActivationFixture.srand)
+        boundKeys = bound
         if wrongReplyKey {
             var other = try TuyaBLEKeys(activationKey: [UInt8](repeating: 0x99, count: 16), fixedIV: ActivationFixture.iv)
             other.deriveActivationSession(srand: ActivationFixture.srand)
@@ -132,7 +143,8 @@ final class ActivationDevice: TuyaBLELink, @unchecked Sendable {
     private func push(_ code: TuyaBLECode, _ payload: [UInt8], responseTo: UInt32) {
         deviceSeq += 1
         let message = TuyaBLEMessage(seq: deviceSeq, responseTo: responseTo, code: code, payload: payload)
-        let body = try! TuyaBLEMessageCodec.seal(message, keys: replyKeys ?? keys, iv: [UInt8](repeating: 7, count: 16))
+        let sealing = (code == .sendActivateInfo && chunkReplyUnderBoundFlag) ? boundKeys : (replyKeys ?? keys)
+        let body = try! TuyaBLEMessageCodec.seal(message, keys: sealing, iv: [UInt8](repeating: 7, count: 16))
         for fragment in TuyaBLEWire.fragment(body, protocolVersion: 4) { sink.yield(fragment) }
     }
 
@@ -184,6 +196,8 @@ final class FakeActivationCloud: TuyaBLEActivationCloud, @unchecked Sendable {
     var activateResult = ActivationFixture.activateResult()
     var failActivate: Error?
     var failSaveMeta = false
+    /// The meta save never answers: it waits until its task is cancelled.
+    var suspendInSaveMeta = false
     var failFetch = false
     var failRemove = false
     var fetchedSecKey: String? = ActivationFixture.secKey
@@ -217,6 +231,7 @@ final class FakeActivationCloud: TuyaBLEActivationCloud, @unchecked Sendable {
 
     func saveMeta(devID: String) async throws {
         recorder.add("cloud:saveMeta")
+        if suspendInSaveMeta { try await Task.sleep(nanoseconds: 30_000_000_000) }
         if failSaveMeta { throw FakeCloudFailure(detail: "META") }
     }
 

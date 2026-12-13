@@ -216,6 +216,9 @@ final class TuyaBLEActivatorTests: XCTestCase {
             guard case .failed(_, let reason) = error else { return XCTFail("\(error)") }
             XCTAssertTrue(reason.contains("DEVICE_ALREADY_BIND"))
         }
+        XCTAssertTrue(rig.cloud.removed.isEmpty, "an error answer is not a record this app created: no reset of its devId")
+        let hasRecord = await rig.activator.hasRemovableRecord
+        XCTAssertFalse(hasRecord)
     }
 
     func testFailureBeforeAnyRecordHasNothingToRemove() async throws {
@@ -327,15 +330,27 @@ final class TuyaBLEActivatorTests: XCTestCase {
         XCTAssertTrue(rig.log.text.contains("already activated"))
     }
 
-    func testACancelledStageNeverLeavesAnOrphanedRecord() async throws {
+    func testACancelledStageAfterTheRecordExistsStillRemovesIt() async throws {
         let rig = try makeRig()
-        rig.cloud.failSaveMeta = true
+        rig.cloud.suspendInSaveMeta = true
         let task = Task { try await rig.activator.addToHome() }
+        // Wait until the stage sits inside the meta save: the record exists, the task is then cancelled.
+        let deadline = Date().addingTimeInterval(5)
+        while !rig.recorder.all.contains("cloud:saveMeta"), Date() < deadline { try await Task.sleep(nanoseconds: 5_000_000) }
+        XCTAssertTrue(rig.recorder.all.contains("cloud:saveMeta"))
         task.cancel()
-        _ = try? await task.value
-        // Cancelled before or after the record: either nothing exists, or it was removed.
-        let created = rig.recorder.all.contains("cloud:activate")
-        XCTAssertEqual(rig.cloud.removed.isEmpty, !created)
+        do { try await task.value; XCTFail("expected the cancelled stage to fail") } catch {}
+        XCTAssertEqual(rig.cloud.removed, [F.devID], "the cleanup runs outside the cancelled task")
+        XCTAssertTrue(rig.devices[0].disconnected)
+    }
+
+    func testAReplyUnderTheBoundSessionFlagOpensAndAcknowledges() async throws {
+        let rig = try makeRig { $0.chunkReplyUnderBoundFlag = true }
+        try await rig.activator.addToHome()
+        try await rig.activator.sendKeys()
+        let delivered = await rig.activator.keysDelivered
+        XCTAssertTrue(delivered, "flag 15 replies open once the bound keys are prepared before code 27")
+        XCTAssertTrue(rig.cloud.removed.isEmpty)
     }
 
     func testOutOfOrderStagesAreRefused() async throws {

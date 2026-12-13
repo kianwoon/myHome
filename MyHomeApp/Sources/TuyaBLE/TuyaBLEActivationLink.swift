@@ -43,6 +43,12 @@ actor TuyaBLEActivationLink {
         headerVersion = protocolVersion
     }
 
+    /// Lets replies under flags 14/15 open: the SDK prepares these keys before it sends code 27,
+    /// because the device may answer under them once it holds the keys.
+    func prepareBound(localKey: [UInt8], secKey: [UInt8], srand: [UInt8]) {
+        keys.prepareBound(localKey: localKey, secKey: secKey, srand: srand)
+    }
+
     func disconnect() async {
         closed = true
         receiveTask?.cancel()

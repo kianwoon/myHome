@@ -153,6 +153,19 @@ final class TuyaActivationCloudTests: XCTestCase {
         XCTAssertThrowsError(try PropertyListDecoder().decode(TuyaActivationAPIConfig.self, from: try PropertyListEncoder().encode(["tokenAction": "x"])))
     }
 
+    /// A typo in the shipped example would fail the whole app config: its `api` dictionary must decode and validate.
+    func testTheExamplePlistApiDictionaryDecodesAndValidates() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Config/TuyaCloud.example.plist")
+        let plist = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: Any]
+        let section = try XCTUnwrap(plist?["tuyaBLEActivation"] as? [String: Any])
+        let data = try PropertyListSerialization.data(fromPropertyList: try XCTUnwrap(section["api"]), format: .xml, options: 0)
+        let decoded = try PropertyListDecoder().decode(TuyaActivationAPIConfig.self, from: data)
+        try decoded.validate()
+        XCTAssertEqual(decoded.removeAction, "thing.m.device.reset")
+        XCTAssertEqual(decoded.deviceVersion, "4.1")
+    }
+
     func testAnEmptyConfigBlocksTheCallBeforeAnyRequest() async throws {
         let (client, transport) = try await client([ok(["token": "t"])])
         var broken = api

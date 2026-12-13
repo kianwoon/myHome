@@ -94,6 +94,8 @@ public actor TuyaBLEActivator {
     private var peripheralID: String?
     private var created: TuyaBLEActivateResult?
     private var wifi: TuyaBLEWifiDevInfo?
+    /// The srand of the live link's DEVICE_INFO (a secret; it keys flags 12 and 15).
+    private var currentSrand: [UInt8] = []
     private var acked = false
     private var ambiguous = false
     private var removed = false
@@ -345,6 +347,7 @@ public actor TuyaBLEActivator {
                 return parsed
             }
             await active.beginSession(srand: info.srand, protocolVersion: info.protocolMajor)
+            currentSrand = info.srand
             return (active, info)
         } catch {
             await closeLink()
@@ -363,9 +366,7 @@ public actor TuyaBLEActivator {
             guard TuyaBLEActivationWire.pairOKResults.contains(reply.payload[0]) else {
                 throw TuyaBLEError.pairRejected(reply.payload[0])
             }
-            if info.capability != nil {
-                log.add("pair: the post-pair expand-info exchange (capability bit 4) is not implemented")
-            }
+            log.add("pair: the post-pair expand-info exchange is not implemented (capability bits are logged, not decoded)")
         }
     }
 
@@ -384,14 +385,18 @@ public actor TuyaBLEActivator {
             let request = TuyaBLEActivationFieldsBuilder.request(info: info, wifi: wifi, token: config.activationToken(token))
             log.register(secret: info.cloudEncryptedAuthKey)
             log.add("api \(cloud.apiLabel(.activate)) (fields \(request.fields.map(\.key).joined(separator: ",")))")
-            let result = try await cloud.activate(request)
+            // Detached: a cancellation while the call is in flight must not leave the cloud with a
+            // record this side never hears about (the answer is read, then the stage's cleanup runs).
+            let cloud = self.cloud
+            let result = try await Task.detached { try await cloud.activate(request) }.value
             log.register(secret: result.localKey)
             log.register(secret: result.secKey)
             log.add("activate: resultCode \(result.resultCode), relyCloud \(result.relyCloud), errorCode \(result.errorCode ?? "none"), devId present \(!result.devID.isEmpty), localKey length \(result.localKey.utf8.count), secKey length \(result.secKey.utf8.count), extra fields \(result.fields.keys.sorted().joined(separator: ","))")
-            if !result.devID.isEmpty { created = result }
             if let code = result.errorCode, !code.isEmpty {
+                // An error answer is not a record this app created (spec step 8: disconnect only).
                 throw TuyaBLEActivationError.failed(step: TuyaBLEActivationStep.activate.rawValue, reason: "errorCode \(code)")
             }
+            if !result.devID.isEmpty { created = result }
             if result.relyCloud { throw TuyaBLEActivationError.relyCloud }
             guard !result.devID.isEmpty else {
                 throw TuyaBLEActivationError.failed(step: TuyaBLEActivationStep.activate.rawValue, reason: "no device id")
@@ -436,6 +441,9 @@ public actor TuyaBLEActivator {
         }
         let json = TuyaBLEActivationJSON.activateInfo(record, needSchema: wifiInfo.needSchema)
         let chunks = TuyaBLEActivationChunker.chunks(json: json, packetMaxSize: wifiInfo.packetMaxSize, floor: config.packetMaxSizeFloor)
+        // As the SDK does before sending: the device may answer the last chunk under flags 14/15.
+        await active.prepareBound(localKey: Array(record.localKey.utf8), secKey: Array(record.secKey.utf8),
+                                  srand: currentSrand)
         emit(.sendKeys, .started)
         log.add("ble SEND_DEV_ACTIVATE_INFO code \(TuyaBLECode.sendActivateInfo.rawValue): json \(json.count) bytes in \(chunks.count) chunks, packetMaxSize \(wifiInfo.packetMaxSize)")
         for (index, chunk) in chunks.enumerated() {

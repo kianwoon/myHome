@@ -141,7 +141,7 @@ final class AddTuyaDeviceModel: ObservableObject {
             cloud: TuyaActivationAdapter(service: service, api: settings.api),
             keyStore: route.makeActivationKeyStore(), transport: route.makeActivationTransport(),
             config: settings.ble, log: log,
-            onEvent: { event in DispatchQueue.main.async { MainActor.assumeIsolated { [weak self] in self?.apply(event) } } })
+            onEvent: { [weak self] event in DispatchQueue.main.async { MainActor.assumeIsolated { self?.apply(event) } } })
         activator = made
         return made
     }

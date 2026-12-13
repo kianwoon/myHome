@@ -98,6 +98,9 @@ public struct TuyaBLEKeys: Sendable, CustomStringConvertible, CustomDebugStringC
     /// Activation only: the DEVICE_INFO request is sealed with this IV (the cloud's `random`),
     /// not a fresh one. Nil for every other schedule.
     private(set) var fixedLoginIV: [UInt8]?
+    /// Activation only: the Security V2 keys (flags 14/15) the device switches to once it holds the
+    /// cloud's keys, so a reply sent under them still opens. Receive only.
+    private(set) var boundKeys: (login: [UInt8], session: [UInt8])?
 
     /// Key material hashed into the login key and (with srand) the session key.
     /// Classic: the first six local-key characters. V2: local key + sec_key; without a valid
@@ -121,6 +124,12 @@ public struct TuyaBLEKeys: Sendable, CustomStringConvertible, CustomDebugStringC
         security = .activation
         login = activationKey
         fixedLoginIV = fixedIV
+    }
+
+    /// Prepares the flags 14/15 keys, md5(localKey + secKey) and md5(localKey + secKey + srand), for opening replies.
+    mutating func prepareBound(localKey: [UInt8], secKey: [UInt8], srand: [UInt8]) {
+        let material = localKey + secKey
+        boundKeys = (TuyaBLECrypto.md5(material), TuyaBLECrypto.md5(material + srand))
     }
 
     /// Derives the activation session key, md5(login key + srand).
@@ -207,6 +216,8 @@ enum TuyaBLEMessageCodec {
         case keys.security.sessionFlag:
             guard let session = keys.session else { throw TuyaBLEError.decryptFailed }
             key = session
+        case TuyaBLEWire.securityFlagLoginV2 where keys.boundKeys != nil: key = keys.boundKeys!.login
+        case TuyaBLEWire.securityFlagSessionV2 where keys.boundKeys != nil: key = keys.boundKeys!.session
         default: throw TuyaBLEError.unsupportedSecurityFlag(flag)
         }
         let iv = Array(body[1..<(1 + TuyaBLEWire.blockSize)])

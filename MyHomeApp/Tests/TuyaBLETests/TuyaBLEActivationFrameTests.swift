@@ -237,6 +237,19 @@ final class TuyaBLEActivationFrameTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(TuyaBLEActivationConfig.self, from: data), F.config)
     }
 
+    /// A typo in the shipped example would fail the whole app config: its `ble` dictionary must decode and validate.
+    func testTheExamplePlistBleDictionaryDecodesAndValidates() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Config/TuyaCloud.example.plist")
+        let plist = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: Any]
+        let section = try XCTUnwrap(plist?["tuyaBLEActivation"] as? [String: Any])
+        let ble = try PropertyListSerialization.data(fromPropertyList: try XCTUnwrap(section["ble"]), format: .xml, options: 0)
+        let config = try PropertyListDecoder().decode(TuyaBLEActivationConfig.self, from: ble)
+        try config.validate()
+        XCTAssertEqual(config.pairMarker, 1, "the default is the SDK 5.17.2 layout")
+        XCTAssertEqual(config.pairTrailerHex, "")
+    }
+
     func testTokenSubstringAndTimeZoneText() {
         let config = F.config
         XCTAssertEqual(config.activationToken("0123456789ab"), "23456789")
