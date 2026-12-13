@@ -183,7 +183,10 @@
            timeoutSeconds       how long that goes on before the result is "Not connected"
                                 (the Bluetooth link is held open as long)
            scanCount            how many nearby networks the device is asked to report ("Scan nearby Wi-Fi")
-           scanTimeoutSeconds   how long that scan waits for the device's list -->
+           scanTimeoutSeconds   how long that scan waits for the device's list
+           signalStrongDbm      a scan reading at or above this shows as "Strong"
+           signalOkDbm          at or above this "OK"; below it "Weak – may not connect" -->
+
     <key>wifiConnect</key>
     <dict>
         <key>pollIntervalSeconds</key>
@@ -194,6 +197,10 @@
         <integer>20</integer>
         <key>scanTimeoutSeconds</key>
         <real>15</real>
+        <key>signalStrongDbm</key>
+        <integer>-67</integer>
+        <key>signalOkDbm</key>
+        <integer>-75</integer>
     </dict>
     <!-- Optional. Adding an UNBOUND Tuya Wi-Fi + Bluetooth device (deviceType 404, protocol 4,
          Security V2) to the home over Bluetooth alone (docs/tuya-ble-activation.md). Leave the whole

@@ -38,7 +38,7 @@ final class WifiConnectModel: ObservableObject {
     private let device: TuyaDevice
     private let service: CloudService
     private let bluetooth: TuyaBLERoute
-    private let settings: WifiConnectSettings
+    let settings: WifiConnectSettings
     private let onSessionExpired: () -> Void
     private let onFinished: () async -> Void
     private var task: Task<Void, Never>?

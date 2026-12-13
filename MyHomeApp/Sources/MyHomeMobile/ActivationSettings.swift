@@ -27,8 +27,13 @@ struct WifiConnectSettings: Decodable, Equatable, Sendable {
     let scanCount: Int
     /// How long that scan waits for the device's list.
     let scanTimeoutSeconds: Double
+    /// Scan readings at or above this (dBm) show as "Strong".
+    let signalStrongDbm: Int
+    /// Readings at or above this (and below strong) show as "OK"; below it, "Weak – may not connect".
+    let signalOkDbm: Int
 
     func validate() throws {
+        guard signalStrongDbm > signalOkDbm else { throw AppConfig.Failure.invalid(CodingKeys.signalStrongDbm.rawValue) }
         guard pollIntervalSeconds > 0, pollIntervalSeconds.isFinite else {
             throw AppConfig.Failure.invalid(CodingKeys.pollIntervalSeconds.rawValue)
         }
@@ -45,7 +50,15 @@ struct WifiConnectSettings: Decodable, Equatable, Sendable {
     var pollAttempts: Int { max(1, Int((timeoutSeconds / pollIntervalSeconds).rounded(.up))) }
 
     private enum CodingKeys: String, CodingKey {
-        case pollIntervalSeconds, timeoutSeconds, scanCount, scanTimeoutSeconds
+        case pollIntervalSeconds, timeoutSeconds, scanCount, scanTimeoutSeconds, signalStrongDbm, signalOkDbm
+    }
+
+    /// How a scan reading reads to a person; nil when the device gave none.
+    enum Signal { case strong, ok, weak }
+    func signal(_ rssi: Int?) -> Signal? {
+        guard let rssi else { return nil }
+        if rssi >= signalStrongDbm { return .strong }
+        return rssi >= signalOkDbm ? .ok : .weak
     }
 }
 

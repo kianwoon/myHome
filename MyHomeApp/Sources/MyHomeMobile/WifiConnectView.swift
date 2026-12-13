@@ -7,6 +7,8 @@ struct WifiConnectView: View {
     let dismiss: () -> Void
     @State private var ssid = ""
     @State private var password = ""
+    /// Signal of the network picked from the scan; nil once the name is typed by hand.
+    @State private var chosenSignal: WifiConnectSettings.Signal?
 
     var body: some View {
         NavigationStack {
@@ -15,7 +17,14 @@ struct WifiConnectView: View {
                     TextField("wifi.ssid", text: $ssid)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .onChange(of: ssid) { _, name in chosenSignal = scannedSignal(of: name) }
                     SecureField("wifi.password", text: $password)
+                    if chosenSignal == .weak {
+                        Label("wifi.hint.weak", systemImage: "exclamationmark.triangle")
+                            .font(.footnote).foregroundStyle(.orange)
+                    }
+                } footer: {
+                    Text("wifi.hint.optional")
                 }
                 .disabled(model.isBusy)
                 Section {
@@ -62,7 +71,7 @@ struct WifiConnectView: View {
                         HStack {
                             Text(network.ssid)
                             Spacer()
-                            Text(signalText(network.rssi)).foregroundStyle(.secondary)
+                            signalLabel(model.settings.signal(network.rssi))
                         }
                     }
                     .foregroundStyle(.primary)
@@ -78,9 +87,21 @@ struct WifiConnectView: View {
         }
     }
 
-    private func signalText(_ rssi: Int?) -> String {
-        guard let rssi else { return String(localized: "wifi.scan.signal.none") }
-        return String(format: String(localized: "wifi.scan.signal.format"), rssi)
+    /// The signal of the scanned network with this exact name; nil when it was not in the scan.
+    private func scannedSignal(of name: String) -> WifiConnectSettings.Signal? {
+        guard case .results(let networks) = model.scan,
+              let match = networks.first(where: { $0.ssid == name }) else { return nil }
+        return model.settings.signal(match.rssi)
+    }
+
+    /// Bars and a word instead of a dBm number.
+    @ViewBuilder private func signalLabel(_ signal: WifiConnectSettings.Signal?) -> some View {
+        switch signal {
+        case .strong: Label("wifi.signal.strong", systemImage: "wifi").foregroundStyle(.green)
+        case .ok: Label("wifi.signal.ok", systemImage: "wifi.exclamationmark").foregroundStyle(.secondary)
+        case .weak: Label("wifi.signal.weak", systemImage: "wifi.slash").foregroundStyle(.orange)
+        case nil: Text("wifi.scan.signal.none").foregroundStyle(.secondary)
+        }
     }
 
     @ViewBuilder private var resultView: some View {
@@ -95,9 +116,10 @@ struct WifiConnectView: View {
             Label("wifi.connected", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
         case .notConnected(let status):
             VStack(alignment: .leading, spacing: 4) {
-                Label("wifi.notConnected", systemImage: "xmark.circle.fill").foregroundStyle(.red)
-                Text(statusText(status)).font(.footnote).foregroundStyle(.secondary)
-                Text("wifi.hint.24ghz").font(.footnote).foregroundStyle(.secondary)
+                Label("wifi.notConnected", systemImage: "xmark.circle.fill").foregroundStyle(.orange)
+                Text("wifi.stillBluetooth").font(.footnote)
+                Text(chosenSignal == .weak ? "wifi.hint.weak" : "wifi.hint.24ghz").font(.footnote).foregroundStyle(.secondary)
+                Text(statusText(status)).font(.caption2).foregroundStyle(.tertiary)
             }
         case .failed(let code):
             VStack(alignment: .leading, spacing: 4) {
