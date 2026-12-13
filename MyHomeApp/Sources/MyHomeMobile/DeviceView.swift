@@ -27,6 +27,30 @@ struct DeviceView: View {
                 }
             }
             Section {
+                Menu {
+                    if let rooms = model.rooms {
+                        ForEach(rooms) { room in
+                            Button {
+                                Task { await model.move(to: room) }
+                            } label: {
+                                if room.name == model.roomName {
+                                    Label(room.name, systemImage: "checkmark")
+                                } else {
+                                    Text(room.name)
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    LabeledContent("device.room") {
+                        if model.moving {
+                            ProgressView()
+                        } else {
+                            Text(model.roomName ?? String(localized: "device.room.none"))
+                        }
+                    }
+                }
+                .disabled(model.rooms?.isEmpty ?? true)
                 NavigationLink("device.schedules") {
                     ScheduleListView(model: model.makeScheduleModel(), actions: model.writableDatapoints)
                 }
@@ -41,7 +65,10 @@ struct DeviceView: View {
         }
         .navigationTitle(model.deviceName)
         .refreshable { await model.load() }
-        .task { await model.load() }
+        .task {
+            await model.load()
+            await model.loadRooms()
+        }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("device.rename") { newName = model.deviceName; renaming = true }

@@ -60,6 +60,8 @@
     "device.empty.nocontrols" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "This device exposes no controls or status." } } } },
     "device.empty.nospec" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Controls unavailable: product spec not loaded. Pull to refresh." } } } },
     "device.schedules" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Schedules" } } } },
+    "device.room" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Room" } } } },
+    "device.room.none" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No room" } } } },
     "device.rename" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Rename" } } } },
     "device.rename.prompt" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Device name" } } } },
     "device.rename.save" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Save" } } } },

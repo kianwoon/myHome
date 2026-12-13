@@ -29,6 +29,12 @@ final class DeviceModel: ObservableObject {
     /// True when a command would go over Bluetooth right now (nearby, keys on hand). Refreshed on
     /// `load`: a cloud-"offline" device that is in range is still controllable, and this says so.
     @Published private(set) var bleReachable = false
+    /// The device's room name from the home's room map; nil when no room claims it. Follows a
+    /// successful move at once, and a home refresh after that.
+    @Published private(set) var roomName: String?
+    /// Rooms a move can target, loaded once on first need (nil until then).
+    @Published private(set) var rooms: [TuyaRoom]?
+    @Published private(set) var moving = false
 
     let row: DeviceRow
     /// Every shown datapoint (boolean, enum, value, read-only text), by dp id.
@@ -42,7 +48,7 @@ final class DeviceModel: ObservableObject {
     private let settings: AppSettings
     private let onSessionExpired: () -> Void
     private let onSessionUsed: () async -> Void
-    /// Called after a successful rename so the home list picks up the new name.
+    /// Called after a successful rename or room move so the home list picks up the change.
     private let onRenamed: () async -> Void
     /// Bluetooth route; nil when the plist has no `tuyaBLE` section (cloud only).
     private let bluetooth: TuyaBLERoute?
@@ -50,9 +56,10 @@ final class DeviceModel: ObservableObject {
     init(row: DeviceRow, service: CloudService, settings: AppSettings,
          onSessionExpired: @escaping () -> Void, onSessionUsed: @escaping () async -> Void,
          onRenamed: @escaping () async -> Void = {},
-         bluetooth: TuyaBLERoute? = nil) {
+         bluetooth: TuyaBLERoute? = nil, roomName: String? = nil) {
         self.bluetooth = bluetooth
         self.onRenamed = onRenamed
+        self.roomName = roomName
         self.deviceName = row.device.name
         self.row = row
         self.service = service
@@ -103,6 +110,40 @@ final class DeviceModel: ObservableObject {
             return false
         }
         deviceName = name
+        errorCode = nil
+        await onRenamed()
+        return true
+    }
+
+    /// The home refresh hands in the latest room map entry (a move made elsewhere shows up).
+    func updateRoom(_ name: String?) {
+        if roomName != name { roomName = name }
+    }
+
+    /// Loads the room choices once; a failure records the error code and leaves them nil.
+    func loadRooms() async {
+        guard rooms == nil else { return }
+        do {
+            rooms = try await service.rooms()
+        } catch {
+            handle(error)
+        }
+    }
+
+    /// Moves the device into `room` upstream. Ignores the room it is already in. On success shows
+    /// the new room and asks the home list to refresh; on failure records the error code.
+    @discardableResult
+    func move(to room: TuyaRoom) async -> Bool {
+        guard room.name != roomName, !moving else { return false }
+        moving = true
+        defer { moving = false }
+        do {
+            try await service.moveDevice(deviceId: row.device.id, toRoom: room.id)
+        } catch {
+            handle(error)
+            return false
+        }
+        roomName = room.name
         errorCode = nil
         await onRenamed()
         return true

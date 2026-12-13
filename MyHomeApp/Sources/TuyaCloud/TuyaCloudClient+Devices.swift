@@ -129,6 +129,37 @@ extension TuyaCloudClient {
         if result == .bool(false) { throw TuyaCloudError(code: "NAME_UPDATE_FAILED") }
     }
 
+    /// Every named room of every home, in the server's order. Unlike `roomMap`, a failing room
+    /// list throws: a picker must not offer a partial set as if it were complete.
+    public func rooms() async throws -> [TuyaRoom] {
+        let locations = try await deviceCall(TuyaCall("tuya.m.location.list", version: config.apiVersion))
+        guard let homes = locations.arrayValue else { throw TuyaCloudError.badResponse() }
+        var rooms: [TuyaRoom] = []
+        for home in homes {
+            guard let groupId = home.objectValue?["groupId"], groupId.isTruthy else { continue }
+            let roomList = try await deviceCall(TuyaCall(
+                "thing.m.room.list", version: Self.roomListVersion, payload: ["gid": groupId]))
+            for room in roomList.arrayValue ?? [] {
+                guard let object = room.objectValue, let roomId = object["id"]?.intValue,
+                      let roomName = object["name"]?.stringValue, !roomName.isEmpty else { continue }
+                rooms.append(TuyaRoom(id: roomId, name: roomName))
+            }
+        }
+        return rooms
+    }
+
+    /// Moves one device into a room, as the Android SDK's `IThingRoom.addDevice` does. The server
+    /// drops the previous room itself, so no source room is sent (docs/tuya-room-move.md).
+    public func moveDevice(deviceId: String, toRoom roomId: Int) async throws {
+        let result = try await deviceCall(TuyaCall(
+            "thing.m.device.relation.save", version: Self.roomRelationVersion,
+            payload: .object(TuyaJSONObject([
+                ("bizId", .string(deviceId)), ("bizType", .int(Self.roomDeviceBizType)),
+                ("parentId", .int(roomId)), ("parentType", .int(Self.roomParentType))
+            ]))))
+        if result == .bool(false) { throw TuyaCloudError(code: "ROOM_MOVE_FAILED") }
+    }
+
     /// Newest logged change of one dp from the cloud dp history. `limit` and
     /// `lookbackSeconds` come from the caller.
     public func dpLastChange(deviceId: String, dpId: String, lookbackSeconds: Int,
@@ -183,4 +214,7 @@ extension TuyaCloudClient {
     static let roomDataVersion = "2.1"
     /// bizType of a device entry in a room's sort list.
     static let roomDeviceBizType = 6
+    /// Device-to-room relation write, and the parent type code for a room (BizParentTypeEnum).
+    static let roomRelationVersion = "1.0"
+    static let roomParentType = 4
 }

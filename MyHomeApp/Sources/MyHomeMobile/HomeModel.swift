@@ -113,12 +113,13 @@ final class HomeModel: ObservableObject {
     private func syncModels(_ rows: [DeviceRow]) {
         for row in rows {
             if let existing = models[row.id], existing.row.device == row.device, existing.row.spec == row.spec {
+                existing.updateRoom(rooms[row.id])
                 continue
             }
             let model = DeviceModel(row: row, service: service, settings: settings,
                                     onSessionExpired: onSessionExpired, onSessionUsed: onSessionUsed,
                                     onRenamed: { [weak self] in await self?.refresh() },
-                                    bluetooth: bluetooth)
+                                    bluetooth: bluetooth, roomName: rooms[row.id])
             models[row.id] = model
             // Counts and the "On now" strip read these models' values.
             forwards[row.id] = model.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
