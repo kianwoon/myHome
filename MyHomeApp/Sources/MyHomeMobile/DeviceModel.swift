@@ -82,8 +82,11 @@ final class DeviceModel: ObservableObject {
     }
 
     func load() async {
+        // Bluetooth reachability first, so an offline (off-network) device shows it is locally
+        // controllable without waiting out the cloud status timeout. The green line must not
+        // overstate: a write needs the product spec to map the dp, so require a spec too.
+        bleReachable = row.spec != nil && (await bluetooth?.reachable(row.device) ?? false)
         await readStatus()
-        bleReachable = await bluetooth?.reachable(row.device) ?? false
     }
 
     /// Renames the device upstream. Trims, ignores an empty or unchanged name. On success updates
