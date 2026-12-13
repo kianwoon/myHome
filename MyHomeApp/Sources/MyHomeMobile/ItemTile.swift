@@ -43,7 +43,13 @@ struct ItemTile: View {
 
     private var tile: TileView {
         TileView(icon: layout.icon(for: item), title: item.title, state: stateText,
-                 isOn: context.isOn(item) == true, busy: context.isBusy(item), layout: layout)
+                 isOn: context.isOn(item) == true, busy: context.isBusy(item) || isUpdating, layout: layout)
+    }
+
+    /// A light group still showing its launch-cache readings.
+    private var isUpdating: Bool {
+        if case .lights(let group) = item { return group.isStale }
+        return false
     }
 
     @ViewBuilder private var content: some View {
@@ -81,7 +87,7 @@ struct ItemTile: View {
             guard let on = model.isOn else { return String(localized: "tile.unknown") }
             return on ? String(localized: "tile.on") : String(localized: "tile.off")
         case .lights(let group):
-            return HomeText.onOf(group.onCount, group.rows.count)
+            return group.summary
         case .speaker(let record):
             guard let on = context.speakers.isOn(record.id) else {
                 return context.speakers.hasFailed(record.id) ? String(localized: "tile.offline") : String(localized: "tile.unknown")

@@ -151,6 +151,11 @@ let package = Package(
             resources: [.copy("Fixtures")]
         ),
         .testTarget(
+            name: "BriturnCloudTests",
+            dependencies: ["BriturnCloud"],
+            path: "Tests/BriturnCloudTests"
+        ),
+        .testTarget(
             name: "TuyaLocalTests",
             dependencies: ["TuyaLocal"],
             path: "Tests/TuyaLocalTests",

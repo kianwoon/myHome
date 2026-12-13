@@ -11,6 +11,9 @@ struct AppSettings: Decodable, Equatable, Sendable {
     /// While the app is in front, how often light/device state is re-read
     /// (the desktop polls on the same cycle).
     let statusPollSeconds: Double
+    /// After the first light-state read of a launch fails, wait this long for one quick retry
+    /// instead of a full poll.
+    let launchReadRetrySeconds: Double
     /// Every this-many polls the device lists are reloaded too.
     let deviceSyncEveryPolls: Int
 
@@ -62,6 +65,9 @@ struct AppSettings: Decodable, Equatable, Sendable {
         guard settings.statusPollSeconds > 0 else {
             throw AppConfig.Failure.invalid(CodingKeys.statusPollSeconds.rawValue)
         }
+        guard settings.launchReadRetrySeconds > 0 else {
+            throw AppConfig.Failure.invalid(CodingKeys.launchReadRetrySeconds.rawValue)
+        }
         guard settings.deviceSyncEveryPolls > 0 else {
             throw AppConfig.Failure.invalid(CodingKeys.deviceSyncEveryPolls.rawValue)
         }
@@ -88,7 +94,7 @@ struct AppSettings: Decodable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case statusConfirmAttempts, statusConfirmDelaySeconds, statusPollSeconds, deviceSyncEveryPolls
+        case statusConfirmAttempts, statusConfirmDelaySeconds, statusPollSeconds, launchReadRetrySeconds, deviceSyncEveryPolls
         case segmentedPickerMaxOptions
         case briturnIdSuffixLength, scheduleCategory, home, voice, tuyaBLE, tuyaBLEActivation, nearbyBluetooth, wifiConnect
     }

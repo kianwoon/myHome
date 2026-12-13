@@ -26,9 +26,14 @@ struct BriturnGroupView: View {
                     Text(group.summary).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Toggle(group.title, isOn: binding)
-                    .labelsHidden()
-                    .disabled(model.busyID != nil || group.controllable.isEmpty)
+                if group.isStale { BriturnUpdatingMark() }
+                if let on = group.powerState {
+                    Toggle(group.title, isOn: binding(on))
+                        .labelsHidden()
+                        .disabled(model.busyID != nil || group.controllable.isEmpty)
+                } else {
+                    BriturnUnknownPower(loading: model.loading)
+                }
             }
         }
         .sheet(isPresented: $showPage) { BriturnLightPage(model: model, target: .group(group.id)) }
@@ -41,9 +46,33 @@ struct BriturnGroupView: View {
                 })
     }
 
-    private var binding: Binding<Bool> {
-        Binding(get: { group.isOn },
+    private func binding(_ on: Bool) -> Binding<Bool> {
+        Binding(get: { on },
                 set: { value in Task { await model.set(group, to: value) } })
+    }
+}
+
+/// Stands in for a power switch while the power is unknown: never a switch in the off position.
+struct BriturnUnknownPower: View {
+    /// A read is in flight: show progress instead of the dash.
+    let loading: Bool
+
+    var body: some View {
+        Group {
+            if loading {
+                ProgressView().controlSize(.small)
+            } else {
+                Text("—").foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityLabel("tile.unknown")
+    }
+}
+
+/// Subtle "updating" indicator beside a reading that is still the launch cache's.
+struct BriturnUpdatingMark: View {
+    var body: some View {
+        ProgressView().controlSize(.small).accessibilityLabel("briturn.updating")
     }
 }
 
@@ -75,10 +104,15 @@ struct BriturnRowView: View {
                 .buttonStyle(.borderless)
                 .accessibilityLabel("briturn.control.open")
             }
+            if row.stale { BriturnUpdatingMark() }
             if row.canSwitch {
-                Toggle(row.device.name, isOn: binding)
-                    .labelsHidden()
-                    .disabled(model.busyID != nil || row.isOn == nil)
+                if let on = row.isOn {
+                    Toggle(row.device.name, isOn: binding(on))
+                        .labelsHidden()
+                        .disabled(model.busyID != nil)
+                } else {
+                    BriturnUnknownPower(loading: model.loading)
+                }
             }
         }
         .sheet(isPresented: $showPage) { BriturnLightPage(model: model, target: .row(row.id)) }
@@ -86,8 +120,8 @@ struct BriturnRowView: View {
 
     private var suffix: String { row.idSuffix(length: model.idSuffixLength) }
 
-    private var binding: Binding<Bool> {
-        Binding(get: { row.isOn ?? false },
+    private func binding(_ on: Bool) -> Binding<Bool> {
+        Binding(get: { on },
                 set: { value in Task { await model.set(row, to: value) } })
     }
 }

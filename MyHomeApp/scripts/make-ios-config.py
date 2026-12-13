@@ -21,7 +21,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXAMPLE = os.path.join(ROOT, "Config", "TuyaCloud.example.plist")
 OUTPUT = os.path.join(ROOT, "Config", "TuyaCloud.plist")
 REQUIRED = ("clientId", "secret")
-NUMERIC = ("requestTimeoutSeconds", "sessionTTLSeconds", "statusConfirmDelaySeconds", "statusPollSeconds")
+NUMERIC = ("requestTimeoutSeconds", "sessionTTLSeconds", "statusConfirmDelaySeconds", "statusPollSeconds", "launchReadRetrySeconds")
 INTEGER = ("statusConfirmAttempts", "briturnIdSuffixLength", "deviceSyncEveryPolls")
 
 

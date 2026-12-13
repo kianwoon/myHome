@@ -12,6 +12,9 @@ struct BriturnRow: Identifiable, Equatable {
     /// True while the light's peripheral was heard recently: it can be commanded over Bluetooth
     /// even when the cloud lists it offline. Always false without Bluetooth.
     var bleLive = false
+    /// True while `isOn`/`state` come from the last-launch cache and no fresh reading has replaced
+    /// them yet. Drawn with an "updating" indicator.
+    var stale = false
     var id: String { device.canonicalID }
     /// Function name that marks a light as power-switchable (cloud-reported).
     static let powerFunction = "POWER"
@@ -78,6 +81,13 @@ final class BriturnModel: ObservableObject {
     private let ble: BriturnBLERoute?
     /// Whether the app is in front: Bluetooth scans only then.
     private var foreground = false
+    /// Last good cloud reading per light, and when one last landed: what the launch cache holds.
+    private let cache = BriturnCacheStore()
+    private var cloudReadings: [String: BriturnState] = [:]
+    private var lastReadAt: Date?
+    /// The one quick retry after a launch read fails (spent once per sign-in).
+    private var launchRetry: Task<Void, Never>?
+    private var launchRetryUsed = false
 
     init(configResult: Result<BriturnCloudConfig, AppConfig.Failure>, settings: AppSettings?) {
         self.settings = settings
@@ -96,6 +106,21 @@ final class BriturnModel: ObservableObject {
             }
         }
         ble?.onUpdate = { [weak self] in self?.bleHeard() }
+        if case .restoring = phase, let snapshot = cache.load() { adopt(snapshot) }
+    }
+
+    /// Shows the last launch's lights and readings, marked stale until a fresh read replaces them.
+    private func adopt(_ snapshot: BriturnSnapshot) {
+        lastReadAt = snapshot.savedAt
+        rows = snapshot.lights.map { light in
+            let state = light.reading?.state
+            if let state = state { cloudReadings[light.device.canonicalID] = state }
+            var row = BriturnRow(device: light.device, isOn: state?.on, state: state)
+            row.stale = state != nil
+            return row
+        }
+        // `didSet` does not run inside init: hand Bluetooth the candidates by hand.
+        ble?.setCandidates(rows.filter { !$0.device.macAddress.isEmpty }.map(\.id))
     }
 
     // MARK: - Session
@@ -109,9 +134,11 @@ final class BriturnModel: ObservableObject {
                 // SwiftUI cancels as soon as Home replaces the spinner.
                 initialRefresh = Task { await refresh() }
             } else {
+                forgetLights()
                 phase = .signedOut
             }
         } catch {
+            forgetLights()
             phase = .signedOut
             errorCode = Self.code(error)
         }
@@ -128,6 +155,7 @@ final class BriturnModel: ObservableObject {
         do {
             let account = try await client.signIn(email: email, password: password, region: region)
             errorCode = nil
+            launchRetryUsed = false
             phase = .signedIn(maskedEmail: account.maskedEmail)
             await refresh()
         } catch {
@@ -137,9 +165,26 @@ final class BriturnModel: ObservableObject {
 
     func signOut() async {
         do { try await client?.signOut() } catch { errorCode = Self.code(error); return }
-        rows = []
+        forgetLights()
+        launchRetryUsed = false
         errorCode = nil
         phase = .signedOut
+    }
+
+    /// Drops every light, reading and the launch cache (sign-out, rejected session, no account).
+    private func forgetLights() {
+        launchRetry?.cancel()
+        launchRetry = nil
+        rows = []
+        cloudReadings = [:]
+        lastReadAt = nil
+        cache.clear()
+    }
+
+    /// Writes the current device list and cloud readings to the launch cache.
+    private func persistCache() {
+        guard !rows.isEmpty else { cache.clear(); return }
+        cache.save(BriturnSnapshot(savedAt: lastReadAt ?? Date(), devices: rows.map(\.device), readings: cloudReadings))
     }
 
     // MARK: - Devices
@@ -149,11 +194,18 @@ final class BriturnModel: ObservableObject {
         guard case .signedIn = phase, let client = client else { return }
         loading = true
         defer { loading = false }
+        // Lights already known (cached at launch, or from an earlier refresh) are read first:
+        // that read needs nothing from the device sync, which is the slower call.
+        let readEarly = !rows.isEmpty
+        let earlyRead = readEarly ? await readStates(client: client) : false
+        guard case .signedIn = phase else { return }   // the early read found the session rejected
+        let alreadyRead = Set(rows.map(\.id))
         let devices: [BriturnCloudDevice]
         do {
             devices = try await client.syncDevices()
         } catch {
             handle(error)
+            if !earlyRead { scheduleLaunchRetry() }
             return
         }
         // Publish the list first so a failed state read still shows the lights.
@@ -161,10 +213,29 @@ final class BriturnModel: ObservableObject {
         rows = devices.map { device in
             var row = BriturnRow(device: device, isOn: known[device.canonicalID]?.isOn, state: known[device.canonicalID]?.state)
             row.stateViaBLE = known[device.canonicalID]?.stateViaBLE ?? false
+            row.stale = known[device.canonicalID]?.stale ?? false
             row.bleLive = ble?.isLive(row.id) ?? false
             return row
         }
-        await readStates(client: client)
+        let listed = Set(rows.map(\.id))
+        cloudReadings = cloudReadings.filter { listed.contains($0.key) }
+        persistCache()
+        // Reconcile: after a good early read only lights it did not cover (new ones) are read.
+        let unread = earlyRead ? devices.filter { !alreadyRead.contains($0.canonicalID) } : devices
+        let read = unread.isEmpty && earlyRead ? true : await readStates(client: client, devices: unread)
+        if !read && !earlyRead { scheduleLaunchRetry() }
+    }
+
+    /// One quick re-read after the launch read failed, instead of waiting a full poll. Spent once
+    /// per sign-in; `pollStates` keeps its own guards (and a rejected session needs no retry).
+    private func scheduleLaunchRetry() {
+        guard !launchRetryUsed, case .signedIn = phase,
+              let delay = settings?.launchReadRetrySeconds else { return }
+        launchRetryUsed = true
+        launchRetry = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+            await self?.pollStates()
+        }
     }
 
     /// Re-reads the states of the listed lights only (no device sync), as the
@@ -182,10 +253,12 @@ final class BriturnModel: ObservableObject {
     /// cloud can still report the old value then. A queried light that sent
     /// no state is offline (as on the desktop): its power reads unknown, so
     /// it no longer counts as on.
-    private func readStates(client: BriturnCloudClient) async {
+    /// Reads `devices` (every row's light by default). Returns whether the cloud answered.
+    @discardableResult
+    private func readStates(client: BriturnCloudClient, devices: [BriturnCloudDevice]? = nil) async -> Bool {
         let startedAt = Date()
         do {
-            let devices = rows.map(\.device)
+            let devices = devices ?? rows.map(\.device)
             let states = try await client.queryStates(devices: devices)
             let now = Date()
             for device in devices where device.supportsLighting {
@@ -197,15 +270,21 @@ final class BriturnModel: ObservableObject {
                     apply(state, to: id)
                 } else if let heard = ble?.state(for: id) {
                     // No cloud reading (offline) but heard over Bluetooth: show that.
+                    cloudReadings[id] = nil
                     applyBLE(heard, to: id, cloudSilent: true)
                 } else {
+                    cloudReadings[id] = nil
                     update(id, nil)
                 }
             }
             refreshBLELive()
             errorCode = nil
+            lastReadAt = now
+            persistCache()
+            return true
         } catch {
             handle(error)
+            return false
         }
     }
 
@@ -283,7 +362,7 @@ final class BriturnModel: ObservableObject {
         guard let client = client, busyID == nil, !capable.isEmpty else { return false }
         busyID = busy
         markWritten(capable)
-        defer { busyID = nil; markWritten(capable) }
+        defer { busyID = nil; markWritten(capable); persistCache() }
         // In-range lights take the change over Bluetooth (like the desktop's BLE-first route, no
         // readback); the rest go to the cloud, whose reply paints their rows.
         let viaBLE = capable.filter { sendOverBLE(change, to: $0.id) }
@@ -314,6 +393,8 @@ final class BriturnModel: ObservableObject {
         rows[index].state = state
         rows[index].stateViaBLE = false
         rows[index].isOn = state.on
+        rows[index].stale = false
+        cloudReadings[id] = state
     }
 
     // MARK: - Bluetooth
@@ -348,6 +429,7 @@ final class BriturnModel: ObservableObject {
         rows[index].state = state
         rows[index].stateViaBLE = true
         rows[index].isOn = state.on
+        rows[index].stale = false
     }
 
     /// One look change over Bluetooth, as the desktop fans it out: colour then
@@ -386,7 +468,7 @@ final class BriturnModel: ObservableObject {
         guard let client = client, let settings = settings, busyID == nil, !targets.isEmpty else { return }
         busyID = busy
         markWritten(targets)
-        defer { busyID = nil; markWritten(targets) }
+        defer { busyID = nil; markWritten(targets); persistCache() }
         let previousByID = Dictionary(targets.map { target in (target.id, rows.first { $0.id == target.id }?.isOn) },
                                       uniquingKeysWith: { first, _ in first })
         for target in targets { update(target.id, value) }
@@ -455,6 +537,7 @@ final class BriturnModel: ObservableObject {
     private func update(_ id: String, _ value: Bool?) {
         guard let index = rows.firstIndex(where: { $0.id == id }) else { return }
         rows[index].isOn = value
+        rows[index].stale = false
     }
 
     /// A rejected session is dropped by the client; mirror that here.
@@ -463,7 +546,7 @@ final class BriturnModel: ObservableObject {
         if Task.isCancelled || error is CancellationError { return }
         errorCode = Self.code(error)
         if case BriturnCloudError.unauthorized = error {
-            rows = []
+            forgetLights()
             phase = .signedOut
         }
     }

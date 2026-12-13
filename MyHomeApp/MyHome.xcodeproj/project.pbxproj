@@ -26,6 +26,7 @@
 		299A349B73C71E4167B9585F /* SceneRunResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0438C03776494A53ACDC0501 /* SceneRunResult.swift */; };
 		2B49520D4EAEFD2E65933483 /* CastSpeakerCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1333EAEEC3061CD7BBFC9BBB /* CastSpeakerCard.swift */; };
 		2F9A3131C7C270C829171DC8 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 051E7047F7C3A6EBDE440BDB /* MainTabView.swift */; };
+		319F4A195BC3FF79C7F15678 /* BriturnCacheStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF52B03D3BC223CAE6DC899F /* BriturnCacheStore.swift */; };
 		329E2AA0F7C9562C53986501 /* PrimaryPowerRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43729F5EE44B302D409D6AEC /* PrimaryPowerRule.swift */; };
 		32A6A776771E4CA73BC5801B /* BriturnLightPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD7B3F4DE32C0757985935D4 /* BriturnLightPage.swift */; };
 		339613318894214A059C3A56 /* HomePreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6A499307823E72FDCB3EA9E /* HomePreferences.swift */; };
@@ -279,6 +280,7 @@
 		F35986061F0DA976BABCF434 /* AppServices+SceneScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppServices+SceneScheduler.swift"; sourceTree = "<group>"; };
 		F8449F82C9148316E4251A92 /* SpeechSpeaker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechSpeaker.swift; sourceTree = "<group>"; };
 		FCE370A0D406B9D1ED7F60DA /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		FF52B03D3BC223CAE6DC899F /* BriturnCacheStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriturnCacheStore.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -351,6 +353,7 @@
 				D018C2E47FF01B3E3670F1E6 /* Assets.xcassets */,
 				4F1AD275303E5BD0790CF567 /* BriturnBLERoute.swift */,
 				C11DC4CDCF02DA2CE18064A3 /* BriturnBrightnessBar.swift */,
+				FF52B03D3BC223CAE6DC899F /* BriturnCacheStore.swift */,
 				2093FAB4E70B2C76419D3B10 /* BriturnColourWheel.swift */,
 				A59F3855C8113C343329D8C2 /* BriturnConfig.swift */,
 				6DAFEC5FCD721C107D082075 /* BriturnGrouping.swift */,
@@ -682,6 +685,7 @@
 				EA1716982C1A1C9A72AD7C71 /* AskMyHomeIntent.swift in Sources */,
 				BD5B4BC0248342C8543B3B6B /* BriturnBLERoute.swift in Sources */,
 				7FA15EFB9A26D2D48C02A9A1 /* BriturnBrightnessBar.swift in Sources */,
+				319F4A195BC3FF79C7F15678 /* BriturnCacheStore.swift in Sources */,
 				EAD98E182DDCA777EE6CFF32 /* BriturnColourWheel.swift in Sources */,
 				9D7365E7C42B7D8F5CF9E610 /* BriturnConfig.swift in Sources */,
 				5D83BC13E8B75586A1925F66 /* BriturnGroupViews.swift in Sources */,

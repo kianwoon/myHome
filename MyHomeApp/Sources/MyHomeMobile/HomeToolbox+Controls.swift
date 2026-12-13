@@ -95,7 +95,7 @@ extension HomeToolbox {
         var fields: [String: JSONValue] = ["target": .string(group.title), "kind": .string("lightGroup"),
                                            "online": .bool(!group.controllable.isEmpty)]
         let state = group.representativeState
-        if !group.controllable.isEmpty { fields["on"] = .bool(group.isOn) }
+        if let on = group.powerState { fields["on"] = .bool(on) }
         let percent = BriturnControlRange.percent
         func span(_ current: Int?) -> JSONValue {
             var range: [String: JSONValue] = ["min": .number(Double(percent.lowerBound)), "max": .number(Double(percent.upperBound))]

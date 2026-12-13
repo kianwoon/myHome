@@ -21,9 +21,15 @@ struct BriturnGroup: Identifiable, Equatable {
 
     var controllable: [BriturnRow] { rows.filter(\.isControllable) }
     var onCount: Int { rows.filter { $0.isOn == true }.count }
+    /// Lights whose power is known; an unknown one counts as neither on nor off.
+    var knownCount: Int { rows.filter { $0.isOn != nil }.count }
+    /// True while any light still shows its launch-cache reading.
+    var isStale: Bool { rows.contains(where: \.stale) }
     /// Group power reads "on" when any controllable light is on.
     var isOn: Bool { controllable.contains { $0.isOn == true } }
-    var summary: String { "\(onCount) of \(rows.count) on" }
+    /// Like `isOn`, but nil while no controllable light has reported (drawn as unknown, not off).
+    var powerState: Bool? { controllable.contains { $0.isOn != nil } ? isOn : nil }
+    var summary: String { knownCount == 0 ? String(localized: "tile.unknown") : HomeText.onOf(onCount, knownCount) }
 
     var supportsColour: Bool { controllable.contains(where: \.supportsColour) }
     var supportsWhite: Bool { controllable.contains(where: \.supportsWhite) }

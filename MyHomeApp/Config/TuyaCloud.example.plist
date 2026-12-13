@@ -35,6 +35,10 @@
          this-many polls (the desktop's cloud sync cycle). -->
     <key>statusPollSeconds</key>
     <real>10</real>
+    <!-- If the first light-state read after launch fails, retry once after this
+         many seconds instead of waiting for the next poll. -->
+    <key>launchReadRetrySeconds</key>
+    <real>2</real>
     <key>deviceSyncEveryPolls</key>
     <integer>30</integer>
     <!-- Device page: an enum datapoint with at most this many options is a
