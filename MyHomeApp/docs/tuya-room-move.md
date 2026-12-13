@@ -58,7 +58,7 @@ variants (`nodes`, lines 28-58) move mesh nodes between meshes, not devices betw
 
 ## Candidates (none verified)
 
-1. `thing.m.device.relation.add` 1.0 with `bizId` = devId, `bizType` = 6, `parentId` = roomId,
+1. (Tried 2026-12-13: `PERMISSION_DENIED`, see Live test.) `thing.m.device.relation.add` 1.0 with `bizId` = devId, `bizType` = 6, `parentId` = roomId,
    `parentType` = 4. [I] Open questions: whether the server removes the device from its previous
    room or leaves it in two; whether the app-API session needs `gid`; whether the home module uses
    this name and version at all.
@@ -72,6 +72,36 @@ variants (`nodes`, lines 28-58) move mesh nodes between meshes, not devices betw
 
 Unassigned ("no room") devices: nothing in the decompiled code shows a source room id or a
 sentinel; under candidate 1 no source would be needed. [?]
+
+## Live test 2026-12-13 (one device, user-approved)
+
+Device: Guest Fan (Guest room -> Dining room), same account session as the Mac app. Scratch probe
+outside the repo reusing `TuyaCloudClient` (`@testable`). Result: **nothing moved**; a read-back
+after the last attempt still lists the fan in Guest room.
+
+| Call | Payload | Answer |
+|---|---|---|
+| `thing.m.device.relation.add` 1.0 | candidate 1 keys + `gid` in postData | `PERMISSION_DENIED` |
+| `thing.m.device.relation.add` 1.0 | candidate 1 keys, `gid` as signed query param | `PERMISSION_DENIED` |
+| `tuya.m.device.relation.add` 1.0 | candidate 1 keys + `gid` in postData | `PERMISSION_DENIED` |
+| `thing.m.device.relation.add` 2.0 | same | `API_OR_API_VERSION_WRONG` |
+| `thing.m.device.relation.entity.list` 1.0 | Dining room, parentType 4 | `{}` (room holds 2 devices per `m.life.app.room.data.list`) |
+
+- An unknown action answers `API_OR_API_VERSION_WRONG` (control: a made-up name), so that code
+  separates "no such API/version" from a real API.
+- `entity.list` returning `{}` for a non-empty room suggests the relation API does not hold room
+  membership at all; candidate 1 is probably the wrong family, not just the wrong parameters.
+- A name sweep with dummy payloads (`thing.m`/`tuya.m`/`m.life.app`/`m.life`/`m.life.home` x
+  room/device nouns x add/save/update/move/batch/sort verbs) at **versions 1.0 and 2.0 only** found
+  only `thing.m.room.sort` 1.0 (`REMOTE_API_PARAM_ALL_INPUT_LOSS`; room ordering). The working
+  room reads use 2.1 and 3.0, so this does **not** show that no room-write API exists. Do not
+  re-run a wider blind sweep; it spends real-session calls.
+
+Open routes, in order of certainty:
+1. Capture the Smart Life app's request while moving one device.
+2. Decompile the SDK home module and trace `IThingRoom.addDevice`.
+3. IoT Core OpenAPI `POST /v1.0/homes/{home_id}/rooms/{room_id}/devices` (documented; through
+   `TuyaOpenAPI`). Fallback per the app-API-first approach; move-vs-duplicate behaviour unknown.
 
 ## To confirm
 
