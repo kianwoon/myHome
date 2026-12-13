@@ -31,13 +31,13 @@ final class TuyaBLEWifiTests: XCTestCase {
 
     func testLiveTailGivesPSKLevelZeroAndPacketSize960() {
         let caps = TuyaBLEWifiCapabilities(payload: infoPayload())
-        XCTAssertEqual(caps, TuyaBLEWifiCapabilities(securityFlag: true, securityLevel: 0, packetMaxSize: 960))
+        XCTAssertEqual(caps, TuyaBLEWifiCapabilities(securityFlag: true, securityLevel: 0, packetMaxSize: 960, scanSupported: true))
     }
 
     func testWithoutBit8NoSecurityLevelIsRead() {
         // Bit 8 clear: the field after packetMaxSize is combosFlag, never the securityLevel.
         let caps = TuyaBLEWifiCapabilities(payload: infoPayload(capability: [0x08, 0x00, 0x20], withLevel: false))
-        XCTAssertEqual(caps, TuyaBLEWifiCapabilities(securityFlag: false, securityLevel: nil, packetMaxSize: 960))
+        XCTAssertEqual(caps, TuyaBLEWifiCapabilities(securityFlag: false, securityLevel: nil, packetMaxSize: 960, scanSupported: true))
     }
 
     func testSecurityLevelValueIsRead() {

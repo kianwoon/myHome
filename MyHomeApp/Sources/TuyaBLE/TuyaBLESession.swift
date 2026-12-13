@@ -21,6 +21,7 @@ public actor TuyaBLESession: CustomReflectable {
     private let handshake: TuyaBLEHandshake
     private var responseWaiters: [UInt32: TuyaBLEOneShot<TuyaBLEMessage>] = [:]
     private var reportWaiters: [Int: ReportWaiter] = [:]
+    private var scanWaiter: TuyaBLEOneShot<[TuyaBLEWifiNetwork]>?
     private var nextWaiterID = 0
     private var known: [UInt8: TuyaBLEDataPoint] = [:]
     private var writeTail: Task<Void, Error>?
@@ -253,6 +254,31 @@ public actor TuyaBLESession: CustomReflectable {
         return status
     }
 
+    /// Asks the device to scan for nearby Wi-Fi networks (code 0x801E) and waits up to
+    /// `timeoutSeconds` for its list (a 0x801F notification, subcode 3). Throws `wifiScanUnsupported`
+    /// when DEVICE_INFO did not announce the scan, `timeout` when no list arrived, `badFrame` when
+    /// one arrived that does not parse, `disconnected` when the link drops meanwhile. One scan at a
+    /// time. Network names are returned, never logged.
+    public func scanWifi(count: Int, timeoutSeconds: Double) async throws -> [TuyaBLEWifiNetwork] {
+        try ensureOpen()
+        guard let capabilities = deviceInfo?.wifi else { throw TuyaBLEError.deviceInfoInvalid }
+        guard capabilities.scanSupported else { throw TuyaBLEError.wifiScanUnsupported }
+        guard scanWaiter == nil else { throw TuyaBLEError.busy }
+        let payload = try TuyaBLEWifiScan.requestPayload(count: count)
+        // Registered before the write: the list can follow the write at once.
+        let waiter = TuyaBLEOneShot<[TuyaBLEWifiNetwork]>()
+        scanWaiter = waiter
+        defer { scanWaiter = nil }
+        return try await withTaskCancellationHandler {
+            TuyaBLELog.ble.info("wifi scan: requested")
+            // Any answer to the request itself is ignored: the result is the notification.
+            try await transmit(.fetchWifiList, payload, responseTo: 0)
+            return try await waiter.value(timeout: timeoutSeconds, stage: "wifi scan")
+        } onCancel: {
+            waiter.fulfil(.failure(CancellationError()))
+        }
+    }
+
     /// The device's progress notifications since login, oldest first (three integers each).
     public private(set) var wifiProgress: [TuyaBLEWifiProgress] = []
 
@@ -346,15 +372,40 @@ public actor TuyaBLESession: CustomReflectable {
         }
     }
 
-    /// Keeps and logs a 0x801F notification: the progress integers only (no payload bytes), and no ack.
+    /// Keeps and logs a 0x801F notification, and never acks it. A Wi-Fi list (subcode 3) goes to the
+    /// waiting scan; progress (subcode 4) is kept as three integers; anything else is logged as its
+    /// subcode, size and JSON key names. No values are logged: they may be network names.
     private func noteActivateStatus(_ payload: [UInt8]) {
+        let subcode = TuyaBLEWifiScan.subcode(payload)
+        if subcode == TuyaBLEWifiScan.listSubcode {
+            noteWifiList(Array(payload.dropFirst(TuyaBLEWifiScan.notificationHeaderSize)))
+            return
+        }
         guard let progress = TuyaBLEWifiProgress.parse(payload) else {
-            TuyaBLELog.ble.info("wifi: notification subcode \(payload.first ?? 0, privacy: .public), \(payload.count) bytes")
+            let keys = TuyaBLEWifiScan.topLevelKeys(Array(payload.dropFirst(TuyaBLEWifiScan.notificationHeaderSize)))
+            TuyaBLELog.ble.info("wifi: notification subcode \(subcode ?? 0, privacy: .public), \(payload.count) bytes, keys \(keys?.joined(separator: ",") ?? "none", privacy: .public)")
             return
         }
         wifiProgress.append(progress)
         let header = progress.header.map { String(format: "%02x", $0) }.joined()
         TuyaBLELog.ble.info("wifi progress: header \(header, privacy: .public) type \(progress.type, privacy: .public) stage \(progress.stage, privacy: .public) status \(progress.status, privacy: .public)")
+    }
+
+    /// A subcode-3 notification: hands the parsed list to the waiting scan. Without a waiting scan
+    /// (a late or unasked list) it is dropped.
+    private func noteWifiList(_ json: [UInt8]) {
+        guard let networks = TuyaBLEWifiScan.parseList(json) else {
+            TuyaBLELog.ble.info("wifi scan: list did not parse, \(json.count, privacy: .public) bytes")
+            scanWaiter?.fulfil(.failure(TuyaBLEError.badFrame("wifi list")))
+            return
+        }
+        let strongest = networks.compactMap(\.rssi).max()
+        TuyaBLELog.ble.info("wifi scan: \(networks.count, privacy: .public) networks, strongest rssi \(strongest.map(String.init) ?? "none", privacy: .public)")
+        let others = TuyaBLEWifiScan.otherEntryKeys(json)
+        if !others.isEmpty {
+            TuyaBLELog.ble.info("wifi scan: other entry keys \(others.joined(separator: ","), privacy: .public)")
+        }
+        scanWaiter?.fulfil(.success(networks))
     }
 
     /// Parses a DP report, updates the known state, wakes `set` waiters and acks the device.
@@ -452,6 +503,7 @@ public actor TuyaBLESession: CustomReflectable {
     private func failWaiters(_ error: Error) {
         for waiter in responseWaiters.values { waiter.fulfil(.failure(error)) }
         for waiter in reportWaiters.values { waiter.outcome.fulfil(.failure(error)) }
+        scanWaiter?.fulfil(.failure(error))
         responseWaiters.removeAll()
     }
 }

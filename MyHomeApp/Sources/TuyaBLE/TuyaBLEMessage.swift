@@ -23,7 +23,11 @@ public enum TuyaBLECode: UInt16, Sendable {
     case sendWifiInfo = 0x001C
     /// App-to-device data channel (PSK Wi-Fi info); the reply is 2 flag bytes + a status byte.
     case sendAppData = 0x801B
-    /// Device notification about the Wi-Fi join (subcode 4: progress JSON). Never acknowledged.
+    /// Asks the device to scan for nearby Wi-Fi networks (SDK FetchWiFiListInstruction). The list
+    /// comes back as an `activateStatus` notification with subcode 3, not as a reply to this.
+    case fetchWifiList = 0x801E
+    /// Device notification about the Wi-Fi join (subcode 4: progress JSON) or a scan result
+    /// (subcode 3: Wi-Fi list JSON). Never acknowledged.
     case activateStatus = 0x801F
     case receiveDP = 0x8001
     case receiveTimeDP = 0x8003

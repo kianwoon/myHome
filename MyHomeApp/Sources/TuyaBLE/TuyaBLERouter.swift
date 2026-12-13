@@ -194,6 +194,16 @@ public actor TuyaBLERouter {
         }
     }
 
+    /// Has a bound device scan for nearby Wi-Fi networks (see `TuyaBLESession.scanWifi`; the same
+    /// per-device serialization as `set`). The attempt budget is `attemptTimeoutSeconds` for the
+    /// connect plus `timeoutSeconds` for the scan itself.
+    public func scanWifi(credentials: TuyaBLECredentials, count: Int,
+                         timeoutSeconds: Double) async throws -> [TuyaBLEWifiNetwork] {
+        try await attempt(credentials, extraBudgetSeconds: timeoutSeconds) { session, _ in
+            try await session.scanWifi(count: count, timeoutSeconds: timeoutSeconds)
+        }
+    }
+
     /// Set when the caller stopped waiting for this attempt; read from the attempt's own task.
     private final class Attempt: @unchecked Sendable {
         private let lock = NSLock()
@@ -204,8 +214,10 @@ public actor TuyaBLERouter {
         }
     }
 
-    /// Runs `operation` on the device's session within `attemptTimeoutSeconds`, serialized per device.
+    /// Runs `operation` on the device's session within `attemptTimeoutSeconds` (plus
+    /// `extraBudgetSeconds` for an operation that waits on purpose), serialized per device.
     private func attempt<T: Sendable>(_ credentials: TuyaBLECredentials, holdSeconds: Double? = nil,
+                                      extraBudgetSeconds: Double = 0,
                                       _ operation: @escaping @Sendable (TuyaBLESession, Attempt) async throws -> T) async throws -> T {
         guard running else { throw TuyaBLEError.bluetoothUnavailable }
         let outcome = TuyaBLEOneShot<T>()
@@ -216,7 +228,7 @@ public actor TuyaBLERouter {
             } catch { outcome.fulfil(.failure(error)) }
         }
         do {
-            return try await outcome.value(timeout: config.attemptTimeoutSeconds, stage: "bluetooth attempt")
+            return try await outcome.value(timeout: config.attemptTimeoutSeconds + extraBudgetSeconds, stage: "bluetooth attempt")
         } catch {
             attempt.abandoned = true
             throw error

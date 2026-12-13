@@ -84,4 +84,6 @@ public enum TuyaBLEError: Error, Equatable, Sendable {
     case writeRejected(UInt8)
     /// A Wi-Fi payload that does not fit one frame (sub-packeting is not implemented). Sizes only.
     case payloadTooLarge(size: Int, limit: Int)
+    /// The device's DEVICE_INFO does not announce Wi-Fi list scanning (combosFlag bit 0 clear or absent).
+    case wifiScanUnsupported
 }

@@ -223,6 +223,22 @@ extension TuyaBLERoute {
     }
 }
 
+extension TuyaBLERoute {
+    /// Has a bound, nearby device scan for Wi-Fi networks and report them over Bluetooth (same
+    /// credentials path as `sendWifi`). Throws `TuyaBLERouteError.unavailable` when nothing was
+    /// attempted, `TuyaBLEError.wifiScanUnsupported` when the device cannot scan. Network names are
+    /// returned for the screen and never logged.
+    func scanWifi(_ device: TuyaDevice, count: Int, timeoutSeconds: Double) async throws -> [TuyaBLEWifiNetwork] {
+        guard scanning, !device.key.isEmpty, !device.uuid.isEmpty,
+              await router.isNearby(uuid: device.uuid) else { throw TuyaBLERouteError.unavailable }
+        let isV4 = await router.advertisedProtocol(uuid: device.uuid) == TuyaBLEWire.protocolVersion4
+        let key = isV4 ? await secKey(for: device) : nil
+        if isV4 && key == nil { throw TuyaBLERouteError.unavailable }
+        let credentials = TuyaBLECredentials(deviceID: device.id, localKey: device.key, uuid: device.uuid, secKey: key)
+        return try await router.scanWifi(credentials: credentials, count: count, timeoutSeconds: timeoutSeconds)
+    }
+}
+
 extension TuyaJSON {
     /// The scalar the Bluetooth mapper understands; nil for null, arrays and objects.
     var bleScalar: TuyaBLECloudScalar? {

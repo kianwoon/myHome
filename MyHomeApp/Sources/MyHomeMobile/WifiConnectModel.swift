@@ -21,7 +21,19 @@ final class WifiConnectModel: ObservableObject {
         case failed(code: String)
     }
 
+    /// "Scan nearby Wi-Fi": the device listens for networks and reports them over Bluetooth.
+    enum ScanPhase: Equatable {
+        case idle
+        case scanning
+        /// Strongest first; may be empty ("No networks reported").
+        case results([TuyaBLEWifiNetwork])
+        /// The device's firmware does not announce the scan.
+        case unsupported
+        case failed(code: String)
+    }
+
     @Published private(set) var phase: Phase = .idle
+    @Published private(set) var scan: ScanPhase = .idle
 
     private let device: TuyaDevice
     private let service: CloudService
@@ -30,6 +42,7 @@ final class WifiConnectModel: ObservableObject {
     private let onSessionExpired: () -> Void
     private let onFinished: () async -> Void
     private var task: Task<Void, Never>?
+    private var scanTask: Task<Void, Never>?
 
     init(device: TuyaDevice, service: CloudService, bluetooth: TuyaBLERoute, settings: WifiConnectSettings,
          onSessionExpired: @escaping () -> Void, onFinished: @escaping () async -> Void) {
@@ -45,16 +58,45 @@ final class WifiConnectModel: ObservableObject {
 
     /// Starts one attempt (ignored while one runs). The caller clears its password field afterwards.
     func start(ssid: String, password: String) {
-        guard !isBusy else { return }
+        guard !isBusy, !isScanning else { return }
         phase = .sending
         task = Task { [weak self] in await self?.run(ssid: ssid, password: password) }
+    }
+
+    var isScanning: Bool { scan == .scanning }
+
+    /// Asks the device for the networks it hears (ignored while a scan or a send runs). The names
+    /// exist only in `scan` for the screen: they are never logged or stored.
+    func scanNearby() {
+        guard !isScanning, !isBusy else { return }
+        scan = .scanning
+        scanTask = Task { [weak self] in await self?.runScan() }
     }
 
     /// Stops waiting (the sheet closed). Anything already sent to the device stays sent.
     func cancel() {
         task?.cancel()
         task = nil
+        scanTask?.cancel()
+        scanTask = nil
         if isBusy { phase = .idle }
+        if isScanning { scan = .idle }
+    }
+
+    private func runScan() async {
+        do {
+            let found = try await bluetooth.scanWifi(device, count: settings.scanCount,
+                                                     timeoutSeconds: settings.scanTimeoutSeconds)
+            guard !Task.isCancelled else { return }
+            // Strongest first; a network without a signal reading goes last.
+            scan = .results(found.enumerated().sorted { lhs, rhs in
+                let (a, b) = (lhs.element.rssi ?? Int.min, rhs.element.rssi ?? Int.min)
+                return a != b ? a > b : lhs.offset < rhs.offset
+            }.map(\.element))
+        } catch {
+            guard !Task.isCancelled else { return }
+            if case TuyaBLEError.wifiScanUnsupported = error { scan = .unsupported } else { scan = .failed(code: Self.code(error)) }
+        }
     }
 
     private func run(ssid: String, password: String) async {

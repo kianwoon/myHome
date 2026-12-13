@@ -181,13 +181,19 @@
          Leave it out and the device page has no such row.
            pollIntervalSeconds  how often the cloud is asked whether the device came online after the send
            timeoutSeconds       how long that goes on before the result is "Not connected"
-                                (the Bluetooth link is held open as long) -->
+                                (the Bluetooth link is held open as long)
+           scanCount            how many nearby networks the device is asked to report ("Scan nearby Wi-Fi")
+           scanTimeoutSeconds   how long that scan waits for the device's list -->
     <key>wifiConnect</key>
     <dict>
         <key>pollIntervalSeconds</key>
         <real>3</real>
         <key>timeoutSeconds</key>
         <real>60</real>
+        <key>scanCount</key>
+        <integer>20</integer>
+        <key>scanTimeoutSeconds</key>
+        <real>15</real>
     </dict>
     <!-- Optional. Adding an UNBOUND Tuya Wi-Fi + Bluetooth device (deviceType 404, protocol 4,
          Security V2) to the home over Bluetooth alone (docs/tuya-ble-activation.md). Leave the whole

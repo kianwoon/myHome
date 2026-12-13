@@ -23,6 +23,10 @@ struct WifiConnectSettings: Decodable, Equatable, Sendable {
     let pollIntervalSeconds: Double
     /// How long that is kept up before the result is "Not connected"; the Bluetooth link is held as long.
     let timeoutSeconds: Double
+    /// How many networks the device is asked to report in "Scan nearby Wi-Fi".
+    let scanCount: Int
+    /// How long that scan waits for the device's list.
+    let scanTimeoutSeconds: Double
 
     func validate() throws {
         guard pollIntervalSeconds > 0, pollIntervalSeconds.isFinite else {
@@ -31,13 +35,17 @@ struct WifiConnectSettings: Decodable, Equatable, Sendable {
         guard timeoutSeconds > 0, timeoutSeconds.isFinite else {
             throw AppConfig.Failure.invalid(CodingKeys.timeoutSeconds.rawValue)
         }
+        guard scanCount > 0 else { throw AppConfig.Failure.invalid(CodingKeys.scanCount.rawValue) }
+        guard scanTimeoutSeconds > 0, scanTimeoutSeconds.isFinite else {
+            throw AppConfig.Failure.invalid(CodingKeys.scanTimeoutSeconds.rawValue)
+        }
     }
 
     /// Cloud checks that fit the timeout (at least one).
     var pollAttempts: Int { max(1, Int((timeoutSeconds / pollIntervalSeconds).rounded(.up))) }
 
     private enum CodingKeys: String, CodingKey {
-        case pollIntervalSeconds, timeoutSeconds
+        case pollIntervalSeconds, timeoutSeconds, scanCount, scanTimeoutSeconds
     }
 }
 

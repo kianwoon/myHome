@@ -14,18 +14,24 @@ public struct TuyaBLEWifiCapabilities: Equatable, Sendable {
     public let securityLevel: Int?
     /// Largest data block the device takes in one frame.
     public let packetMaxSize: Int?
+    /// combosFlag bit 0: the device can scan for nearby Wi-Fi networks (code 0x801E). False when the
+    /// flag is absent or the tail is too short to hold it.
+    public let scanSupported: Bool
 
     /// Bit index of the security flag in the 3-byte big-endian capability value.
     static let securityFlagBit = 8
+    /// Bit index of the Wi-Fi list scan support in combosFlag.
+    static let scanSupportedBit = 0
     /// Positions in the length-prefixed tail (from `TuyaBLEDeviceInfo.variableTailStart`):
-    /// fwKey, zigbeeMac, OTA list, packetMaxSize, then securityLevel when the flag is set.
+    /// fwKey, zigbeeMac, OTA list, packetMaxSize, then securityLevel when the flag is set, then combosFlag.
     static let packetMaxSizeField = 3
     static let securityLevelField = 4
 
-    init(securityFlag: Bool, securityLevel: Int?, packetMaxSize: Int?) {
+    init(securityFlag: Bool, securityLevel: Int?, packetMaxSize: Int?, scanSupported: Bool = false) {
         self.securityFlag = securityFlag
         self.securityLevel = securityLevel
         self.packetMaxSize = packetMaxSize
+        self.scanSupported = scanSupported
     }
 
     /// Reads the capability bytes and the tail of a DEVICE_INFO payload.
@@ -39,7 +45,8 @@ public struct TuyaBLEWifiCapabilities: Equatable, Sendable {
         let flag = (capability >> Self.securityFlagBit) & 1 == 1
         var fields: [[UInt8]?] = []
         var index = TuyaBLEDeviceInfo.variableTailStart
-        let wanted = flag ? Self.securityLevelField : Self.packetMaxSizeField
+        let combosField = (flag ? Self.securityLevelField : Self.packetMaxSizeField) + 1
+        let wanted = combosField
         while index < payload.count, fields.count <= wanted {
             let end = index + 1 + Int(payload[index])
             // A field cut short by the end of the payload is unknown, and so is everything after it.
@@ -52,8 +59,10 @@ public struct TuyaBLEWifiCapabilities: Equatable, Sendable {
                   bytes.count <= MemoryLayout<UInt32>.size else { return nil }
             return bytes.reduce(0) { $0 << 8 | Int($1) }
         }
+        let combos = number(combosField) ?? 0
         self.init(securityFlag: flag, securityLevel: flag ? number(Self.securityLevelField) : nil,
-                  packetMaxSize: number(Self.packetMaxSizeField))
+                  packetMaxSize: number(Self.packetMaxSizeField),
+                  scanSupported: (combos >> Self.scanSupportedBit) & 1 == 1)
     }
 }
 
