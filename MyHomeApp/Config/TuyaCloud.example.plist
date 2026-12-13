@@ -53,6 +53,18 @@
          desktop app uses "myhomeapp", so both list the same schedules. -->
     <key>scheduleCategory</key>
     <string>myhomeapp</string>
+    <!-- Scene "Wait" steps (seconds): the default for a new wait, the longest
+         allowed, and the editor stepper increment. Without this section the
+         iPhone/iPad editor hides "Add wait". -->
+    <key>scenes</key>
+    <dict>
+        <key>defaultWaitSeconds</key>
+        <integer>20</integer>
+        <key>maxWaitSeconds</key>
+        <integer>600</integer>
+        <key>waitStepSeconds</key>
+        <integer>5</integer>
+    </dict>
     <!-- Home / Rooms screen layout and icons. Symbols are SF Symbol names;
          categoryIcons maps a Tuya product category code, specCodeIcons a
          product-spec dp code (used when the category has no entry). -->
