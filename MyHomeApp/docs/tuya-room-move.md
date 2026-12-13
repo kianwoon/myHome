@@ -1,12 +1,34 @@
-# Moving a device to a room (Tuya app API) - API UNCONFIRMED
+# Moving a device to a room (Tuya app API)
 
-Status: **not implemented**. The room-assignment call could not be confirmed from the decompiled
-Tuya Android SDK 5.17.2, so no client code was written (a wrong call could misplace devices).
+The Android SDK uses **`thing.m.device.relation.save` version `1.0`** for
+`IThingRoom.addDevice`. **Verified live 2026-12-13** (see "Live test: relation.save"); not yet
+implemented in MyHome.
+
+## Tuya Smart 7.12.0 Android trace
+
+Inside the XAPK, decompile `com.tuya.smart.apk` with JADX. In `classes12.dex`,
+package `com.thingclips.sdk.home`, follow `o00.java:32` through
+`o0000O0.java:477` to `o00Ooo.OooO0OO`. The request builder posts four fields.
+
+```json
+{"bizId":"abcdefghijklmnop123456","bizType":6,"parentId":12345678,"parentType":4}
+```
+
+Use the device ID string and numeric destination room ID. In `classes9.dex`,
+`q02` (BizParentTypeEnum) defines DEVICE = 6 and ROOM = 4. No source room
+or gid appears in this builder. The transport may supply additional context.
+
+On success, `o0000O0.java:278–284` removes the previous room association
+from the Android cache if present and adds the destination. There is no
+separate server delete in this path. This shows the client expects a move.
+Server behaviour and MyHome session permissions still need verification.
+
+## Earlier SDK 5.17.2 investigation
 
 Scope: static reading of jadx output only (`jx-dev`, `jx-core`, `jx-ble`, `jx-hw` sources; 1689 files).
 [C] = confirmed in code, [I] = inferred, [?] = not in the decompiled jars.
 
-## Why it is unconfirmed
+### Limits of the five AARs
 
 - The public room manager is `IThingRoom`, obtained through
   `ThingHomeSdk.newRoomInstance(roomId)` -> `IThingHomePlugin.newRoomInstance`
@@ -56,7 +78,7 @@ passes a room as the parent. The only ROOM use is parsing the `entity.list` resp
 `jx-ble/.../bluetooth/dbqbdbp.java:10-22`, `GatewayBusiness`) and its `.for.ble` / `.for.beacon`
 variants (`nodes`, lines 28-58) move mesh nodes between meshes, not devices between rooms. [C]
 
-## Candidates (none verified)
+## Earlier candidates (superseded by the APK trace)
 
 1. (Tried 2026-12-13: `PERMISSION_DENIED`, see Live test.) `thing.m.device.relation.add` 1.0 with `bizId` = devId, `bizType` = 6, `parentId` = roomId,
    `parentType` = 4. [I] Open questions: whether the server removes the device from its previous
@@ -89,28 +111,31 @@ after the last attempt still lists the fan in Guest room.
 
 - An unknown action answers `API_OR_API_VERSION_WRONG` (control: a made-up name), so that code
   separates "no such API/version" from a real API.
-- `entity.list` returning `{}` for a non-empty room suggests the relation API does not hold room
-  membership at all; candidate 1 is probably the wrong family, not just the wrong parameters.
+- The empty entity list does not rule out the relation write. The probe tested
+  `relation.add`, while Android calls `relation.save`.
+
 - A name sweep with dummy payloads (`thing.m`/`tuya.m`/`m.life.app`/`m.life`/`m.life.home` x
   room/device nouns x add/save/update/move/batch/sort verbs) at **versions 1.0 and 2.0 only** found
   only `thing.m.room.sort` 1.0 (`REMOTE_API_PARAM_ALL_INPUT_LOSS`; room ordering). The working
   room reads use 2.1 and 3.0, so this does **not** show that no room-write API exists. Do not
   re-run a wider blind sweep; it spends real-session calls.
 
-Open routes, in order of certainty:
-1. Capture the Smart Life app's request while moving one device.
-2. Decompile the SDK home module and trace `IThingRoom.addDevice`.
-3. IoT Core OpenAPI `POST /v1.0/homes/{home_id}/rooms/{room_id}/devices` (documented; through
-   `TuyaOpenAPI`). Fallback per the app-API-first approach; move-vs-duplicate behaviour unknown.
+## Live test: relation.save (2026-12-13, user-approved)
 
-## To confirm
+Device: Guest Fan. App-API session as the Mac app; postData exactly the four APK fields, no `gid`
+anywhere.
 
-Either of these settles it:
+1. Snapshot of all 5 rooms (21 members) via `thing.m.room.list` 3.0 + `m.life.app.room.data.list` 2.1.
+2. `thing.m.device.relation.save` 1.0, `parentId` = Dining room -> `true`. Re-read: the fan left
+   Guest room and appears only in Dining room; the diff against the snapshot is exactly those two
+   lines.
+3. Same call, `parentId` = Guest room -> `true`. Re-read is byte-identical to the snapshot.
 
-- Obtain and decompile the home module of the same SDK version (not downloaded here) and trace the `IThingRoom` implementation
-  (`addDevice`, `removeDevice`, `moveDevGroupListFromRoom`) to its `ApiParams` and `putPostData` keys.
-- Capture the Smart Life app's request while moving one device between rooms, and from no room.
+So the server moves (no separate delete needed, no duplicate) and the app-API session is entitled.
+Not yet tested: a device that is in no room.
 
-Then: `rooms()` and `assignDeviceToRoom(deviceId:roomId:fromRoomId:)` in
-`Sources/TuyaCloud/TuyaCloudClient+Devices.swift`, the two `CloudService` methods, `DeviceModel`
-room state, and a picker in `DeviceView`.
+## Implementation
+
+`assignDeviceToRoom(deviceId:roomId:)` in `Sources/TuyaCloud/TuyaCloudClient+Devices.swift`
+(version and type codes beside the existing room constants), a `CloudService` method, `DeviceModel`
+room state, and a room picker in `DeviceView`; refresh the room map after a `true`.
