@@ -192,6 +192,8 @@ public final class DeviceStore: ObservableObject {
     /// Start time of the last refreshCloudStatus() attempt (any trigger).
     var lastCloudStatusRefresh: Date?
     private var isCloudSyncing = false
+    /// Start time of the last cloudSync() attempt (any trigger).
+    var lastCloudSync: Date?
     private var specsFetched = false
     private var specsFetching = false
     private var codesFetched = false
@@ -1764,6 +1766,9 @@ public final class DeviceStore: ObservableObject {
             if single { return }
             if !cloudStatusFetched {
                 cloudStatusFetched = true
+                // Identity too: a room or name changed elsewhere while this app was closed must
+                // not wait a full cloudSyncInterval after launch.
+                await cloudSync()
                 await refreshCloudStatus()
             }
             cyclesSinceCloudSync += 1
@@ -1856,6 +1861,8 @@ public final class DeviceStore: ObservableObject {
         guard !isCloudSyncing else { return }
         isCloudSyncing = true
         defer { isCloudSyncing = false }
+        lastCloudSync = Date()
+        cyclesSinceCloudSync = 0
 
         do {
             let reply = try await bridge.request(["cmd": "cloudsync"], timeout: 20)

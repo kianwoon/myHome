@@ -374,6 +374,9 @@ struct DashboardView: View {
             }
         }
         .onDisappear { store.stopPolling() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await store.cloudSyncOnActivate() }
+        }
     }
 
     /// Draggable divider: dragging left widens the detail pane, clamped and
