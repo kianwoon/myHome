@@ -26,7 +26,9 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
     /// Upper bound on main-actor publishes from BLE (2 Hz).
     static let publishInterval: TimeInterval = 0.5
     static let queueLabel = "myhome.ble.central"
-    private static let disconnectDelay: TimeInterval = 2.5
+    static let defaultIdleSeconds: TimeInterval = 2.5
+    /// A write the light never acknowledged within this long counts as not delivered.
+    static let defaultAckTimeoutSeconds: TimeInterval = 3
     /// A connect that has not reached notify-ready by then is abandoned and
     /// logged (e.g. the bulb's single link is held by the phone app).
     private static let connectTimeout: TimeInterval = 10
@@ -71,6 +73,23 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
     /// Held add-device sessions: raw notify frames go to the observer (nil = the link dropped) and
     /// the idle disconnect leaves the link alone until `provisionClose`.
     private var provisionObservers: [UUID: (Data?) -> Void] = [:]
+    /// How long a commanded link is held after the last command, and how long a write waits for its ack.
+    private var idleSeconds = BLECentralCore.defaultIdleSeconds
+    private var ackTimeoutSeconds = BLECentralCore.defaultAckTimeoutSeconds
+    /// Acknowledged writes awaiting `didWriteValueFor`, oldest first per peripheral.
+    private var pendingAcks: [UUID: [PendingAck]] = [:]
+
+    /// One acknowledged write in flight. `completion` is cleared once reported (ack, timeout or
+    /// disconnect); the entry stays queued until its own `didWrite` so later acks line up.
+    private final class PendingAck {
+        let op: String
+        var completion: ((Bool) -> Void)?
+        var timeout: DispatchWorkItem?
+        init(op: String, completion: ((Bool) -> Void)?) {
+            self.op = op
+            self.completion = completion
+        }
+    }
 
     // MARK: lock-protected (read synchronously from the main actor)
     private let lock = NSLock()
@@ -198,24 +217,62 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
                 UInt8((len + 1) & 0xFF), expectsResponse ? 10 : 11] + command
     }
 
-    func send(id: String, op: String, command: [UInt8]) {
-        queue.async { [self] in sendOnQueue(id: id, op: op, command: command) }
+    /// `completion` (main queue) gets true once the light acknowledged the write (or the write
+    /// went out unacknowledged), false when it was dropped, failed, timed out or the link fell.
+    func send(id: String, op: String, command: [UInt8], completion: ((Bool) -> Void)? = nil) {
+        queue.async { [self] in sendOnQueue(id: id, op: op, command: command, completion: completion) }
+    }
+
+    /// Changes the idle link hold and the ack timeout; nil keeps the current value.
+    func configureLink(idleSeconds: TimeInterval?, ackTimeoutSeconds: TimeInterval?) {
+        queue.async { [self] in
+            if let idleSeconds { self.idleSeconds = idleSeconds }
+            if let ackTimeoutSeconds { self.ackTimeoutSeconds = ackTimeoutSeconds }
+        }
+    }
+
+    /// Reports a delivery outcome to `completion` on the main queue and logs it.
+    private func deliver(_ completion: ((Bool) -> Void)?, id: String, op: String, ok: Bool, reason: String) {
+        guard let completion else { return }
+        if ok {
+            BLELog.ble.notice("MyHome: BLE delivered id=\(id, privacy: .public) op=\(op, privacy: .public) ok reason=\(reason, privacy: .public)")
+        } else {
+            BLELog.ble.error("MyHome: BLE delivered id=\(id, privacy: .public) op=\(op, privacy: .public) failed reason=\(reason, privacy: .public)")
+        }
+        DispatchQueue.main.async { completion(ok) }
+    }
+
+    /// Reports a tracked write once; later reports for the same entry are ignored.
+    private func finish(_ entry: PendingAck, id: String, ok: Bool, reason: String) {
+        entry.timeout?.cancel()
+        entry.timeout = nil
+        guard let completion = entry.completion else { return }
+        entry.completion = nil
+        deliver(completion, id: id, op: entry.op, ok: ok, reason: reason)
+    }
+
+    /// Fails every write still waiting for an ack on this peripheral (the link is gone).
+    private func failPendingAcks(_ key: UUID, reason: String) {
+        let id = Self.lightID(for: key)
+        for entry in pendingAcks[key] ?? [] { finish(entry, id: id, ok: false, reason: reason) }
+        pendingAcks[key] = nil
     }
 
     private func label(_ peripheral: CBPeripheral) -> String {
         Self.lightID(for: peripheral.identifier)
     }
 
-    private func sendOnQueue(id: String, op: String, command: [UInt8]) {
+    private func sendOnQueue(id: String, op: String, command: [UInt8], completion: ((Bool) -> Void)?) {
         let wrapped = transport(command)
         BLELog.ble.notice("MyHome: BLE cmd id=\(id, privacy: .public) op=\(op, privacy: .public) bytes=\(wrapped.count, privacy: .public) head=\(BLEWire.hexPrefix(command), privacy: .public)")
         guard let peripheral = peripherals[id], let central else {
             BLELog.ble.error("MyHome: BLE drop id=\(id, privacy: .public) op=\(op, privacy: .public) reason=no-live-peripheral")
+            deliver(completion, id: id, op: op, ok: false, reason: "no-live-peripheral")
             return
         }
         let key = peripheral.identifier
         if peripheral.state == .connected, notifyReady[key] == true, let writeChar = writeChars[key] {
-            write(wrapped, op: op, to: peripheral, characteristic: writeChar)
+            write(wrapped, op: op, to: peripheral, characteristic: writeChar, completion: completion)
             scheduleDisconnect(peripheral)
             return
         }
@@ -223,25 +280,47 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
             guard let self else { return }
             if let failure {
                 BLELog.ble.error("MyHome: BLE drop id=\(id, privacy: .public) op=\(op, privacy: .public) reason=\(failure, privacy: .public)")
+                self.deliver(completion, id: id, op: op, ok: false, reason: failure)
                 return
             }
             guard peripheral.state == .connected, let writeChar = self.writeChars[key] else {
                 BLELog.ble.error("MyHome: BLE drop id=\(id, privacy: .public) op=\(op, privacy: .public) reason=no-write-char-after-connect state=\(peripheral.state.rawValue, privacy: .public)")
+                self.deliver(completion, id: id, op: op, ok: false, reason: "no-write-char-after-connect")
                 return
             }
-            self.write(wrapped, op: op, to: peripheral, characteristic: writeChar)
+            self.write(wrapped, op: op, to: peripheral, characteristic: writeChar, completion: completion)
         }
     }
 
-    private func write(_ bytes: [UInt8], op: String, to peripheral: CBPeripheral, characteristic: CBCharacteristic) {
+    /// Writes one frame. An acknowledged write joins the peripheral's ack queue (also without a
+    /// `completion`, so every `didWriteValueFor` pairs with its own entry) and arms the ack timeout.
+    private func write(_ bytes: [UInt8], op: String, to peripheral: CBPeripheral, characteristic: CBCharacteristic,
+                       completion: ((Bool) -> Void)? = nil) {
         let props = BLEWire.describe(characteristic.properties)
+        let id = label(peripheral)
         guard let type = BLEWire.writeType(for: characteristic.properties) else {
-            BLELog.ble.error("MyHome: BLE drop id=\(self.label(peripheral), privacy: .public) op=\(op, privacy: .public) reason=char-not-writable char=\(characteristic.uuid.uuidString, privacy: .public) props=\(props, privacy: .public)")
+            BLELog.ble.error("MyHome: BLE drop id=\(id, privacy: .public) op=\(op, privacy: .public) reason=char-not-writable char=\(characteristic.uuid.uuidString, privacy: .public) props=\(props, privacy: .public)")
+            deliver(completion, id: id, op: op, ok: false, reason: "char-not-writable")
             return
         }
         let typeName = type == .withResponse ? "withResponse" : "withoutResponse"
-        BLELog.ble.notice("MyHome: BLE write id=\(self.label(peripheral), privacy: .public) op=\(op, privacy: .public) char=\(characteristic.uuid.uuidString, privacy: .public) type=\(typeName, privacy: .public) len=\(bytes.count, privacy: .public) props=\(props, privacy: .public)")
+        BLELog.ble.notice("MyHome: BLE write id=\(id, privacy: .public) op=\(op, privacy: .public) char=\(characteristic.uuid.uuidString, privacy: .public) type=\(typeName, privacy: .public) len=\(bytes.count, privacy: .public) props=\(props, privacy: .public)")
         peripheral.writeValue(Data(bytes), for: characteristic, type: type)
+        guard type == .withResponse else {
+            deliver(completion, id: id, op: op, ok: true, reason: "written-without-response")
+            return
+        }
+        let key = peripheral.identifier
+        let entry = PendingAck(op: op, completion: completion)
+        if completion != nil {
+            let item = DispatchWorkItem { [weak self, weak entry] in
+                guard let self, let entry else { return }
+                self.finish(entry, id: id, ok: false, reason: "ack-timeout")
+            }
+            entry.timeout = item
+            queue.asyncAfter(deadline: .now() + ackTimeoutSeconds, execute: item)
+        }
+        pendingAcks[key, default: []].append(entry)
     }
 
     private func scheduleDisconnect(_ peripheral: CBPeripheral) {
@@ -254,7 +333,7 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
             self.central?.cancelPeripheralConnection(peripheral)
         }
         disconnectTasks[key] = item
-        queue.asyncAfter(deadline: .now() + Self.disconnectDelay, execute: item)
+        queue.asyncAfter(deadline: .now() + idleSeconds, execute: item)
     }
 
     private func connectAndThen(_ peripheral: CBPeripheral, _ central: CBCentralManager,
@@ -315,6 +394,7 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
         writeChars[key] = nil
         disconnectTasks[key]?.cancel()
         disconnectTasks[key] = nil
+        failPendingAcks(key, reason: "link-reset")
     }
 
     // MARK: - Held add-device session (raw frames; see BLEProvisionLink)
@@ -621,6 +701,11 @@ extension BLECentralCore: CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+        let key = peripheral.identifier
+        if let entry = pendingAcks[key]?.first {
+            pendingAcks[key]?.removeFirst()
+            finish(entry, id: label(peripheral), ok: error == nil, reason: error?.localizedDescription ?? "acked")
+        }
         if let error {
             BLELog.ble.error("MyHome: BLE didWrite id=\(self.label(peripheral), privacy: .public) char=\(characteristic.uuid.uuidString, privacy: .public) error=\(error.localizedDescription, privacy: .public)")
         } else {

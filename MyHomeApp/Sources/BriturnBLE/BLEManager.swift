@@ -115,7 +115,15 @@ public final class BLEManager: NSObject, ObservableObject {
 
     private func clamped(_ v: Int) -> UInt8 { UInt8(min(max(v, 0), 255)) }
 
-    public func setPower(id: String, on: Bool) {
+    /// Idle link hold and write-ack timeout, in seconds (nil keeps the current value; defaults are
+    /// the core's). The desktop never calls this and keeps the defaults.
+    public func configureLink(idleSeconds: TimeInterval? = nil, ackTimeoutSeconds: TimeInterval? = nil) {
+        core.configureLink(idleSeconds: idleSeconds, ackTimeoutSeconds: ackTimeoutSeconds)
+    }
+
+    /// Each setter takes an optional `delivered` (main queue): true once the light acknowledged the
+    /// write, false when it was dropped, failed or timed out.
+    public func setPower(id: String, on: Bool, delivered: ((Bool) -> Void)? = nil) {
         // VERIFIED packet (Codex live test on IOTWF31D, Bleak write with
         // response): payload = 3B 23|24 00*7 32 00 00 + checksum(sum).
         // Fixed field 0x32 per the integration's power builder.
@@ -123,7 +131,7 @@ public final class BLEManager: NSObject, ObservableObject {
         let p: UInt8 = on ? 0x23 : 0x24
         var payload: [UInt8] = [0x3B, p, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x32, 0x00, 0x00]
         payload.append(payload.reduce(0, &+))
-        core.send(id: id, op: "power", command: payload)
+        core.send(id: id, op: "power", command: payload, completion: delivered)
     }
 
     /// Pure colour over BLE — the SAME 0x3B 0xA1 HSV packet as the WiFi path
@@ -133,7 +141,7 @@ public final class BLEManager: NSObject, ObservableObject {
     /// ff 00 00 mode f0; hue 330/s30/v100 -> rgb ff b3 d9. The old
     /// `E0 01 00 C1 ...` frame and the E0-prefixed `E0 01 00 3B A1 ...` form
     /// were both acknowledged but changed nothing.
-    public func setColor(id: String, red: Int, green: Int, blue: Int) {
+    public func setColor(id: String, red: Int, green: Int, blue: Int, delivered: ((Bool) -> Void)? = nil) {
         let r = Double(clamped(red)), g = Double(clamped(green)), b = Double(clamped(blue))
         let maxC = max(r, g, b), minC = min(r, g, b)
         let bri = maxC == 0 ? 0 : maxC / 255.0 * 100.0
@@ -150,7 +158,7 @@ public final class BLEManager: NSObject, ObservableObject {
         let hueByte = UInt8(min(max(Int((hue / 2).rounded()), 0), 180))
         core.send(id: id, op: "color", command: checksummed(
             [0x3B, 0xA1, hueByte, UInt8(sat.rounded()), UInt8(bri.rounded()),
-             0x00, 0x00, 0x00, 0x00, 0x1E, 0x00, 0x00]))
+             0x00, 0x00, 0x00, 0x00, 0x1E, 0x00, 0x00]), completion: delivered)
     }
 
     private func percent(_ v: Int) -> UInt8 { UInt8(min(max(v, 0), 100)) }
@@ -160,10 +168,10 @@ public final class BLEManager: NSObject, ObservableObject {
     /// brightness 0-100. 3B B1 00 00 00 {cct} {bright} 00 00 1E 00 00 + checksum.
     /// VERIFIED live over BLE (IOTWFE6D, fw 10): cct 0/b100 -> LAN warm ff
     /// cool 00; cct 100/b100 -> warm 00 cool ff.
-    public func setCCT(id: String, cct: Int, brightness: Int) {
+    public func setCCT(id: String, cct: Int, brightness: Int, delivered: ((Bool) -> Void)? = nil) {
         core.send(id: id, op: "cct", command: checksummed(
             [0x3B, 0xB1, 0x00, 0x00, 0x00, percent(cct), percent(brightness),
-             0x00, 0x00, 0x1E, 0x00, 0x00]))
+             0x00, 0x00, 0x1E, 0x00, 0x00]), completion: delivered)
     }
 
     /// Legacy warm-only white (0x31 ... 0x0F 0x0F). Verified live it still
@@ -178,10 +186,10 @@ public final class BLEManager: NSObject, ObservableObject {
     /// 3B 01 00 00 {v} 00 {v} 00 00 00 00 00 + checksum. VERIFIED live over
     /// BLE: v50 in cool white -> LAN cool 7f, white balance kept. The legacy
     /// 0x47 frame was dropped: verified live it has no effect on fw 10.
-    public func setBrightness(id: String, percent value: Int) {
+    public func setBrightness(id: String, percent value: Int, delivered: ((Bool) -> Void)? = nil) {
         let p = percent(value)
         core.send(id: id, op: "brightness", command: checksummed(
-            [0x3B, 0x01, 0x00, 0x00, p, 0x00, p, 0x00, 0x00, 0x00, 0x00, 0x00]))
+            [0x3B, 0x01, 0x00, 0x00, p, 0x00, p, 0x00, 0x00, 0x00, 0x00, 0x00]), completion: delivered)
     }
 
     /// Local echo suppression is the STORE's job; this reports the latest

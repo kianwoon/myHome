@@ -23,8 +23,11 @@ final class BriturnBLERoute {
     var onUpdate: (() -> Void)?
 
     /// `manager` defaults to an idle one: it creates no central (and asks for no permission) until `start()`.
-    init(heardWithin: TimeInterval, manager: BLEManager? = nil) {
+    /// `idleSeconds` / `ackTimeoutSeconds` (nil keeps the library defaults) set the link hold and the write-ack timeout.
+    init(heardWithin: TimeInterval, idleSeconds: TimeInterval? = nil, ackTimeoutSeconds: TimeInterval? = nil,
+         manager: BLEManager? = nil) {
         let manager = manager ?? BLEManager(startCentral: false)
+        manager.configureLink(idleSeconds: idleSeconds, ackTimeoutSeconds: ackTimeoutSeconds)
         self.heardWithin = heardWithin
         self.manager = manager
         manager.advertTick
@@ -98,11 +101,12 @@ final class BriturnBLERoute {
     }
 
     /// Sends one change over Bluetooth. False (nothing sent) when the row has
-    /// no live peripheral: the caller then uses the cloud.
+    /// no live peripheral: the caller then uses the cloud. `delivered` (main queue) says later
+    /// whether the light acknowledged every write.
     func send(_ rowID: String, on: Bool? = nil, color: BriturnColour.RGB? = nil, brightness: Int? = nil,
-              white: Bool = false, cct: Int? = nil) -> Bool {
+              white: Bool = false, cct: Int? = nil, delivered: ((Bool) -> Void)? = nil) -> Bool {
         guard let key = liveKey(for: rowID) else { return false }
         return manager.sendBriturn(id: key, on: on, color: color, brightness: brightness, white: white, cct: cct,
-                                   cctBrightness: BriturnControlRange.percent.upperBound)
+                                   cctBrightness: BriturnControlRange.percent.upperBound, delivered: delivered)
     }
 }

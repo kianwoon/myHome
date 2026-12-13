@@ -29,7 +29,14 @@ struct BriturnGroup: Identifiable, Equatable {
     var isOn: Bool { controllable.contains { $0.isOn == true } }
     /// Like `isOn`, but nil while no controllable light has reported (drawn as unknown, not off).
     var powerState: Bool? { controllable.contains { $0.isOn != nil } ? isOn : nil }
-    var summary: String { knownCount == 0 ? String(localized: "tile.unknown") : HomeText.onOf(onCount, knownCount) }
+    /// Lights with no reading that neither the cloud nor Bluetooth can reach.
+    var offlineCount: Int { rows.filter { $0.isOn == nil && !$0.device.online && !$0.bleLive }.count }
+    /// "1 of 2 on · 1 offline": every light counts toward the total, so an offline one is not hidden.
+    var summary: String {
+        guard knownCount > 0 else { return String(localized: "tile.unknown") }
+        let base = HomeText.onOf(onCount, rows.count)
+        return offlineCount == 0 ? base : String(localized: "tile.summary.offline \(base) \(offlineCount)")
+    }
 
     var supportsColour: Bool { controllable.contains(where: \.supportsColour) }
     var supportsWhite: Bool { controllable.contains(where: \.supportsWhite) }

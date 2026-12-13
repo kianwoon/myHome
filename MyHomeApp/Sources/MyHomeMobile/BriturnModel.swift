@@ -1,5 +1,6 @@
 import BriturnCloud
 import Foundation
+import os
 
 /// One Briturn light row. `isOn` is nil until the cloud has reported a state.
 struct BriturnRow: Identifiable, Equatable {
@@ -91,7 +92,11 @@ final class BriturnModel: ObservableObject {
 
     init(configResult: Result<BriturnCloudConfig, AppConfig.Failure>, settings: AppSettings?) {
         self.settings = settings
-        ble = settings?.home.briturnBLEHeardSeconds.map { BriturnBLERoute(heardWithin: $0) }
+        let home = settings?.home
+        ble = home?.briturnBLEHeardSeconds.map {
+            BriturnBLERoute(heardWithin: $0, idleSeconds: home?.briturnBLEIdleSeconds,
+                            ackTimeoutSeconds: home?.briturnBLEAckSeconds)
+        }
         switch configResult {
         case .success(let config):
             client = BriturnCloudClient(config: config)
@@ -363,14 +368,19 @@ final class BriturnModel: ObservableObject {
         busyID = busy
         markWritten(capable)
         defer { busyID = nil; markWritten(capable); persistCache() }
+        let command = LightCommand.adjust(change)
+        let sequences = nextSequences(capable.map(\.id))
         // In-range lights take the change over Bluetooth (like the desktop's BLE-first route, no
-        // readback); the rest go to the cloud, whose reply paints their rows.
-        let viaBLE = capable.filter { sendOverBLE(change, to: $0.id) }
-        scheduleBLEConfirm(viaBLE.map(\.id), command: .adjust(change))
+        // readback; a write the light does not acknowledge is resent through the cloud); the rest
+        // go to the cloud, whose reply paints their rows.
+        let viaBLE = capable.filter { sendOverBLE(command, to: $0.id, sequence: sequences[$0.id] ?? 0) }
         let cloudTargets = capable.filter { target in !viaBLE.contains { $0.id == target.id } }
         guard !cloudTargets.isEmpty else { errorCode = nil; return true }
+        logRoute(cloudTargets.map(\.id), via: "cloud")
+        let started = Date()
         do {
             let states = try await cloudSend(change, client: client, devices: cloudTargets.map(\.device))
+            logCloudControl(cloudTargets.map(\.id), since: started)
             for (id, state) in states { apply(state, to: id) }
             errorCode = nil
             return true
@@ -392,39 +402,91 @@ final class BriturnModel: ObservableObject {
         }
     }
 
-    /// What was sent over Bluetooth, so the confirm step can tell whether the light took it.
-    private enum BLECommand { case power(Bool), adjust(BriturnAdjustment) }
+    /// What was sent to a light, so a failed Bluetooth delivery can be resent through the cloud.
+    private enum LightCommand {
+        case power(Bool)
+        case adjust(BriturnAdjustment)
+    }
 
-    /// A Bluetooth send is queued, not acknowledged. After `briturnBLEConfirmSeconds`, a light whose
-    /// advert does not show the change (power: the new on/off; a look change: any change from the
-    /// advert at send time) gets the same command through the cloud. No setting: no retry.
-    private func scheduleBLEConfirm(_ ids: [String], command: BLECommand) {
-        guard let wait = settings?.home.briturnBLEConfirmSeconds, let ble, !ids.isEmpty else { return }
-        let before = Dictionary(ids.map { ($0, ble.state(for: $0)) }, uniquingKeysWith: { first, _ in first })
-        Task { [weak self] in
-            try? await Task.sleep(for: .seconds(wait))
-            await self?.retryUnconfirmed(ids, command: command, before: before)
+    private static let routeLog = Logger(subsystem: Bundle.main.bundleIdentifier ?? String(describing: BriturnModel.self),
+                                         category: "briturn")
+    /// Trailing characters of a light id shown in the log.
+    private static let logTailLength = 6
+    private static func tail(_ id: String) -> String { String(id.suffix(logTailLength)) }
+
+    /// Newest command number per light: a Bluetooth delivery result for an older one is not retried.
+    private var commandSequence: [String: Int] = [:]
+
+    /// Stamps a new command on each light and returns the numbers.
+    private func nextSequences(_ ids: [String]) -> [String: Int] {
+        var result: [String: Int] = [:]
+        for id in ids {
+            let next = (commandSequence[id] ?? 0) + 1
+            commandSequence[id] = next
+            result[id] = next
+        }
+        return result
+    }
+
+    private func logRoute(_ ids: [String], via: String) {
+        for id in ids { Self.routeLog.notice("MyHome: briturn route id=\(Self.tail(id), privacy: .public) via=\(via, privacy: .public)") }
+    }
+
+    private func logCloudControl(_ ids: [String], since started: Date) {
+        let seconds = Date().timeIntervalSince(started)
+        for id in ids {
+            Self.routeLog.notice("MyHome: briturn cloud control id=\(Self.tail(id), privacy: .public) seconds=\(seconds, privacy: .public)")
         }
     }
 
-    private func retryUnconfirmed(_ ids: [String], command: BLECommand, before: [String: BriturnState?]) async {
-        guard let client else { return }
-        let unconfirmed = Set(ids.filter { id in
-            guard let now = ble?.state(for: id) else { return true }
-            switch command {
-            case .power(let on): return now.on != on
-            case .adjust: return now == (before[id] ?? nil)
-            }
-        })
-        let devices = rows.filter { unconfirmed.contains($0.id) }.map(\.device)
-        guard !devices.isEmpty else { return }
+    /// Sends `command` to the light over Bluetooth when it is in range (false: nothing sent, use the cloud).
+    /// The light's acknowledgement arrives later through `bleDelivered`.
+    private func sendOverBLE(_ command: LightCommand, to id: String, sequence: Int) -> Bool {
+        guard let ble = ble else { return false }
+        let delivered: (Bool) -> Void = { [weak self] ok in
+            Task { @MainActor [weak self] in await self?.bleDelivered(ok, id: id, sequence: sequence, command: command) }
+        }
+        let sent: Bool
+        switch command {
+        case .power(let on):
+            sent = ble.send(id, on: on, delivered: delivered)
+        case .adjust(.brightness(let percent)):
+            sent = ble.send(id, brightness: percent, delivered: delivered)
+        case .adjust(.white(let cct, let brightness)):
+            sent = ble.send(id, brightness: brightness, white: true, cct: cct, delivered: delivered)
+        case .adjust(.colour(let rgb, let brightness)):
+            sent = ble.send(id, color: rgb, brightness: brightness, delivered: delivered)
+        }
+        if sent { logRoute([id], via: "ble") }
+        return sent
+    }
+
+    /// The Bluetooth write reached its outcome. A failure resends the same command through the
+    /// cloud, unless a newer command was issued for the light meanwhile (then the retry is dropped).
+    private func bleDelivered(_ ok: Bool, id: String, sequence: Int, command: LightCommand) async {
+        let name = Self.tail(id)
+        Self.routeLog.notice("MyHome: briturn ble delivered \(ok ? "ok" : "failed", privacy: .public) id=\(name, privacy: .public)")
+        guard !ok else { return }
+        guard commandSequence[id] == sequence else {
+            Self.routeLog.notice("MyHome: briturn cloud retry skipped(superseded) id=\(name, privacy: .public)")
+            return
+        }
+        guard let client, let row = rows.first(where: { $0.id == id }) else { return }
+        Self.routeLog.notice("MyHome: briturn cloud retry sent id=\(name, privacy: .public)")
+        let started = Date()
         do {
             let states: [String: BriturnState]
             switch command {
-            case .power(let on): states = try await client.control(devices: devices, on: on)
-            case .adjust(let change): states = try await cloudSend(change, client: client, devices: devices)
+            case .power(let on): states = try await client.control(devices: [row.device], on: on)
+            case .adjust(let change): states = try await cloudSend(change, client: client, devices: [row.device])
             }
-            for (id, state) in states { apply(state, to: id) }
+            logCloudControl([id], since: started)
+            markWritten([row])
+            // A newer command may have gone out while the retry was in flight: its result wins.
+            guard commandSequence[id] == sequence else { return }
+            for (lightID, state) in states { apply(state, to: lightID) }
+        } catch BriturnCloudError.commandUnconfirmed {
+            Self.routeLog.notice("MyHome: briturn cloud retry unconfirmed id=\(name, privacy: .public)")
         } catch {
             handle(error)
         }
@@ -474,17 +536,6 @@ final class BriturnModel: ObservableObject {
         rows[index].stale = false
     }
 
-    /// One look change over Bluetooth, as the desktop fans it out: colour then
-    /// brightness, or white as one CCT packet (brightness inside it).
-    private func sendOverBLE(_ change: BriturnAdjustment, to id: String) -> Bool {
-        guard let ble = ble else { return false }
-        switch change {
-        case .brightness(let percent): return ble.send(id, brightness: percent)
-        case .white(let cct, let brightness): return ble.send(id, brightness: brightness, white: true, cct: cct)
-        case .colour(let rgb, let brightness): return ble.send(id, color: rgb, brightness: brightness)
-        }
-    }
-
     /// Which rows are in Bluetooth range right now (drives `isControllable`).
     private func refreshBLELive() {
         guard let ble = ble else { return }
@@ -517,13 +568,16 @@ final class BriturnModel: ObservableObject {
         // Lights in Bluetooth range are switched directly (no cloud round trip, like the desktop's
         // BLE-first route); the rest go to the cloud. A BLE send is not read back: the adverts
         // that follow correct the optimistic value.
-        let viaBLE = targets.filter { ble?.send($0.id, on: value) == true }
-        scheduleBLEConfirm(viaBLE.map(\.id), command: .power(value))
+        let sequences = nextSequences(targets.map(\.id))
+        let viaBLE = targets.filter { sendOverBLE(.power(value), to: $0.id, sequence: sequences[$0.id] ?? 0) }
         let cloudTargets = targets.filter { target in !viaBLE.contains { $0.id == target.id } }
         guard !cloudTargets.isEmpty else { errorCode = nil; return }
+        logRoute(cloudTargets.map(\.id), via: "cloud")
+        let started = Date()
         do {
             // control() sends, then re-reads once itself.
             let confirmed = try await client.control(devices: cloudTargets.map(\.device), on: value)
+            logCloudControl(cloudTargets.map(\.id), since: started)
             for target in cloudTargets {
                 if let state = confirmed[target.id] { apply(state, to: target.id) } else { update(target.id, value) }
             }
