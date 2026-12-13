@@ -239,6 +239,8 @@ FD50 service data (scan record AD type 0x16, payload = `50 FD` + data). SDK trea
   `sendChannel 1001` -> code 33 payload JSON `{"token","ssid","pwd"[,"region"?]["mac"?]}` + `00`.
   `1002` -> code 28 JSON `{ssid,pwd,+2 more keys}` + `00` (session flag).
   `1003/1004` -> code 64 zigbee activate JSON; `1005` -> code 65.
+  (CORRECTED by §11.4, checked in `jx-ble/.../bluetooth/pbpdbqp.java:1349-1370, 848-868`: 1006/1007 go over the
+  app->device data channel 0x801B with sub-command `00 01`/`00 02` + JSON, not code 27.)
   `1006/1007` (PSK activator/wifi info) -> code 27 with a HOST-supplied JSON map (key `packetMaxSize` is removed from the map and used as
   sub-packet size); reply `status` 0 ok / 1 more sub-packets / 2,3 error. The payload content is chosen by the caller, so
   **cmd 27 is NOT shown to carry cloud activation keys; whether the plugin puts them there is not in supplied input.**
@@ -538,3 +540,130 @@ Needs changes (new/changed, names are proposals):
 8. `meta.save` (`btScyChannel`) necessity and ordering; and whether `thing.m.device.reset` 3.0 `resetFactory:false` fully removes a half-created record.
 9. `isSupportPlugPlay`/freeze server config: if the cloud treats the product as non-PnP the activation call may be rejected.
 10. Timing: per-chunk 10 s and 60 s total are SDK values, not proven on this firmware.
+
+## 11. Wi-Fi enable over BLE for a bound device (startWifiEnable)
+
+Static trace of SDK 5.17.2 (jadx). Paths are relative to the SDK root; `HW` = `jx-hw/sources/com/thingclips/sdk/hardware`,
+`BLE` = `jx-ble/sources/com/thingclips/sdk/bluetooth`, `DEV` = `jx-dev/sources/com/thingclips/sdk/device`. `[C]` confirmed in code, `[I]` inferred, `[?]` class not in the jars.
+Entry: `HW/pdpbbqb.java:234` `PlugPlayActivator.startWifiEnable(bean{devId, ssid, pwd, timeout})`.
+
+### 11.1 Flow (what the SDK does, in order)
+
+| # | step | cite |
+|---|---|---|
+| 1 | Guards: ssid non-empty, devId non-empty, timeout > 0; `uuid` is read from the device cache (`getDev(devId).uuid`), so the device must already be in the home cache | `pdpbbqb.java:234-262` [C] |
+| 2 | Arms timer event **1010** with `bean.timeout`, and registers an MQTT *retain* listener | `pdpbbqb.java:263-264` [C] |
+| 3 | **No preConnect / connect is issued.** `startWifiEnable` assumes the BLE controller for `uuid` is already connected and logged in (contrast `startBleActivator`, which preConnects). The only connection check is in the 1007 path (`transferDataApp2Device` needs phy status 2) | `pdpbbqb.java:234-266` vs `:215-224`; `BLE/pbpdbqp.java:834-841` [C] |
+| 4 | Cloud `thing.m.env.get` 1.0 (session required, **no params, no gid**), result -> `EnvBean` | `HW/qqqpdpb.java:48,195-199` [C] |
+| 5 | On success: `getDeviceSecurityFlag(uuid)`; false -> send now; true -> first `thing.m.device.security.config` 1.0 (see 11.4), then send | `pdpbbqb.java:143-148, 347-351` [C] |
+| 6 | Registers `OnBleMultiModeDevStatusListener`, builds the map, `sendChannel(uuid, 1002 \| 1007, map)` | `pdpbbqb.java:440-470` [C] |
+| 7 | Success = MQTT retain msg with `protocol==1` and `dataId==devId` -> cloud `getDevice` -> `getWifiEnableState()==2`; else error 207007. Timer 1010 runs the same check once at the timeout (a getDevice error there = 207007) | `pdpbbqb.java:42,110-115,426-428` [C] |
+
+### 11.2 The 1002 map (answers Q1)
+
+`pdpbbqb.java:450-453` builds, then `BLE/pbpdbqp.java:1214-1253` re-validates and **copies exactly four keys**:
+
+| JSON key | value | const |
+|---|---|---|
+| `ssid` | Wi-Fi SSID | `HW/dqqbdqb.java:54` `pbpdbqp.bdpdqbp` [C] |
+| `pwd` | Wi-Fi password | `dqqbdqb.java:55` / `BLE/pbpdbqp.java:91` [C] |
+| `env` | `EnvBean.getSecket()` (a string) | `dqqbdqb.java:59` / `BLE/pbpdbqp.java:95` [C] |
+| `region` | `ThingSmartNetWork.getRegion()` | `dqqbdqb.java:58` / `BLE/pbpdbqp.java:94` [C] |
+
+- All four must be non-null or the SDK returns 205202 PARAM_ERROR (`pbpdbqp.java:1219-1245`) [C]. An empty password is "" and still passes; a null `region` or `secket` does not.
+- `EnvBean` is `[?]` (not in the jars). Only `getSecket()` is used. `secket` is the spelling in the SDK getter; presumably the JSON field of the `env.get` result, the same kind of secret the pairing token uses (`region + token + secret` is how the Wi-Fi activator forms its token string, e.g. `HW/qpppqdb.java:158`) [I]. Treat as: call `thing.m.env.get` 1.0, take the one string field the SDK calls `secket`, pass it verbatim as `env`. The exact JSON field name must be read from a live response.
+- `ThingSmartNetWork` is `[?]`. `getRegion()` is the same value that is prepended to the activation token in every Wi-Fi activator (`HW/pdqppqb.java:335,396`, `HW/dpdbddb.java:272`), i.e. the 2-letter data-centre code that prefixes a Tuya pairing token (`AY` China, `AZ` US-West, `UE` US-East, `EU`/`WE` Europe, `IN` India...) [I, from public Tuya token format]. Best source for us: the first 2 chars of a token from `s.m.gw.token.create` (Sec 5), which our app already calls for activation (same account/region).
+- `packetMaxSize` is NOT in this map (it is only a cmd-27 concept; `pdbbqdp` const `BLE/pbpdbqp.java:96`).
+
+### 11.3 sendChannel 1002 on the wire (answers Q3)
+
+`BLE/qqqbbbd.java:1600-1606` -> `:1911` -> `BLE/pbpdbqp.java:1176-1180` (`pppbppp`) -> `BLE/qbqbqbb.java:2098-2101` `sendWifiInfo` [C]:
+
+| item | value |
+|---|---|
+| command code | **28 (0x1C)**, request sn from the normal counter [C `qbqbqbb.java:2100` `.bppdpdq(28)`] |
+| payload | `JSON.toJSONString(Map<String,String>{ssid,pwd,region,env})` UTF-8 `+ 0x00` (one trailing NUL byte) [C] |
+| key order | fastjson on a `HashMap`: by my hash computation `pwd, region, env, ssid` (bucket order). The firmware must parse JSON, so order should not matter [I] |
+| flag / key | `getSessionFlag()` = **15** when `isNewSecurity \|\| isSecurityNeedUpdate` (our protocol-4 device), else 5 [C `BLE/dpdbqdp.java:1289-1291`]. Key = `getSecretKey(15)` = md5(localKeyComplete+secKey \|\| srand), exactly our existing bound session (Sec 2). NOT the "wifi activator flag" (12 unbound / 15 bound) that cmds 26/27/33 use (`dpdbqdp.java:1293-1298`); for a bound v2 device the two coincide at 15 [C] |
+| fragmentation | **None at the app level**: the whole payload is one logical frame (`qddqppb(len)`); only the low-level BLE MTU split (`setGattMtu`, `qbqbqbb.java:2125`) applies. No sub-packet header, no `packetMaxSize` use for cmd 28 [C]. Our existing encoder for a single large frame is sufficient |
+| reply | Reps class `SendWiFiInfoRep extends SimpleRep`: `status = (payload[0]==0)`. The SDK only **logs** it (`qbqbqbb.java:907-912`) and does not gate on it; `sendChannel` reports success when the write-command completes (`qbqbqbb.java:486-493`) [C]. So "byte0 == 0" is the only documented ack meaning; a non-zero byte is not surfaced as an error by the SDK [C], what the firmware sends is [?] |
+
+Resulting plaintext inner body: `{"pwd":"...","region":"..","env":"..","ssid":".."}` followed by `00`, code 28, no sub-packet prefix.
+
+### 11.4 The PSK variant: 1007 (answers Q4 and coordinator (a))
+
+| question | answer |
+|---|---|
+| What makes `getDeviceSecurityFlag` true? | `slFlag` = **DEVICE_INFO `deviceCapability` bit 8** (`ThingBleUtil.parseBleDeviceCapability(cap, 8)`), set in `BLE/qbqbqbb.java:714-718`; the same bit gates the `securityLevel` field in the DEVICE_INFO reply (`ble/core/packet/bean/DeviceInfoRep.java:255-260`, our Sec 3 row "if capability bit 8"). [C] |
+| Is it `btScyChannel.enable==1`? | **No.** `btScyChannel` is the meta flag for the v2 key scheme (`secKey`, flags 14/15; `BLE/qqqbbbd.java:2418-2419`, our Sec 5/step 8a). Unrelated to `slFlag`. [C] |
+| Does our device have bit 8? | Live meta `bluetoothCapability":"080120"` = 0x080120. If `parseBleDeviceCapability` tests `(cap >> bit) & 1` (the function is `[?]`, not in the jars), the set bits are 5, 8 and 19: **bit 8 is set -> PSK path (1007) is expected**, and bit 19 (struct DP, used at `qbqbqbb.java:712`) agrees with the same numbering. Confirm with the live DEVICE_INFO: `securityLevel` present (1+n bytes after `packetMaxSize`) [I] |
+| Security-config call | `thing.m.device.security.config` 1.0, session required, post data `{"securityLevel": <int from DEVICE_INFO>}`, result parsed as a plain `String` (`HW/qqqpdpb.java:52,324-329`; `HW/pppbppp.java:878-880`) [C] |
+| Level source | `getDeviceSecurityLevel(uuid)` = `securityLevel` int parsed from DEVICE_INFO (`qbqbqbb.java:2414-2417`, `DeviceInfoRep.java:66-74`; `pdpbbqb.java:347-349`) [C] |
+| What does the config string look like? | `[?]` The SDK does `JSONObject.parseObject(str)`; empty/non-JSON -> `{}` (`pdpbbqb.java:455-467`). Content is opaque to the SDK and is nested under the key `reg` (`dqqbdqb.java:72` const named `pqpbpqd`) as a JSON **object**. Must be read from a live response |
+| Error | config call failure -> 207019 "get device PSK security config error" (`pdpbbqb.java:153-157`, `pqdqqbd.java:28,60`) [C] |
+| 1007 map | `{"ssid","pwd","env","region","reg":{...cloud json...}}` (all five; this path does not go through the 4-key validator) [C `pdpbbqb.java:450-467`] |
+| 1007 transport | **Not code 28.** `BLE/pbpdbqp.java:1349-1370`: bytes = `00 02` (subCmd for 1007; `00 01` is 1006) `+ JSON.toJSONString(map)` UTF-8 (no trailing NUL), sent via `transferDataApp2Device` = the **app->device data channel, code 0x801B (32795)**, flag `getSessionFlag()` (15), `BLE/pbpdbqp.java:850-868`, `BLE/dpdbqdp.java:1244-1272` [C] |
+| 1007 framing | inner data = `[flag2][00 02][json]`, `flag2` = `00 00` if `len(00 02 + json) <= packetMaxSize` else `00 03` (`pbpdbqp.java:855-863`). Unfragmented: one frame `0x801B`, payload `flag2 + data`. Fragmented: Packer `bpddddq.bdpdqbp(type=2, data, len, packetMaxSize-2)` (`dpdbqdp.java:1252`, `BLE/bpddddq.java`): each sub-packet = varint(index, 7-bit groups, 0x80 = continue) [+ on index 0: varint(total len) + byte `0x20`] + chunk, each frame carries `flag2` in front. Device reply `SendAppDataRep`: `flag(2) + status`; status 0 done, 1 send next, 2 sub-package error, other unknown (`qbqbqbb.java:1349-1362`; `SendAppDataRep.java`) [C] |
+| Where do status/result come from? | Same 0x801F notifications and cloud check as 1002 (11.5) |
+
+### 11.5 Progress / result (answers Q5 and coordinator (b))
+
+BLE progress (optional, not required for success):
+
+- Device -> app notification, code **0x801F (32799)**, subcode **4**, payload JSON `{"type":int,"stage":int,"status":int}`; only `type==0` is forwarded (`ble/core/protocol/recevier/ActivateStatusReceiver.java:31-80`). The receiver is installed by the controller at construction (`BLE/pbpdbqp.java:1013`), the app only needs the connection up [C].
+- `DeviceActivatorStatus.typeValue` is computed inside the `[?]` api class from `stage`/`result`; the SDK listener maps `typeValue` as follows (`pdpbbqb.java:131-171`, error table `HW/pqdqqbd.java`):
+
+| typeValue | meaning (SDK error) | cite |
+|---|---|---|
+| 0, 9 | ignored (no callback; progress/success marker, meaning `[I]`) | `pdpbbqb.java:131-133` |
+| 1 | 207016 data format error | |
+| 2 | 207017 router not found | |
+| 3 | 207018 wifi password error | |
+| 4 | 207019 connect router error | |
+| 5 | 207020 DHCP error | |
+| 6 | 207021 connect network failed | |
+| 7 | 207022 get url error | |
+| 8 | 207023 wifi active error | |
+| other | 207013 failed to connect to the internet | |
+
+A BLE status of success never finishes the SDK flow: it only ends on the cloud check below. The `stage`/`status` JSON integers behind `typeValue` are `[?]`; log them raw on the first live run.
+
+Cloud-side success (the real result):
+
+- `getDevice` = cloud call **`thing.m.device.get` 4.1** `{devId}` (+ `thing.m.device.ext.prop.batch.get`, run in one batch) (`DEV/bqpdbqq.java:936-955`, `DEV/qpbpqpq.java:233-242,299-303`) [C].
+- `DeviceBean.wifiEnableState` is **not a field of the response**; it is derived from `meta.wifiEnable` of that response (`DEV/dpqqbqd.java:366-375`, `DEV/ppqqqpb.java:238-244`, const `DeviceMeta.META_KEY_WIFI_ENABLE="wifiEnable"`, `DEV/bean/DeviceMeta.java:6`) [C]:
+
+| `meta.wifiEnable` | `wifiEnableState` |
+|---|---|
+| key absent or not a JSON boolean | 0 |
+| `false` | 1 |
+| `true` | **2 = success** |
+
+  Our live device returns `wifiEnable:false` -> state 1. Success poll = `thing.m.device.get` 4.1 until `meta.wifiEnable == true`. The MQTT retain message (protocol 1, dataId = devId) is only the trigger to re-query; polling every few seconds up to the timeout is equivalent [C/I].
+- Failure/timeouts: the SDK has no explicit "failed" cloud signal; it reports 207007 if the final check sees `wifiEnableState != 2` [C].
+
+### 11.6 Preconditions for our session (Q6)
+
+1. Phone must hold a live, logged-in BLE session to the bound device (DEVICE_INFO under flag 14, PAIR type 0, then session frames under 15). `startWifiEnable` does no connect of its own [C]. A stale/half-open link: 1007 fails fast with 205715 (`pbpdbqp.java:835-838`), 1002 would just time out [C/I].
+2. The device must be in the home's cache with `uuid` (we have it); `devId` = cloud devId [C].
+3. Cloud session valid for `thing.m.env.get` (and `thing.m.device.security.config` if PSK) [C].
+4. No fresh connect is required between key delivery and this command, but the session after PlugPlay activation is the switched type-0 session (Sec 4/8); our existing flag-14 login (open question 7) is the practical gate [I].
+5. Do not run it with a second BLE operation in flight: `transferDataApp2Device` rejects overlap with 205124 (`pbpdbqp.java:842-848`); cmd 28 has no such guard [C].
+6. Reason SDK listeners are registered before sending (`pdpbbqb.java:446`): the 0x801F notification can arrive immediately; subscribe to notifications first [C].
+
+### 11.7 Implementation recipe
+
+1. `thing.m.env.get` 1.0 -> read the `secket` string. Region = first 2 chars of a `s.m.gw.token.create` token (or the account's data-centre code).
+2. If DEVICE_INFO had capability bit 8: `thing.m.device.security.config` 1.0 `{securityLevel}` -> keep the returned JSON object as `reg`; send **1007** (code 0x801B, `00 02 + json`, flag 15). Else send **1002** (code 28, flag 15, 4-key JSON + `00`).
+3. Watch 0x801F subcode 4 (log raw), then poll `thing.m.device.get` 4.1 `meta.wifiEnable` until true or timeout (SDK-style total timeout from the caller; the SDK has no default, the caller supplies `bean.timeout`).
+
+### 11.8 Unknowns only a live test can settle
+
+1. Whether `parseBleDeviceCapability(…, 8)` really is true for cap `080120` (decides 1002 vs 1007). Settle with the live DEVICE_INFO: presence and value of `securityLevel`.
+2. Exact JSON field name and value format of the `thing.m.env.get` result that `EnvBean.getSecket()` reads, and whether `region` must be the 2-letter token prefix or another string.
+3. Content of the `thing.m.device.security.config` result (JSON shape) and whether the firmware requires it to be a nested object.
+4. Whether the device acks cmd 28 / 0x801B and with which status byte; whether a non-zero byte means "bad param".
+5. Meaning of `stage`/`status` in the 0x801F JSON and of typeValue 0/9 (class `DeviceActivatorStatus` not in the jars).
+6. Whether the firmware accepts Wi-Fi credentials for an already-activated device in this session without the hub also having `btScyChannel` session secKey state (should, per 11.3 flags) and how long until `meta.wifiEnable` flips and the MQTT retain fires.
+7. Key order / trailing NUL sensitivity of the firmware JSON parser (sent exactly as the SDK does: NUL for 28, none for 0x801B).
+8. Whether `getDevice`'s `meta.wifiEnable` is written by the device-side report or by the cloud on first Wi-Fi online; and whether the failed Wi-Fi attempt leaves `wifiEnable:false` (no cloud failure signal).

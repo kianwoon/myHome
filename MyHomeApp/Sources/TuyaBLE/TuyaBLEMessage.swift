@@ -294,6 +294,30 @@ public struct TuyaBLEDeviceInfo: Equatable, Sendable, CustomStringConvertible, C
         srand = Array(payload[6..<12])
         hardwareVersion = "\(payload[12]).\(payload[13])"
     }
+
+    // DEVICE_INFO layout past the fixed head (docs/tuya-ble-activation.md §3), for the trace only.
+    static let capabilityRange = 85..<88
+    static let variableTailStart = 95
+
+    /// Non-secret summary of the DEVICE_INFO tail: the capability bytes, then the length-prefixed
+    /// fields (fwKey, zigbeeMac, OTA list, packetMaxSize, securityLevel, combosFlag) as lengths, and
+    /// the values of the last three only. The fwKey value is never printed. Decides Wi-Fi 1002 vs 1007.
+    static func traceTail(_ payload: [UInt8]) -> String {
+        guard payload.count >= capabilityRange.upperBound else { return "tail: length \(payload.count)" }
+        let capability = payload[capabilityRange].map { String(format: "%02x", $0) }.joined()
+        var fields: [String] = []
+        var index = variableTailStart
+        while index < payload.count {
+            let length = Int(payload[index])
+            let end = min(index + 1 + length, payload.count)
+            let value = payload[(index + 1)..<end]
+            // Only the first two fields (fwKey, zigbeeMac) are withheld; later ones are flags and sizes.
+            fields.append(fields.count < 2 ? "len \(length)"
+                          : "len \(length) " + value.map { String(format: "%02x", $0) }.joined())
+            index = end
+        }
+        return "capability \(capability), length \(payload.count), tail [\(fields.joined(separator: "; "))]"
+    }
 }
 
 /// Request payloads.
