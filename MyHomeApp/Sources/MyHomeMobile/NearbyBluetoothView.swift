@@ -168,7 +168,7 @@ struct NearbyBluetoothView: View {
         VStack(alignment: .leading, spacing: 8) {
             rowDetails(device)
             if canOfferAdd(device) {
-                Button("nearby.add") {
+                Button(isResetKnownDevice(device) ? "nearby.addAgain" : "nearby.add") {
                     adding = AddTuyaDeviceModel(device: device, context: context)
                     showAdd = adding != nil
                 }
@@ -224,10 +224,17 @@ struct NearbyBluetoothView: View {
     }
 
     /// An unbound protocol 4 device, with Tuya signed in and the activation configured.
+    /// A device not in the home, or one the home still lists whose own advert says it is unbound
+    /// (factory reset: the cloud record is stale and it can no longer log in with the old keys).
     private func canOfferAdd(_ device: TuyaBLENearbyDevice) -> Bool {
         guard let uuid = device.deviceUUID, device.protocolVersion == TuyaBLEWire.protocolVersion4,
-              knownNames[uuid] == nil else { return false }
+              knownNames[uuid] == nil || isResetKnownDevice(device) else { return false }
         return context.settings?.tuyaBLEActivation != nil && context.session.service != nil
+    }
+
+    private func isResetKnownDevice(_ device: TuyaBLENearbyDevice) -> Bool {
+        guard let uuid = device.deviceUUID, knownNames[uuid] != nil else { return false }
+        return device.advertBoundBit == false
     }
 
     private func rowDetails(_ device: TuyaBLENearbyDevice) -> some View {

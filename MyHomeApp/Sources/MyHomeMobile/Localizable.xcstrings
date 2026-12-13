@@ -113,6 +113,7 @@
     "nearby.bluetoothOff" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Bluetooth is off. Turn it on in Control Centre or Settings to scan." } } } },
     "nearby.unauthorized" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Bluetooth access is not allowed for MyHome. Allow it in Settings > Privacy & Security > Bluetooth." } } } },
     "nearby.unsupported" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "This device does not support Bluetooth Low Energy." } } } },
+    "nearby.addAgain" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Reset – add again…" } } } },
     "add.title" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Add Tuya device" } } } },
     "add.explain" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Adds this device to your Tuya home over Bluetooth, in three steps you start one at a time. Keep the phone next to the device, with the device in pairing mode." } } } },
     "add.stages" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Steps" } } } },
