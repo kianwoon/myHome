@@ -478,7 +478,7 @@ final class BriturnModel: ObservableObject {
         do {
             let states: [String: BriturnState]
             switch command {
-            case .power(let on): states = try await client.control(devices: [row.device], on: on)
+            case .power(let on): states = try await client.control(devices: [row.device], on: on, knownStates: cloudStates([id]))
             case .adjust(let change): states = try await cloudSend(change, client: client, devices: [row.device])
             }
             logCloudControl([id], since: started)
@@ -491,6 +491,16 @@ final class BriturnModel: ObservableObject {
         } catch {
             handle(error)
         }
+    }
+
+    /// States last read from the cloud (not from Bluetooth adverts) for `ids`, so a cloud on/off can
+    /// skip its pre-read; a light with no such reading is left out and gets read first.
+    private func cloudStates(_ ids: [String]) -> [String: BriturnState] {
+        var states: [String: BriturnState] = [:]
+        for row in rows where ids.contains(row.id) && !row.stateViaBLE {
+            if let state = row.state { states[row.id] = state }
+        }
+        return states
     }
 
     private func apply(_ state: BriturnState, to id: String) {
@@ -577,7 +587,8 @@ final class BriturnModel: ObservableObject {
         let started = Date()
         do {
             // control() sends, then re-reads once itself.
-            let confirmed = try await client.control(devices: cloudTargets.map(\.device), on: value)
+            let confirmed = try await client.control(devices: cloudTargets.map(\.device), on: value,
+                                                     knownStates: cloudStates(cloudTargets.map(\.id)))
             logCloudControl(cloudTargets.map(\.id), since: started)
             for target in cloudTargets {
                 if let state = confirmed[target.id] { apply(state, to: target.id) } else { update(target.id, value) }

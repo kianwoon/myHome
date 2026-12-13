@@ -455,7 +455,8 @@ public actor BriturnCloudClient {
 
     public func control(devices: [BriturnCloudDevice], on: Bool? = nil,
                         color: (red: Int, green: Int, blue: Int)? = nil,
-                        brightness: Int? = nil, white: Bool = false, cct: Int? = nil) async throws -> [String: BriturnState] {
+                        brightness: Int? = nil, white: Bool = false, cct: Int? = nil,
+                        knownStates: [String: BriturnState] = [:]) async throws -> [String: BriturnState] {
         guard !devices.isEmpty else { return [:] }
         guard devices.allSatisfy(\.supportsLighting) else { throw BriturnCloudError.unsupportedDevice }
         let started = Date()
@@ -467,8 +468,14 @@ public actor BriturnCloudClient {
             let ms = { (from: Date, to: Date) in Int(to.timeIntervalSince(from) * 1000) }
             Self.shapeLog.info("control timing: lock \(ms(started, locked), privacy: .public) ms, query-before \(ms(locked, queried), privacy: .public) ms, send \(ms(queried, sent), privacy: .public) ms, total \(ms(started, Date()), privacy: .public) ms, devices \(devices.count, privacy: .public)")
         }
-        // Determine firmware and current white balance from the device, never guess.
-        let before = try await queryUnlocked(devices: devices)
+        // Determine firmware and current white balance from the device, never guess. A plain on/off
+        // packet does not depend on the current state, so a state already read for every light
+        // (firmware does not change between taps) lets it go out without the ~1 s pre-read.
+        let powerOnly = on != nil && color == nil && brightness == nil && !white && cct == nil
+        let cached = devices.compactMap { device in knownStates[device.canonicalID].map { (device.canonicalID, $0) } }
+        let before = powerOnly && cached.count == devices.count
+            ? Dictionary(cached, uniquingKeysWith: { first, _ in first })
+            : try await queryUnlocked(devices: devices)
         queried = Date()
         let reachable = devices.filter { before[$0.canonicalID] != nil }
         guard !reachable.isEmpty else { throw BriturnCloudError.deviceOffline }

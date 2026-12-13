@@ -118,6 +118,22 @@ final class BriturnCloudDeviceTests: XCTestCase {
         XCTAssertTrue(commands.allSatisfy { $0["value"] as? String == "3B24000000000000000000005F" })
     }
 
+    func testPowerWithKnownStateSkipsPreReadButColourStillReads() async throws {
+        let a = try BriturnCloudDevice(json: item(), homeID: 7)
+        let states: [[String: Any]] = [["id": 1, "state": stateHex]]
+        let transport = MockTransport([config, reply(states), reply([]), reply(states), reply(states), reply([]), reply(states)])
+        let client = BriturnCloudClient(transport: transport, storage: storage())
+        let known = try await client.queryStates(devices: [a])
+        _ = try await client.control(devices: [a], on: false, knownStates: known)
+        var bodies = try await transport.captured().dropFirst().map { try JSONSerialization.jsonObject(with: $0.httpBody!) as! [String: Any] }
+        // queryStates, then power: send + read-back only (no pre-read).
+        XCTAssertEqual(bodies.compactMap { $0["type"] as? String }, ["device.quest", "device.hex", "device.quest"])
+        _ = try await client.control(devices: [a], brightness: 50, knownStates: known)
+        bodies = try await transport.captured().dropFirst(4).map { try JSONSerialization.jsonObject(with: $0.httpBody!) as! [String: Any] }
+        // A non-power change still reads the light first.
+        XCTAssertEqual(bodies.compactMap { $0["type"] as? String }.first, "device.quest")
+    }
+
     func testOfflineMemberDoesNotBlockReachableGroupMember() async throws {
         let a = try BriturnCloudDevice(json: item(), homeID: 7)
         let b = try BriturnCloudDevice(json: item(id: 2, mac: "112233445566"), homeID: 7)
