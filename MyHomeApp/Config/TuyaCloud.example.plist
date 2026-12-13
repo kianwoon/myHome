@@ -190,7 +190,10 @@
            packetMaxSizeFloor       smallest key-delivery packet size, whatever the device reports
            timeZoneStyle            offset ("+08:00") or identifier ("Region/City") for the token call
            wifiActiveResultCode     the activation answer meaning "already activated over Wi-Fi" (no keys sent)
-           deviceInfoMarker / deviceInfoCapacity   optional overrides of the first request (default: as the normal session) -->
+           deviceInfoMarker / deviceInfoCapacity   optional overrides of the first request (default: as the normal session).
+                                    32 / 244 = Android SDK 5.17.2 (X2Request packs header version 2; payload = GATT MTU,
+                                    which Smart Life sends as 244) -->
+
     <key>tuyaBLEActivation</key>
     <dict>
         <key>api</key>
@@ -248,6 +251,10 @@
             <string>offset</string>
             <key>wifiActiveResultCode</key>
             <string>WIFI_ACTIVE</string>
+            <key>deviceInfoMarker</key>
+            <integer>32</integer>
+            <key>deviceInfoCapacity</key>
+            <integer>244</integer>
         </dict>
     </dict>
     <!-- Voice tab and Siri. voiceIdentifier (an AVSpeechSynthesisVoice id) and
