@@ -19,7 +19,10 @@ final class TuyaBLERoute: ObservableObject {
     private var secKeySource: SecKeySource?
     /// Security keys loaded or fetched so far, by device id: a secret, never logged. Each is also
     /// kept in the Keychain (one item per device), so Bluetooth works after a relaunch offline.
-    private var secKeys: [String: String] = [:]
+    /// Each entry remembers the local key it belongs to: a device that was reset and added again
+    /// gets new keys, and the old secKey must not be used with them (the device ignores the login).
+    private var secKeys: [String: CachedSecKey] = [:]
+    private struct CachedSecKey { let localKey: String; let secKey: String }
     private let store: SecretStore
     static let secKeyItemPrefix = "bleSecKey."
     /// The local key of a device added over Bluetooth, kept beside its secKey (same index).
@@ -113,8 +116,17 @@ final class TuyaBLERoute: ObservableObject {
     }
 
     /// Stores a key that passed the length check and lists its device in the index.
-    private func persist(_ key: String, for deviceID: String) {
+    /// A stored secKey is used only with the local key it was stored beside; with none stored
+    /// (kept by an older build) it cannot be checked and is used as before.
+    private func storedLocalKeyMatches(_ device: TuyaDevice) -> Bool {
+        guard let data = store.read(Self.localKeyItemPrefix + device.id),
+              let stored = String(data: data, encoding: .utf8) else { return true }
+        return stored == device.key
+    }
+
+    private func persist(_ key: String, localKey: String, for deviceID: String) {
         store.write(Data(key.utf8), for: Self.secKeyItemPrefix + deviceID)
+        store.write(Data(localKey.utf8), for: Self.localKeyItemPrefix + deviceID)
         var ids = storedDeviceIDs()
         guard !ids.contains(deviceID) else { return }
         ids.append(deviceID)
@@ -127,7 +139,7 @@ final class TuyaBLERoute: ObservableObject {
     func refreshNearby(devices: [TuyaDevice] = []) async {
         let current = scanning ? await router.nearbyUUIDs() : []
         if current != nearby { nearby = current }
-        for device in devices where current.contains(device.uuid) && secKeys[device.id] == nil
+        for device in devices where current.contains(device.uuid) && secKeys[device.id]?.localKey != device.key
             && !secKeyUnavailable.contains(device.id) {
             guard await router.advertisedProtocol(uuid: device.uuid) == TuyaBLEWire.protocolVersion4 else { continue }
             _ = await secKey(for: device)
@@ -138,10 +150,14 @@ final class TuyaBLERoute: ObservableObject {
     /// `secKeyLength` bytes is kept or stored; nil on any failure (the router then fails and the
     /// caller falls back). A cloud answer with no usable key is remembered; a thrown error is retried.
     private func secKey(for device: TuyaDevice) async -> String? {
-        if let cached = secKeys[device.id] { return cached }
+        if let cached = secKeys[device.id] {
+            if cached.localKey == device.key { return cached.secKey }
+            secKeys[device.id] = nil
+            secKeyUnavailable.remove(device.id)
+        }
         if let data = store.read(Self.secKeyItemPrefix + device.id), let stored = String(data: data, encoding: .utf8),
-           stored.utf8.count == TuyaBLECredentials.secKeyLength {
-            secKeys[device.id] = stored
+           stored.utf8.count == TuyaBLECredentials.secKeyLength, storedLocalKeyMatches(device) {
+            secKeys[device.id] = CachedSecKey(localKey: device.key, secKey: stored)
             return stored
         }
         guard !secKeyUnavailable.contains(device.id), let source = secKeySource else { return nil }
@@ -151,8 +167,8 @@ final class TuyaBLERoute: ObservableObject {
             secKeyUnavailable.insert(device.id)
             return nil
         }
-        secKeys[device.id] = fetched
-        persist(fetched, for: device.id)
+        secKeys[device.id] = CachedSecKey(localKey: device.key, secKey: fetched)
+        persist(fetched, localKey: device.key, for: device.id)
         return fetched
     }
 
