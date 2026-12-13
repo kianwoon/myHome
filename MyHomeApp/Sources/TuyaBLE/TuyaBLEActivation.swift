@@ -179,6 +179,8 @@ public actor TuyaBLEActivator {
                 deviceInfoMarker: TuyaBLEWire.releaseHeaderVersion << TuyaBLEWire.headerMarkerVersionShift)
             let active = TuyaBLEActivationLink(link: raw, keys: keys, handshake: handshake, ivSource: ivSource,
                                                responseTimeout: config.responseTimeoutSeconds)
+            let traceLog = log
+            await active.setTrace { traceLog.add($0) }
             await active.start()
             link = active
             let outcome = try await sendRelease(active, flag: flag)
@@ -441,6 +443,8 @@ public actor TuyaBLEActivator {
         let handshake = config.handshake
         let active = TuyaBLEActivationLink(link: raw, keys: keys, handshake: handshake, ivSource: ivSource,
                                            responseTimeout: config.responseTimeoutSeconds)
+        let traceLog = log
+        await active.setTrace { traceLog.add($0) }
         await active.start()
         link = active
         do {
