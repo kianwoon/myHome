@@ -177,6 +177,18 @@
         <key>advertBufferLimit</key>
         <integer>64</integer>
     </dict>
+    <!-- Optional. "Connect to Wi-Fi" for a Bluetooth-bound device (docs/tuya-ble-activation.md section 11).
+         Leave it out and the device page has no such row.
+           pollIntervalSeconds  how often the cloud is asked whether the device came online after the send
+           timeoutSeconds       how long that goes on before the result is "Not connected"
+                                (the Bluetooth link is held open as long) -->
+    <key>wifiConnect</key>
+    <dict>
+        <key>pollIntervalSeconds</key>
+        <real>3</real>
+        <key>timeoutSeconds</key>
+        <real>60</real>
+    </dict>
     <!-- Optional. Adding an UNBOUND Tuya Wi-Fi + Bluetooth device (deviceType 404, protocol 4,
          Security V2) to the home over Bluetooth alone (docs/tuya-ble-activation.md). Leave the whole
          dictionary out and the nearby screen has no "Add" button. Every value is read at runtime.

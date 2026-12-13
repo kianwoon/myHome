@@ -82,4 +82,6 @@ public enum TuyaBLEError: Error, Equatable, Sendable {
     case deviceNotBound
     /// A protocol 4 write came back with a non-zero result byte.
     case writeRejected(UInt8)
+    /// A Wi-Fi payload that does not fit one frame (sub-packeting is not implemented). Sizes only.
+    case payloadTooLarge(size: Int, limit: Int)
 }

@@ -16,6 +16,31 @@ struct TuyaBLEActivationSettings: Decodable, Equatable, Sendable {
     }
 }
 
+/// The `wifiConnect` plist dictionary: pacing of "Connect to Wi-Fi" for a Bluetooth-bound device.
+/// Optional: without it the device page offers no such row.
+struct WifiConnectSettings: Decodable, Equatable, Sendable {
+    /// How often the cloud is asked whether the device came online after the send.
+    let pollIntervalSeconds: Double
+    /// How long that is kept up before the result is "Not connected"; the Bluetooth link is held as long.
+    let timeoutSeconds: Double
+
+    func validate() throws {
+        guard pollIntervalSeconds > 0, pollIntervalSeconds.isFinite else {
+            throw AppConfig.Failure.invalid(CodingKeys.pollIntervalSeconds.rawValue)
+        }
+        guard timeoutSeconds > 0, timeoutSeconds.isFinite else {
+            throw AppConfig.Failure.invalid(CodingKeys.timeoutSeconds.rawValue)
+        }
+    }
+
+    /// Cloud checks that fit the timeout (at least one).
+    var pollAttempts: Int { max(1, Int((timeoutSeconds / pollIntervalSeconds).rounded(.up))) }
+
+    private enum CodingKeys: String, CodingKey {
+        case pollIntervalSeconds, timeoutSeconds
+    }
+}
+
 /// The `nearbyBluetooth` plist dictionary: how the "Nearby Bluetooth devices" screen paces itself.
 /// Optional: without it the list publishes every advert, the stream is unbounded and "Copied" stays.
 struct NearbyBluetoothSettings: Decodable, Equatable, Sendable {

@@ -342,6 +342,49 @@ final class TuyaBLERouterTests: XCTestCase {
         XCTAssertNoThrow(try bad.validate())
     }
 
+    // MARK: - Wi-Fi
+
+    /// DEVICE_INFO with a PSK tail (capability bit 8, level 0, packet size 960).
+    private func pskInfoPayload() -> [UInt8] {
+        var payload = Vectors.shared.dict("deviceInfoReply").bytes("payloadHex")
+        payload += [UInt8](repeating: 0, count: TuyaBLEDeviceInfo.variableTailStart - payload.count)
+        payload.replaceSubrange(TuyaBLEDeviceInfo.capabilityRange, with: [0x08, 0x01, 0x20])
+        return payload + [1, 0xAB, 0, 0, 2, 0x03, 0xC0, 1, 0, 1, 0x0F]
+    }
+
+    func testWifiGoesOverThePSKChannelAndTheLinkIsHeldForTheJoin() async throws {
+        let transport = RouterFakeTransport {
+            FakeDevice(credentials: Vectors.shared.credentials, infoPayload: self.pskInfoPayload(), srand: Vectors.shared.srand)
+        }
+        let router = await started(transport, config(idle: 0))
+        let wifi = TuyaBLEWifiRequest(ssid: "fake-net", password: "fake-pass", env: "fake-env", region: "EU")
+        let status = try await router.sendWifi(credentials: vectors.credentials, wifi: wifi, holdLinkSeconds: 5) { _ in
+            "{\"code\":\"fake-code\"}"
+        }
+        XCTAssertEqual(status, 0)
+        XCTAssertTrue(transport.devices[0].sentCodes.contains(.sendAppData))
+        try await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertFalse(transport.devices[0].disconnected, "the link outlives idleSeconds while the device joins")
+        await router.stop()
+    }
+
+    func testWifiSendsNothingWhenTheConfigStepFails() async throws {
+        let transport = RouterFakeTransport {
+            FakeDevice(credentials: Vectors.shared.credentials, infoPayload: self.pskInfoPayload(), srand: Vectors.shared.srand)
+        }
+        let router = await started(transport)
+        struct CloudDown: Error {}
+        let wifi = TuyaBLEWifiRequest(ssid: "fake-net", password: "fake-pass", env: "fake-env", region: "EU")
+        do {
+            _ = try await router.sendWifi(credentials: vectors.credentials, wifi: wifi, holdLinkSeconds: 5) { _ in throw CloudDown() }
+            XCTFail("expected an error")
+        } catch {
+            XCTAssertTrue(error is CloudDown)
+        }
+        XCTAssertFalse(transport.devices[0].sentCodes.contains(.sendAppData))
+        await router.stop()
+    }
+
     // MARK: - Cloud data point mapping
 
     func testCloudDataPointMapsBySpecType() {

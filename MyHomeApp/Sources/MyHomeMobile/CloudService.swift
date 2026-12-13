@@ -19,6 +19,12 @@ protocol CloudService: Sendable, TuyaActivationService {
     func renameDevice(deviceId: String, name: String) async throws
     func rooms() async throws -> [TuyaRoom]
     func moveDevice(deviceId: String, toRoom roomId: Int) async throws
+    /// "Connect to Wi-Fi" for a Bluetooth-bound device: the cloud's env secret and security config,
+    /// the region value to send, and the device's `meta.wifiEnable` (nil = unknown).
+    func wifiEnvSecket() async throws -> String
+    func securityConfig(level: Int) async throws -> TuyaJSON
+    func wifiEnabled(deviceId: String) async throws -> Bool?
+    func wifiRegion() async -> String
     func timerList(deviceId: String, category: String?) async throws -> [TuyaTimerEntry]
     func timerAdd(deviceId: String, body: TuyaTimerBody) async throws -> String
     @discardableResult func timerUpdate(deviceId: String, groupId: String, category: String,

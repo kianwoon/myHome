@@ -19,6 +19,12 @@ public enum TuyaBLECode: UInt16, Sendable {
     case sendActivateInfo = 0x001B
     /// Release of a stale binding (SDK code 20, empty payload; the reply's first byte 0 = done).
     case release = 0x0014
+    /// Wi-Fi info for a bound device, non-PSK variant (SDK code 28; the reply's first byte is the status).
+    case sendWifiInfo = 0x001C
+    /// App-to-device data channel (PSK Wi-Fi info); the reply is 2 flag bytes + a status byte.
+    case sendAppData = 0x801B
+    /// Device notification about the Wi-Fi join (subcode 4: progress JSON). Never acknowledged.
+    case activateStatus = 0x801F
     case receiveDP = 0x8001
     case receiveTimeDP = 0x8003
     case receiveSignDP = 0x8004
@@ -280,6 +286,8 @@ public struct TuyaBLEDeviceInfo: Equatable, Sendable, CustomStringConvertible, C
     public let protocolVersionText: String
     public let hardwareVersion: String
     public let bound: Bool
+    /// What the Wi-Fi send needs from the tail (security flag and level, packet size).
+    public let wifi: TuyaBLEWifiCapabilities
     let srand: [UInt8]
 
     /// Minimum payload length ha_tuya_ble accepts.
@@ -291,6 +299,7 @@ public struct TuyaBLEDeviceInfo: Equatable, Sendable, CustomStringConvertible, C
         protocolVersion = payload[2]
         protocolVersionText = "\(payload[2]).\(payload[3])"
         bound = payload[5] != 0
+        wifi = TuyaBLEWifiCapabilities(payload: payload)
         srand = Array(payload[6..<12])
         hardwareVersion = "\(payload[12]).\(payload[13])"
     }

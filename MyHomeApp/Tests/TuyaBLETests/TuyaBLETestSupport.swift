@@ -70,6 +70,13 @@ final class FakeDevice: TuyaBLELink, @unchecked Sendable {
     /// Protocol 4 write response: the result byte, and whether the echoed header is damaged.
     var writeResult: UInt8 = 0
     var corruptWriteEcho = false
+    /// Wi-Fi info (code 28 / 0x801B): whether it is answered, with which status, and an optional
+    /// 0x801F notification pushed after the PSK answer.
+    var answersWifi = true
+    var wifiStatus: UInt8 = 0
+    var wifiProgressPayload: [UInt8]?
+    /// Replaces the PSK answer's bytes (a malformed reply).
+    var wifiReplyPayload: [UInt8]?
 
     var pairResult: UInt8 = 0
     var infoPayload: [UInt8]
@@ -147,6 +154,11 @@ final class FakeDevice: TuyaBLELink, @unchecked Sendable {
             if answersStatus { push(.deviceStatus, [0], responseTo: message.seq) }
             if !initialState.isEmpty { push(.receiveDP, try! TuyaBLEDPCodec.encode(initialState)) }
             if let statusReportPayload { push(.receiveDPV4, statusReportPayload) }
+        case .sendAppData:
+            if answersWifi { push(.sendAppData, wifiReplyPayload ?? [0x00, 0x00, wifiStatus], responseTo: message.seq) }
+            if let wifiProgressPayload { push(.activateStatus, wifiProgressPayload) }
+        case .sendWifiInfo:
+            if answersWifi { push(.sendWifiInfo, [wifiStatus], responseTo: message.seq) }
         case .sendDPsV4:
             var echo = Array(message.payload.prefix(TuyaBLEV4Codec.writeHeaderSize))
             if corruptWriteEcho { echo[echo.count - 1] ^= 0xFF }

@@ -210,6 +210,52 @@ public actor TuyaBLESession: CustomReflectable {
         return dataPoints
     }
 
+    /// Sends the Wi-Fi network to a bound device (docs/tuya-ble-activation.md section 11). A device
+    /// with the security flag takes the PSK variant (code 0x801B; `securityConfig` is asked for the
+    /// cloud's config first); any other takes code 28. Returns the device's status byte (0 = done),
+    /// or nil when the data went out but the device gave no usable status (no answer within the
+    /// response timeout, or an answer of another shape): that is not a failure, the join may still
+    /// happen (the caller checks the cloud). The link is kept open then. Nothing about the network
+    /// is logged.
+    public func sendWifi(_ wifi: TuyaBLEWifiRequest, securityConfig: TuyaBLEWifiRegProvider) async throws -> UInt8? {
+        try ensureOpen()
+        guard let capabilities = deviceInfo?.wifi else { throw TuyaBLEError.deviceInfoInvalid }
+        let code: TuyaBLECode
+        let payload: [UInt8]
+        if capabilities.securityFlag {
+            guard let level = capabilities.securityLevel else { throw TuyaBLEError.invalidValue("securityLevel") }
+            let reg = try await securityConfig(level)
+            let json = try TuyaBLEWifiPayload.json(wifi, reg: reg)
+            payload = try TuyaBLEWifiPayload.pskPayload(json: json, packetMaxSize: capabilities.packetMaxSize)
+            code = .sendAppData
+        } else {
+            payload = TuyaBLEWifiPayload.legacyPayload(json: try TuyaBLEWifiPayload.json(wifi, reg: nil))
+            code = .sendWifiInfo
+        }
+        // The size is left out on purpose: it would give away the length of the name and password.
+        TuyaBLELog.ble.info("wifi: sending over \(capabilities.securityFlag ? "psk" : "legacy", privacy: .public) channel")
+        let reply: TuyaBLEMessage
+        do {
+            reply = try await request(code, payload)
+        } catch TuyaBLEError.timeout(let stage) where stage.hasPrefix("reply") {
+            TuyaBLELog.ble.info("wifi: no reply from the device")
+            return nil
+        }
+        // PSK reply: 2 flag bytes + status. Legacy reply: the status byte alone. Once the data is
+        // out, an odd reply is "no usable status", not a failure: the join may still happen.
+        let statusAt = code == .sendAppData ? TuyaBLEWifiPayload.unfragmentedFlags.count : 0
+        guard reply.code == code, reply.payload.count > statusAt else {
+            TuyaBLELog.ble.info("wifi: unexpected reply, code \(reply.rawCode, privacy: .public), \(reply.payload.count, privacy: .public) bytes")
+            return nil
+        }
+        let status = reply.payload[statusAt]
+        TuyaBLELog.ble.info("wifi: device status \(status)")
+        return status
+    }
+
+    /// The device's progress notifications since login, oldest first (three integers each).
+    public private(set) var wifiProgress: [TuyaBLEWifiProgress] = []
+
     /// False once the session was disconnected or its link dropped.
     public var isOpen: Bool { !closed }
 
@@ -292,11 +338,23 @@ public actor TuyaBLESession: CustomReflectable {
         case .receiveDPV4: reportV4(message, timed: false)
         case .receiveTimeDPV4: reportV4(message, timed: true)
         case .receiveTime1Request, .receiveTime2Request: answerTimeRequest(message)
+        case .activateStatus: noteActivateStatus(message.payload)
         default: break
         }
         if message.responseTo != 0, let waiter = responseWaiters.removeValue(forKey: message.responseTo) {
             waiter.fulfil(.success(message))
         }
+    }
+
+    /// Keeps and logs a 0x801F notification: the progress integers only (no payload bytes), and no ack.
+    private func noteActivateStatus(_ payload: [UInt8]) {
+        guard let progress = TuyaBLEWifiProgress.parse(payload) else {
+            TuyaBLELog.ble.info("wifi: notification subcode \(payload.first ?? 0, privacy: .public), \(payload.count) bytes")
+            return
+        }
+        wifiProgress.append(progress)
+        let header = progress.header.map { String(format: "%02x", $0) }.joined()
+        TuyaBLELog.ble.info("wifi progress: header \(header, privacy: .public) type \(progress.type, privacy: .public) stage \(progress.stage, privacy: .public) status \(progress.status, privacy: .public)")
     }
 
     /// Parses a DP report, updates the known state, wakes `set` waiters and acks the device.

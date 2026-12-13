@@ -41,6 +41,9 @@ struct AppSettings: Decodable, Equatable, Sendable {
     /// Pacing of the "Nearby Bluetooth devices" screen. Optional: absent, it publishes every advert.
     let nearbyBluetooth: NearbyBluetoothSettings?
 
+    /// Pacing of "Connect to Wi-Fi" over Bluetooth. Optional: absent, the device page has no such row.
+    let wifiConnect: WifiConnectSettings?
+
     /// A missing, mistyped or out-of-range key throws a config error naming
     /// the key only.
     static func decode(plist data: Data) throws -> AppSettings {
@@ -80,13 +83,14 @@ struct AppSettings: Decodable, Equatable, Sendable {
             throw AppConfig.Failure.invalid(CodingKeys.tuyaBLEActivation.rawValue)
         }
         try settings.nearbyBluetooth?.validate()
+        try settings.wifiConnect?.validate()
         return settings
     }
 
     private enum CodingKeys: String, CodingKey {
         case statusConfirmAttempts, statusConfirmDelaySeconds, statusPollSeconds, deviceSyncEveryPolls
         case segmentedPickerMaxOptions
-        case briturnIdSuffixLength, scheduleCategory, home, voice, tuyaBLE, tuyaBLEActivation, nearbyBluetooth
+        case briturnIdSuffixLength, scheduleCategory, home, voice, tuyaBLE, tuyaBLEActivation, nearbyBluetooth, wifiConnect
     }
 
     private static func fieldName(of error: DecodingError) -> String {

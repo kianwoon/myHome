@@ -35,6 +35,9 @@ final class DeviceModel: ObservableObject {
     /// Rooms a move can target, loaded once on first need (nil until then).
     @Published private(set) var rooms: [TuyaRoom]?
     @Published private(set) var moving = false
+    /// The cloud's `meta.wifiEnable` for this device, read on `load` while it is Bluetooth-reachable
+    /// and the plist has `wifiConnect`; nil = unknown (or not asked), which hides "Connect to Wi-Fi".
+    @Published private(set) var wifiEnabled: Bool?
 
     let row: DeviceRow
     /// Every shown datapoint (boolean, enum, value, read-only text), by dp id.
@@ -94,7 +97,26 @@ final class DeviceModel: ObservableObject {
         // overstate: a write needs the product spec to map the dp, so require a spec too.
         let reachable = await bluetooth?.reachable(row.device) ?? false
         bleReachable = row.spec != nil && reachable
+        await readWifiState()
         await readStatus()
+    }
+
+    /// True when "Connect to Wi-Fi" applies: in Bluetooth range, configured, and the cloud says the
+    /// device is not on Wi-Fi (unknown hides it).
+    var canConnectWifi: Bool { bleReachable && bluetooth != nil && settings.wifiConnect != nil && wifiEnabled == false }
+
+    /// A model for the Wi-Fi sheet; nil when the route or the `wifiConnect` settings are missing.
+    func makeWifiModel() -> WifiConnectModel? {
+        guard let bluetooth, let wifi = settings.wifiConnect else { return nil }
+        return WifiConnectModel(device: row.device, service: service, bluetooth: bluetooth, settings: wifi,
+                                onSessionExpired: onSessionExpired,
+                                onFinished: { [weak self] in await self?.readWifiState() })
+    }
+
+    /// Reads `meta.wifiEnable` only while it matters. Never records an error: a failed read is "unknown".
+    private func readWifiState() async {
+        guard bleReachable, settings.wifiConnect != nil else { wifiEnabled = nil; return }
+        wifiEnabled = try? await service.wifiEnabled(deviceId: row.device.id)
     }
 
     /// Renames the device upstream. Trims, ignores an empty or unchanged name. On success updates

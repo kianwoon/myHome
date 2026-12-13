@@ -4,6 +4,8 @@ struct DeviceView: View {
     @StateObject var model: DeviceModel
     @State private var renaming = false
     @State private var newName = ""
+    /// The Wi-Fi sheet's model while it is open (its password field lives in the sheet only).
+    @State private var wifi: WifiConnectModel?
 
     var body: some View {
         List {
@@ -11,6 +13,9 @@ struct DeviceView: View {
                 Section {
                     Label("device.ble.reachable", systemImage: "antenna.radiowaves.left.and.right")
                         .foregroundStyle(.green)
+                    if model.canConnectWifi {
+                        Button("device.wifi.connect") { wifi = model.makeWifiModel() }
+                    }
                 }
             }
             if let errorCode = model.errorCode {
@@ -73,6 +78,9 @@ struct DeviceView: View {
             ToolbarItem(placement: .primaryAction) {
                 Button("device.rename") { newName = model.deviceName; renaming = true }
             }
+        }
+        .sheet(isPresented: Binding(get: { wifi != nil }, set: { if !$0 { wifi = nil } })) {
+            if let wifi { WifiConnectView(model: wifi) { self.wifi = nil } }
         }
         .alert("device.rename", isPresented: $renaming) {
             TextField("device.rename.prompt", text: $newName)

@@ -183,6 +183,30 @@ final class TuyaBLERoute: ObservableObject {
     }
 }
 
+/// Why a Bluetooth send could not even start (the radio, the device or its key was not ready).
+enum TuyaBLERouteError: Error, Equatable {
+    case unavailable
+}
+
+extension TuyaBLERoute {
+    /// Sends the Wi-Fi network to a bound, nearby device over Bluetooth (same credentials path as
+    /// `set`: local key, plus the secKey for protocol 4). The device's status byte (0 = done), nil
+    /// when it did not answer. Throws `TuyaBLERouteError.unavailable` when nothing was attempted.
+    /// The link is held `holdLinkSeconds` afterwards while the device joins. The network, its
+    /// password and the cloud config are never logged or kept here.
+    func sendWifi(_ device: TuyaDevice, wifi: TuyaBLEWifiRequest, holdLinkSeconds: Double,
+                  securityConfig: @escaping TuyaBLEWifiRegProvider) async throws -> UInt8? {
+        guard scanning, !device.key.isEmpty, !device.uuid.isEmpty,
+              await router.isNearby(uuid: device.uuid) else { throw TuyaBLERouteError.unavailable }
+        let isV4 = await router.advertisedProtocol(uuid: device.uuid) == TuyaBLEWire.protocolVersion4
+        let key = isV4 ? await secKey(for: device) : nil
+        if isV4 && key == nil { throw TuyaBLERouteError.unavailable }
+        let credentials = TuyaBLECredentials(deviceID: device.id, localKey: device.key, uuid: device.uuid, secKey: key)
+        return try await router.sendWifi(credentials: credentials, wifi: wifi, holdLinkSeconds: holdLinkSeconds,
+                                         securityConfig: securityConfig)
+    }
+}
+
 extension TuyaJSON {
     /// The scalar the Bluetooth mapper understands; nil for null, arrays and objects.
     var bleScalar: TuyaBLECloudScalar? {

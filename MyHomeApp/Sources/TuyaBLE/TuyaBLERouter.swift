@@ -174,11 +174,46 @@ public actor TuyaBLERouter {
     /// a second call waits for the first, and reuses its link if still open. A call that gave
     /// up (timed out) never writes afterwards: the caller has moved on to its fallback.
     public func set(credentials: TuyaBLECredentials, dps: [TuyaBLEDataPoint]) async throws -> [TuyaBLEDataPoint] {
+        try await attempt(credentials) { session, _ in try await session.set(dps) }
+    }
+
+    /// Sends the Wi-Fi network to a bound device (see `TuyaBLESession.sendWifi`; the same per-device
+    /// serialization and `attemptTimeoutSeconds` budget as `set`). The device's status byte (0 =
+    /// done), or nil when it did not answer. `securityConfig` is asked for the cloud's config when
+    /// the device takes the PSK variant; nothing is sent if the attempt was given up meanwhile. The
+    /// link is held for at least `holdLinkSeconds` afterwards, so the device's progress
+    /// notifications are received while it joins.
+    public func sendWifi(credentials: TuyaBLECredentials, wifi: TuyaBLEWifiRequest, holdLinkSeconds: Double,
+                         securityConfig: @escaping TuyaBLEWifiRegProvider) async throws -> UInt8? {
+        try await attempt(credentials, holdSeconds: holdLinkSeconds) { session, attempt in
+            try await session.sendWifi(wifi) { level in
+                let reg = try await securityConfig(level)
+                guard !attempt.abandoned else { throw TuyaBLEError.timeout("bluetooth attempt") }
+                return reg
+            }
+        }
+    }
+
+    /// Set when the caller stopped waiting for this attempt; read from the attempt's own task.
+    private final class Attempt: @unchecked Sendable {
+        private let lock = NSLock()
+        private var gaveUp = false
+        var abandoned: Bool {
+            get { lock.lock(); defer { lock.unlock() }; return gaveUp }
+            set { lock.lock(); gaveUp = newValue; lock.unlock() }
+        }
+    }
+
+    /// Runs `operation` on the device's session within `attemptTimeoutSeconds`, serialized per device.
+    private func attempt<T: Sendable>(_ credentials: TuyaBLECredentials, holdSeconds: Double? = nil,
+                                      _ operation: @escaping @Sendable (TuyaBLESession, Attempt) async throws -> T) async throws -> T {
         guard running else { throw TuyaBLEError.bluetoothUnavailable }
-        let outcome = TuyaBLEOneShot<[TuyaBLEDataPoint]>()
+        let outcome = TuyaBLEOneShot<T>()
         let attempt = Attempt()
         Task {
-            do { outcome.fulfil(.success(try await perform(credentials, dps, attempt))) } catch { outcome.fulfil(.failure(error)) }
+            do {
+                outcome.fulfil(.success(try await perform(credentials, attempt, holdSeconds: holdSeconds, operation)))
+            } catch { outcome.fulfil(.failure(error)) }
         }
         do {
             return try await outcome.value(timeout: config.attemptTimeoutSeconds, stage: "bluetooth attempt")
@@ -188,11 +223,8 @@ public actor TuyaBLERouter {
         }
     }
 
-    /// Set (on the router's executor) when the caller stopped waiting for this attempt.
-    private final class Attempt { var abandoned = false }
-
-    private func perform(_ credentials: TuyaBLECredentials, _ dps: [TuyaBLEDataPoint],
-                         _ attempt: Attempt) async throws -> [TuyaBLEDataPoint] {
+    private func perform<T: Sendable>(_ credentials: TuyaBLECredentials, _ attempt: Attempt, holdSeconds: Double?,
+                                      _ operation: (TuyaBLESession, Attempt) async throws -> T) async throws -> T {
         let uuid = credentials.uuid
         let slot = slot(for: uuid)
         await lock(slot)
@@ -209,11 +241,11 @@ public actor TuyaBLERouter {
             throw TuyaBLEError.timeout("bluetooth attempt")
         }
         do {
-            let echoed = try await session.set(dps)
+            let result = try await operation(session, attempt)
             // The device just answered: it is nearby even if it stopped advertising.
             heard[uuid]?.at = now()
-            scheduleIdleClose(slot, uuid: uuid)
-            return echoed
+            scheduleIdleClose(slot, uuid: uuid, holdSeconds: holdSeconds)
+            return result
         } catch {
             await close(slot)
             throw error
@@ -251,9 +283,10 @@ public actor TuyaBLERouter {
     /// Closes the link after `idleSeconds` unless another command arrives first. The close runs
     /// under the device's lock, so a command that comes during it waits for the disconnect and
     /// then connects fresh (never `busy`).
-    private func scheduleIdleClose(_ slot: Slot, uuid: String) {
+    private func scheduleIdleClose(_ slot: Slot, uuid: String, holdSeconds: Double? = nil) {
         let generation = slot.generation
-        let nanoseconds = (try? TuyaBLETimeout.nanoseconds(config.idleSeconds)) ?? 0
+        let seconds = max(config.idleSeconds, holdSeconds ?? 0)
+        let nanoseconds = (try? TuyaBLETimeout.nanoseconds(seconds)) ?? 0
         slot.idleTask = Task { [weak self] in
             do { try await Task.sleep(nanoseconds: nanoseconds) } catch { return }
             await self?.idleClose(uuid: uuid, generation: generation)
