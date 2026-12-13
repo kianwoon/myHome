@@ -554,6 +554,8 @@ public actor BriturnCloudClient {
 
     /// How much of a server error's text the log keeps (the reply was ~560 bytes).
     private static let errorTextLimit = 600
+    /// HTTP statuses from here up carry the server's own error text (live: 400 and 500 on wifi/add).
+    private static let errorStatusFloor = 400
     private static let shapeLog = Logger(subsystem: Bundle.main.bundleIdentifier ?? String(describing: BriturnCloudClient.self),
                                          category: "briturncloud")
 
@@ -568,7 +570,7 @@ public actor BriturnCloudClient {
         shapeLog.info("unexpected reply \(path, privacy: .public): HTTP \(status, privacy: .public), \(data.count, privacy: .public) bytes, keys [\(keys, privacy: .public)] \(types, privacy: .public)")
         // A server error's own text (code + msg) names what it rejected; the msg is the server's
         // error string, not account data, and is cut short.
-        if status >= 500, let code = object?["code"] as? NSNumber, let msg = object?["msg"] as? String {
+        if status >= errorStatusFloor, let code = object?["code"] as? NSNumber, let msg = object?["msg"] as? String {
             shapeLog.info("server error \(path, privacy: .public): code \(code.intValue, privacy: .public) msg \(String(msg.prefix(errorTextLimit)), privacy: .public)")
         }
     }
