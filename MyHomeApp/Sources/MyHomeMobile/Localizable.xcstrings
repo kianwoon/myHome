@@ -415,6 +415,8 @@
     "addb.fail.server" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The Briturn cloud gave no server address for the light." } } } },
     "addb.fail.link" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Could not talk to the light over Bluetooth." } } } },
     "addb.fail.cloud" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The Briturn cloud did not accept the light." } } } },
+    "addb.fail.powerCycle" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Switch the light off for 10 seconds, then on, and tap “Connect to Wi-Fi and add” again right away. Nothing was changed on the light." } } } },
+    "addb.poweredFor" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The light has been on for %lld min." } } } },
     "addb.fail.netType" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The light refused Bluetooth-only mode." } } } },
     "addb.fail.offerBle" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Wi-Fi is not needed: you can still add the light over Bluetooth only (step 3)." } } } },
     "addb.fail.offerCheck" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Run Check again to see whether the light can be added over Bluetooth only (step 3)." } } } },

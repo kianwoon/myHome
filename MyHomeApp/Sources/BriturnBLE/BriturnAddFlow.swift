@@ -22,6 +22,8 @@ public enum BriturnAddFailure: Equatable, Sendable {
     case lightAlreadyInHome
     /// The light answered the net-type command with a non-zero code.
     case netTypeRejected(Int)
+    /// The light has been on longer than `maxPoweredSeconds`: switch it off and on, then add again.
+    case needsPowerCycle(seconds: Int)
 }
 
 public enum BriturnAddOutcome: Equatable, Sendable {
@@ -153,6 +155,12 @@ public actor BriturnAddFlow {
         do {
             try await withLink {
                 try await prepare()
+                // Live (2026-12-14): a light on for 1901 s joined Wi-Fi but never reached the cloud;
+                // power-cycled (20 s) it was online in 46 s. Briturn's app refuses > 300 s too.
+                if let limit = config.maxPoweredSeconds, let seconds = lastNetState?.secondsSincePowerOn, seconds > limit {
+                    log.add("light on for \(seconds)s > \(limit)s: asking for a power cycle before changing anything")
+                    throw Abort.failure(.needsPowerCycle(seconds: seconds))
+                }
                 try Task.checkCancellation()
                 _ = try await ask(BriturnCommand.disconnectWifi, [], expectReply: false)
                 log.add("cmd 2 sent; settling \(config.disconnectSettleSeconds)s")

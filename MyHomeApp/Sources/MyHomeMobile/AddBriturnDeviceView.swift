@@ -206,6 +206,7 @@ struct AddBriturnDeviceView: View {
         case .cloud: return "addb.fail.cloud"
         case .lightAlreadyInHome: return "addb.inHome"
         case .netTypeRejected: return "addb.fail.netType"
+        case .needsPowerCycle: return "addb.fail.powerCycle"
         }
     }
 
@@ -215,6 +216,7 @@ struct AddBriturnDeviceView: View {
         case .routerJoin(let state): return state.map { String(format: String(localized: "addb.joinState"), $0) }
         case .serverUnavailable(let reason), .link(let reason), .cloud(let reason): return reason
         case .netTypeRejected(let code): return String(code)
+        case .needsPowerCycle(let seconds): return String(format: String(localized: "addb.poweredFor"), seconds / 60)
         case .notOnline, .lightAlreadyInHome: return nil
         }
     }

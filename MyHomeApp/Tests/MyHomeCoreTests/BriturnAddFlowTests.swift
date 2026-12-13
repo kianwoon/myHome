@@ -140,6 +140,23 @@ final class BriturnAddFlowTests: XCTestCase {
         XCTAssertEqual(light.timeouts, [4, 15])
     }
 
+    func testWifiAddStopsBeforeChangingALightOnTooLong() async {
+        let light = light()                                      // netStateReply: "time":12
+        let strict = BriturnAddConfig(
+            connectTimeoutSeconds: 1, replyTimeoutSeconds: 1, scanMaxNetworks: 2, disconnectSettleSeconds: 0,
+            joinPollIntervalSeconds: 0.001, joinPollAttempts: 3, joinSuccessStates: [4, 6], serverKey: "server", serverApp: nil,
+            netStatePollIntervalSeconds: 0.001, netStatePollAttempts: 3, cloudPollIntervalSeconds: 0.001, cloudPollAttempts: 3,
+            protocol2Manufacturers: [0x5A57], wifiBleManufacturers: [0x5A4C], maxPoweredSeconds: 10)
+        let cloud = FakeCloud()
+        let flow = BriturnAddFlow(transport: light, cloud: cloud, config: strict, name: "LEDnetWF-test",
+                                  advert: advert(), knownMACs: [], log: BriturnAddLog())
+        let outcome = await flow.connectWifi(ssid: "net", password: "pw")
+        XCTAssertEqual(outcome, .failed(.needsPowerCycle(seconds: 12)))
+        // Nothing written: no disconnect (2), credentials (4) or server (5), no cloud add.
+        XCTAssertTrue(Set(light.commands()).isDisjoint(with: [2, 4, 5]))
+        XCTAssertFalse(cloud.calls.contains("wifiAdd"))
+    }
+
     func testBluetoothOnlyModeFollowsTheManufacturerNotTheCmd31List() async {
         // Live AK001: cmd 31 listed neither 9 nor 28, yet Briturn offers Bluetooth local mode by manufacturer.
         let light = light(extra: [31: [json(#"{"code":0,"payload":["01","03"]}"#)]])

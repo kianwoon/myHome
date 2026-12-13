@@ -239,6 +239,10 @@
              before the other header version is tried (a light answers in ~1.5 s). -->
         <key>headerProbeSeconds</key>
         <real>4</real>
+        <!-- Optional: a Wi-Fi add asks for a power cycle first when the light has been on longer
+             than this (Briturn's app uses 300). -->
+        <key>maxPoweredSeconds</key>
+        <integer>300</integer>
         <key>scanMaxNetworks</key>
         <integer>20</integer>
         <key>disconnectSettleSeconds</key>
