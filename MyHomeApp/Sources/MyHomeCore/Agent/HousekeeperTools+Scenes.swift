@@ -19,7 +19,8 @@ extension HousekeeperTools {
             "handles": property("array", "Device handles this step applies to", items: .object(["type": .string("string")])),
             "action": property("string", "What to do", enumValues: .array(HousekeeperAction.allCases.map { .string($0.rawValue) })),
             "value": .object(["description": .string("Number (level, color_temperature, fan_speed, volume) or mode/input name")]),
-        ], required: ["handles", "action"]),
+            "wait_seconds": property("number", "A timed pause instead of a device action (no handles or action): the steps after it start this many seconds later, e.g. fan on, wait_seconds 20, light on. \(AppSettings.sceneWaitSecondsRange.lowerBound) to \(AppSettings.sceneWaitSecondsRange.upperBound) seconds"),
+        ], required: []),
     ])
 
     nonisolated static func stepsProperty(_ description: String) -> JSONValue {
@@ -128,17 +129,22 @@ extension HousekeeperTools {
         case .success(let found): scene = found
         case .failure(let problem): return .error(problem.message)
         }
-        guard let first = scene.steps.first else { return .error("\(scene.displayName) has no steps") }
+        guard let first = scene.deviceSteps.first else { return .error("\(scene.displayName) has no steps") }
         // The policy over the scene's devices, as one multi-device set would be judged.
         let targets = sceneAssistant.targets(of: scene)
         if let reason = policy.confirmationReason(for: targets, command: first.action.command, handles: handles) {
             clearPendingConfirmation()
             return .confirmScene(sceneAssistant.stageRun(scene, reason: reason))
         }
-        let result = await SceneRunner(controller: controller).run(scene, origin: .model)
+        // The first stage only: a scene with a wait goes on in the registry after this turn.
+        let started = await SceneRunRegistry.shared.start(scene, runner: SceneRunner(controller: controller), origin: .model)
+        let result = started.first
         sceneRuns.append(result)
-        actionNotes.append("ran scene \(scene.displayName): \(result.spokenText)")
-        var text = result.detailText
+        actionNotes.append("ran scene \(scene.displayName): \(started.spokenText)")
+        var text = started.detailText
+        if started.continues {
+            text += "\nTell the household the scene is still going: its later steps run after the wait and are not done yet."
+        }
         if !result.allConfirmed {
             text += "\nTell the household exactly which steps were confirmed, which are unconfirmed and which failed; never call an unconfirmed one done."
         }
@@ -149,13 +155,13 @@ extension HousekeeperTools {
 
     private func createScene(_ arguments: [String: JSONValue]) -> Outcome {
         guard let name = arguments["name"]?.stringValue else { return .error("create_scene needs a name") }
-        var actions: [(String, DeviceCommand)] = []
+        var actions: [SceneDraftItem] = []
         if arguments["from_last_actions"]?.looseBool == true {
-            actions = sceneAssistant.recentActions.map { ($0.targetId, $0.command) }
+            actions = sceneAssistant.recentActions.map { .device($0.targetId, $0.command) }
         }
         if let number = arguments["from_routine"]?.doubleValue.map({ Int($0.rounded()) }) {
             guard let routine = routine(number) else { return .error("no noticed routine number \(number); list_scenes shows the current ones") }
-            actions += routine.steps.map { ($0.targetId, $0.command) }
+            actions += routine.steps.map { .device($0.targetId, $0.command) }
         }
         switch sceneSteps(arguments["steps"]) {
         case .success(let steps): actions += steps
@@ -167,7 +173,7 @@ extension HousekeeperTools {
         case .success(let specs): triggers = (specs ?? []).map(\.trigger)
         case .failure(let problem): return .error(problem.message)
         }
-        return stage(sceneAssistant.stageCreate(name: name, phrases: phrases, actions: actions, triggers: triggers), note: "proposed new scene \(name)")
+        return stage(sceneAssistant.stageCreate(name: name, phrases: phrases, items: actions, triggers: triggers), note: "proposed new scene \(name)")
     }
 
     private func updateScene(_ arguments: [String: JSONValue]) -> Outcome {
@@ -259,14 +265,19 @@ extension HousekeeperTools {
 
     /// Steps as (device id, command) pairs. A fan's speed or level gets a power-on first,
     /// because a scene (unlike `set`) does not wake a sleeping fan by itself.
-    private func sceneSteps(_ value: JSONValue?) -> Result<[(String, DeviceCommand)], ArgumentProblem> {
+    /// A step with `wait_seconds` is a timed pause (held to the configured range), not a device action.
+    private func sceneSteps(_ value: JSONValue?) -> Result<[SceneDraftItem], ArgumentProblem> {
         let objects: [[String: JSONValue]]
         switch stepObjects(value) {
         case .success(let list): objects = list
         case .failure(let problem): return .failure(problem)
         }
-        var actions: [(String, DeviceCommand)] = []
+        var actions: [SceneDraftItem] = []
         for object in objects {
+            if let seconds = object["wait_seconds"]?.doubleValue {
+                actions.append(.wait(AppSettings.clampedSceneWait(Int(seconds.rounded()))))
+                continue
+            }
             guard let actionName = object["action"]?.stringValue?.lowercased(), let action = HousekeeperAction(rawValue: actionName) else {
                 return .failure(ArgumentProblem(message: "action must be one of: \(HousekeeperAction.names)"))
             }
@@ -279,14 +290,25 @@ extension HousekeeperTools {
             case .failure(let problem): return .failure(problem)
             case .success(let devices):
                 for device in devices {
-                    if Self.needsPowerFirst(command), device.kind == .fan, !actions.contains(where: { $0.0 == device.id && $0.1 == .power(true) }) {
-                        actions.append((device.id, .power(true)))
+                    if Self.needsPowerFirst(command), device.kind == .fan, !Self.hasPowerOn(actions, device.id) {
+                        actions.append(.device(device.id, .power(true)))
                     }
-                    actions.append((device.id, command))
+                    actions.append(.device(device.id, command))
                 }
             }
         }
         return .success(actions)
+    }
+
+    /// Whether the steps built so far (since the last wait) already switch the device on.
+    private static func hasPowerOn(_ items: [SceneDraftItem], _ id: String) -> Bool {
+        for item in items.reversed() {
+            switch item {
+            case .wait: return false
+            case .device(let target, let command): if target == id && command == .power(true) { return true }
+            }
+        }
+        return false
     }
 
     private func removals(_ value: JSONValue?) -> Result<[(String, SemanticCapability?)], ArgumentProblem> {
@@ -297,6 +319,9 @@ extension HousekeeperTools {
         }
         var list: [(String, SemanticCapability?)] = []
         for object in objects {
+            if object["wait_seconds"] != nil {
+                return .failure(ArgumentProblem(message: "a wait cannot be removed with remove_steps; use replace_steps with the steps and waits you want"))
+            }
             var capability: SemanticCapability?
             if let actionName = object["action"]?.stringValue?.lowercased() {
                 guard let action = HousekeeperAction(rawValue: actionName) else {

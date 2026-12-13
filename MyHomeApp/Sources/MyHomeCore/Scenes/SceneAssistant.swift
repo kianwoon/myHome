@@ -51,11 +51,12 @@ public struct SceneProblem: Error, Equatable, Sendable {
 /// How update_scene changes a scene.
 public struct SceneEdit {
     public var rename: String?
-    public var add: [(String, DeviceCommand)] = []
-    /// Remove the steps of a device, or only its steps of one capability.
+    /// Steps to add; a wait is appended, a device step replaces the first step of that device and capability.
+    public var add: [SceneDraftItem] = []
+    /// Remove the steps of a device, or only its steps of one capability. Waits are never removed this way.
     public var remove: [(String, SemanticCapability?)] = []
     /// Replaces every step.
-    public var replaceAll: [(String, DeviceCommand)]?
+    public var replaceAll: [SceneDraftItem]?
     public var addPhrases: [String] = []
     public var removePhrases: [String] = []
     /// Run-automatically times: added (same time replaces that time's days), removed, or all replaced (`[]` clears them).
@@ -175,7 +176,7 @@ public final class SceneAssistant: ObservableObject {
     public func targets(of scene: HomeScene) -> [DeviceSummary] {
         var seen = Set<String>()
         var result: [DeviceSummary] = []
-        for step in scene.steps {
+        for step in scene.deviceSteps {
             let ids = SceneStep.groupName(of: step.deviceId).map { controller.briturnMembers(ofGroup: $0).map(\.id) } ?? [step.deviceId]
             for id in ids where seen.insert(id).inserted {
                 if let device = controller.device(id: id) { result.append(controller.summary(for: device)) }
@@ -192,7 +193,7 @@ public final class SceneAssistant: ObservableObject {
     }
 
     /// A new scene from `actions`, validated; shared by the staged and the button path.
-    private func buildNew(name: String, phrases: [String], actions: [(String, DeviceCommand)],
+    private func buildNew(name: String, phrases: [String], items: [SceneDraftItem],
                           triggers: [SceneTrigger] = []) -> Result<(scene: HomeScene, preview: String), SceneProblem> {
         guard let store else { return .failure(noStoreProblem()) }
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -200,9 +201,9 @@ public final class SceneAssistant: ObservableObject {
         if let problem = SceneNaming.problem(name: name, phrases: phrases, among: store.scenes, parser: parser) {
             return .failure(SceneProblem(message: problem))
         }
-        let draft = SceneDraft.make(name: name, actions: actions, controller: controller)
+        let draft = SceneDraft.make(name: name, items: items, controller: controller)
         // allow-hardcode: spoken UI copy.
-        guard !draft.steps.isEmpty else {
+        guard draft.hasDeviceSteps else {
             let why = draft.unsupported.isEmpty ? "There is nothing to save as a scene yet." : "None of that can be saved in a scene (not saved: \(draft.unsupported.joined(separator: ", ")))."
             return .failure(SceneProblem(message: why))
         }
@@ -212,7 +213,13 @@ public final class SceneAssistant: ObservableObject {
 
     public func stageCreate(name: String, phrases: [String], actions: [(String, DeviceCommand)],
                             triggers: [SceneTrigger] = []) -> Result<String, SceneProblem> {
-        switch buildNew(name: name, phrases: phrases, actions: actions, triggers: triggers) {
+        stageCreate(name: name, phrases: phrases, items: actions.map { .device($0.0, $0.1) }, triggers: triggers)
+    }
+
+    /// As above, with timed waits between the commands.
+    public func stageCreate(name: String, phrases: [String], items: [SceneDraftItem],
+                            triggers: [SceneTrigger] = []) -> Result<String, SceneProblem> {
+        switch buildNew(name: name, phrases: phrases, items: items, triggers: triggers) {
         case .failure(let problem): return .failure(problem)
         case .success(let built):
             staged = .save(built.scene, replacing: false)
@@ -223,16 +230,23 @@ public final class SceneAssistant: ObservableObject {
 
     public func stageUpdate(_ scene: HomeScene, edit: SceneEdit) -> Result<String, SceneProblem> {
         guard let store else { return .failure(noStoreProblem()) }
-        var actions = edit.replaceAll ?? expanded(scene.steps)
+        var items = edit.replaceAll ?? expanded(scene.steps)
         for (target, capability) in edit.remove {
-            actions.removeAll { $0.0 == target && (capability == nil || $0.1.capability == capability) }
-        }
-        for (target, command) in edit.add {
-            if let index = actions.firstIndex(where: { $0.0 == target && $0.1.capability == command.capability }) {
-                actions[index] = (target, command)
-            } else {
-                actions.append((target, command))
+            items.removeAll { item in
+                guard case .device(let id, let command) = item else { return false }
+                return id == target && (capability == nil || command.capability == capability)
             }
+        }
+        for item in edit.add {
+            guard case .device(let target, let command) = item else {
+                items.append(item)
+                continue
+            }
+            let index = items.firstIndex { existing in
+                guard case .device(let id, let old) = existing else { return false }
+                return id == target && old.capability == command.capability
+            }
+            if let index { items[index] = item } else { items.append(item) }
         }
         var phrases = scene.phrases
         for phrase in Self.cleaned(edit.addPhrases) where !phrases.contains(where: { SceneMatcher.tokens($0) == SceneMatcher.tokens(phrase) }) {
@@ -244,9 +258,9 @@ public final class SceneAssistant: ObservableObject {
         if let problem = SceneNaming.problem(name: name, phrases: phrases, among: store.scenes, excluding: scene.id, parser: parser) {
             return .failure(SceneProblem(message: problem))
         }
-        let draft = SceneDraft.make(name: name, actions: actions, controller: controller)
+        let draft = SceneDraft.make(name: name, items: items, controller: controller)
         // allow-hardcode: spoken UI copy.
-        guard !draft.steps.isEmpty else { return .failure(SceneProblem(message: "That would leave \(name) with no steps; delete the scene instead.")) }
+        guard draft.hasDeviceSteps else { return .failure(SceneProblem(message: "That would leave \(name) with no steps; delete the scene instead.")) }
         let triggers = Self.editedTriggers(scene.triggers, edit: edit)
         let updated = HomeScene(id: scene.id, name: name, phrases: phrases, steps: draft.steps, triggers: triggers)
         staged = .save(updated, replacing: true)
@@ -290,11 +304,12 @@ public final class SceneAssistant: ObservableObject {
     }
 
     /// Group steps back to their lights, so an edit can touch one light and the result re-collapses.
-    private func expanded(_ steps: [SceneStep]) -> [(String, DeviceCommand)] {
-        steps.flatMap { step -> [(String, DeviceCommand)] in
-            guard let group = SceneStep.groupName(of: step.deviceId) else { return [(step.deviceId, step.action.command)] }
+    private func expanded(_ steps: [SceneStep]) -> [SceneDraftItem] {
+        steps.flatMap { step -> [SceneDraftItem] in
+            if let seconds = step.waitSeconds { return [.wait(seconds)] }
+            guard let group = SceneStep.groupName(of: step.deviceId) else { return [.device(step.deviceId, step.action.command)] }
             let members = controller.briturnMembers(ofGroup: group)
-            return members.isEmpty ? [(step.deviceId, step.action.command)] : members.map { ($0.id, step.action.command) }
+            return members.isEmpty ? [.device(step.deviceId, step.action.command)] : members.map { .device($0.id, step.action.command) }
         }
     }
 
@@ -337,8 +352,8 @@ public final class SceneAssistant: ObservableObject {
             AppLog.assistant.info("scene deleted by confirmation")
             return AssistantReply(kind: .info, text: "Deleted \(scene.displayName).", source: source)
         case .run(let scene):
-            let result = await SceneRunner(controller: controller).run(scene, origin: origin)
-            return AssistantReply(kind: result.anySent ? .executed : .error, text: result.detailText, source: source, spoken: result.spokenText)
+            let started = await SceneRunRegistry.shared.start(scene, runner: SceneRunner(controller: controller), origin: origin)
+            return AssistantReply(kind: started.anySent ? .executed : .error, text: started.detailText, source: source, spoken: started.spokenText)
         }
     }
 
@@ -355,7 +370,7 @@ public final class SceneAssistant: ObservableObject {
     @discardableResult
     public func saveActions(named name: String, actions: [(String, DeviceCommand)], triggers: [SceneTrigger] = []) -> String? {
         guard let store else { return noStoreProblem().message }
-        switch buildNew(name: name, phrases: [], actions: actions, triggers: triggers) {
+        switch buildNew(name: name, phrases: [], items: actions.map { .device($0.0, $0.1) }, triggers: triggers) {
         case .failure(let problem): return problem.message
         case .success(let built):
             store.add(built.scene)

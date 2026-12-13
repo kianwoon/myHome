@@ -9,6 +9,12 @@
 // stored instead of the individual lights.
 import Foundation
 
+/// One entry of a scene being built: a command for a device (or group target), or a timed wait.
+public enum SceneDraftItem {
+    case device(String, DeviceCommand)
+    case wait(Int)
+}
+
 public struct SceneDraft: Equatable, Sendable {
     public var name: String
     public var steps: [SceneStep]
@@ -16,6 +22,9 @@ public struct SceneDraft: Equatable, Sendable {
     public var unsupported: [String]
     /// One line for the confirmation question: "Study: Study Fan on, LS speaker on → input AUX (not saved: …)".
     public var preview: String
+
+    /// False when the draft is empty or only waits: nothing to save as a scene.
+    public var hasDeviceSteps: Bool { steps.contains { !$0.isWait } }
 
     public init(name: String, steps: [SceneStep], unsupported: [String], preview: String) {
         self.name = name
@@ -26,21 +35,37 @@ public struct SceneDraft: Equatable, Sendable {
 
     @MainActor
     public static func make(name: String, actions: [(String, DeviceCommand)], controller: DeviceController) -> SceneDraft {
+        make(name: name, items: actions.map { .device($0.0, $0.1) }, controller: controller)
+    }
+
+    /// Like `make(name:actions:)`, with timed waits between the commands. A
+    /// wait ends a stage: lights of a group are only collapsed, and repeats
+    /// only dropped, within one stage.
+    @MainActor
+    public static func make(name: String, items: [SceneDraftItem], controller: DeviceController) -> SceneDraft {
         var unsupported: [String] = []
+        var steps: [SceneStep] = []
         var singles: [(id: String, action: SceneAction)] = []
-        for (target, command) in actions {
-            guard controller.sceneOptions(forTarget: target) != nil else {
-                unsupported.append(unknownTargetText(target, controller: controller))
-                continue
+        for item in items {
+            switch item {
+            case .wait(let seconds):
+                steps += collapse(singles, controller: controller)
+                singles = []
+                steps.append(.wait(seconds: seconds))
+            case .device(let target, let command):
+                guard controller.sceneOptions(forTarget: target) != nil else {
+                    unsupported.append(unknownTargetText(target, controller: controller))
+                    continue
+                }
+                guard let action = SceneAction(command) else {
+                    let label = controller.sceneDeviceName(target) ?? target
+                    unsupported.append(CommandPhrasing.action(command, target: label))
+                    continue
+                }
+                if !singles.contains(where: { $0.id == target && $0.action == action }) { singles.append((target, action)) }
             }
-            guard let action = SceneAction(command) else {
-                let label = controller.sceneDeviceName(target) ?? target
-                unsupported.append(CommandPhrasing.action(command, target: label))
-                continue
-            }
-            if !singles.contains(where: { $0.id == target && $0.action == action }) { singles.append((target, action)) }
         }
-        let steps = collapse(singles, controller: controller)
+        steps += collapse(singles, controller: controller)
         let preview = previewText(name: name, steps: steps, unsupported: unsupported, controller: controller)
         return SceneDraft(name: name, steps: steps, unsupported: unsupported, preview: preview)
     }
@@ -91,6 +116,25 @@ public struct SceneDraft: Equatable, Sendable {
     /// "Study Fan on, LS speaker on → input AUX": one entry per device (first-seen order), its steps joined by →.
     @MainActor
     public static func stepsText(_ steps: [SceneStep], controller: DeviceController) -> String {
+        var pieces: [String] = []
+        var segment: [SceneStep] = []
+        for step in steps {
+            if let seconds = step.waitSeconds {
+                if !segment.isEmpty { pieces.append(devicesText(segment, controller: controller)) }
+                segment = []
+                pieces.append(SceneStep.waitText(seconds))
+            } else {
+                segment.append(step)
+            }
+        }
+        if !segment.isEmpty { pieces.append(devicesText(segment, controller: controller)) }
+        // allow-hardcode: spoken UI copy.
+        return pieces.joined(separator: ", then ")
+    }
+
+    /// One stage's device steps: "Study Fan on, LS speaker on → input AUX".
+    @MainActor
+    private static func devicesText(_ steps: [SceneStep], controller: DeviceController) -> String {
         var order: [String] = []
         var byDevice: [String: [String]] = [:]
         for step in steps {

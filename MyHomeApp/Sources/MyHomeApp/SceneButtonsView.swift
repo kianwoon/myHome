@@ -8,19 +8,29 @@ import MyHomeCore
 
 @MainActor
 final class SceneRunModel: ObservableObject {
+    /// The scene whose FIRST stage (up to its first wait) is still running from this view.
     @Published private(set) var runningId: UUID?
     @Published private(set) var result: SceneRunResult?
+    /// Which run `result` belongs to, so a slow earlier run never overwrites a newer one's text.
+    private var runToken = UUID()
 
     var isRunning: Bool { runningId != nil }
 
+    /// Starts the scene through the shared registry. The first stage's outcome shows at once;
+    /// a scene with a wait shows "Waiting…" with a Stop button, and its full outcome when it ends.
     func run(_ scene: HomeScene, controller: DeviceController) {
         guard runningId == nil else { return }
         runningId = scene.id
         result = nil
+        let token = UUID()
+        runToken = token
         Task {
-            let outcome = await SceneRunner(controller: controller).run(scene, origin: .dashboard)
-            result = outcome
+            let started = await SceneRunRegistry.shared.start(scene, runner: SceneRunner(controller: controller), origin: .dashboard)
+            if runToken == token { result = started.first }
             runningId = nil
+            guard let rest = started.rest else { return }
+            let whole = await rest.value
+            if runToken == token { result = whole }
         }
     }
 }
@@ -32,6 +42,7 @@ struct SceneButtonsView: View {
     private let controller: DeviceController
     @ObservedObject private var scenes: SceneStore
     @StateObject private var model = SceneRunModel()
+    @ObservedObject private var registry = SceneRunRegistry.shared
     @ObservedObject private var assistant: AssistantCoordinator
     @ObservedObject private var scheduler: SceneScheduler
     @State private var naming = false
@@ -61,16 +72,22 @@ struct SceneButtonsView: View {
                 HStack(spacing: 8) {
                     if layout == .window { Text("Scenes").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
                     ForEach(scenes.scenes) { scene in
+                        let noSteps = scene.deviceSteps.isEmpty
                         Button {
                             model.run(scene, controller: controller)
                         } label: {
                             HStack(spacing: 4) {
-                                if model.runningId == scene.id { ProgressView().controlSize(.mini) }
-                                Text(title(scene))
+                                if registry.isRunning(scene.id) { ProgressView().controlSize(.mini) }
+                                if let wait = registry.waitState(scene.id) {
+                                    SceneWaitCountdown(wait: wait)
+                                } else {
+                                    Text(title(scene))
+                                }
                             }
                         }
-                        .disabled(model.isRunning || scene.steps.isEmpty)
-                        .help(scene.steps.isEmpty ? "This scene has no steps yet." : "Run \(scene.displayName)")
+                        .disabled(model.isRunning || registry.isRunning(scene.id) || noSteps)
+                        .help(noSteps ? "This scene has no steps yet." : "Run \(scene.displayName)")
+                        SceneStopButton(sceneId: scene.id, registry: registry)
                     }
                     Spacer(minLength: 0)
                 }

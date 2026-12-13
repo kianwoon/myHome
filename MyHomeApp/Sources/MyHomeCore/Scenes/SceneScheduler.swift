@@ -26,6 +26,11 @@ public struct ScheduledRun: Equatable, Sendable {
     /// The trigger time it ran for.
     public let occurrence: Date
     public let result: SceneRunResult
+    /// The scene has a wait and goes on after `result` (its first stage).
+    public var continues = false
+
+    /// What is spoken when announcements are on.
+    public var spokenText: String { SceneRunStart.spokenText(result, continues: continues) }
 
     /// Time of day of the occurrence, in the trigger's own wording ("11:30 PM").
     public func timeText(calendar: Calendar) -> String {
@@ -37,7 +42,8 @@ public struct ScheduledRun: Equatable, Sendable {
     public func text(calendar: Calendar) -> String {
         let when = timeText(calendar: calendar)
         // allow-hardcode: UI copy.
-        if result.outcomes.isEmpty { return "\(sceneName) has no steps (scheduled for \(when))" }
+        if result.outcomes.isEmpty { return continues ? "\(sceneName) started at \(when), waiting" : "\(sceneName) has no steps (scheduled for \(when))" }
+        if continues && result.allSent { return "\(sceneName) ran at \(when) — continues after a wait" }
         if result.allSent && result.allConfirmed { return "\(sceneName) ran at \(when) — all done" }
         let problems = CommandPhrasing.list(result.failures.map { "\($0.name) \($0.failure.phrase)" }, conjunction: "and")
         if result.allSent { return "\(sceneName) ran at \(when) — sent, not all confirmed" }
@@ -105,7 +111,10 @@ public final class SceneScheduler: ObservableObject {
                             config: @escaping () -> SceneTriggerConfig = { .fromDefaults() },
                             makeTimer: @escaping TimerFactory = SceneScheduler.systemTimer) {
         self.init(store: store, defaults: defaults, now: now, calendar: calendar, config: config, makeTimer: makeTimer,
-                  run: { scene in await SceneRunner(executor: executor).run(scene, origin: .schedule) })
+                  // The first stage only: a scene with a wait goes on in the registry, so this loop never blocks on it.
+                  run: { scene in
+                      await SceneRunRegistry.shared.start(scene, runner: SceneRunner(executor: executor), origin: .schedule).first
+                  })
     }
 
     /// Begins watching the scene store and evaluates once (launch catch-up).
@@ -222,13 +231,14 @@ public final class SceneScheduler: ObservableObject {
             AppLog.control.notice("scene triggers: scene or trigger gone before its run; skipped")
             return
         }
-        guard !scene.steps.isEmpty else {
+        guard scene.steps.contains(where: { !$0.isWait }) else {
             AppLog.control.notice("scene triggers: scene has no steps; skipped")
             return
         }
         AppLog.control.notice("scene triggers: running a scheduled scene steps=\(scene.steps.count, privacy: .public)")
         let result = await run(scene)
-        let finished = ScheduledRun(sceneId: scene.id, sceneName: scene.displayName, occurrence: due.occurrence, result: result)
+        var finished = ScheduledRun(sceneId: scene.id, sceneName: scene.displayName, occurrence: due.occurrence, result: result)
+        finished.continues = SceneRunRegistry.shared.isRunning(scene.id)
         lastRun = finished
         AppLog.control.notice("scene triggers: scheduled run sent=\(result.sentCount, privacy: .public) of \(result.outcomes.count, privacy: .public)")
         if config().announce { onAnnounce?(finished) }

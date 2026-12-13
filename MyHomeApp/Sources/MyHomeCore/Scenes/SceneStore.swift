@@ -37,6 +37,7 @@ public final class SceneStore: ObservableObject {
 
     @discardableResult
     public func add(_ scene: HomeScene) -> HomeScene {
+        let scene = scene.clampingWaits()
         scenes.append(scene)
         persist(namesChanged: true)
         return scene
@@ -44,6 +45,7 @@ public final class SceneStore: ObservableObject {
 
     /// Replaces the stored scene with the same id; an unknown id is ignored.
     public func update(_ scene: HomeScene) {
+        let scene = scene.clampingWaits()
         guard let index = scenes.firstIndex(where: { $0.id == scene.id }) else { return }
         let renamed = scenes[index].name != scene.name
         scenes[index] = scene

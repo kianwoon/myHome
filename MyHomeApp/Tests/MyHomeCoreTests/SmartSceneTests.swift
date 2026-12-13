@@ -307,6 +307,41 @@ final class SmartSceneTests: XCTestCase {
         XCTAssertEqual(scenes.scenes.first?.steps.map(\.deviceId), [SceneStep.groupTarget("study room")])
     }
 
+    // MARK: Waits
+
+    func testToolCanCreateASceneWithAWaitStep() async {
+        let wait: JSONValue = .object(["wait_seconds": .number(20)])
+        model.turns = [AgentTurn(text: "", toolCalls: [createCall("Breeze", steps: [step([handle(fan)], "power_on"), wait, step([handle(lamp)], "power_on")])])]
+        let ask = await assistant.handle("fan, wait twenty seconds, then the lamp", origin: .text)
+        XCTAssertEqual(ask.kind, .needsConfirmation, ask.text)
+        XCTAssertTrue(ask.text.contains("Study Fan on, then wait 20 s, then Desk Lamp on"), ask.text)
+        _ = await assistant.handle("yes", origin: .text)
+        let saved = scenes.scenes.first?.steps
+        XCTAssertEqual(saved?.map(\.isWait), [false, true, false])
+        XCTAssertEqual(saved?[1].waitSeconds, 20)
+    }
+
+    func testAWaitIsClampedToTheConfiguredMaximumWhenSaved() {
+        let long = HomeScene(name: "Long", steps: [SceneStep(deviceId: fan.id, action: .power(true)), SceneStep.wait(seconds: 20)])
+        var raw = long
+        raw.steps[1].waitSeconds = 99_999
+        scenes.add(raw)
+        XCTAssertEqual(scenes.scenes.first?.steps[1].waitSeconds, AppSettings.sceneWaitSecondsRange.upperBound)
+    }
+
+    func testRenamingASceneKeepsItsWaitInPlace() async {
+        scenes.add(HomeScene(name: "Study", steps: [SceneStep(deviceId: fan.id, action: .power(true)), .wait(seconds: 30),
+                                                    SceneStep(deviceId: lamp.id, action: .level(40))]))
+        model.turns = [AgentTurn(text: "", toolCalls: [toolCall("update_scene", ["scene": .string("Study"), "new_name": .string("Desk time")])])]
+        let ask = await assistant.handle("rename the study scene", origin: .text)
+        XCTAssertEqual(ask.kind, .needsConfirmation, ask.text)
+        _ = await assistant.handle("yes", origin: .text)
+        let saved = scenes.scenes[0]
+        XCTAssertEqual(saved.name, "Desk time")
+        XCTAssertEqual(saved.steps.map(\.isWait), [false, true, false], "the wait stays between its steps")
+        XCTAssertEqual(saved.steps[1].waitSeconds, 30)
+    }
+
     // MARK: Update / delete
 
     func testUpdateRenamesAddsAndRemovesStepsThenAsksBeforeSaving() async {
