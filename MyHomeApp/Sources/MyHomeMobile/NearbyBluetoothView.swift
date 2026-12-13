@@ -71,6 +71,9 @@ struct NearbyBluetoothView: View {
     @State private var copied = false
     @State private var adding: AddTuyaDeviceModel?
     @State private var showAdd = false
+    /// Read-only ownership answers by device id, and the devices whose check is running.
+    @State private var ownership: [String: TuyaBLEOwnershipCheck] = [:]
+    @State private var checking: Set<String> = []
 
     private var pacing: NearbyBluetoothSettings? { context.settings?.nearbyBluetooth }
 
@@ -170,6 +173,52 @@ struct NearbyBluetoothView: View {
                     showAdd = adding != nil
                 }
                 .buttonStyle(.bordered)
+            }
+            if canCheckOwnership(device) {
+                Button("nearby.ownership") { checkOwnership(device) }
+                    .buttonStyle(.bordered)
+                    .disabled(checking.contains(device.id))
+            }
+            if let answer = ownership[device.id] {
+                VStack(alignment: .leading, spacing: 2) {
+                    ownershipLine("nearby.ownership.bind", answer.bindStatus)
+                    ownershipLine("nearby.ownership.reset", answer.resetKey)
+                }
+                .font(.caption.monospaced())
+                .textSelection(.enabled)
+            }
+        }
+    }
+
+    /// Any protocol 4 device with product bytes, in the home or not, with Tuya signed in and the
+    /// activation configured: comparing an owned device with an unknown one is the point.
+    private func canCheckOwnership(_ device: TuyaBLENearbyDevice) -> Bool {
+        guard device.deviceUUID != nil, device.protocolVersion == TuyaBLEWire.protocolVersion4,
+              device.productIDRaw?.isEmpty == false else { return false }
+        return context.settings?.tuyaBLEActivation != nil && context.session.service != nil
+    }
+
+    /// Asks the cloud only (bind status, reset key); nothing is sent to the device.
+    private func checkOwnership(_ device: TuyaBLENearbyDevice) {
+        guard let uuid = device.deviceUUID, let product = device.productIDRaw,
+              let service = context.session.service, let api = context.settings?.tuyaBLEActivation?.api else { return }
+        checking.insert(device.id)
+        Task {
+            let cloud = TuyaActivationAdapter(service: service, api: api)
+            ownership[device.id] = await TuyaBLEOwnershipCheck.run(cloud: cloud, uuid: uuid, productIDRaw: product)
+            checking.remove(device.id)
+        }
+    }
+
+    private func ownershipLine(_ label: LocalizedStringKey, _ answer: TuyaBLEOwnershipCheck.Answer) -> some View {
+        HStack(spacing: 4) {
+            Text(label)
+            switch answer {
+            case .bound: Text("nearby.ownership.bound")
+            case .unbound: Text("nearby.ownership.unbound")
+            case .granted: Text("nearby.ownership.granted")
+            case .notConfigured: Text("nearby.ownership.notConfigured")
+            case .refused(let reason): Text("nearby.ownership.refused \(reason)")
             }
         }
     }
