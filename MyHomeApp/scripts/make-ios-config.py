@@ -38,7 +38,7 @@ HOME_KEY = "home"
 VOICE_KEY = "voice"
 AGENT_KEY = "agent"
 TUYA_BLE_KEY = "tuyaBLE"
-OPTIONAL_SECTION_KEYS = ("nearbyBluetooth", "tuyaBLEActivation", "wifiConnect", "briturnAdd")
+OPTIONAL_SECTION_KEYS = ("nearbyBluetooth", "tuyaBLEActivation", "wifiConnect", "briturnAdd", "briturnGroups")
 
 
 def briturn_env_name(key):

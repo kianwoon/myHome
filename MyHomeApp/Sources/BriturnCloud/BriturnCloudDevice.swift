@@ -11,6 +11,8 @@ public struct BriturnCloudDevice: Codable, Equatable {
     public let functions: Set<String>
     /// Cloud group name (from the group/relation endpoints); nil when ungrouped or unknown.
     public var groupName: String?
+    /// Cloud group id, set together with `groupName`; nil when ungrouped, unknown, or from an older cache.
+    public var groupID: Int?
 
     public var canonicalID: String {
         macAddress.isEmpty ? "briturn-cloud-\(entityType)-\(deviceID)" : "briturn-\(macAddress)"

@@ -268,6 +268,14 @@
             <integer>23123</integer>
         </array>
     </dict>
+    <!-- Optional. Grouping Briturn lights in the cloud: a light tile's "Group lights..." editor. Leave the
+         whole dictionary out and there is no such menu item.
+           defaultIcon   icon of a newly created group, in the cloud's own form (enum://group_cazuo is Briturn's default) -->
+    <key>briturnGroups</key>
+    <dict>
+        <key>defaultIcon</key>
+        <string>enum://group_cazuo</string>
+    </dict>
     <!-- Optional. Adding an UNBOUND Tuya Wi-Fi + Bluetooth device (deviceType 404, protocol 4,
          Security V2) to the home over Bluetooth alone (docs/tuya-ble-activation.md). Leave the whole
          dictionary out and the nearby screen has no "Add" button. Every value is read at runtime.

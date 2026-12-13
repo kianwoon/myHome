@@ -12,6 +12,7 @@ struct ItemTile: View {
     let item: HomeItem
     let layout: HomeLayout
     @State private var showLights = false
+    @State private var showGroupEditor = false
     @State private var showControls = false
     @State private var showPage = false
     @State private var showSpeaker = false
@@ -33,6 +34,12 @@ struct ItemTile: View {
             }
             .sheet(isPresented: $showLights) {
                 if case .lights(let group) = item { GroupLightsSheet(context: context, groupID: group.id) }
+            }
+            .sheet(isPresented: $showGroupEditor) {
+                // Offered only with `canGroupLights` and a non-empty group, which the editor's model needs.
+                if case .lights(let group) = item, context.briturn.canGroupLights, !group.rows.isEmpty {
+                    BriturnGroupEditorView(briturn: context.briturn, group: group)
+                }
             }
             .sheet(isPresented: $showControls) {
                 if case .device(let row) = item, let model = context.deviceModel(row) {
@@ -137,6 +144,9 @@ struct ItemTile: View {
         }
         if case .lights(let group) = item {
             Button { showLights = true } label: { Label("menu.lights", systemImage: "list.bullet") }
+            if context.briturn.canGroupLights {
+                Button { showGroupEditor = true } label: { Label("menu.groupLights", systemImage: "square.stack.3d.up") }
+            }
             Menu {
                 Picker("menu.room", selection: roomBinding(group)) {
                     Text("menu.room.own").tag(String?.none)

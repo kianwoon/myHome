@@ -323,42 +323,33 @@ public actor BriturnCloudClient {
                 devices[device.canonicalID] = device
             }
             // Group names/membership are best-effort: any failure leaves lights ungrouped, never fails the sync.
-            let groups = await fetchGroupNames(homeID: homeID)
+            let groups = await fetchGroups(homeID: homeID)
             for (key, device) in devices where device.homeID == homeID {
-                devices[key]?.groupName = groups[device.deviceID]
+                devices[key]?.groupName = groups[device.deviceID]?.name
+                devices[key]?.groupID = groups[device.deviceID]?.id
             }
         }
         return devices.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    /// Read-only: deviceId -> cloud group name for one home, from `/app/device/group/list`
-    /// (names) and `/app/device/relation/list` (membership). Never throws; empty on any failure.
-    /// Caller must already hold the session operation.
-    func fetchGroupNames(homeID: Int) async -> [Int: String] {
-        let body: [String: Any] = ["homeId": homeID]
-        guard let groupList = try? await authenticatedPost(path: "/app/device/group/list", body: body),
-              let relation = try? await authenticatedPost(path: "/app/device/relation/list", body: body) else { return [:] }
-        return Self.resolveGroupNames(groupList: groupList, relation: relation)
+    /// Read-only: deviceId -> its named cloud group (id + name) for one home. Never throws; empty on
+    /// any failure. Caller must already hold the session operation.
+    func fetchGroups(homeID: Int) async -> [Int: BriturnCloudGroup] {
+        guard let groups = try? await loadGroups(homeID: homeID) else { return [:] }
+        return Self.resolveGroups(groups)
     }
 
-    /// Pure, defensive parser: odd or missing shapes yield no group for the affected entries.
+    /// Both list calls, unlocked (the caller holds the session operation). Throws on a failed call.
+    func loadGroups(homeID: Int) async throws -> [BriturnCloudGroup] {
+        let body: [String: Any] = ["homeId": homeID]
+        let groupList = try await authenticatedPost(path: BriturnGroupEndpoint.list, body: body)
+        let relation = try await authenticatedPost(path: BriturnGroupEndpoint.relation, body: body)
+        return Self.parseGroups(groupList: groupList, relation: relation)
+    }
+
+    /// deviceId -> group name; kept for callers that need only the name.
     static func resolveGroupNames(groupList: [String: Any], relation: [String: Any]) -> [Int: String] {
-        var names: [Int: String] = [:]
-        for item in groupList["data"] as? [[String: Any]] ?? [] {
-            guard let id = BriturnCloudDevice.integer(item["groupId"]),
-                  let name = (item["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !name.isEmpty else { continue }
-            names[id] = name
-        }
-        var result: [Int: String] = [:]
-        let groups = (relation["data"] as? [String: Any])?["group"] as? [[String: Any]] ?? []
-        for group in groups {
-            guard let id = BriturnCloudDevice.integer(group["id"]), let name = names[id] else { continue }
-            for child in group["children"] as? [[String: Any]] ?? [] {
-                if let deviceID = BriturnCloudDevice.integer(child["id"]), result[deviceID] == nil { result[deviceID] = name }
-            }
-        }
-        return result
+        resolveGroups(parseGroups(groupList: groupList, relation: relation)).mapValues(\.name)
     }
 
     /// Read-only discovery of where group/room membership lives. Only list/get style

@@ -18,6 +18,7 @@
 		1C80D29FB7B8153B34980324 /* DatapointControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A354BB6D65DC3214F167516 /* DatapointControl.swift */; };
 		1EA72C65D2E9D27C87425826 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D57B2D95560A9393853ED0E /* HomeView.swift */; };
 		217CD027747DB3AFB632547E /* AppServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A40831232019FE17DFCE541 /* AppServices.swift */; };
+		2267EC4C230F4B9FA6182237 /* BriturnModel+Groups.swift in Sources */ = {isa = PBXBuildFile; fileRef = 947F0E1F1C5F004616B2F5AA /* BriturnModel+Groups.swift */; };
 		2410B197829374CC1713C624 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D018C2E47FF01B3E3670F1E6 /* Assets.xcassets */; };
 		24548016E31BE345808856DB /* SceneOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = F23FE5FB82F41E5A40350BBB /* SceneOptions.swift */; };
 		25325B6F7F25265B93E1F00B /* ScheduleEditView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA80551A19F9E76710DF1C1D /* ScheduleEditView.swift */; };
@@ -86,6 +87,7 @@
 		8F17915CBCC11A6A0D470EB3 /* TuyaCloud in Frameworks */ = {isa = PBXBuildFile; productRef = 661A006B14398BBA2A1B4F26 /* TuyaCloud */; };
 		94FC4C9803FE3A997813C6BE /* SceneStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3997504B3A06F80A82900702 /* SceneStrip.swift */; };
 		950899846C9DE22091B67CB0 /* HomeContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41675D49CCC6BACB31E6D254 /* HomeContext.swift */; };
+		9596B760D26240F8B50E915C /* BriturnGroupEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E7109D9D020F6086EF6CC6 /* BriturnGroupEditorView.swift */; };
 		97A034C8ECDD77155A9FC204 /* HomeToolbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7ED6EB01E6BE0488E13604C /* HomeToolbox.swift */; };
 		97AE3817EF801412526C88D0 /* HomeServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52B1A8D31DA949FD3700C107 /* HomeServices.swift */; };
 		9973CA02EFF81E9AD2082DCF /* JevSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61E3AF12D4C07AE1EE34FA31 /* JevSettingsView.swift */; };
@@ -227,11 +229,13 @@
 		815A1729A43C29291C304A1E /* VoiceModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceModel.swift; sourceTree = "<group>"; };
 		81FE9F3B979384342150D39A /* SpecControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpecControls.swift; sourceTree = "<group>"; };
 		83EA9D09560160D6EC5BC7CB /* SidebarSettingsButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarSettingsButton.swift; sourceTree = "<group>"; };
+		84E7109D9D020F6086EF6CC6 /* BriturnGroupEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriturnGroupEditorView.swift; sourceTree = "<group>"; };
 		85A9FD3374B04463546F74BD /* SceneIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneIntents.swift; sourceTree = "<group>"; };
 		87AD030C867FB1670213C59C /* MainWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindow.swift; sourceTree = "<group>"; };
 		8967CCD5BE4AE6ECC99DBBA0 /* AccountCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountCard.swift; sourceTree = "<group>"; };
 		8BFAF303536C0D50F56F7A6D /* ScheduleModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleModel.swift; sourceTree = "<group>"; };
 		91DB8A969478F1A9B5194CC2 /* BriturnLightSubject.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriturnLightSubject.swift; sourceTree = "<group>"; };
+		947F0E1F1C5F004616B2F5AA /* BriturnModel+Groups.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BriturnModel+Groups.swift"; sourceTree = "<group>"; };
 		94878F9D5EC4EA9BA98A0840 /* MobileScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileScene.swift; sourceTree = "<group>"; };
 		95C44944D2DADF168056C9EA /* SceneIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneIntents.swift; sourceTree = "<group>"; };
 		989E1E0299C619A61A31360A /* AddSpeakerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddSpeakerView.swift; sourceTree = "<group>"; };
@@ -364,12 +368,14 @@
 				FF52B03D3BC223CAE6DC899F /* BriturnCacheStore.swift */,
 				2093FAB4E70B2C76419D3B10 /* BriturnColourWheel.swift */,
 				A59F3855C8113C343329D8C2 /* BriturnConfig.swift */,
+				84E7109D9D020F6086EF6CC6 /* BriturnGroupEditorView.swift */,
 				6DAFEC5FCD721C107D082075 /* BriturnGrouping.swift */,
 				7C190AB765A9339211A68242 /* BriturnGroupViews.swift */,
 				DD7B3F4DE32C0757985935D4 /* BriturnLightPage.swift */,
 				91DB8A969478F1A9B5194CC2 /* BriturnLightSubject.swift */,
 				E1CD6E79E4EE874FA996C6B9 /* BriturnModel.swift */,
 				CEF76E0AF7AB55FE75A6010A /* BriturnModel+Add.swift */,
+				947F0E1F1C5F004616B2F5AA /* BriturnModel+Groups.swift */,
 				2ABDBF412A7CED5B7653571C /* BriturnViews.swift */,
 				083B82DCC720E9C5ADC083B7 /* CastModel.swift */,
 				7E6905FE50563C73EE4214FF /* CastPage.swift */,
@@ -699,11 +705,13 @@
 				319F4A195BC3FF79C7F15678 /* BriturnCacheStore.swift in Sources */,
 				EAD98E182DDCA777EE6CFF32 /* BriturnColourWheel.swift in Sources */,
 				9D7365E7C42B7D8F5CF9E610 /* BriturnConfig.swift in Sources */,
+				9596B760D26240F8B50E915C /* BriturnGroupEditorView.swift in Sources */,
 				5D83BC13E8B75586A1925F66 /* BriturnGroupViews.swift in Sources */,
 				81650ECAD1C1D50F9808AC70 /* BriturnGrouping.swift in Sources */,
 				32A6A776771E4CA73BC5801B /* BriturnLightPage.swift in Sources */,
 				72327ED2EA0A87919E6027D8 /* BriturnLightSubject.swift in Sources */,
 				B04E6A89FABE4921046D47E9 /* BriturnModel+Add.swift in Sources */,
+				2267EC4C230F4B9FA6182237 /* BriturnModel+Groups.swift in Sources */,
 				526FB1E4360AF0D522EF7FB5 /* BriturnModel.swift in Sources */,
 				0A6BC97B52C02CAFE844A6EE /* BriturnViews.swift in Sources */,
 				C931001078DB0AA05749D1E5 /* CastModel.swift in Sources */,
