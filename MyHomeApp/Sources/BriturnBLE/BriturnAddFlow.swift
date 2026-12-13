@@ -320,9 +320,10 @@ public actor BriturnAddFlow {
         lastNetState = state
         guard let advert else { throw Abort.failure(.link("no-advert-identity")) }
         let mac = Self.normalizedMAC(state.mac ?? advert.mac)
+        // The light's own cmd 7 MAC is the identity: live (2026-12-14) the advert bytes on iOS did not
+        // hold the MAC at the offsets read, while cmd 7 matched the account's other lights.
         if let reported = Self.normalizedMAC(state.mac), reported != advert.mac {
-            log.add("MAC differs: advert \(advert.mac), cmd 7 \(reported); nothing was changed")
-            throw Abort.failure(.link("mac-mismatch"))
+            log.add("MAC differs: advert \(advert.mac), cmd 7 \(reported); using cmd 7")
         }
         if let mac, knownMACs.contains(mac) { throw Abort.failure(.lightAlreadyInHome) }
         if let seconds = state.secondsSincePowerOn { log.add("light powered for \(seconds)s (the Android app rejects > 300 on the legacy path)") }

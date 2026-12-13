@@ -290,12 +290,11 @@ final class BriturnAddFlowTests: XCTestCase {
         XCTAssertFalse(light.commands().contains(4))
     }
 
-    func testAnAdvertThatDisagreesWithTheLightsMacStopsBeforeAnyChange() async {
+    func testTheLightsOwnMacWinsOverADisagreeingAdvert() async {
         let light = light(extra: [7: [json(#"{"code":0,"payload":{"MAC":"11:22:33:44:55:66","MID":"M1"}}"#)]])
-        for outcome in [await flow(light).connectWifi(ssid: "Net", password: "x"), await flow(light).addBluetoothOnly()] {
-            XCTAssertEqual(outcome, .failed(.link("mac-mismatch")))
-        }
-        XCTAssertTrue(Set(light.commands()).isDisjoint(with: [2, 4, 5, 9, 28]))
+        let outcome = await flow(light).connectWifi(ssid: "Net", password: "x")
+        XCTAssertNotEqual(outcome, .failed(.link("mac-mismatch")))
+        XCTAssertTrue(light.commands().contains(4))
     }
 
     func testAWifiStateThatNeverAnswersIsALinkFailureNotWeakWifi() async {
