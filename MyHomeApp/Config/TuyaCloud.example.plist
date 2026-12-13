@@ -242,6 +242,8 @@
         </array>
         <key>serverKey</key>
         <string>server</string>
+        <key>serverApp</key>
+        <string>34</string>
         <key>netStatePollIntervalSeconds</key>
         <real>2</real>
         <key>netStatePollAttempts</key>

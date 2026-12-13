@@ -37,10 +37,11 @@ public enum BriturnProvisionPayload {
         return json(body)
     }
 
-    /// cmd 5 body. `app` is sent only when configured (its value is unknown).
+    /// cmd 5 body. `app` is sent only when configured. Briturn's app (`BleBindHelp` configRemote,
+    /// 0x26c50ac) sends it as a number (34 with a uuid, 32 without), so a numeric value goes as one.
     public static func setServer(ip: String, port: Int, uuid: String, app: String?) -> [UInt8] {
         var body: [String: Any] = ["ip": ip, "port": port, "uuid": uuid]
-        if let app, !app.isEmpty { body["app"] = app }
+        if let app, !app.isEmpty { body["app"] = Int(app).map { $0 as Any } ?? app }
         return json(body)
     }
 

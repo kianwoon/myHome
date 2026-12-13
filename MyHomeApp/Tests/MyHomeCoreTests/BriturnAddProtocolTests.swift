@@ -42,6 +42,9 @@ final class BriturnAddProtocolTests: XCTestCase {
     }
 
     func testSetServerBodyOmitsAppWhenNotConfigured() throws {
+        let numeric = BriturnProvisionPayload.setServer(ip: "192.0.2.1", port: 8000, uuid: "abc", app: "34")
+        let appObject = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(numeric)) as? [String: Any])
+        XCTAssertEqual(appObject["app"] as? Int, 34)   // a number, as Briturn's app sends it
         let body = BriturnProvisionPayload.setServer(ip: "192.0.2.1", port: 8000, uuid: "abc", app: nil)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(body)) as? [String: Any])
         XCTAssertEqual(json["ip"] as? String, "192.0.2.1")
