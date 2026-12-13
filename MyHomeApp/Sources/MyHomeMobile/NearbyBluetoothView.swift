@@ -154,32 +154,42 @@ struct NearbyBluetoothView: View {
         }
     }
 
+    /// This screen is for adding: a device already in the home is left out, unless its own advert
+    /// says it was reset (then it can be added again).
+    private var newDevices: [TuyaBLENearbyDevice] {
+        model.devices.filter { device in
+            guard let uuid = device.deviceUUID, knownNames[uuid] != nil else { return true }
+            return isResetKnownDevice(device)
+        }
+    }
+
     @ViewBuilder private var content: some View {
+        let devices = newDevices
         if !briturnNearby.lights.isEmpty {
             List {
                 Section("nearby.briturn.title") {
                     ForEach(briturnNearby.lights) { light in briturnRow(light) }
                 }
-                if !model.devices.isEmpty {
-                    Section { ForEach(model.devices) { device in row(device) } }
+                if !devices.isEmpty {
+                    Section { ForEach(devices) { device in row(device) } }
                 }
             }
         } else if context.tuyaBLE == nil {
             ContentUnavailableView("nearby.unavailable", systemImage: "antenna.radiowaves.left.and.right.slash")
-        } else if model.devices.isEmpty, let problem = radioProblem {
+        } else if devices.isEmpty, let problem = radioProblem {
             ContentUnavailableView {
                 Label("nearby.title", systemImage: "antenna.radiowaves.left.and.right.slash")
             } description: {
                 Text(problem)
             }
-        } else if model.devices.isEmpty {
+        } else if devices.isEmpty {
             ContentUnavailableView {
                 Label("nearby.title", systemImage: "antenna.radiowaves.left.and.right")
             } description: {
                 Text("nearby.empty")
             }
         } else {
-            List(model.devices) { device in
+            List(devices) { device in
                 row(device)
             }
         }

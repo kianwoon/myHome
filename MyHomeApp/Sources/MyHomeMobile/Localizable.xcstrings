@@ -112,7 +112,7 @@
     "menu.unfavorite" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove from Favorites" } } } },
     "nearby.copied" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Copied" } } } },
     "nearby.copy" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Copy diagnostics" } } } },
-    "nearby.empty" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No Tuya Bluetooth devices heard yet. Put the device in pairing mode and stand near it." } } } },
+    "nearby.empty" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No new Tuya Bluetooth devices heard yet. Put the device in pairing mode and stand near it." } } } },
     "nearby.inHome %@" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "In your home: %@" } } } },
     "nearby.notAdded" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not added" } } } },
     "nearby.ownership" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Check ownership (cloud only)" } } } },
