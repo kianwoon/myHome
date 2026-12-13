@@ -458,10 +458,18 @@ public actor BriturnCloudClient {
                         brightness: Int? = nil, white: Bool = false, cct: Int? = nil) async throws -> [String: BriturnState] {
         guard !devices.isEmpty else { return [:] }
         guard devices.allSatisfy(\.supportsLighting) else { throw BriturnCloudError.unsupportedDevice }
+        let started = Date()
         await acquireSessionOperation()
         defer { releaseSessionOperation() }
+        let locked = Date()
+        var queried = locked, sent = locked
+        defer {
+            let ms = { (from: Date, to: Date) in Int(to.timeIntervalSince(from) * 1000) }
+            Self.shapeLog.info("control timing: lock \(ms(started, locked), privacy: .public) ms, query-before \(ms(locked, queried), privacy: .public) ms, send \(ms(queried, sent), privacy: .public) ms, total \(ms(started, Date()), privacy: .public) ms, devices \(devices.count, privacy: .public)")
+        }
         // Determine firmware and current white balance from the device, never guess.
         let before = try await queryUnlocked(devices: devices)
+        queried = Date()
         let reachable = devices.filter { before[$0.canonicalID] != nil }
         guard !reachable.isEmpty else { throw BriturnCloudError.deviceOffline }
         var packets: [String: [[UInt8]]] = [:]
@@ -482,6 +490,7 @@ public actor BriturnCloudClient {
                 }
             }
         }
+        sent = Date()
         // An accepted command is not proof of state. Re-query rather than optimistic success.
         let after = try await queryUnlocked(devices: reachable)
         guard !after.isEmpty else { throw BriturnCloudError.deviceOffline }

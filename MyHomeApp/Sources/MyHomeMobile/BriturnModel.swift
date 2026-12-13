@@ -225,6 +225,7 @@ final class BriturnModel: ObservableObject {
         let listed = Set(rows.map(\.id))
         cloudReadings = cloudReadings.filter { listed.contains($0.key) }
         persistCache()
+        logGroupComposition()
         // Reconcile: after a good early read only lights it did not cover (new ones) are read.
         let unread = earlyRead ? devices.filter { !alreadyRead.contains($0.canonicalID) } : devices
         let read = unread.isEmpty && earlyRead ? true : await readStates(client: client, devices: unread)
@@ -638,9 +639,20 @@ final class BriturnModel: ObservableObject {
     }
 
     /// A rejected session is dropped by the client; mirror that here.
+    /// Diagnostic: each group as the phone holds it after a sync (MAC tails only, no secrets).
+    private func logGroupComposition() {
+        for group in groups {
+            let members = group.rows.map { row in
+                "\(Self.tail(row.id)) online=\(row.device.online) ble=\(row.bleLive) on=\(row.isOn.map(String.init) ?? "nil") grouped=\(row.device.groupName != nil)"
+            }.joined(separator: "; ")
+            Self.routeLog.notice("MyHome: briturn group \(group.title, privacy: .public) rows=\(group.rows.count, privacy: .public) [\(members, privacy: .public)]")
+        }
+    }
+
     private func handle(_ error: Error) {
         // A cancelled view task is not a failure worth showing.
         if Task.isCancelled || error is CancellationError { return }
+        Self.routeLog.notice("MyHome: briturn error \(Self.code(error), privacy: .public)")
         errorCode = Self.code(error)
         if case BriturnCloudError.unauthorized = error {
             forgetLights()
