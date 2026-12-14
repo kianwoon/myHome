@@ -21,7 +21,8 @@ extension BriturnModel {
     func displayName(of row: BriturnRow) -> String { aliases[row.id] ?? row.device.name }
 
     /// Gives the light a name of the user's own; an empty (or only blank) name removes it, so the
-    /// cloud's name shows again. Kept on this device only.
+    /// cloud's name shows again. Recorded in the sync ledger, so a chosen sync folder carries it to
+    /// the user's other devices.
     func setAlias(_ name: String, for id: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         var next = aliases
@@ -29,6 +30,14 @@ extension BriturnModel {
         guard next != aliases else { return }
         aliases = next
         aliasStore.save(next)
+        ledger.noteAlias(lightID: id, name: trimmed.isEmpty ? nil : trimmed)
+    }
+
+    /// Takes the merged names from a sync: saved, but not recorded as the user's own change.
+    func applySyncedAliases(_ merged: [String: String]) {
+        guard merged != aliases else { return }
+        aliases = merged
+        aliasStore.save(merged)
     }
 
     // MARK: - Identify

@@ -36,9 +36,9 @@ public struct SyncRecord<Value: Codable & Equatable>: Codable, Equatable {
     }
 }
 
-/// The whole sync file: the four user stores and nothing else (no tokens, no account data).
+/// The whole sync file: the five user stores and nothing else (no tokens, no account data).
 /// Favorites and Keep on are a bool per item key; assignments a room per group id (nil = back to its own
-/// room); scenes the scene's JSON per scene UUID, carried as opaque bytes.
+/// room); scenes the scene's JSON per scene UUID, carried as opaque bytes; aliases a name per light id.
 public struct SyncDocument: Codable, Equatable {
     /// The only layout this build reads or writes. A file with another version is left alone.
     public static let currentVersion = 1
@@ -48,14 +48,32 @@ public struct SyncDocument: Codable, Equatable {
     public var keepOn: [String: SyncRecord<Bool>]
     public var assignments: [String: SyncRecord<String>]
     public var scenes: [String: SyncRecord<Data>]
+    /// The user's own light names per light id (nil = the rename was cleared). Added after the first
+    /// layout, so it is optional on read: a file written before it decodes with none, and a build that
+    /// does not know it ignores the key (same `version`).
+    public var aliases: [String: SyncRecord<String>]
 
     public init(favorites: [String: SyncRecord<Bool>] = [:], keepOn: [String: SyncRecord<Bool>] = [:],
-                assignments: [String: SyncRecord<String>] = [:], scenes: [String: SyncRecord<Data>] = [:]) {
+                assignments: [String: SyncRecord<String>] = [:], scenes: [String: SyncRecord<Data>] = [:],
+                aliases: [String: SyncRecord<String>] = [:]) {
         version = Self.currentVersion
         self.favorites = favorites
         self.keepOn = keepOn
         self.assignments = assignments
         self.scenes = scenes
+        self.aliases = aliases
+    }
+
+    private enum Keys: String, CodingKey { case version, favorites, keepOn, assignments, scenes, aliases }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        version = try c.decode(Int.self, forKey: .version)
+        favorites = try c.decode([String: SyncRecord<Bool>].self, forKey: .favorites)
+        keepOn = try c.decode([String: SyncRecord<Bool>].self, forKey: .keepOn)
+        assignments = try c.decode([String: SyncRecord<String>].self, forKey: .assignments)
+        scenes = try c.decode([String: SyncRecord<Data>].self, forKey: .scenes)
+        aliases = try c.decodeIfPresent([String: SyncRecord<String>].self, forKey: .aliases) ?? [:]
     }
 
     public static let empty = SyncDocument()
@@ -64,6 +82,7 @@ public struct SyncDocument: Codable, Equatable {
     public var liveKeepOn: Set<String> { Set(keepOn.filter { $0.value.value == true }.keys) }
     public var liveAssignments: [String: String] { assignments.compactMapValues { $0.value } }
     public var liveScenes: [String: Data] { scenes.compactMapValues { $0.value } }
+    public var liveAliases: [String: String] { aliases.compactMapValues { $0.value } }
 }
 
 /// Bytes <-> document. Sorted keys and exact `Double` dates, so a document encodes to the same bytes

@@ -97,14 +97,17 @@ final class BriturnModel: ObservableObject {
     /// The user's own light names, by `BriturnRow.id`.
     @Published var aliases: [String: String]
     let aliasStore: LightAliasStore
+    /// Where a rename is stamped for sync, at the moment the user makes it.
+    let ledger: SyncLedger
     /// The light an Identify is running on (see `BriturnModel+Identify`).
     @Published var identifyingID: String?
     /// The one quick retry after a launch read fails (spent once per sign-in).
     private var launchRetry: Task<Void, Never>?
     private var launchRetryUsed = false
 
-    init(configResult: Result<BriturnCloudConfig, AppConfig.Failure>, settings: AppSettings?) {
+    init(configResult: Result<BriturnCloudConfig, AppConfig.Failure>, settings: AppSettings?, ledger: SyncLedger) {
         self.settings = settings
+        self.ledger = ledger
         aliasStore = LightAliasStore()
         aliases = aliasStore.load()
         let home = settings?.home

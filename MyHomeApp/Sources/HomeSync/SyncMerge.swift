@@ -54,7 +54,8 @@ public enum SyncMerge {
             favorites: mergeRecords(a.favorites, b.favorites),
             keepOn: mergeKeepOn(a.keepOn, b.keepOn),
             assignments: mergeRecords(a.assignments, b.assignments),
-            scenes: mergeRecords(a.scenes, b.scenes))
+            scenes: mergeRecords(a.scenes, b.scenes),
+            aliases: mergeRecords(a.aliases, b.aliases))
     }
 
     private static func mergeRecords<V>(_ a: [String: SyncRecord<V>], _ b: [String: SyncRecord<V>]) -> [String: SyncRecord<V>] {
@@ -119,12 +120,16 @@ public struct SyncLocalState: Equatable {
     public var assignments: [String: String]
     /// Scene UUID string -> the scene's JSON.
     public var scenes: [String: Data]
+    /// Light id -> the user's own name for it.
+    public var aliases: [String: String]
 
-    public init(favorites: Set<String> = [], keepOn: Set<String> = [], assignments: [String: String] = [:], scenes: [String: Data] = [:]) {
+    public init(favorites: Set<String> = [], keepOn: Set<String> = [], assignments: [String: String] = [:],
+                scenes: [String: Data] = [:], aliases: [String: String] = [:]) {
         self.favorites = favorites
         self.keepOn = keepOn
         self.assignments = assignments
         self.scenes = scenes
+        self.aliases = aliases
     }
 }
 
@@ -143,6 +148,9 @@ public enum SyncMigration {
         }
         for (group, room) in state.assignments where document.assignments[group]?.value != room {
             document.assignments[group] = SyncRecord(value: room, modifiedAt: stamp, deviceID: deviceID, fresh: true)
+        }
+        for (id, name) in state.aliases where document.aliases[id]?.value != name {
+            document.aliases[id] = SyncRecord(value: name, modifiedAt: stamp, deviceID: deviceID, fresh: true)
         }
         for (id, json) in state.scenes where document.scenes[id]?.value == nil {
             document.scenes[id] = SyncRecord(value: json, modifiedAt: stamp, deviceID: deviceID, fresh: true)

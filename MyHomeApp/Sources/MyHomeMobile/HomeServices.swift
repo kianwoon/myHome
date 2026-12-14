@@ -41,14 +41,15 @@ final class HomeServices {
         session = SessionModel(
             configResult: config, store: store,
             factory: { config, credentials in try TuyaCloudClient(config: config, credentials: credentials) })
-        briturn = BriturnModel(configResult: AppConfig.loadBriturn(), settings: try? config.get().settings)
+        // One ledger and one instance of each synced store, shared by the UI, Siri and the sync engine.
+        let ledger = SyncLedger()
+        let lights = BriturnModel(configResult: AppConfig.loadBriturn(), settings: try? config.get().settings, ledger: ledger)
+        briturn = lights
         speakers = SpeakerModel()
         casts = CastModel()
         let tuyaBLE = (try? config.get().settings)?.tuyaBLE.map { TuyaBLERoute(config: $0, store: store) }
         // Only the user's sign-out wipes the stored Bluetooth keys; a relaunch or an expired session keeps them.
         session.onSignOut = { tuyaBLE?.forgetStoredSecKeys() }
-        // One ledger and one instance of each synced store, shared by the UI, Siri and the sync engine.
-        let ledger = SyncLedger()
         let favorites = FavoritesStore(ledger: ledger)
         let keepOn = KeepOnStore(ledger: ledger)
         let assignments = RoomAssignments(ledger: ledger)
@@ -59,7 +60,8 @@ final class HomeServices {
         scenes = sceneStore
         // Sync is unavailable (and its settings row hidden) when the app's plist names no sync file.
         sync = SyncConfig(info: Bundle.main.infoDictionary).map {
-            HomeSyncEngine(config: $0, ledger: ledger, favorites: favorites, keepOn: keepOn, assignments: assignments, scenes: sceneStore)
+            HomeSyncEngine(config: $0, ledger: ledger, favorites: favorites, keepOn: keepOn, assignments: assignments, scenes: sceneStore,
+                           briturn: lights)
         }
         // Siri learns the scene names as phrase values.
         scenes.onNamesChanged = { MyHomeShortcuts.updateAppShortcutParameters() }

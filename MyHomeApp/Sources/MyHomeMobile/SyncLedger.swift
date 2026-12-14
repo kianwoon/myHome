@@ -44,6 +44,8 @@ final class SyncLedger {
     func noteFavorite(_ key: String, on: Bool) { change { $0.favorites[key] = record(on) } }
     func noteKeepOn(_ key: String, on: Bool) { change { $0.keepOn[key] = record(on) } }
     func noteAssignment(groupID: String, room: String?) { change { $0.assignments[groupID] = record(room) } }
+    /// A light rename; nil `name` = the rename was cleared (a tombstone).
+    func noteAlias(lightID: String, name: String?) { change { $0.aliases[lightID] = record(name) } }
     func noteScene(id: UUID, json: Data?) { change { $0.scenes[id.uuidString] = record(json) } }
 
     private func record<V>(_ value: V?) -> SyncRecord<V> {

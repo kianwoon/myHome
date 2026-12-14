@@ -20,7 +20,7 @@ struct SyncConfig: Equatable {
     }
 }
 
-/// Keeps favorites, Keep on, room assignments and scenes in step with the other device through one JSON
+/// Keeps favorites, Keep on, room assignments, scenes and light names in step with the other device through one JSON
 /// file in a folder the user picked in iCloud Drive (a security-scoped bookmark; no iCloud entitlement).
 /// Each round: coordinated read -> `SyncMerge.plan` -> apply to the local stores -> coordinated write (only
 /// if the merge changed the file). Any trouble reading skips the round and leaves this device untouched.
@@ -48,6 +48,7 @@ final class HomeSyncEngine: ObservableObject {
     private let keepOn: KeepOnStore
     private let assignments: RoomAssignments
     private let scenes: SceneStore
+    private let briturn: BriturnModel
     private var debounceTask: Task<Void, Never>?
     private var rerunRequested = false
     private var observer: NSObjectProtocol?
@@ -56,7 +57,7 @@ final class HomeSyncEngine: ObservableObject {
     var isChosen: Bool { defaults.data(forKey: Self.bookmarkKey) != nil }
 
     init(config: SyncConfig, ledger: SyncLedger, favorites: FavoritesStore, keepOn: KeepOnStore,
-         assignments: RoomAssignments, scenes: SceneStore, defaults: UserDefaults = .standard) {
+         assignments: RoomAssignments, scenes: SceneStore, briturn: BriturnModel, defaults: UserDefaults = .standard) {
         self.config = config
         self.defaults = defaults
         self.ledger = ledger
@@ -64,6 +65,7 @@ final class HomeSyncEngine: ObservableObject {
         self.keepOn = keepOn
         self.assignments = assignments
         self.scenes = scenes
+        self.briturn = briturn
         folderName = defaults.string(forKey: Self.folderNameKey)
         lastSynced = defaults.object(forKey: Self.lastSyncedKey) as? Date
         observer = NotificationCenter.default.addObserver(forName: .syncLocalChange, object: nil, queue: .main) { [weak self] _ in
@@ -190,7 +192,8 @@ final class HomeSyncEngine: ObservableObject {
     private func localState() -> SyncLocalState {
         var sceneJSON: [String: Data] = [:]
         for scene in scenes.scenes { sceneJSON[scene.id.uuidString] = SceneStore.syncJSON(scene) }
-        return SyncLocalState(favorites: favorites.keys, keepOn: keepOn.keys, assignments: assignments.byGroup, scenes: sceneJSON)
+        return SyncLocalState(favorites: favorites.keys, keepOn: keepOn.keys, assignments: assignments.byGroup,
+                              scenes: sceneJSON, aliases: briturn.aliases)
     }
 
     /// Puts the merged result in the stores and the ledger, without counting it as a local edit.
@@ -198,6 +201,7 @@ final class HomeSyncEngine: ObservableObject {
         favorites.applySynced(merged.liveFavorites)
         keepOn.applySynced(merged.liveKeepOn)
         assignments.applySynced(merged.liveAssignments)
+        briturn.applySyncedAliases(merged.liveAliases)
         var upserts: [(at: Date, scene: MobileScene)] = []
         var deleted = Set<UUID>()
         for (id, record) in merged.scenes {
@@ -210,11 +214,12 @@ final class HomeSyncEngine: ObservableObject {
         ledger.replace(with: merged)
     }
 
-    /// Before this device's first sync, a copy of the four stores as they are, in a separate key.
+    /// Before this device's first sync, a copy of the five stores as they are, in a separate key.
     private func backupBeforeFirstSync() {
         guard defaults.object(forKey: Self.backupKey) == nil else { return }
         var backup: [String: Any] = [:]
-        for key in [FavoritesStore.defaultsKey, KeepOnStore.defaultsKey, RoomAssignments.defaultsKey, SceneStore.defaultsKey] {
+        for key in [FavoritesStore.defaultsKey, KeepOnStore.defaultsKey, RoomAssignments.defaultsKey, SceneStore.defaultsKey,
+                    LightAliasStore.defaultsKey] {
             if let value = defaults.object(forKey: key) { backup[key] = value }
         }
         defaults.set(backup, forKey: Self.backupKey)

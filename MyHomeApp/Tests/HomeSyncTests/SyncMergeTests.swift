@@ -189,4 +189,61 @@ final class SyncMergeTests: XCTestCase {
         let text = String(decoding: try SyncCodec.encode(doc), as: UTF8.self)
         XCTAssertFalse(text.contains("fresh"))
     }
+
+    // MARK: Light aliases
+
+    private func alias(_ value: String?, _ seconds: TimeInterval, _ device: String, fresh: Bool = false) -> SyncRecord<String> {
+        SyncRecord(value: value, modifiedAt: at(seconds), deviceID: device, fresh: fresh)
+    }
+
+    func testAliasMergeLaterRenameWinsAndBothSidesConverge() {
+        let local = SyncDocument(aliases: ["light-1": alias("Desk", 5, phone), "light-2": alias("Lamp", 5, phone)])
+        let remote = SyncDocument(aliases: ["light-1": alias("Reading", 9, pad)])
+        let merged = SyncMerge.merge(local, remote)
+        XCTAssertEqual(merged.liveAliases, ["light-1": "Reading", "light-2": "Lamp"])
+        XCTAssertEqual(merged, SyncMerge.merge(remote, local), "commutative")
+        XCTAssertEqual(SyncMerge.merge(merged, merged), merged, "idempotent")
+    }
+
+    func testAliasTombstoneBeatsAnEarlierNameAndLosesToALaterOne() {
+        let named = SyncDocument(aliases: ["light-1": alias("Desk", 5, phone)])
+        let cleared = SyncDocument(aliases: ["light-1": alias(nil, 8, pad)])
+        XCTAssertEqual(SyncMerge.merge(named, cleared).liveAliases, [:])
+        XCTAssertNotNil(SyncMerge.merge(named, cleared).aliases["light-1"], "the tombstone is kept")
+        let renamedAgain = SyncDocument(aliases: ["light-1": alias("Back", 12, phone)])
+        XCTAssertEqual(SyncMerge.merge(cleared, renamedAgain).liveAliases, ["light-1": "Back"])
+    }
+
+    func testFreshAliasLosesToARealRenameAndToATombstone() {
+        let migrated = SyncDocument(aliases: ["light-1": alias("Old", 100, phone, fresh: true)])
+        let real = SyncDocument(aliases: ["light-1": alias("Real", 5, pad)])
+        XCTAssertEqual(SyncMerge.merge(migrated, real).liveAliases, ["light-1": "Real"])
+        let cleared = SyncDocument(aliases: ["light-1": alias(nil, 5, pad)])
+        XCTAssertEqual(SyncMerge.merge(migrated, cleared).liveAliases, [:])
+    }
+
+    func testMigrationStampsExistingAliasesFreshAndKeepsALedgerTombstone() {
+        let ledger = SyncDocument(aliases: ["light-2": alias(nil, 3, phone)])
+        let state = SyncLocalState(aliases: ["light-1": "Desk"])
+        let local = SyncMigration.localDocument(ledger: ledger, state: state, stamp: at(50), deviceID: phone)
+        XCTAssertEqual(local.aliases["light-1"], alias("Desk", 50, phone, fresh: true))
+        XCTAssertEqual(local.aliases["light-2"], alias(nil, 3, phone))
+        // A name already recorded for the same value is left as the user stamped it.
+        let recorded = SyncDocument(aliases: ["light-1": alias("Desk", 4, phone)])
+        XCTAssertEqual(SyncMigration.localDocument(ledger: recorded, state: state, stamp: at(50), deviceID: phone).aliases["light-1"],
+                       alias("Desk", 4, phone))
+    }
+
+    func testAliasesRoundTripAndAnOldFileWithoutThemDecodes() throws {
+        let doc = SyncDocument(aliases: ["light-1": alias("Desk", 5, phone), "light-2": alias(nil, 6, pad)])
+        XCTAssertEqual(try SyncCodec.decode(try SyncCodec.encode(doc)), doc)
+        let old = Data("{\"version\":1,\"favorites\":{},\"keepOn\":{},\"assignments\":{},\"scenes\":{}}".utf8)
+        XCTAssertEqual(try SyncCodec.decode(old), .empty)
+        XCTAssertEqual(SyncRemote.from(data: old), .document(.empty))
+    }
+
+    func testAFileWithAnUnknownFutureKeyStillDecodes() throws {
+        let future = Data("{\"version\":1,\"favorites\":{},\"keepOn\":{},\"assignments\":{},\"scenes\":{},\"aliases\":{},\"somethingNew\":{\"x\":1}}".utf8)
+        XCTAssertEqual(try SyncCodec.decode(future), .empty)
+    }
 }
