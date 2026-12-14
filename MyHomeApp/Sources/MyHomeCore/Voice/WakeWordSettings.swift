@@ -19,9 +19,13 @@ public extension AppSettings {
     static let wakeWordThresholdKey = "wakeWordThresholdV2"
     static let defaultWakeWordThreshold: Double = 0.1
     static let wakeWordThresholdRange: ClosedRange<Double> = 0.03...0.3
-    /// Boost for the phrase's tokens: higher = easier to trigger.
+    /// Boost for the phrase's tokens: higher = easier to trigger. This, not
+    /// the threshold, decides recall (2026-12-14 replay of a real missed
+    /// first call: threshold 0.1/0.05/0.03 identical; boost 1.5-2.0 missed a
+    /// quickly spoken 小家小家, 2.25 is the edge, 2.5-3.0 caught it with zero
+    /// false wakes on spoken replies and 79 s of room audio).
     static let wakeWordBoostKey = "wakeWordBoost"
-    static let defaultWakeWordBoost: Double = 1.5
+    static let defaultWakeWordBoost: Double = 2.5
     static let wakeWordBoostRange: ClosedRange<Double> = 0.5...5
     /// After a wake (or a resume) further detections are ignored this long.
     static let wakeWordCooldownKey = "wakeWordCooldownSeconds"

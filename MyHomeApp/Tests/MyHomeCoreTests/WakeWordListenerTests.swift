@@ -294,3 +294,21 @@ final class WakeWordChineseEncoderTests: XCTestCase {
         }
     }
 }
+
+final class WakeWordBoostSettingTests: XCTestCase {
+    /// 2026-12-14 replay of a real missed first call: boost 2.25 was the edge
+    /// where a quickly spoken 小家小家 started to trigger; keep a margin above it.
+    func testDefaultBoostKeepsMarginAboveMeasuredEdge() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        XCTAssertEqual(AppSettings.wakeWordBoost(from: defaults), AppSettings.defaultWakeWordBoost)
+        XCTAssertGreaterThan(AppSettings.defaultWakeWordBoost, 2.25)
+    }
+
+    func testStoredBoostOverridesDefaultAndIsClamped() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        defaults.set(1.5, forKey: AppSettings.wakeWordBoostKey)
+        XCTAssertEqual(AppSettings.wakeWordBoost(from: defaults), 1.5)
+        defaults.set(99.0, forKey: AppSettings.wakeWordBoostKey)
+        XCTAssertEqual(AppSettings.wakeWordBoost(from: defaults), AppSettings.wakeWordBoostRange.upperBound)
+    }
+}
