@@ -65,6 +65,34 @@ final class BLECoalescingTests: XCTestCase {
         XCTAssertEqual(log.all.last?.states?.values.first?.on, false)
     }
 
+    /// Real compact adverts from the iPhone (2026-12-15): power at byte 1, state frame all zero.
+    /// They used to decode as unknown for every light.
+    @MainActor
+    func testCompactAdvertDecodesPower() {
+        func advert(_ power: UInt8) -> Data {
+            Data([0x4C, power, 0x61, 0x01, 0x50, 0x0F, 0, 0, 0, 0, 0x3A] + [UInt8](repeating: 0, count: 16))
+        }
+        let ble = BLEManager(startCentral: false)
+        let lit = UUID(), dark = UUID()
+        ble.noteLight(uuid: lit, name: "IOTWF4F1", rssi: -50, mfr: advert(0x23), hasServiceData: false)
+        ble.noteLight(uuid: dark, name: "IOTWF849", rssi: -90, mfr: advert(0x24), hasServiceData: false)
+        XCTAssertEqual(ble.state(for: BLECentralCore.lightID(for: lit))?.on, true)
+        XCTAssertEqual(ble.state(for: BLECentralCore.lightID(for: dark))?.on, false)
+        // An unrecognised byte there stays unknown, never "off".
+        let odd = UUID()
+        ble.noteLight(uuid: odd, name: "IOTWF000", rssi: -50, mfr: advert(0x01), hasServiceData: false)
+        XCTAssertNil(ble.state(for: BLECentralCore.lightID(for: odd)))
+    }
+
+    /// The older layout (state frame at byte 14) still decodes as before.
+    @MainActor
+    func testFullAdvertStillDecodes() {
+        let ble = BLEManager(startCentral: false)
+        let uuid = UUID()
+        ble.noteLight(uuid: uuid, name: "IOTWF4F1", rssi: -50, mfr: mfrOn, hasServiceData: false)
+        XCTAssertEqual(ble.state(for: BLECentralCore.lightID(for: uuid))?.on, true)
+    }
+
     @MainActor
     func testManagerPublishesStatesOnlyOnChange() {
         let ble = BLEManager(startCentral: false)

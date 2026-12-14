@@ -500,6 +500,7 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
         // Power is tri-state on the wire: 0x23 on, 0x24 off, anything else is
         // an unrecognised layout — leave the light unknown, never "off".
         guard let on = Self.decodePower(s[0]) else {
+            if decodeCompact(id, b, hasServiceData: hasServiceData) { return }
             logDecode(id, b, hasServiceData: hasServiceData, outcome: String(format: "unknown@%d=%02x", stateOffset, s[0]))
             return
         }
@@ -517,6 +518,23 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
             b: (rgbActive && !isWhite) ? bl : 0,
             w: rgbActive ? 0 : Int(s[3])
         ))
+    }
+
+    /// Where the power byte sits in the compact advert (company id already stripped):
+    /// `4c 23 61 01 50 0f …`, 27 bytes, the rest of the frame zero.
+    static let compactPowerIndex = 1
+
+    /// The compact advert every light sent on iPhone (live 2026-12-15, 26 lights): power at
+    /// `compactPowerIndex`, and the state-frame offsets above all zero. Its byte matched the
+    /// cloud's on/off for all 23 lights the cloud had a reading for. Only power is read; the
+    /// colour fields keep the light's last decoded values. False: not this layout.
+    private func decodeCompact(_ id: String, _ b: [UInt8], hasServiceData: Bool) -> Bool {
+        guard b.count > Self.compactPowerIndex, let on = Self.decodePower(b[Self.compactPowerIndex]) else { return false }
+        logDecode(id, b, hasServiceData: hasServiceData, outcome: "\(on ? "on" : "off")@\(Self.compactPowerIndex)")
+        let last = states[id]
+        setState(id, BriturnState(on: on, rawPower: Int(b[Self.compactPowerIndex]), mode: last?.mode ?? 0,
+                                  r: last?.r ?? 0, g: last?.g ?? 0, b: last?.b ?? 0, w: last?.w ?? 0))
+        return true
     }
 
     /// Diagnostic: the raw manufacturer bytes behind each light's decode outcome, logged when
