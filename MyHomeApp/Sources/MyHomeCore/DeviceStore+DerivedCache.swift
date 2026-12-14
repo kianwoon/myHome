@@ -13,6 +13,8 @@ struct DerivedCaches {
     var bleLive: [String: Bool] = [:]
     /// Sorted capabilities per device id, with the spec they were built from.
     var capabilities: [String: (spec: [String: DPDeclaration]?, value: [Capability])] = [:]
+    /// Distinct card titles across the whole roster; nil = rebuild.
+    var titles: [String: DeviceTitles.Title]?
     /// Number of capability lists built (test observability).
     var capabilityBuilds = 0
 }
@@ -23,6 +25,7 @@ extension DeviceStore {
     /// liveness test seams). `roster: true` also drops capability lists.
     func invalidateDerivedCaches(roster: Bool = false) {
         derivedCaches.devices = nil
+        derivedCaches.titles = nil
         if !derivedCaches.bleLive.isEmpty { derivedCaches.bleLive.removeAll(keepingCapacity: true) }
         if roster { derivedCaches.capabilities.removeAll(keepingCapacity: true) }
     }
@@ -36,6 +39,23 @@ extension DeviceStore {
         derivedCaches.capabilities[device.id] = (device.spec, built)
         derivedCaches.capabilityBuilds += 1
         return built
+    }
+
+    private func cardTitles() -> [String: DeviceTitles.Title] {
+        if let hit = derivedCaches.titles { return hit }
+        let built = DeviceTitles.make(devices)
+        derivedCaches.titles = built
+        return built
+    }
+
+    /// Card title that tells same-named devices apart (display only).
+    public func displayTitle(for device: Device) -> String {
+        cardTitles()[device.id]?.text ?? device.name
+    }
+
+    /// True when `displayTitle(for:)` is the device's group.
+    public func titleIsGroup(for device: Device) -> Bool {
+        cardTitles()[device.id]?.fromGroup ?? false
     }
 
     /// Last advert heard for a BLE key this run (nil = never).

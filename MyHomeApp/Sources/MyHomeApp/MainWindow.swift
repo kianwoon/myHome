@@ -517,7 +517,7 @@ struct DeviceCard: View {
             let state = store.briturnStatus[device.id]
             let powerText = state.map { $0.on ? "On" : "Off" } ?? "Briturn"
             var parts: [String] = [powerText]
-            if let name = device.group, !name.isEmpty { parts.append(name) }
+            if !store.titleIsGroup(for: device), let name = device.group, !name.isEmpty { parts.append(name) }
             var transports = ""
             if store.isWiFiAvailable(for: device) { transports += "📶" }
             if store.isBLEAvailable(for: device) { transports += "🔵" }
@@ -557,7 +557,7 @@ struct DeviceCard: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
-                        Text(device.name)
+                        Text(store.displayTitle(for: device))
                             .font(.callout.weight(.semibold))
                         CloudStatusBadge(online: store.cloudOnline[device.id],
                                          reachability: isBriturn ? store.reachability(for: device) : nil,
@@ -581,7 +581,7 @@ struct DeviceCard: View {
                 // (open/stop/close) — a boolean toggle there writes garbage the
                 // device ignores, so it is hidden, not disabled.
                 if showPowerToggle {
-                    Toggle(device.name, isOn: powerBinding)
+                    Toggle(store.displayTitle(for: device), isOn: powerBinding)
                         .labelsHidden()
                         .toggleStyle(.switch)
                         .controlSize(.small)
@@ -1344,7 +1344,7 @@ struct DeviceDetailView: View {
                     // a mid-word wrap or truncate the buttons.
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(device.name)
+                            Text(store.displayTitle(for: device))
                                 .font(.title2.bold())
                                 .lineLimit(2)
                                 .fixedSize(horizontal: false, vertical: true)
