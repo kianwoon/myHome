@@ -139,17 +139,10 @@ struct DashboardView: View {
     /// hook (same contract as MYHOME_GROUP) so a room dashboard can be
     /// screenshotted headlessly.
     @State private var selectedRoom: String? = ProcessInfo.processInfo.environment["MYHOME_ROOM"].flatMap { $0.isEmpty ? nil : $0 }
-    /// Detail pane width in points: user-owned state, clamped to a sane range
-    /// and persisted so the chosen width survives relaunch. Never derived from
-    /// the window width, so the pane never stretches to fill dead space.
-    @AppStorage("dashboardDetailWidth") private var detailWidth: Double = 360
-    @State private var detailDragStartWidth: CGFloat?
-
+    /// Inspector (selected device's detail) width range in points; the system divider resizes it.
     private let detailWidthRange: ClosedRange<CGFloat> = 300...560
+    private let detailIdealWidth: CGFloat = 360
 
-    private var clampedDetailWidth: CGFloat {
-        min(max(CGFloat(detailWidth), detailWidthRange.lowerBound), detailWidthRange.upperBound)
-    }
     private var filtered: [Device] {
         var result: [Device]
         if let room = selectedRoom {
@@ -218,52 +211,35 @@ struct DashboardView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-        VStack(spacing: 0) {
-            List(selection: Binding<DeviceGroup?>(
-                get: { selectedRoom == nil ? group : nil },
+        NavigationSplitView {
+            List(selection: Binding<SidebarItem?>(
+                get: { SidebarItem(group: group, room: selectedRoom) },
                 set: { newValue in
-                    if let newValue = newValue {
-                        group = newValue
-                        selectedRoom = nil
+                    switch newValue {
+                    case .group(let item)?: group = item; selectedRoom = nil
+                    case .room(let room)?: selectedRoom = room
+                    case nil: break
                     }
                 }
             )) {
                 ForEach(DeviceGroup.allCases) { item in
                     sidebarRow(item)
-                        .tag(item)
+                        .tag(SidebarItem.group(item))
                 }
                 if !store.roomNames.isEmpty {
-                    Divider()
-                    Text("Rooms")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    ForEach(store.roomNames, id: \.self) { room in
-                        Button {
-                            selectedRoom = room
-                        } label: {
+                    Section("Rooms") {
+                        ForEach(store.roomNames, id: \.self) { room in
                             Label(room, systemImage: RoomIcon.icon(for: room))
                                 .badge(roomCount(room))
+                                .tag(SidebarItem.room(room))
                         }
-                        .buttonStyle(.plain)
-                        .listRowBackground(
-                            selectedRoom == room
-                                ? Color.accentColor.opacity(0.18)
-                                : Color.clear
-                        )
                     }
                 }
             }
-            .frame(minWidth: 150, idealWidth: 175, maxWidth: 230)
-            .fixedSize(horizontal: true, vertical: false)
-            .navigationTitle("MyHome")
-            SidebarSettingsButton()
-        }
-        .frame(minWidth: 150, idealWidth: 175, maxWidth: 230)
-        .fixedSize(horizontal: true, vertical: false)
-
-            Divider()
-
+            .listStyle(.sidebar)
+            .navigationSplitViewColumnWidth(min: 150, ideal: 175, max: 230)
+            .safeAreaInset(edge: .bottom, spacing: 0) { SidebarSettingsButton() }
+        } detail: {
             ScrollView {
                 SceneButtonsView(layout: .window)
                 HabitSuggestionsView(layout: .window)
@@ -320,6 +296,12 @@ struct DashboardView: View {
             .frame(maxWidth: .infinity)
             .navigationTitle(selectedRoom ?? group.title)
             .toolbar {
+                if selectedRoom == nil {
+                    ToolbarItem {
+                        CategoryRefreshButton(item: group, active: rescanningGroup) { rescan(group) }
+                            .environmentObject(store)
+                    }
+                }
                 if group == .speakers {
                     ToolbarItem {
                         Menu {
@@ -331,15 +313,18 @@ struct DashboardView: View {
             }
             .sheet(isPresented: $addingSpeaker) { AddKEFSpeakerView().environmentObject(store) }
             .sheet(isPresented: $addingCastSpeaker) { AddCastSpeakerView().environmentObject(store) }
-
-            if let device = selectedDevice {
-                detailResizeHandle
-                Group {
-                    if store.isCast(device) { CastSpeakerDetailView(device: device) } else if store.isKEF(device) { KEFSpeakerDetailView(device: device) } else { DeviceDetailView(device: device) }
+            // The selected device's detail, only while one is selected; closing it clears the selection.
+            .inspector(isPresented: Binding(get: { selectedDevice != nil }, set: { if !$0 { selectedID = nil } })) {
+                if let device = selectedDevice {
+                    Group {
+                        if store.isCast(device) { CastSpeakerDetailView(device: device) } else if store.isKEF(device) { KEFSpeakerDetailView(device: device) } else { DeviceDetailView(device: device) }
+                    }
+                    .inspectorColumnWidth(min: detailWidthRange.lowerBound, ideal: detailIdealWidth, max: detailWidthRange.upperBound)
                 }
-                .frame(width: clampedDetailWidth)
             }
         }
+        // Neutral switch and slider tracks (iOS OnLook.control); selection and navigation carry no accent.
+        .tint(GlowLook.control)
         // Voice / text command bar (CommandBarView.swift); shares the store.
         .safeAreaInset(edge: .bottom, spacing: 0) { CommandBarView(services: AppServices.shared) }
         .task {
@@ -379,58 +364,29 @@ struct DashboardView: View {
         }
     }
 
-    /// Draggable divider: dragging left widens the detail pane, clamped and
-    /// persisted. A 1pt rule inside a 10pt hit area keeps the visual weight of
-    /// the old `Divider()` while remaining an easy grab target.
-    private var detailResizeHandle: some View {
-        Rectangle()
-            .fill(Color(nsColor: .separatorColor))
-            .frame(width: 1)
-            .frame(width: 10)
-            .contentShape(Rectangle())
-            .onHover { inside in
-                if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
-            }
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        if detailDragStartWidth == nil {
-                            detailDragStartWidth = clampedDetailWidth
-                        }
-                        let proposed = (detailDragStartWidth ?? clampedDetailWidth) - value.translation.width
-                        detailWidth = Double(
-                            min(max(proposed, detailWidthRange.lowerBound), detailWidthRange.upperBound)
-                        )
-                    }
-                    .onEnded { _ in detailDragStartWidth = nil }
-            )
+    private func sidebarRow(_ item: DeviceGroup) -> some View {
+        Label(item.title, systemImage: item.icon)
+            .badge(store.devices.filter { item.contains($0) }.count)
     }
 
-    @ViewBuilder
-    private func sidebarRow(_ item: DeviceGroup) -> some View {
-        HStack(spacing: 6) {
-            Label(item.title, systemImage: item.icon)
-                .badge(store.devices.filter { item.contains($0) }.count)
-            Spacer(minLength: 0)
-            CategoryRefreshButton(item: item, active: rescanningGroup) {
-                rescanningGroup = item
-                Task {
-                    if item == .briturn {
-                        await store.briturnScan()
-                    } else {
-                        await store.rescan()
-                    }
-                    rescanningGroup = nil
-                }
+    /// The category's rescan (see CategoryRefreshButton): Briturn runs its own discovery, the rest the LAN rescan.
+    private func rescan(_ item: DeviceGroup) {
+        rescanningGroup = item
+        Task {
+            if item == .briturn {
+                await store.briturnScan()
+            } else {
+                await store.rescan()
             }
+            rescanningGroup = nil
         }
     }
 }
 
-/// General rule: every sidebar category header refreshes the roster through the
+/// General rule: every category refreshes the roster through the
 /// SAME shared isWorking flow — either the LAN rescan or a source-specific scan
 /// (Briturn's own discovery command), never a per-section copy. While a scan
-/// runs, the clicked header shows a spinner and every refresh button disables
+/// runs, the toolbar button shows a spinner and every refresh button disables
 /// via the shared store.isWorking flag.
 struct CategoryRefreshButton: View {
     @EnvironmentObject private var store: DeviceStore
@@ -445,11 +401,8 @@ struct CategoryRefreshButton: View {
                     .controlSize(.small)
             } else {
                 Image(systemName: "arrow.clockwise")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
         }
-        .buttonStyle(.plain)
         .disabled(store.isWorking)
         .help("Rescan devices")
     }
@@ -481,6 +434,8 @@ struct DeviceCard: View {
         if isBriturn { return store.briturnStatus[device.id]?.on }
         return store.power(for: device)
     }
+
+    private var isOn: Bool { isEnabled && power == true }
 
     private var showPowerToggle: Bool {
         if isBriturn { return true }
@@ -552,8 +507,8 @@ struct DeviceCard: View {
                 Image(systemName: device.kind.iconName)
                     .font(.system(size: 20, weight: .medium))
                     .frame(width: 26)
-                    .symbolVariant(isEnabled && power == true ? .fill : .none)
-                    .foregroundStyle(isEnabled && power == true ? Color.accentColor : Color.secondary)
+                    .symbolVariant(isOn ? .fill : .none)
+                    .foregroundStyle(isOn ? Color.primary : Color.secondary)
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
@@ -584,7 +539,6 @@ struct DeviceCard: View {
                     Toggle(store.displayTitle(for: device), isOn: powerBinding)
                         .labelsHidden()
                         .toggleStyle(.switch)
-                        .controlSize(.small)
                         // Unknown power normally disables the switch; a device reached over
                         // Bluetooth while the cloud is offline has no fresh state but can still
                         // be switched (the device confirms the value it lands on), as on iPhone.
@@ -612,7 +566,8 @@ struct DeviceCard: View {
         // Fill the shared card height set by EqualHeightCardGrid (the
         // dashboard's tallest card), content top-aligned, slack below.
         .frame(maxHeight: .infinity, alignment: .topLeading)
-        .powerCardStyle(on: isEnabled && power == true, selected: isSelected, cornerRadius: 12)
+        .glowCard(GlowLook.of(on: isOn, rgb: isBriturn ? GlowLook.rgb(store.briturnStatus[device.id]) : nil),
+                  selected: isSelected, cornerRadius: 12)
         .opacity(isEnabled ? 1 : 0.55)
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onTapGesture(perform: onSelect)
@@ -779,8 +734,8 @@ struct RoomBadge: View {
             .font(.caption2.weight(.semibold))
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(Capsule().fill(Color.accentColor.opacity(0.14)))
-            .foregroundStyle(Color.accentColor)
+            .background(Capsule().fill(Color.secondary.opacity(0.18)))
+            .foregroundStyle(Color.secondary)
             .lineLimit(1)
     }
 }
@@ -831,9 +786,10 @@ struct RoomChip: View {
                 .padding(.vertical, 6)
                 .background(
                     Capsule().fill(
-                        isSelected ? Color.accentColor.opacity(0.2)
+                        isSelected ? Color.primary.opacity(0.18)
                                    : Color(nsColor: .controlBackgroundColor))
                 )
+                .overlay(Capsule().stroke(Color.primary, lineWidth: isSelected ? 2 : 0))
         }
         .buttonStyle(.plain)
     }
@@ -981,7 +937,6 @@ struct BriturnCardControls: View {
                     }
                 }
             }
-            .controlSize(.mini)
             .disabled(store.briturnStatus[device.id] == nil && !store.isControllable(for: device))
             Text("\(Int(brightness.rounded()))")
                 .font(.caption.monospacedDigit())
@@ -1033,7 +988,7 @@ struct FanControlView: View {
                         } label: {
                             Circle()
                                 .fill(level <= state.fanSpeed
-                                      ? Color.accentColor
+                                      ? Color.primary
                                       : Color.secondary.opacity(0.25))
                                 .frame(width: 10, height: 10)
                         }
@@ -1060,7 +1015,6 @@ struct FanControlView: View {
                         .font(.caption)
                 }
                 .toggleStyle(.switch)
-                .controlSize(.mini)
             }
 
             if speedNeedsLocal {
@@ -1101,7 +1055,6 @@ struct CurtainControlView: View {
                             }
                         }
                     })
-                    .controlSize(.mini)
                     .disabled(state.curtainPositionKey == nil)
                     Text("\(Int(position.rounded())) %")
                         .font(.caption.monospacedDigit())
@@ -1171,7 +1124,6 @@ struct LightControlView: View {
                             }
                         }
                     })
-                    .controlSize(.mini)
                     Text("\(Int(brightness.rounded()))")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
@@ -1192,7 +1144,6 @@ struct LightControlView: View {
                             }
                         }
                     })
-                    .controlSize(.mini)
                     Text("\(Int(colorTemp.rounded()))")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
@@ -1335,7 +1286,7 @@ struct DeviceDetailView: View {
                 HStack(alignment: .top, spacing: 14) {
                     Image(systemName: device.kind.iconName)
                         .font(.system(size: 34, weight: .medium))
-                        .foregroundStyle(.tint)
+                        .foregroundStyle(.primary)
                         .frame(width: 46)
 
                     // The text column owns the whole remaining width: the
@@ -1573,11 +1524,11 @@ struct BriturnAllChip: View {
             .padding(.vertical, 10)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isSelected ? Color.accentColor.opacity(0.18) : Color(nsColor: .controlBackgroundColor))
+                    .fill(Color(nsColor: .controlBackgroundColor))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5)
+                    .stroke(isSelected ? Color.primary : Color.clear, lineWidth: 2)
             )
         }
         .buttonStyle(.plain)
@@ -1640,7 +1591,7 @@ struct BriturnGroupCard: View {
                 .buttonStyle(.plain)
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.tint)
+                        .foregroundStyle(.primary)
                 }
                 Toggle(group, isOn: Binding(
                     get: { anyOn },
@@ -1650,7 +1601,6 @@ struct BriturnGroupCard: View {
                 ))
                 .labelsHidden()
                 .toggleStyle(.switch)
-                .controlSize(.small)
                 BriturnColorButton(title: "", color: $color, onCCT: { scheduleCCTApply($0) })
                     .labelsHidden()
                     .help("Group colour")
@@ -1667,7 +1617,6 @@ struct BriturnGroupCard: View {
                     isDraggingBrightness = dragging
                     if !dragging { scheduleBrightnessApply() }
                 }
-                .controlSize(.mini)
                 Button("Schedule") { showingSchedule = true }
                     .controlSize(.small)
             }
@@ -1676,7 +1625,8 @@ struct BriturnGroupCard: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(width: 240)
-        .powerCardStyle(on: anyOn, selected: false, cornerRadius: 10)
+        .glowCard(GlowLook.of(on: anyOn, rgb: GlowLook.rgb(members: members, in: store)),
+                  selected: isSelected, cornerRadius: 10)
         .onAppear {
             // Neutral until a real source paints the chip: the remembered
             // last-user colour seeds it, then live member derivation wins.
@@ -1952,9 +1902,9 @@ struct BriturnTimerEditor: View {
                             .font(.caption)
                             .padding(6)
                             .background(
-                                Circle().fill(selectedDays.contains(day) ? Color.accentColor : Color(nsColor: .controlBackgroundColor))
+                                Circle().fill(selectedDays.contains(day) ? Color.primary : Color(nsColor: .controlBackgroundColor))
                             )
-                            .foregroundStyle(selectedDays.contains(day) ? .white : .secondary)
+                            .foregroundStyle(selectedDays.contains(day) ? Color(nsColor: .windowBackgroundColor) : .secondary)
                     }
                     .buttonStyle(.plain)
                 }

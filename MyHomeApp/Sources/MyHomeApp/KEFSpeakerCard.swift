@@ -214,8 +214,7 @@ struct KEFSpeakerCard: View {
             HStack { Spacer(); Button("Details", action: onSelect).controlSize(.small) }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(nsColor: .controlBackgroundColor)))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(isSelected ? Color.accentColor : .clear, lineWidth: 2))
+        .glowCard(GlowLook.of(on: store.kefPower(for: device) == true), selected: isSelected, cornerRadius: 12)
         .contentShape(Rectangle())
         .onTapGesture(perform: onSelect)
         .accessibilityElement(children: .contain)

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+    <!-- Warm and cool ends of the white range, sRGB 0-1. Mirrors the iPhone/iPad asset colour sets
+         LightWarmWhite and LightCoolWhite (MacThemeTests fails if they drift apart). -->
+    <key>WarmWhite</key>
+    <dict>
+        <key>r</key><real>1.0</real>
+        <key>g</key><real>0.722</real>
+        <key>b</key><real>0.4</real>
+    </dict>
+    <key>CoolWhite</key>
+    <dict>
+        <key>r</key><real>0.902</real>
+        <key>g</key><real>0.941</real>
+        <key>b</key><real>1.0</real>
+    </dict>
+</dict>
+</plist>

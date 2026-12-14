@@ -237,7 +237,7 @@ struct BriturnColorButton: View {
                     Circle()
                         .fill(Color(red: p.r / 255, green: p.g / 255, blue: p.b / 255))
                         .frame(width: Self.presetSize, height: Self.presetSize)
-                        .overlay(Circle().stroke(selected ? Color.accentColor : Color.primary.opacity(0.25),
+                        .overlay(Circle().stroke(selected ? Color.primary : Color.primary.opacity(0.25),
                                                  lineWidth: selected ? 2 : 1).padding(-3))
                 }
                 .buttonStyle(.plain)
@@ -263,7 +263,7 @@ struct BriturnColorButton: View {
         Button(action: action) {
             content()
                 .frame(width: 24, height: 24)
-                .overlay(Circle().stroke(selected ? Color.accentColor : Color.primary.opacity(0.25),
+                .overlay(Circle().stroke(selected ? Color.primary : Color.primary.opacity(0.25),
                                          lineWidth: selected ? 2 : 1).padding(-3))
         }
         .buttonStyle(.plain)

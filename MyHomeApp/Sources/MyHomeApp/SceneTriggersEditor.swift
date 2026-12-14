@@ -77,8 +77,8 @@ struct SceneTriggersEditor: View {
             Text(Self.chipLetters[day - 1])
                 .font(.caption.weight(.semibold))
                 .frame(width: 22, height: 22)
-                .background(Circle().fill(on ? Color.accentColor : Color.secondary.opacity(0.18)))
-                .foregroundStyle(on ? Color.white : Color.primary)
+                .background(Circle().fill(on ? Color.primary : Color.secondary.opacity(0.18)))
+                .foregroundStyle(on ? Color(nsColor: .windowBackgroundColor) : Color.primary)
         }
         .buttonStyle(.plain)
         .help(Self.chipNames[day - 1])

@@ -49,7 +49,6 @@ private struct CapabilityRow: View {
                     .font(.caption)
             }
             .toggleStyle(.switch)
-            .controlSize(.mini)
 
         case .enumeration:
             HStack(spacing: 8) {
@@ -114,11 +113,9 @@ private struct CapabilityRow: View {
                     if SliderSteps.isDiscrete(range: range, step: step) {
                         Slider(value: $numberValue, in: range,
                                step: max(step ?? 1, 0.1), onEditingChanged: commit)
-                            .controlSize(.mini)
                     } else {
                         // Many steps: continuous (no tick marks); snapped on commit.
                         Slider(value: $numberValue, in: range, onEditingChanged: commit)
-                            .controlSize(.mini)
                     }
                     Text(numberLabel)
                         .font(.caption.monospacedDigit())
@@ -258,7 +255,6 @@ private struct InchingControl: View {
                     .font(.caption)
             }
             .toggleStyle(.switch)
-            .controlSize(.mini)
 
             HStack(spacing: 8) {
                 Text("Turn off after")

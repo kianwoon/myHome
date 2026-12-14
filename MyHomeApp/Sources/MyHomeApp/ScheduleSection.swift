@@ -133,7 +133,7 @@ private struct ScheduleRow: View {
                             .font(.caption2.weight(.medium))
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
-                            .background(Capsule().fill(Color.accentColor.opacity(0.14)))
+                            .background(Capsule().fill(Color.secondary.opacity(0.18)))
                     }
                     if schedule.dayIndexes.isEmpty {
                         Text("Once")
@@ -263,9 +263,9 @@ private struct AddScheduleSheet: View {
                                 .font(.caption2.weight(.medium))
                                 .frame(width: 38, height: 30)
                                 .background(Capsule().fill(
-                                    days[index] ? Color.accentColor : Color.secondary.opacity(0.15)
+                                    days[index] ? Color.primary : Color.secondary.opacity(0.15)
                                 ))
-                                .foregroundStyle(days[index] ? Color.white : Color.primary)
+                                .foregroundStyle(days[index] ? Color(nsColor: .windowBackgroundColor) : Color.primary)
                         }
                         .buttonStyle(.plain)
                     }

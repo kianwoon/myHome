@@ -79,6 +79,8 @@ MLX_BUNDLE="$BIN_DIR/mlx-swift_Cmlx.bundle"
 [ -d "$MLX_BUNDLE" ] || { echo "missing $MLX_BUNDLE (MLX backend would abort)" >&2; exit 1; }
 cp -R "$MLX_BUNDLE" "$STAGE/MyHome.app/Contents/Resources/mlx-swift_Cmlx.bundle"
 cp "$APP_DIR/AppIcon.icns" "$STAGE/MyHome.app/Contents/Resources/AppIcon.icns"
+# Warm/cool white endpoints for a lit Briturn card (GlowLook); the iPhone reads them from asset colour sets.
+cp "$APP_DIR/MacTheme.plist" "$STAGE/MyHome.app/Contents/Resources/MacTheme.plist"
 
 # Single source of truth: Xcode/Info.plist, with its build-setting variables
 # resolved here (the Xcode project resolves the same ones).
