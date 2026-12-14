@@ -5,7 +5,9 @@ import SwiftUI
 
 struct WakeWordSettingsSection: View {
     @ObservedObject var wake: WakeWordListener
-    @AppStorage(AppSettings.wakeWordThresholdKey) private var threshold = AppSettings.defaultWakeWordThreshold
+    /// Boost, not threshold: replaying real misses showed the threshold has
+    /// no effect on recall while boost decides it (see WakeWordSettings).
+    @AppStorage(AppSettings.wakeWordBoostKey) private var boost = AppSettings.defaultWakeWordBoost
     @State private var draft = ""
     @State private var phraseProblem: String?
 
@@ -18,16 +20,16 @@ struct WakeWordSettingsSection: View {
                 stateRow
                 phraseRow
                 VStack(alignment: .leading) {
-                    Slider(value: $threshold, in: AppSettings.wakeWordThresholdRange) {
-                        Text("Strictness")
+                    Slider(value: $boost, in: AppSettings.wakeWordBoostRange) {
+                        Text("Sensitivity")
                     } minimumValueLabel: {
-                        Text("Eager").font(.caption)
-                    } maximumValueLabel: {
                         Text("Strict").font(.caption)
+                    } maximumValueLabel: {
+                        Text("Eager").font(.caption)
                     } onEditingChanged: { editing in
                         if !editing { wake.reload() }
                     }
-                    Text("Raise it if MyHome wakes by mistake; lower it if it misses you.")
+                    Text("Move it toward Eager if MyHome misses you; toward Strict if it wakes by mistake.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
