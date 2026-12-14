@@ -25,8 +25,17 @@ struct RootView: View {
 
     /// True while the user asked for the accounts screen from Home.
     @State private var showAccounts = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        content
+            // Back in front: sync with the other device. Here, not in the tabs, so Accounts syncs too.
+            .task(id: scenePhase) {
+                if scenePhase == .active { await services.sync?.sync() }
+            }
+    }
+
+    @ViewBuilder private var content: some View {
         if case .configProblem(let failure) = session.phase {
             ConfigMissingView(failure: failure)
         } else if isRestoring {
@@ -34,7 +43,7 @@ struct RootView: View {
         } else if anyConnected && !showAccounts {
             MainTabView(services: services, session: session, onAccounts: { showAccounts = true })
         } else {
-            AccountsView(session: session, briturn: briturn, models: services.models,
+            AccountsView(session: session, briturn: briturn, models: services.models, sync: services.sync,
                          onDone: anyConnected ? { showAccounts = false } : nil)
         }
     }

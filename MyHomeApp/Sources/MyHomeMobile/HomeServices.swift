@@ -24,6 +24,8 @@ final class HomeServices {
     /// The user's scenes and the one gate scenes run through; shared by the UI and Siri.
     let scenes: SceneStore
     let sceneRuns: SceneRunModel
+    /// Keeps favorites, Keep on, rooms and scenes in step with the other device; nil without the plist keys.
+    let sync: HomeSyncEngine?
     /// Nil when the plist has no usable settings (the config screen shows instead).
     let models: ModelSettingsStore?
     private let agentSettings: Result<HomeAgentSettings, AppConfig.Failure>
@@ -43,9 +45,19 @@ final class HomeServices {
         let tuyaBLE = (try? config.get().settings)?.tuyaBLE.map { TuyaBLERoute(config: $0, store: store) }
         // Only the user's sign-out wipes the stored Bluetooth keys; a relaunch or an expired session keeps them.
         session.onSignOut = { tuyaBLE?.forgetStoredSecKeys() }
+        // One ledger and one instance of each synced store, shared by the UI, Siri and the sync engine.
+        let ledger = SyncLedger()
+        let favorites = FavoritesStore(ledger: ledger)
+        let keepOn = KeepOnStore(ledger: ledger)
+        let assignments = RoomAssignments(ledger: ledger)
         context = HomeContext(session: session, briturn: briturn, speakers: speakers, casts: casts,
-                              favorites: FavoritesStore(), keepOn: KeepOnStore(), assignments: RoomAssignments(), tuyaBLE: tuyaBLE)
-        scenes = SceneStore()
+                              favorites: favorites, keepOn: keepOn, assignments: assignments, tuyaBLE: tuyaBLE)
+        let sceneStore = SceneStore(ledger: ledger)
+        scenes = sceneStore
+        // Sync is unavailable (and its settings row hidden) when the app's plist names no sync file.
+        sync = SyncConfig(info: Bundle.main.infoDictionary).map {
+            HomeSyncEngine(config: $0, ledger: ledger, favorites: favorites, keepOn: keepOn, assignments: assignments, scenes: sceneStore)
+        }
         // Siri learns the scene names as phrase values.
         scenes.onNamesChanged = { MyHomeShortcuts.updateAppShortcutParameters() }
         sceneRuns = SceneRunModel(context: context)

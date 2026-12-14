@@ -6,6 +6,12 @@
 <dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>MyHome talks to your KEF and Google Cast speakers over your home network.</string>
+	<!-- Device-to-device sync: the one JSON file in the folder the user picks in iCloud Drive, and the
+	     quiet time (seconds) after a local change before it syncs. Sync is off if either is missing. -->
+	<key>MyHomeSyncFileName</key>
+	<string>myhome-sync.json</string>
+	<key>MyHomeSyncDebounceSeconds</key>
+	<real>3</real>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_kef-info._tcp</string>

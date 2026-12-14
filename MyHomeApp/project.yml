@@ -97,6 +97,8 @@ targets:
         product: CastControl
       - package: MyHomeCore
         product: KeepOn
+      - package: MyHomeCore
+        product: HomeSync
     settings:
       base:
         PRODUCT_NAME: MyHomeMobile

@@ -8,9 +8,11 @@ final class FavoritesStore: ObservableObject {
 
     @Published private(set) var keys: Set<String>
     private let defaults: UserDefaults
+    private let ledger: SyncLedger
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, ledger: SyncLedger? = nil) {
         self.defaults = defaults
+        self.ledger = ledger ?? SyncLedger(defaults: defaults)
         keys = Set(defaults.stringArray(forKey: Self.defaultsKey) ?? [])
     }
 
@@ -18,6 +20,14 @@ final class FavoritesStore: ObservableObject {
 
     func toggle(_ key: String) {
         if keys.contains(key) { keys.remove(key) } else { keys.insert(key) }
+        defaults.set(keys.sorted(), forKey: Self.defaultsKey)
+        ledger.noteFavorite(key, on: keys.contains(key))
+    }
+
+    /// Takes the merged set from a sync: saved, but not recorded as the user's own change.
+    func applySynced(_ merged: Set<String>) {
+        guard merged != keys else { return }
+        keys = merged
         defaults.set(keys.sorted(), forKey: Self.defaultsKey)
     }
 }
@@ -31,9 +41,11 @@ final class KeepOnStore: ObservableObject {
 
     @Published private(set) var keys: Set<String>
     private let defaults: UserDefaults
+    private let ledger: SyncLedger
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, ledger: SyncLedger? = nil) {
         self.defaults = defaults
+        self.ledger = ledger ?? SyncLedger(defaults: defaults)
         keys = Set(defaults.stringArray(forKey: Self.defaultsKey) ?? [])
     }
 
@@ -41,6 +53,14 @@ final class KeepOnStore: ObservableObject {
 
     func toggle(_ key: String) {
         if keys.contains(key) { keys.remove(key) } else { keys.insert(key) }
+        defaults.set(keys.sorted(), forKey: Self.defaultsKey)
+        ledger.noteKeepOn(key, on: keys.contains(key))
+    }
+
+    /// Takes the merged set from a sync: saved, but not recorded as the user's own change.
+    func applySynced(_ merged: Set<String>) {
+        guard merged != keys else { return }
+        keys = merged
         defaults.set(keys.sorted(), forKey: Self.defaultsKey)
     }
 }
@@ -55,9 +75,11 @@ final class RoomAssignments: ObservableObject {
 
     @Published private(set) var byGroup: [String: String]
     private let defaults: UserDefaults
+    private let ledger: SyncLedger
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, ledger: SyncLedger? = nil) {
         self.defaults = defaults
+        self.ledger = ledger ?? SyncLedger(defaults: defaults)
         byGroup = defaults.dictionary(forKey: Self.defaultsKey) as? [String: String] ?? [:]
     }
 
@@ -66,6 +88,14 @@ final class RoomAssignments: ObservableObject {
     /// Nil makes the group its own room again.
     func assign(groupID: String, room: String?) {
         if let room = room { byGroup[groupID] = room } else { byGroup.removeValue(forKey: groupID) }
+        defaults.set(byGroup, forKey: Self.defaultsKey)
+        ledger.noteAssignment(groupID: groupID, room: room)
+    }
+
+    /// Takes the merged assignments from a sync: saved, but not recorded as the user's own change.
+    func applySynced(_ merged: [String: String]) {
+        guard merged != byGroup else { return }
+        byGroup = merged
         defaults.set(byGroup, forKey: Self.defaultsKey)
     }
 }

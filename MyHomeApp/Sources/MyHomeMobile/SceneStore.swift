@@ -15,16 +15,47 @@ final class SceneStore: ObservableObject {
     var onNamesChanged: (() -> Void)?
 
     private let defaults: UserDefaults
+    private let ledger: SyncLedger
     private let announceDelay: TimeInterval
     private var announceTask: Task<Void, Never>?
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "", category: "scenes")
 
     /// `announceDelay` 0 announces immediately (tests); otherwise a burst of
     /// renames (typing a name) is announced once, after it goes quiet.
-    init(defaults: UserDefaults = .standard, announceDelay: TimeInterval = SceneStore.defaultAnnounceDelay) {
+    init(defaults: UserDefaults = .standard, announceDelay: TimeInterval = SceneStore.defaultAnnounceDelay, ledger: SyncLedger? = nil) {
         self.defaults = defaults
+        self.ledger = ledger ?? SyncLedger(defaults: defaults)
         self.announceDelay = announceDelay
         scenes = Self.load(from: defaults)
+    }
+
+    /// The scene as the sync file carries it: stable bytes (sorted keys), so an unchanged scene never looks edited.
+    static func syncJSON(_ scene: MobileScene) -> Data? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return try? encoder.encode(scene)
+    }
+
+    /// Takes scenes from a sync: new and changed ones replace or join the list (new ones at the end),
+    /// deleted ones go. Saved, Siri told if names changed, but not recorded as the user's own change.
+    func applySynced(upserts: [MobileScene], deleted: Set<UUID>) {
+        var namesChanged = false
+        var changed = false
+        for scene in upserts {
+            if let index = scenes.firstIndex(where: { $0.id == scene.id }) {
+                guard scenes[index] != scene else { continue }
+                namesChanged = namesChanged || scenes[index].displayName != scene.displayName
+                scenes[index] = scene
+            } else {
+                scenes.append(scene)
+                namesChanged = true
+            }
+            changed = true
+        }
+        let before = scenes.count
+        scenes.removeAll { deleted.contains($0.id) }
+        if scenes.count != before { changed = true; namesChanged = true }
+        if changed { persist(namesChanged: namesChanged) }
     }
 
     func scene(id: UUID) -> MobileScene? { scenes.first { $0.id == id } }
@@ -40,20 +71,24 @@ final class SceneStore: ObservableObject {
     func add(_ scene: MobileScene) {
         scenes.append(scene)
         persist(namesChanged: true)
+        ledger.noteScene(id: scene.id, json: Self.syncJSON(scene))
     }
 
     /// Replaces the stored scene with the same id; an unknown id is ignored.
     func update(_ scene: MobileScene) {
         guard let index = scenes.firstIndex(where: { $0.id == scene.id }) else { return }
         let renamed = scenes[index].displayName != scene.displayName
+        let edited = scenes[index] != scene
         scenes[index] = scene
         persist(namesChanged: renamed)
+        if edited { ledger.noteScene(id: scene.id, json: Self.syncJSON(scene)) }
     }
 
     func delete(id: UUID) {
         guard scenes.contains(where: { $0.id == id }) else { return }
         scenes.removeAll { $0.id == id }
         persist(namesChanged: true)
+        ledger.noteScene(id: id, json: nil)
     }
 
     /// Moves scenes like `List.onMove`.

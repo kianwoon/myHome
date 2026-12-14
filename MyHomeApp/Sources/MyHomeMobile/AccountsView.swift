@@ -8,6 +8,8 @@ struct AccountsView: View {
     @ObservedObject var briturn: BriturnModel
     /// The assistant's model settings; nil when the app config has none.
     let models: ModelSettingsStore?
+    /// The device-to-device sync; nil when the app config names no sync file (the row is hidden).
+    let sync: HomeSyncEngine?
     let onDone: (() -> Void)?
     @State private var showWallpaper = false
 
@@ -23,6 +25,14 @@ struct AccountsView: View {
                             ModelSettingsView(store: models, standalone: false)
                         } label: {
                             modelRow
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if let sync = sync {
+                        NavigationLink {
+                            SyncSettingsView(engine: sync)
+                        } label: {
+                            glassRow("accounts.sync", symbol: "arrow.triangle.2.circlepath")
                         }
                         .buttonStyle(.plain)
                     }

@@ -48,7 +48,10 @@ let package = Package(
         .library(name: "TuyaBLE", targets: ["TuyaBLE"]),
         // "Keep on" selection (Foundation only): which items a switch-off may touch and which stay on.
         // Shared with the iOS app; kept here so it can be unit tested.
-        .library(name: "KeepOn", targets: ["KeepOn"])
+        .library(name: "KeepOn", targets: ["KeepOn"]),
+        // Merge of the user's synced stores (favorites, Keep on, room assignments, scenes) kept in one
+        // JSON file the iOS app shares between devices (Foundation only, so it can be unit tested).
+        .library(name: "HomeSync", targets: ["HomeSync"])
     ],
     dependencies: [
         // Offline speech-to-text, the same engine stack the Pop app ships:
@@ -135,6 +138,15 @@ let package = Package(
             name: "KeepOnTests",
             dependencies: ["KeepOn"],
             path: "Tests/KeepOnTests"
+        ),
+        .target(
+            name: "HomeSync",
+            path: "Sources/HomeSync"
+        ),
+        .testTarget(
+            name: "HomeSyncTests",
+            dependencies: ["HomeSync"],
+            path: "Tests/HomeSyncTests"
         ),
         .testTarget(
             name: "TuyaBLETests",
