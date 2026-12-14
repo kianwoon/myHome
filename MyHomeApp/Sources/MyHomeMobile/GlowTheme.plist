@@ -691,12 +691,22 @@
 	</dict>
 	<key>tile</key>
 	<dict>
+		<key>cardControlLimit</key>
+		<integer>4</integer>
+		<key>cardIconSize</key>
+		<real>44</real>
+		<key>cardPowerGlyph</key>
+		<real>22</real>
+		<key>cardPowerSize</key>
+		<real>56</real>
 		<key>columns</key>
 		<integer>2</integer>
 		<key>contentSpacing</key>
 		<real>10</real>
 		<key>glyphSize</key>
 		<real>26</real>
+		<key>longPressSeconds</key>
+		<real>0.4</real>
 		<key>horizontalPadding</key>
 		<real>12</real>
 		<key>iconSize</key>

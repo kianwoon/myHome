@@ -245,6 +245,14 @@ extension GlowTheme {
             let pillSize: Double
             let pillGlyphSize: Double
             let pillSpacing: Double
+            /// How long a touch on a tile is held before it opens the item's control card.
+            let longPressSeconds: Double
+            /// The control card's big power button and its glyph, and the card's icon.
+            let cardPowerSize: Double
+            let cardPowerGlyph: Double
+            let cardIconSize: Double
+            /// The most datapoint rows a device's card shows before "All controls".
+            let cardControlLimit: Int
         }
 
         /// The system tab bar: only its selected-item colour (a system colour name, `GlowTheme.systemColour`).

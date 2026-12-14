@@ -233,6 +233,26 @@ final class HomeContext: ObservableObject {
         return true
     }
 
+    /// A switch the user made from a tile or its control card, with how it ended. Tiles and the card
+    /// drive their haptics from this, never from the tap. `serial` makes every switch a new value.
+    struct SwitchEvent: Equatable {
+        let serial: Int
+        let key: String
+        let succeeded: Bool
+    }
+
+    /// The latest tile or card switch; nil until one is made.
+    @Published private(set) var lastSwitch: SwitchEvent?
+
+    /// A switch started by the user from a tile or its card. Goes through `setOn` (so Keep on is
+    /// still refused unless `overridingKeepOn`), then reads the item again: it worked when it now
+    /// reads as `value`. A refused switch leaves `lastSwitch` alone (nothing was tried).
+    func userSwitch(_ item: HomeItem, _ value: Bool, overridingKeepOn: Bool = false) async {
+        guard await setOn(item, value, overridingKeepOn: overridingKeepOn) else { return }
+        let current = self.item(key: item.key) ?? item
+        lastSwitch = SwitchEvent(serial: (lastSwitch?.serial ?? 0) + 1, key: item.key, succeeded: isOn(current) == value)
+    }
+
     /// Moves a Cast speaker to a Tuya room (nil: its own entry in the Rooms tab).
     func setRoom(of cast: CastSpeakerRecord, to room: String?) {
         casts.update(cast.id, room: room ?? "")

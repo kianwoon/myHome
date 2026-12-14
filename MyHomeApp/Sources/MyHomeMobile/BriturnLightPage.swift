@@ -20,6 +20,8 @@ enum BriturnTarget: Hashable, Identifiable {
 struct BriturnLightPage: View {
     @ObservedObject var model: BriturnModel
     let target: BriturnTarget
+    /// True inside an item's control card: only the brightness and tone controls are drawn.
+    var embedded = false
     @Environment(\.dismiss) private var dismiss
 
     enum Mode: Hashable { case white, colour }
@@ -45,6 +47,17 @@ struct BriturnLightPage: View {
     private var screen: GlowTheme.Metrics.Screen { GlowTheme.metrics.screen }
 
     var body: some View {
+        Group {
+            if embedded { embeddedControls } else { page }
+        }
+        .onAppear(perform: seed)
+        .onChange(of: subject?.state) { _, _ in
+            if !touching && pending == nil && Date() >= holdUntil { seed() }
+        }
+        .onDisappear { pending?.cancel() }
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(spacing: 0) {
                 header
@@ -66,11 +79,6 @@ struct BriturnLightPage: View {
         // system controls on it (sliders, links) never turn dark-on-dark.
         .environment(\.colorScheme, .dark)
         .fontDesign(GlowTheme.fontDesign)
-        .onAppear(perform: seed)
-        .onChange(of: subject?.state) { _, _ in
-            if !touching && pending == nil && Date() >= holdUntil { seed() }
-        }
-        .onDisappear { pending?.cancel() }
     }
 
     // MARK: - Header
@@ -134,19 +142,39 @@ struct BriturnLightPage: View {
             .accessibilityLabel("briturn.control.power")
             .accessibilityValue(Text(levelText(subject)))
             if subject.supportsBrightness, let layout = model.layout {
-                Group {
-                    GlowSlider(value: $brightness, range: Double(BriturnControlRange.percent.lowerBound)...Double(BriturnControlRange.percent.upperBound),
-                               label: "briturn.control.brightness", step: layout.briturnHapticStepPercent,
-                               onBegin: begin, onEnd: { release(tone: false) })
-                        .frame(width: m.sliderWidth)
-                        .padding(.top, m.sliderTopSpacing)
-                    tone(subject, layout)
-                }
-                .disabled(!enabled)
-                .opacity(enabled ? 1 : dimmed)
+                sliderAndTone(subject, layout)
+                    .disabled(!enabled)
+                    .opacity(enabled ? 1 : dimmed)
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// The brightness slider and the tone controls under it: shared by the page and by the control
+    /// card (`embedded`), so a level or colour change is sent by the one set of seed, debounce and
+    /// dispatch code.
+    @ViewBuilder private func sliderAndTone(_ subject: Subject, _ layout: HomeLayout) -> some View {
+        GlowSlider(value: $brightness, range: Double(BriturnControlRange.percent.lowerBound)...Double(BriturnControlRange.percent.upperBound),
+                   label: "briturn.control.brightness", step: layout.briturnHapticStepPercent,
+                   onBegin: begin, onEnd: { release(tone: false) })
+            .frame(width: embedded ? nil : m.sliderWidth)
+            .padding(.top, embedded ? 0 : m.sliderTopSpacing)
+        tone(subject, layout)
+    }
+
+    /// The card's compact form: the same slider and tone controls, without the header, lamp and halo.
+    /// On the page's own dark ground (the card gives it), so the controls keep their dark-page inks.
+    @ViewBuilder private var embeddedControls: some View {
+        if let subject = subject, let layout = model.layout {
+            let enabled = subject.isLit
+            VStack(spacing: 0) {
+                if subject.supportsBrightness { sliderAndTone(subject, layout) } else { tone(subject, layout) }
+            }
+            .disabled(!enabled)
+            .opacity(enabled ? 1 : (layout.briturnDisabledOpacity))
+            .environment(\.colorScheme, .dark)
+            .fontDesign(GlowTheme.fontDesign)
+        }
     }
 
     /// The full status of a group ("0 of 2 on, 1 offline") and, for lights that cannot be reached,
