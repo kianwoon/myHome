@@ -41,13 +41,20 @@ struct TileView: View {
     let isOn: Bool
     let busy: Bool
     let layout: HomeLayout
+    /// Battery level as a fraction of full; nil hides the battery reading.
+    var battery: Double? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: layout.gridSpacing / 2) {
             Image(systemName: icon).font(.title2)
             Spacer(minLength: 0)
             Text(title).font(.subheadline.weight(.medium)).lineLimit(2).multilineTextAlignment(.leading)
-            Text(state).font(.caption)
+            HStack {
+                Text(state)
+                Spacer(minLength: 0)
+                if let battery { batteryLabel(battery) }
+            }
+            .font(.caption)
         }
         .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
         .padding(layout.gridSpacing)
@@ -58,5 +65,21 @@ struct TileView: View {
             if busy { ProgressView().padding(layout.gridSpacing) }
         }
         .contentShape(RoundedRectangle(cornerRadius: layout.cornerRadius))
+    }
+
+    /// The level as a percent with the configured symbol; at or below `batteryLowPercent` it
+    /// takes the low symbol and turns red (bold instead on a tinted, switched-on tile).
+    @ViewBuilder private func batteryLabel(_ level: Double) -> some View {
+        let low = layout.batteryLowPercent.map { level * 100 <= Double($0) } ?? false
+        let symbol = low ? (layout.batteryLowIcon ?? layout.batteryIcon) : layout.batteryIcon
+        let text = Text(level, format: .percent.precision(.fractionLength(0)))
+        HStack(spacing: layout.gridSpacing / 4) {
+            if let symbol { Image(systemName: symbol) }
+            text
+        }
+        .fontWeight(low ? .bold : nil)
+        .foregroundStyle(low && !isOn ? AnyShapeStyle(.red) : AnyShapeStyle(.foreground))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("tile.battery \(text)"))
     }
 }

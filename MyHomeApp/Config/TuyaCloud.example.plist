@@ -172,6 +172,22 @@
             <key>kj</key>
             <string>Air purifiers</string>
         </dict>
+        <!-- Optional. Battery level on device tiles: product-spec dp codes that
+             carry it (a Value dp, read against its own range), tried in order;
+             the percent at or below which it shows as low (red); and the SF
+             Symbols beside it. Leave batteryCodes out to show no battery. -->
+        <key>batteryCodes</key>
+        <array>
+            <string>battery_percentage</string>
+            <string>va_battery</string>
+            <string>residual_electricity</string>
+        </array>
+        <key>batteryLowPercent</key>
+        <integer>20</integer>
+        <key>batteryIcon</key>
+        <string>battery.75percent</string>
+        <key>batteryLowIcon</key>
+        <string>battery.25percent</string>
         <!-- Which boolean dp is "power" on a device with several: lowestBooleanDp
              (the writable boolean with the lowest dp id, Tuya's standard-instruction
              convention) or none (only a device with exactly one boolean switches). -->

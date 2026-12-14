@@ -193,6 +193,7 @@
     "tab.home" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Home" } } } },
     "tab.rooms" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Rooms" } } } },
     "tab.voice" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Voice" } } } },
+    "tile.battery %@" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Battery %@" } } } },
     "tile.controls" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Controls" } } } },
     "tile.off" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Off" } } } },
     "tile.offline" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Offline" } } } },

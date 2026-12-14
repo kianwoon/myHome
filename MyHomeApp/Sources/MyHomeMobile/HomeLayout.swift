@@ -63,6 +63,14 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     /// Several codes may share a name. Optional so an older plist keeps decoding; a device
     /// whose category has no entry is listed under "Other".
     let categoryTypes: [String: String]?
+    /// Product-spec dp codes that carry a device's battery level (a Value dp; its own range
+    /// is 0 to full), tried in order. Optional: absent = no battery shown on tiles.
+    let batteryCodes: [String]?
+    /// Battery percent at or below which a tile flags the battery as low. Optional: absent = never flagged.
+    let batteryLowPercent: Int?
+    /// SF Symbols beside a tile's battery level, normal and low. Optional: absent = the number alone.
+    let batteryIcon: String?
+    let batteryLowIcon: String?
     /// How a device with several boolean controls picks its power control.
     let primaryPowerRule: PrimaryPowerRule
 
@@ -102,6 +110,12 @@ struct HomeLayout: Decodable, Equatable, Sendable {
         if categoryTypes?.values.contains(where: \.isEmpty) == true {
             throw AppConfig.Failure.invalid(CodingKeys.categoryTypes.rawValue)
         }
+        if batteryCodes?.contains(where: \.isEmpty) == true { throw AppConfig.Failure.invalid(CodingKeys.batteryCodes.rawValue) }
+        if let low = batteryLowPercent, !(0...100).contains(low) {
+            throw AppConfig.Failure.invalid(CodingKeys.batteryLowPercent.rawValue)
+        }
+        if batteryIcon?.isEmpty == true { throw AppConfig.Failure.invalid(CodingKeys.batteryIcon.rawValue) }
+        if batteryLowIcon?.isEmpty == true { throw AppConfig.Failure.invalid(CodingKeys.batteryLowIcon.rawValue) }
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -111,6 +125,7 @@ struct HomeLayout: Decodable, Equatable, Sendable {
         case briturnSendDebounceSeconds, briturnHapticStepPercent, briturnBLEHeardSeconds
         case briturnBLEIdleSeconds, briturnBLEAckSeconds
         case genericDeviceIcon, lightGroupIcon, speakerIcon, roomIcon, categoryIcons, specCodeIcons, categoryTypes
+        case batteryCodes, batteryLowPercent, batteryIcon, batteryLowIcon
         case primaryPowerRule
     }
 }

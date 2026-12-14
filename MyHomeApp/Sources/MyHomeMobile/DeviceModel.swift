@@ -86,6 +86,23 @@ final class DeviceModel: ObservableObject {
     /// Boolean values by dp id: the bool view of `dpValues` for the power path.
     var values: [String: Bool] { dpValues.compactMapValues(\.boolValue) }
 
+    /// The datapoint holding the battery level: the first configured battery code the spec has
+    /// as a number with a usable range; nil for a device without one.
+    var batteryDatapoint: DatapointControl? {
+        for code in settings.home.batteryCodes ?? [] {
+            if let match = datapoints.first(where: { $0.code == code }), case .number = match.kind { return match }
+        }
+        return nil
+    }
+
+    /// Battery level as a fraction of full (0...1), from the dp's own range; nil when the device
+    /// has no battery datapoint or no reading yet.
+    var batteryLevel: Double? {
+        guard let datapoint = batteryDatapoint, case .number(let range) = datapoint.kind,
+              range.max > range.min, let raw = dpValues[datapoint.dpId]?.numberValue else { return nil }
+        return min(max((raw - Double(range.min)) / Double(range.max - range.min), 0), 1)
+    }
+
     /// Why the control list is empty (spec not loaded vs. nothing to show).
     var emptyMessage: String {
         String(localized: row.spec == nil ? "device.empty.nospec" : "device.empty.nocontrols")

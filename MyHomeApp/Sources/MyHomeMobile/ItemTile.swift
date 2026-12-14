@@ -58,7 +58,14 @@ struct ItemTile: View {
 
     private var tile: TileView {
         TileView(icon: layout.icon(for: item), title: item.title, state: stateText,
-                 isOn: context.isOn(item) == true, busy: context.isBusy(item) || isUpdating, layout: layout)
+                 isOn: context.isOn(item) == true, busy: context.isBusy(item) || isUpdating, layout: layout,
+                 battery: batteryLevel)
+    }
+
+    /// A device's last battery reading, kept while it reads offline (battery devices sleep).
+    private var batteryLevel: Double? {
+        guard case .device(let row) = item else { return nil }
+        return context.deviceModel(row)?.batteryLevel
     }
 
     /// A light group still showing its launch-cache readings.

@@ -131,10 +131,11 @@ final class HomeModel: ObservableObject {
         }
     }
 
-    /// Reads the current power value of every switchable device. The cloud
-    /// has no bulk status call, so this is one request per such device.
+    /// Reads the current values of every switchable device and every device with a battery
+    /// level (shown on its tile). The cloud has no bulk status call, so this is one request per
+    /// such device.
     private func loadStates() async {
-        let switchable = models.values.filter { $0.powerControl != nil }
+        let switchable = models.values.filter { $0.powerControl != nil || $0.batteryDatapoint != nil }
         await withTaskGroup(of: Void.self) { group in
             for model in switchable { group.addTask { await model.load() } }
         }
