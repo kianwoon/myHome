@@ -47,7 +47,7 @@ private struct HabitSuggestionCard: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(scenes.summary(for: candidate))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .wallpaperSubtext(on: layout == .window)
                 .lineLimit(layout == .menu ? 4 : 6)
                 .textSelection(.enabled)
             HStack(spacing: 8) {
@@ -58,7 +58,7 @@ private struct HabitSuggestionCard: View {
                     naming.toggle()
                 }
                 // A popover inside the menu-bar panel can close the panel when focus moves: the menu shows the form inline.
-                .popover(isPresented: layout == .window ? $naming : .constant(false), arrowEdge: .bottom) { namingForm }
+                .popover(isPresented: layout == .window ? $naming : .constant(false), arrowEdge: .bottom) { namingForm.restoringSystemScheme() }
                 Button("Dismiss") { advisor.dismiss(candidate) }
                     .buttonStyle(.borderless)
                     .help("Don't suggest this again")

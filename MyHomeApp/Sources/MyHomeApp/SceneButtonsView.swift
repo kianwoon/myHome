@@ -76,7 +76,8 @@ struct SceneButtonsView: View {
     private func windowSceneButton(_ scene: HomeScene) -> some View {
         let noSteps = scene.deviceSteps.isEmpty
         let count = scene.deviceSteps.count
-        return Button {
+        if let theme = MacTheme.look { return AnyView(glassSceneTile(scene, theme: theme, count: count, noSteps: noSteps)) }
+        return AnyView(Button {
             model.run(scene, controller: controller)
         } label: {
             HStack(spacing: 8) {
@@ -100,6 +101,49 @@ struct SceneButtonsView: View {
         .buttonStyle(.bordered)
         .controlSize(.large)
         .disabled(model.isRunning || registry.isRunning(scene.id) || noSteps)
+        .help(noSteps ? "This scene has no steps yet." : "Run \(scene.displayName)"))
+    }
+
+    /// The iPad board's scene tile: dark glass with the title, "n actions" and a white "Run" pill.
+    private func glassSceneTile(_ scene: HomeScene, theme: MacGlowLook, count: Int, noSteps: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: theme.tile.radius, style: .continuous)
+        let blocked = model.isRunning || registry.isRunning(scene.id) || noSteps
+        let card = theme.sceneCard
+        return Button {
+            model.run(scene, controller: controller)
+        } label: {
+            HStack(spacing: card.contentSpacing) {
+                VStack(alignment: .leading, spacing: card.progressSpacing) {
+                    if let wait = registry.waitState(scene.id) {
+                        SceneWaitCountdown(wait: wait)
+                    } else {
+                        Text(displayTitle(scene)).font(.system(size: card.nameSize, weight: .semibold)).lineLimit(2)
+                    }
+                    Text("\(count) action\(count == 1 ? "" : "s")")
+                        .font(.system(size: card.detailSize))
+                        .foregroundStyle(Color.white.opacity(theme.glass.subtextOpacity))
+                }
+                Spacer(minLength: card.progressSpacing)
+                if registry.isRunning(scene.id) {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Text("Run")
+                        .font(.system(size: card.capsuleTextSize, weight: .semibold))
+                        .foregroundStyle(Color.black)
+                        .padding(.horizontal, card.capsulePadding)
+                        .frame(height: card.capsuleHeight)
+                        .background(Capsule().fill(Color.white.opacity(theme.tile.onFillOpacity)))
+                }
+            }
+            .foregroundStyle(Color.white)
+            .padding(card.padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glowGlass(in: shape)
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .disabled(blocked)
+        .opacity(blocked && !registry.isRunning(scene.id) ? theme.glass.dimmedOpacity : 1)
         .help(noSteps ? "This scene has no steps yet." : "Run \(scene.displayName)")
     }
 
@@ -108,7 +152,7 @@ struct SceneButtonsView: View {
             VStack(alignment: .leading, spacing: 6) {
                 offerRow
                 if layout == .window {
-                    Text("Scenes").font(.headline)
+                    Text("Scenes").font(.headline).wallpaperText()
                     // Scenes that no longer fit on one row wrap onto the next.
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 8, alignment: .leading)],
                               alignment: .leading, spacing: 8) {
@@ -177,7 +221,7 @@ struct SceneButtonsView: View {
                     }
                     .help(offer.summary)
                     // A popover inside the menu-bar panel can close the panel when focus moves: the menu shows the form inline.
-                    .popover(isPresented: layout == .window ? $naming : .constant(false), arrowEdge: .bottom) { namingForm(offer) }
+                    .popover(isPresented: layout == .window ? $naming : .constant(false), arrowEdge: .bottom) { namingForm(offer).restoringSystemScheme() }
                     Button { assistant.sceneAssistant.dismissOffer() } label: { Image(systemName: "xmark") }
                         .buttonStyle(.borderless)
                         .help("Dismiss")

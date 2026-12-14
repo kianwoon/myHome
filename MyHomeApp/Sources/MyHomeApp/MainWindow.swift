@@ -255,9 +255,9 @@ struct DashboardView: View {
                     VStack(spacing: 8) {
                         Image(systemName: selectedRoom == nil ? group.icon : "house")
                             .font(.largeTitle)
-                            .foregroundStyle(.secondary)
+                            .wallpaperSubtext()
                         Text("No devices in \(selectedRoom ?? group.title).")
-                            .foregroundStyle(.secondary)
+                            .wallpaperSubtext()
                         if selectedRoom == nil && group == .speakers {
                             Button("Add KEF Speaker…") { addingSpeaker = true }
                             Button("Add Google Home…") { addingCastSpeaker = true }
@@ -293,7 +293,7 @@ struct DashboardView: View {
                 }
             }
             .frame(minWidth: 480, idealWidth: 580)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity).macWallpaperSurface()
             .navigationTitle(selectedRoom ?? group.title)
             .toolbar {
                 if selectedRoom == nil {
@@ -508,7 +508,7 @@ struct DeviceCard: View {
                     .font(.system(size: 20, weight: .medium))
                     .frame(width: 26)
                     .symbolVariant(isOn ? .fill : .none)
-                    .foregroundStyle(isOn ? Color.primary : Color.secondary)
+                    .glowIcon(device.kind)
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
@@ -521,7 +521,7 @@ struct DeviceCard: View {
                     HStack(spacing: 6) {
                         Text(summary(state))
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .glowSubtext()
                         if let room = roomLabel {
                             RoomBadge(room: room)
                         }
@@ -569,7 +569,7 @@ struct DeviceCard: View {
         .glowCard(GlowLook.of(on: isOn, rgb: isBriturn ? GlowLook.rgb(store.briturnStatus[device.id]) : nil),
                   selected: isSelected, cornerRadius: 12)
         .opacity(isEnabled ? 1 : 0.55)
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: MacTheme.look.map { CGFloat($0.tile.radius) } ?? 12, style: .continuous))
         .onTapGesture(perform: onSelect)
         .contextMenu {
             Button("Rename…") { showingRename = true }
@@ -578,10 +578,10 @@ struct DeviceCard: View {
             }
         }
         .sheet(isPresented: $showingRename) {
-            RenameSheet(device: device)
+            RenameSheet(device: device).restoringSystemScheme()
         }
         .sheet(isPresented: $showingRoom) {
-            RoomSheet(device: device)
+            RoomSheet(device: device).restoringSystemScheme()
         }
     }
 }
@@ -750,7 +750,7 @@ struct RoomFilterBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Rooms")
-                .font(.headline)
+                .font(.headline).wallpaperText()
             LazyVGrid(
                 columns: [GridItem(.adaptive(minimum: 130, maximum: 200), spacing: 8)],
                 alignment: .leading,
@@ -784,12 +784,7 @@ struct RoomChip: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background(
-                    Capsule().fill(
-                        isSelected ? Color.primary.opacity(0.18)
-                                   : Color(nsColor: .controlBackgroundColor))
-                )
-                .overlay(Capsule().stroke(Color.primary, lineWidth: isSelected ? 2 : 0))
+                .glowChip(selected: isSelected, in: Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -1427,10 +1422,10 @@ struct DeviceDetailView: View {
             }
         }
         .sheet(isPresented: $showingRename) {
-            RenameSheet(device: device)
+            RenameSheet(device: device).restoringSystemScheme()
         }
         .sheet(isPresented: $showingRoom) {
-            RoomSheet(device: device)
+            RoomSheet(device: device).restoringSystemScheme()
         }
     }
 }
@@ -1469,11 +1464,11 @@ struct BriturnGroupsBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Groups")
-                .font(.headline)
+                .font(.headline).wallpaperText()
             if store.briturnGroups.isEmpty {
                 Text("No groups yet — open a light below and assign a group to control several lights together.")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .wallpaperSubtext()
             } else {
                 // Wrapping grid, not a horizontal strip: every group must be
                 // visible at once — hiding some behind a scroll defeats the
@@ -1522,14 +1517,7 @@ struct BriturnAllChip: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color(nsColor: .controlBackgroundColor))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(isSelected ? Color.primary : Color.clear, lineWidth: 2)
-            )
+            .glowChip(selected: isSelected, in: RoundedRectangle(cornerRadius: MacTheme.look.map { CGFloat($0.tile.radius) } ?? 10, style: .continuous))
         }
         .buttonStyle(.plain)
         .frame(minHeight: 46)
@@ -1646,7 +1634,7 @@ struct BriturnGroupCard: View {
             syncPicker()
         }
         .sheet(isPresented: $showingSchedule) {
-            BriturnGroupScheduleSheet(group: group)
+            BriturnGroupScheduleSheet(group: group).restoringSystemScheme()
         }
     }
 

@@ -1,0 +1,117 @@
+// baseline-guard:allow new source file, no prior baseline
+// The iPad "Option A" look as data: the `Glow` dictionary of MacTheme.plist, parsed. No SwiftUI here, so
+// MacThemeTests can compare every value with its iPhone/iPad source.
+import BriturnCloud
+import Foundation
+
+/// The system colour names a `typeColours` value may use: the same table as the iPhone/iPad
+/// `GlowTheme.systemColour(named:)`; the Mac app turns a case into a SwiftUI colour.
+public enum MacColourName: String, CaseIterable, Sendable {
+    case red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown, gray
+}
+
+public struct MacGlowLook: Decodable, Sendable {
+    public struct Channels: Decodable, Sendable {
+        public let r: Double
+        public let g: Double
+        public let b: Double
+        public var rgb: BriturnRGB { BriturnRGB(red: r, green: g, blue: b) }
+    }
+    public struct Wallpaper: Decodable, Sendable {
+        public let light: [Channels]
+        public let dark: [Channels]
+        public let lightStops: [Double]
+        public let darkStops: [Double]
+    }
+    public struct Glass: Decodable, Sendable {
+        public let dimmedOpacity: Double
+        public let subtextOpacity: Double
+        public let textShadowOpacity: Double
+        public let textShadowBlur: Double
+        public let textShadowOffsetY: Double
+        public let borderOpacity: Double
+        public let borderWidth: Double
+    }
+    public struct Tile: Decodable, Sendable {
+        public let radius: Double
+        public let onFillOpacity: Double
+        public let onShadowOpacity: Double
+        public let onShadowBlur: Double
+        public let onShadowOffsetY: Double
+    }
+    public struct SceneCard: Decodable, Sendable {
+        public let padding: Double
+        public let contentSpacing: Double
+        public let progressSpacing: Double
+        public let nameSize: Double
+        public let detailSize: Double
+        public let capsuleHeight: Double
+        public let capsulePadding: Double
+        public let capsuleTextSize: Double
+    }
+    public struct TypeColour: Decodable, Sendable {
+        public let minContrast: Double
+        public let darkenStep: Double
+        public let fallbackName: String
+    }
+
+    public let wallpaper: Wallpaper
+    public let glass: Glass
+    public let tile: Tile
+    public let sceneCard: SceneCard
+    public let tileSubtext: Channels
+    public let typeColour: TypeColour
+    public let typeColours: [String: String]
+
+    /// A CSS blur is twice SwiftUI's blur / shadow radius (as on iOS `GlowTheme.radius(forBlur:)`).
+    public static func radius(forBlur blur: Double) -> Double { blur / 2 }
+
+    /// The colour name for a device kind (a `DeviceKind` raw value), else the fallback's.
+    public func colourName(forKind kind: String) -> MacColourName {
+        if let name = typeColours[kind].flatMap(MacColourName.init(rawValue:)) { return name }
+        return MacColourName(rawValue: typeColour.fallbackName) ?? .gray
+    }
+
+    /// `colour` as it reads on the white tile: itself when its contrast against white is at least
+    /// `minContrast`, else darkened toward black in `darkenStep` fractions (iOS `GlowTheme.legible`).
+    public func legible(_ colour: BriturnRGB) -> BriturnRGB {
+        guard typeColour.darkenStep > 0 else { return colour }
+        let black = BriturnRGB(red: 0, green: 0, blue: 0)
+        var darkened = colour
+        var fraction = 0.0
+        while darkened.whiteContrast < typeColour.minContrast && fraction < 1 {
+            fraction = min(1, fraction + typeColour.darkenStep)
+            darkened = colour.mixed(with: black, fraction: fraction)
+        }
+        return darkened
+    }
+
+    /// Parses the `Glow` dictionary of a MacTheme plist; nil when it is missing, incomplete, or has a
+    /// value out of range (the Mac then keeps the system look).
+    public static func parse(from data: Data) -> MacGlowLook? {
+        struct Root: Decodable { let Glow: MacGlowLook }
+        guard let look = (try? PropertyListDecoder().decode(Root.self, from: data))?.Glow, look.isValid else { return nil }
+        return look
+    }
+
+    private var isValid: Bool {
+        let colours = wallpaper.light + wallpaper.dark + [tileSubtext]
+        let unit: [Double] = colours.flatMap { [$0.r, $0.g, $0.b] }
+            + [glass.dimmedOpacity, glass.subtextOpacity, glass.textShadowOpacity, glass.borderOpacity, tile.onFillOpacity, tile.onShadowOpacity]
+        return wallpaper.light.count == wallpaper.lightStops.count && wallpaper.dark.count == wallpaper.darkStops.count
+            && wallpaper.light.count >= 2 && wallpaper.dark.count >= 2
+            && (wallpaper.lightStops + wallpaper.darkStops).allSatisfy { (0...1).contains($0) }
+            && unit.allSatisfy { (0...1).contains($0) }
+            && tile.radius >= 0 && sceneCard.capsuleHeight > 0 && sceneCard.nameSize > 0 && typeColour.minContrast >= 1 && typeColour.darkenStep >= 0
+    }
+}
+
+extension MacTheme {
+    /// The look shipped in MacTheme.plist; nil when the plist is not in the bundle (for example
+    /// `swift run`) or its `Glow` part does not parse, so every view falls back to the system look.
+    public static let look: MacGlowLook? = {
+        guard let url = Bundle.main.url(forResource: resourceName, withExtension: resourceExtension),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return MacGlowLook.parse(from: data)
+    }()
+}

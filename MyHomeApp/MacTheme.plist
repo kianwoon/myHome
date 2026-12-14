@@ -15,5 +15,92 @@
         <key>g</key><real>0.941</real>
         <key>b</key><real>1.0</real>
     </dict>
+
+    <!-- The iPad "Option A" look (docs/ios27-option-a). Every value mirrors its iPhone/iPad source:
+         the GlowWallpaper*/GlowTileSubtext colour sets and GlowTheme.plist (wallpaper, glass, tile,
+         typeColour); the typeColours/speakerColour follow Config/TuyaCloud.example.plist.
+         MacThemeTests fails if one drifts. Absent or malformed = the Mac keeps the system look. -->
+    <key>Glow</key>
+    <dict>
+        <!-- Wallpaper gradient, top to bottom: colours (sRGB 0-1) per appearance, stop positions per appearance. -->
+        <key>wallpaper</key>
+        <dict>
+            <key>light</key>
+            <array>
+                <dict><key>r</key><real>0.2980</real><key>g</key><real>0.4824</real><key>b</key><real>0.6667</real></dict>
+                <dict><key>r</key><real>0.4353</real><key>g</key><real>0.5765</real><key>b</key><real>0.7020</real></dict>
+                <dict><key>r</key><real>0.6118</real><key>g</key><real>0.5176</real><key>b</key><real>0.3843</real></dict>
+                <dict><key>r</key><real>0.4157</real><key>g</key><real>0.2902</real><key>b</key><real>0.1647</real></dict>
+            </array>
+            <key>dark</key>
+            <array>
+                <dict><key>r</key><real>0.0549</real><key>g</key><real>0.0863</real><key>b</key><real>0.1922</real></dict>
+                <dict><key>r</key><real>0.1137</real><key>g</key><real>0.1451</real><key>b</key><real>0.3137</real></dict>
+                <dict><key>r</key><real>0.2314</real><key>g</key><real>0.1725</real><key>b</key><real>0.2902</real></dict>
+                <dict><key>r</key><real>0.3529</real><key>g</key><real>0.2275</real><key>b</key><real>0.2078</real></dict>
+            </array>
+            <key>lightStops</key>
+            <array><real>0.0</real><real>0.34</real><real>0.68</real><real>1.0</real></array>
+            <key>darkStops</key>
+            <array><real>0.0</real><real>0.38</real><real>0.72</real><real>1.0</real></array>
+        </dict>
+        <!-- GlowTheme.plist glass: secondary white text, and the shadow under text drawn on the wallpaper
+             (blur is the CSS value, as on iOS; SwiftUI's radius is half of it). -->
+        <key>glass</key>
+        <dict>
+            <key>dimmedOpacity</key><real>0.78</real>
+            <key>subtextOpacity</key><real>0.75</real>
+            <key>textShadowOpacity</key><real>0.25</real>
+            <key>textShadowBlur</key><real>8.0</real>
+            <key>textShadowOffsetY</key><real>1.0</real>
+            <!-- Mac only (iOS draws system glass, which has no border value): the 1pt white edge of a glass card. -->
+            <key>borderOpacity</key><real>0.18</real>
+            <key>borderWidth</key><real>1.0</real>
+        </dict>
+        <!-- GlowTheme.plist tile: an on tile is white at onFillOpacity with a soft shadow. -->
+        <key>tile</key>
+        <dict>
+            <key>radius</key><real>20.0</real>
+            <key>onFillOpacity</key><real>0.94</real>
+            <key>onShadowOpacity</key><real>0.12</real>
+            <key>onShadowBlur</key><real>12.0</real>
+            <key>onShadowOffsetY</key><real>2.0</real>
+        </dict>
+        <!-- GlowTheme.plist sceneCard: the scene tile's padding, spacing, type sizes and white "Run" pill. -->
+        <key>sceneCard</key>
+        <dict>
+            <key>padding</key><real>14.0</real>
+            <key>contentSpacing</key><real>12.0</real>
+            <key>progressSpacing</key><real>4.0</real>
+            <key>nameSize</key><real>17.0</real>
+            <key>detailSize</key><real>13.0</real>
+            <key>capsuleHeight</key><real>34.0</real>
+            <key>capsulePadding</key><real>16.0</real>
+            <key>capsuleTextSize</key><real>15.0</real>
+        </dict>
+        <!-- Asset colour set GlowTileSubtext: state text on an on tile. -->
+        <key>tileSubtext</key>
+        <dict><key>r</key><real>0.4314</real><key>g</key><real>0.4314</real><key>b</key><real>0.4510</real></dict>
+        <!-- GlowTheme.plist typeColour: an icon colour is darkened until it has minContrast against white. -->
+        <key>typeColour</key>
+        <dict>
+            <key>minContrast</key><real>3.0</real>
+            <key>darkenStep</key><real>0.05</real>
+            <key>fallbackName</key><string>gray</string>
+        </dict>
+        <!-- Icon colour of a device that is on, by DeviceKind raw value: a system colour name
+             (MacColourName). The Mac does not read the iOS TuyaCloud.plist, so the values mirror
+             TuyaCloud.example.plist typeColours (fan=Fans, curtain=Curtains, light=Lights, plug=Plugs,
+             purifier=Air purifiers) and speakerColour. A kind with no entry takes the fallback. -->
+        <key>typeColours</key>
+        <dict>
+            <key>fan</key><string>teal</string>
+            <key>curtain</key><string>indigo</string>
+            <key>light</key><string>yellow</string>
+            <key>plug</key><string>green</string>
+            <key>purifier</key><string>mint</string>
+            <key>speaker</key><string>purple</string>
+        </dict>
+    </dict>
 </dict>
 </plist>

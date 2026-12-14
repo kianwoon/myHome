@@ -202,10 +202,10 @@ struct KEFSpeakerCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
-                Image(systemName: DeviceKind.speaker.iconName).font(.title2)
+                Image(systemName: DeviceKind.speaker.iconName).font(.title2).glowIcon(.speaker)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(device.name).font(.headline).lineLimit(1)
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(subtitle).font(.caption).glowSubtext().lineLimit(1)
                 }
                 Spacer()
                 KEFBadgeView(badge: KEFBadge.of(device, store: store), stale: store.kefFreshness(for: device) == .stale)
