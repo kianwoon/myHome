@@ -34,11 +34,10 @@ struct MyHomeApp: App {
         .menuBarExtraStyle(.window)
 
         Window("MyHome", id: "dashboard") {
-            DashboardView()
+            HomeWindow()
                 .environmentObject(store)
         }
-        // Fits the designed layout without dead space: 175pt sidebar + ~580pt
-        // two-column device grid + 360pt detail pane + divider/chrome.
+        // Sidebar + page + details inspector (see HomeWindow.swift).
         .defaultSize(width: 1120, height: 760)
         .commands {
             CommandGroup(replacing: .newItem) {}
