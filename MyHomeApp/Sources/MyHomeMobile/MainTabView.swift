@@ -36,6 +36,8 @@ struct MainTabView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// The sidebar selection, restored with the scene.
     @SceneStorage("mainSection") private var section: MainSection = .home
+    /// The Rooms section's navigation stack, so a sidebar room row can open that room.
+    @State private var roomsPath = NavigationPath()
     /// False until the first activation, whose states the launch load reads.
     @State private var returningToForeground = false
     /// The window's frame (safe areas included), measured for the wallpaper photo; nil until laid out.
@@ -97,7 +99,12 @@ struct MainTabView: View {
         // system split view, whose sidebar chrome cannot be drawn to the mockup. Each section keeps
         // its own navigation stack.
         HStack(spacing: 0) {
-            PadSidebar(context: context, layout: layout, selection: $section, onAccounts: onAccounts)
+            PadSidebar(context: context, layout: layout, selection: $section, onAccounts: onAccounts,
+                       onRoom: { id in
+                           // The room's screen inside the Rooms section, replacing whatever was open there.
+                           roomsPath = NavigationPath([id])
+                           section = .rooms
+                       })
             content(section, layout)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -125,7 +132,7 @@ struct MainTabView: View {
         case .home:
             HomeView(context: context, scenes: services.scenes, runs: services.sceneRuns, layout: layout, onAccounts: onAccounts,
                      onOpenVoice: { section = .voice })
-        case .rooms: RoomsTab(context: context, layout: layout)
+        case .rooms: RoomsTab(context: context, layout: layout, path: $roomsPath)
         case .scenes: ScenesView(scenes: services.scenes, runs: services.sceneRuns, context: context)
         case .voice: VoiceView(services: services)
         }

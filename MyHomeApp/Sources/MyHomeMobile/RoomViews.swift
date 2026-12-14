@@ -9,6 +9,8 @@ import SwiftUI
 struct RoomsTab: View {
     @ObservedObject var context: HomeContext
     let layout: HomeLayout
+    /// The tab's navigation stack, owned by the caller so the iPad sidebar's room rows can open a room.
+    @Binding var path: NavigationPath
     @State private var query = ""
     @State private var showAddSpeaker = false
     @State private var showNearby = false
@@ -21,7 +23,7 @@ struct RoomsTab: View {
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: controls.titleSpacing) {
                     header

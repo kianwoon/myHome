@@ -3,12 +3,14 @@ import SwiftUI
 /// The iPad's sidebar (docs/glow-mockup/iPadHome.dc.html): the app's name with its mark, a row per
 /// section (the chosen one in a light pill), a scrolling list of the home's rooms with how many
 /// things are on in each, and the Accounts button at the bottom. It is a fixed column, not the
-/// system sidebar. A room row opens the Rooms section, as the mockup's rows do.
+/// system sidebar. A room row opens that room's screen in the Rooms section.
 struct PadSidebar: View {
     @ObservedObject var context: HomeContext
     let layout: HomeLayout
     @Binding var selection: MainSection
     let onAccounts: () -> Void
+    /// Opens the room with this id.
+    let onRoom: (String) -> Void
 
     private var m: GlowTheme.Metrics.Pad.Sidebar { GlowTheme.metrics.pad.sidebar }
 
@@ -96,7 +98,7 @@ struct PadSidebar: View {
 
     private func roomRow(_ room: HomeRoom) -> some View {
         let dots = context.deviceDots(room.items, layout: layout)
-        return Button { selection = .rooms } label: {
+        return Button { onRoom(room.id) } label: {
             HStack(spacing: m.rowSpacing) {
                 dot(dots)
                 Text(verbatim: room.displayName)
