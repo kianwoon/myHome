@@ -19,10 +19,18 @@ struct ItemTile: View {
     @State private var showCast = false
     /// The light "Remove & reset…" was chosen for (any light of the tile, grouped or not).
     @State private var resetTarget: String?
+    /// The Tuya device "Remove…" was chosen for.
+    @State private var removeTarget: String?
 
     var body: some View {
         content
             .contextMenu { menu }
+            .confirmationDialog("menu.removeDevice.confirm", isPresented: removeConfirming, titleVisibility: .visible) {
+                Button("menu.removeDevice.action", role: .destructive) { remove(wipe: false) }
+                Button("menu.removeDevice.wipe", role: .destructive) { remove(wipe: true) }
+            } message: {
+                Text("menu.removeDevice.message")
+            }
             .confirmationDialog("menu.removeReset.confirm", isPresented: resetConfirming, titleVisibility: .visible) {
                 Button("menu.removeReset.action", role: .destructive) {
                     if let id = resetTarget { Task { _ = await context.briturn.resetLight(id: id) } }
@@ -135,6 +143,9 @@ struct ItemTile: View {
         if case .device(let row) = item, context.deviceModel(row) != nil {
             Button { showControls = true } label: { Label("menu.controls", systemImage: "slider.horizontal.3") }
         }
+        if case .device(let row) = item, context.tuya?.canRemoveDevices == true {
+            Button(role: .destructive) { removeTarget = row.id } label: { Label("menu.removeDevice", systemImage: "trash") }
+        }
         if case .speaker(let record) = item {
             Button { showSpeaker = true } label: { Label("menu.controls", systemImage: "slider.horizontal.3") }
             Menu {
@@ -190,6 +201,17 @@ struct ItemTile: View {
                 }
             } label: { Label("menu.room", systemImage: "square.grid.2x2") }
         }
+    }
+
+    private var removeConfirming: Binding<Bool> {
+        Binding(get: { removeTarget != nil }, set: { if !$0 { removeTarget = nil } })
+    }
+
+    private func remove(wipe: Bool) {
+        if let id = removeTarget, let home = context.tuya {
+            Task { _ = await home.removeDevice(id: id, wipe: wipe) }
+        }
+        removeTarget = nil
     }
 
     private var resetConfirming: Binding<Bool> {

@@ -103,6 +103,25 @@ final class HomeModel: ObservableObject {
         }
     }
 
+    /// Whether "Remove…" can be offered: the remove call comes from the `tuyaBLEActivation` api config.
+    var canRemoveDevices: Bool { settings.tuyaBLEActivation != nil }
+
+    /// Removes a device from the home in the cloud (Smart Life's "Disconnect"; with `wipe`, its
+    /// "Disconnect and wipe data"), then reloads the list. True when the cloud accepted it; a refusal
+    /// is shown through `errorCode`.
+    func removeDevice(id: String, wipe: Bool) async -> Bool {
+        guard let api = settings.tuyaBLEActivation?.api else { return false }
+        do {
+            try await service.activationRemove(devId: id, api: api, resetFactory: wipe)
+        } catch {
+            if ErrorText.isSession(error) { onSessionExpired() } else { errorCode = ErrorText.code(error) }
+            return false
+        }
+        groups = groups.map { RoomGroup(room: $0.room, rows: $0.rows.filter { $0.id != id }) }.filter { !$0.rows.isEmpty }
+        await refresh()
+        return true
+    }
+
     /// The shared model for `row`; nil for a device the last refresh did not list.
     func model(for row: DeviceRow) -> DeviceModel? { models[row.id] }
 

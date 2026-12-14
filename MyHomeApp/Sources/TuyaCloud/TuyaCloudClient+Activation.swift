@@ -138,13 +138,23 @@ public protocol TuyaActivationService: Sendable {
     func activationActivate(fields: [(key: String, value: TuyaJSON)], api: TuyaActivationAPIConfig) async throws -> TuyaActivationResult
     func activationSaveMeta(devId: String, api: TuyaActivationAPIConfig) async throws
     func activationDeviceKeys(devId: String, api: TuyaActivationAPIConfig) async throws -> TuyaActivationDeviceKeys
-    func activationRemove(devId: String, api: TuyaActivationAPIConfig) async throws
+    /// Drops the device from the home (`remove` call). `resetFactory` true also has the cloud wipe the
+    /// device's data, as Smart Life's "Disconnect and wipe data" does (SDK `resetFactory`); false is its
+    /// plain "Disconnect" (SDK `removeDevice`). Same call, only that field differs.
+    func activationRemove(devId: String, api: TuyaActivationAPIConfig, resetFactory: Bool) async throws
     /// The key (`resetKey`) and IV (`random`) of the release frame.
     func activationResetKey(uuid: String, mac: String, encryptedValue: String,
                             api: TuyaActivationAPIConfig) async throws -> (key: String, iv: String)
     /// Whether the cloud holds a binding for the device; nil when the call is not configured.
     func activationBindStatus(uuid: String, mac: String, encryptValue: String,
                               api: TuyaActivationAPIConfig) async throws -> Bool?
+}
+
+extension TuyaActivationService {
+    /// The activation rollback's removal: no factory reset.
+    public func activationRemove(devId: String, api: TuyaActivationAPIConfig) async throws {
+        try await activationRemove(devId: devId, api: api, resetFactory: false)
+    }
 }
 
 extension TuyaCloudClient: TuyaActivationService {
@@ -244,11 +254,11 @@ extension TuyaCloudClient: TuyaActivationService {
         return TuyaActivationDeviceKeys(localKey: localKey, secKey: object[Self.secKeyKey]?.stringValue)
     }
 
-    public func activationRemove(devId: String, api: TuyaActivationAPIConfig) async throws {
+    public func activationRemove(devId: String, api: TuyaActivationAPIConfig, resetFactory: Bool) async throws {
         try api.validate()
         let result = try await deviceCall(TuyaCall(
             api.removeAction, version: api.removeVersion,
-            payload: [Self.devIdKey: .string(devId), Self.resetFactoryKey: false]))
+            payload: [Self.devIdKey: .string(devId), Self.resetFactoryKey: .bool(resetFactory)]))
         if result == .bool(false) { throw TuyaCloudError(code: "REMOVE_FAILED") }
     }
 

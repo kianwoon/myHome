@@ -208,6 +208,16 @@ final class TuyaActivationCloudTests: XCTestCase {
         do { try await failing.activationRemove(devId: "d", api: api); XCTFail("expected a throw") } catch {}
     }
 
+    func testRemoveWithWipeSendsResetFactoryTrueOnTheSameCall() async throws {
+        let (client, transport) = try await client([ok(true)])
+        try await client.activationRemove(devId: "vdev-fake-1", api: api, resetFactory: true)
+        let body = try postData(transport.requests[0])
+        XCTAssertEqual(body["devId"].text, "vdev-fake-1")
+        XCTAssertEqual(body["resetFactory"], .bool(true))
+        XCTAssertEqual(query(transport.requests[0])["a"], "test.remove")
+        XCTAssertEqual(query(transport.requests[0])["v"], "3.1")
+    }
+
     func testDeviceKeysReadTheRecord() async throws {
         let (client, transport) = try await client([ok(["localKey": "lk-fake-0123456789", "secKey": "sk-fake-0123456789"]),
                                                     ok(["localKey": "lk-fake-0123456789"]), ok(["name": "no key"])])
