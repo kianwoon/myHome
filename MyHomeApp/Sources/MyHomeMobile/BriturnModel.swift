@@ -569,9 +569,20 @@ final class BriturnModel: ObservableObject {
             for (lightID, state) in states { apply(state, to: lightID) }
         } catch BriturnCloudError.commandUnconfirmed {
             Self.routeLog.notice("MyHome: briturn cloud retry unconfirmed id=\(name, privacy: .public)")
+            clearUnconfirmed(id, sequence: sequence)
         } catch {
+            // Live 2026-12-15: a group off reached one light; the other's Bluetooth write timed
+            // out and its cloud retry failed (offline), yet the row kept the optimistic off.
             handle(error)
+            clearUnconfirmed(id, sequence: sequence)
         }
+    }
+
+    /// Neither route confirmed the command: the light's power is unknown, not the value sent.
+    /// Left alone when a newer command for the light has gone out since.
+    private func clearUnconfirmed(_ id: String, sequence: Int) {
+        guard commandSequence[id] == sequence else { return }
+        update(id, nil)
     }
 
     /// States last read from the cloud (not from Bluetooth adverts) for `ids`, so a cloud on/off can
