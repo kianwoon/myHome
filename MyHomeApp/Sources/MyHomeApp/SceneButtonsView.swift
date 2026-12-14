@@ -117,7 +117,9 @@ struct SceneButtonsView: View {
                     if let wait = registry.waitState(scene.id) {
                         SceneWaitCountdown(wait: wait)
                     } else {
-                        Text(displayTitle(scene)).font(.system(size: card.nameSize, weight: .semibold)).lineLimit(2)
+                        // One line, never broken mid-word: the tile is sized to fit the name.
+                        Text(displayTitle(scene)).font(.system(size: card.nameSize, weight: .semibold))
+                            .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                     }
                     Text("\(count) action\(count == 1 ? "" : "s")")
                         .font(.system(size: card.detailSize))
@@ -154,7 +156,7 @@ struct SceneButtonsView: View {
                 if layout == .window {
                     Text("Scenes").font(.headline).wallpaperText()
                     // Scenes that no longer fit on one row wrap onto the next.
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 8, alignment: .leading)],
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 8, alignment: .leading)],
                               alignment: .leading, spacing: 8) {
                         ForEach(scenes.scenes) { scene in
                             HStack(spacing: 4) {
