@@ -34,7 +34,7 @@ final class CapabilityAccessTests: XCTestCase {
     func testMeasurementsAreDpsThatDeclareAUnit() throws {
         let byId = Dictionary(uniqueKeysWithValues: try capabilities().map { ($0.dpId, $0) })
         XCTAssertEqual(byId["20"]?.isMeasurement, true, "read-only with a unit")
-        XCTAssertEqual(byId["17"]?.isMeasurement, true, "a writable number with a unit is read, not slid")
+        XCTAssertEqual(byId["17"]?.isMeasurement, false, "a writable number with a unit stays a setting (fan speed, curtain position)")
         XCTAssertEqual(byId["22"]?.isMeasurement, false, "read-only without a unit (calibration)")
         XCTAssertEqual(byId["40"]?.isMeasurement, false, "read-only flag without a unit")
         XCTAssertEqual(byId["50"]?.isMeasurement, false, "a unitless writable number stays a setting")
