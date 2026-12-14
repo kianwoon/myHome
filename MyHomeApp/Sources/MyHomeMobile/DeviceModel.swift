@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import TuyaCloud
 
@@ -46,7 +47,13 @@ final class DeviceModel: ObservableObject {
 
     let row: DeviceRow
     /// Every shown datapoint (boolean, enum, value, read-only text), by dp id.
-    let datapoints: [DatapointControl]
+    @Published private(set) var datapoints: [DatapointControl]
+    /// The owner's own dp names are asked for once per model.
+    private var ownerNamesLoaded = false
+    private var ownerNames: [String: String] = [:]
+    /// Translates schema names the phone's language cannot read; nil = labels fall back to the code.
+    let translator: DatapointNameTranslator?
+    private var translationSync: AnyCancellable?
     let controls: [BooleanControl]
     /// The control that means "power" under the configured rule; nil when there is none.
     let powerControl: BooleanControl?
@@ -64,7 +71,9 @@ final class DeviceModel: ObservableObject {
     init(row: DeviceRow, service: CloudService, settings: AppSettings,
          onSessionExpired: @escaping () -> Void, onSessionUsed: @escaping () async -> Void,
          onRenamed: @escaping () async -> Void = {},
-         bluetooth: TuyaBLERoute? = nil, roomName: String? = nil) {
+         bluetooth: TuyaBLERoute? = nil, roomName: String? = nil,
+         translator: DatapointNameTranslator? = nil) {
+        self.translator = translator
         self.bluetooth = bluetooth
         self.onRenamed = onRenamed
         self.roomName = roomName
@@ -74,10 +83,40 @@ final class DeviceModel: ObservableObject {
         self.settings = settings
         self.onSessionExpired = onSessionExpired
         self.onSessionUsed = onSessionUsed
-        self.datapoints = DatapointControl.datapoints(from: row.spec)
+        self.datapoints = DatapointControl.datapoints(
+            from: row.spec, codeNames: settings.home.datapointNames ?? [:],
+            translations: translator?.translations ?? [:])
         self.segmentedPickerMaxOptions = settings.segmentedPickerMaxOptions
         self.controls = Self.controls(from: row.spec)
         self.powerControl = settings.home.primaryPowerRule.pick(from: controls)
+        // `$translations` emits before the change lands, so the new value comes from the emission.
+        translationSync = translator?.$translations.dropFirst().sink { [weak self] translations in
+            self?.rebuildDatapoints(translations: translations)
+        }
+    }
+
+    /// Relabels the datapoints from the current names and the given translations (re-publishes).
+    private func rebuildDatapoints(translations: [String: String]) {
+        let next = DatapointControl.datapoints(
+            from: row.spec, codeNames: settings.home.datapointNames ?? [:], ownerNames: ownerNames,
+            translations: translations)
+        if next != datapoints { datapoints = next }
+    }
+
+    /// Asks the translator for the schema names that still show as the code: foreign names no
+    /// plist or owner name already replaces.
+    private func requestTranslations() {
+        translator?.request(untranslatedNames)
+    }
+
+    /// This device's schema names the phone cannot read that no plist or owner name replaces,
+    /// sorted: the names a translation would relabel.
+    var untranslatedNames: [String] {
+        guard let spec = row.spec else { return [] }
+        let codeNames = settings.home.datapointNames ?? [:]
+        return Set(spec.spec.compactMap { dpId, dp in
+            codeNames[dp.code] == nil && ownerNames[dpId] == nil ? dp.foreignName() : nil
+        }).sorted()
     }
 
     static func controls(from spec: TuyaProductSpec?) -> [BooleanControl] {
@@ -121,6 +160,19 @@ final class DeviceModel: ObservableObject {
         bleReachable = row.spec != nil && reachable
         await readWifiState()
         await readStatus()
+        await loadOwnerNames()
+        requestTranslations()
+    }
+
+    /// Relabels the datapoints with the names the owner set in the Tuya app. Cosmetic: a failure
+    /// keeps the schema labels and is not shown as an error.
+    private func loadOwnerNames() async {
+        guard !ownerNamesLoaded, row.spec != nil else { return }
+        guard let names = try? await service.deviceDatapointNames(deviceId: row.device.id) else { return }
+        ownerNamesLoaded = true
+        guard !names.isEmpty else { return }
+        ownerNames = names
+        rebuildDatapoints(translations: translator?.translations ?? [:])
     }
 
     /// True when "Connect to Wi-Fi" applies: in Bluetooth range, configured, and the cloud says the

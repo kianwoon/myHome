@@ -42,6 +42,26 @@ final class TuyaDPDisplayTests: XCTestCase {
         XCTAssertEqual(dp.label(readerLanguage: Locale.Language(identifier: "zh-Hans")), "开启百分比控制")
     }
 
+    func testForeignNameUsesItsTranslationBeforeTheCode() throws {
+        let product = try spec("""
+        [{"id": 1, "code": "fan_speed_enum", "name": "风速", "property": {"type": "bool"}},
+         {"id": 2, "code": "filter_reset", "name": "Filter", "property": {"type": "bool"}}]
+        """)
+        let english = Locale.Language(identifier: "en")
+        let chinese = try XCTUnwrap(product.spec["1"])
+        XCTAssertEqual(chinese.foreignName(readerLanguage: english), "风速")
+        XCTAssertEqual(chinese.label(readerLanguage: english), "Fan speed enum")
+        XCTAssertEqual(chinese.label(readerLanguage: english, translations: ["风速": "Wind speed"]), "Wind speed")
+        XCTAssertEqual(chinese.label(readerLanguage: english, translations: ["风速": "  "]), "Fan speed enum")
+        XCTAssertEqual(chinese.label(readerLanguage: english, translations: ["other": "x"]), "Fan speed enum")
+        // A readable name is shown as is and needs no translation.
+        let readable = try XCTUnwrap(product.spec["2"])
+        XCTAssertNil(readable.foreignName(readerLanguage: english))
+        XCTAssertEqual(readable.label(readerLanguage: english, translations: ["Filter": "x"]), "Filter")
+        // For a Chinese reader the Chinese name is already readable.
+        XCTAssertNil(chinese.foreignName(readerLanguage: Locale.Language(identifier: "zh-Hans")))
+    }
+
     func testEnumOptionsKeepRawStrings() throws {
         let product = try spec("""
         [{"id": 4, "code": "mode", "property": {"type": "enum", "range": ["auto_mode", "cool"]}},
@@ -90,6 +110,16 @@ final class TuyaDPDisplayTests: XCTestCase {
         XCTAssertNil(range.unit)
         XCTAssertNil(product.spec["2"]?.valueRange)
         XCTAssertNil(product.spec["3"]?.valueRange)
+    }
+
+    func testOwnerDatapointNamesComeFromDetailDpName() throws {
+        let detail = try TuyaJSON.parse(Data("""
+        {"dataPointInfo": {"dps": {"1": true}, "dpName": {"1": " Switch ", "15": "Light", "16": "  "}}}
+        """.utf8))
+        XCTAssertEqual(TuyaCloudClient.datapointNames(fromDetail: detail), ["1": "Switch", "15": "Light"])
+        let none = try TuyaJSON.parse(Data(#"{"dataPointInfo": {"dps": {}, "dpName": {}}}"#.utf8))
+        XCTAssertEqual(TuyaCloudClient.datapointNames(fromDetail: none), [:])
+        XCTAssertEqual(TuyaCloudClient.datapointNames(fromDetail: .null), [:])
     }
 
     func testSameValueTreatsIntAndDoubleAlike() {

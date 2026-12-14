@@ -103,6 +103,25 @@ extension TuyaCloudClient {
         return dps
     }
 
+    /// The names the owner gave this device's datapoints in the Tuya app, by dp id
+    /// (`dataPointInfo.dpName` of the device detail call). Empty when none were set.
+    public func deviceDatapointNames(deviceId: String) async throws -> [String: String] {
+        let result = try await deviceCall(TuyaCall(
+            "thing.m.device.get", version: Self.deviceDetailVersion,
+            payload: ["devId": .string(deviceId)]))
+        return Self.datapointNames(fromDetail: result)
+    }
+
+    /// `dataPointInfo.dpName` of a device detail result, blank names dropped.
+    static func datapointNames(fromDetail detail: TuyaJSON) -> [String: String] {
+        guard let names = detail.objectValue?["dataPointInfo"]?.objectValue?["dpName"]?.objectValue else { return [:] }
+        var result: [String: String] = [:]
+        for member in names.members {
+            if let name = TuyaDPSpec.cleanName(member.value.stringValue) { result[member.key] = name }
+        }
+        return result
+    }
+
     /// The Bluetooth security key (`secKey`) from the device detail call; nil when the record has
     /// none. A secret: callers must never log it.
     public func deviceSecKey(deviceId: String) async throws -> String? {

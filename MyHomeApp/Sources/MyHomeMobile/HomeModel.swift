@@ -47,9 +47,13 @@ final class HomeModel: ObservableObject {
     /// Handed to every DeviceModel; nil = cloud only.
     private let bluetooth: TuyaBLERoute?
 
+    /// Handed to every DeviceModel; nil = schema names the phone cannot read stay as the code.
+    private let translator: DatapointNameTranslator?
+
     init(service: CloudService, settings: AppSettings, onSessionExpired: @escaping () -> Void,
          onSessionUsed: @escaping () async -> Void, defaults: UserDefaults = .standard,
-         bluetooth: TuyaBLERoute? = nil) {
+         bluetooth: TuyaBLERoute? = nil, translator: DatapointNameTranslator? = nil) {
+        self.translator = translator
         self.bluetooth = bluetooth
         self.defaults = defaults
         seenStore = DeviceSeenStore(defaults: defaults)
@@ -150,7 +154,7 @@ final class HomeModel: ObservableObject {
             let model = DeviceModel(row: row, service: service, settings: settings,
                                     onSessionExpired: onSessionExpired, onSessionUsed: onSessionUsed,
                                     onRenamed: { [weak self] in await self?.refresh() },
-                                    bluetooth: bluetooth, roomName: rooms[row.id])
+                                    bluetooth: bluetooth, roomName: rooms[row.id], translator: translator)
             model.updateLink(online: row.online, lastSeen: seenOnline[row.id])
             models[row.id] = model
             // Counts and the "On now" strip read these models' values.

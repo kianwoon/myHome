@@ -231,6 +231,18 @@
              percent. Absent = false. -->
         <key>positionInverted</key>
         <false/>
+        <!-- Optional. Datapoint names on device pages and the control card:
+             product-spec dp code -> the name to show. Applied first, before the
+             names you gave the datapoints in the Tuya app, then the schema's own
+             name (shown only when written in your phone's language), then the
+             code made readable ("fan_speed_enum" -> "Fan speed enum"). -->
+        <key>datapointNames</key>
+        <dict>
+            <key>fan_speed_enum</key>
+            <string>Fan speed</string>
+            <key>countdown_set</key>
+            <string>Timer</string>
+        </dict>
         <!-- Optional. Battery level on device tiles: product-spec dp codes that
              carry it (a Value dp, read against its own range), tried in order;
              the percent at or below which it shows as low (red); and the SF

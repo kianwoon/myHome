@@ -17,12 +17,16 @@ final class HomeContext: ObservableObject {
     let assignments: RoomAssignments
     /// Bluetooth route for Tuya devices; nil when the plist has no `tuyaBLE` section.
     let tuyaBLE: TuyaBLERoute?
+    /// Translates schema datapoint names the phone's language cannot read; nil = none.
+    let translator: DatapointNameTranslator?
     @Published private(set) var tuya: HomeModel?
     private var upstream: [AnyCancellable] = []
     private var tuyaForward: AnyCancellable?
 
     init(session: SessionModel, briturn: BriturnModel, speakers: SpeakerModel, casts: CastModel,
-         favorites: FavoritesStore, keepOn: KeepOnStore, assignments: RoomAssignments, tuyaBLE: TuyaBLERoute? = nil) {
+         favorites: FavoritesStore, keepOn: KeepOnStore, assignments: RoomAssignments, tuyaBLE: TuyaBLERoute? = nil,
+         translator: DatapointNameTranslator? = nil) {
+        self.translator = translator
         self.tuyaBLE = tuyaBLE
         self.session = session
         self.briturn = briturn
@@ -59,7 +63,7 @@ final class HomeContext: ObservableObject {
                 service: service, settings: settings,
                 onSessionExpired: { [session] in session.sessionExpired() },
                 onSessionUsed: { [session] in await session.persistSession() },
-                bluetooth: tuyaBLE)
+                bluetooth: tuyaBLE, translator: translator)
             tuya = model
             tuyaForward = model.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         }

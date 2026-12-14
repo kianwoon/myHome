@@ -76,6 +76,9 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     /// Product-spec dp codes that carry a device's battery level (a Value dp; its own range
     /// is 0 to full), tried in order. Optional: absent = no battery shown on tiles.
     let batteryCodes: [String]?
+    /// Optional dp code -> the name to show for that datapoint, applied before the owner's Tuya
+    /// app names and the schema's own name. Absent = none.
+    let datapointNames: [String: String]?
     /// Product-spec dp codes that carry an open/close position (a Value dp, read against its own
     /// range), tried in order. Optional: absent = no device reads open or closed.
     let positionCodes: [String]?
@@ -142,6 +145,9 @@ struct HomeLayout: Decodable, Equatable, Sendable {
             throw AppConfig.Failure.invalid(CodingKeys.speakerColour.rawValue)
         }
         if batteryCodes?.contains(where: \.isEmpty) == true { throw AppConfig.Failure.invalid(CodingKeys.batteryCodes.rawValue) }
+        if datapointNames?.contains(where: { $0.key.isEmpty || $0.value.isEmpty }) == true {
+            throw AppConfig.Failure.invalid(CodingKeys.datapointNames.rawValue)
+        }
         if positionCodes?.contains(where: \.isEmpty) == true { throw AppConfig.Failure.invalid(CodingKeys.positionCodes.rawValue) }
         if let closed = closedAtPercent, !(0...100).contains(closed) {
             throw AppConfig.Failure.invalid(CodingKeys.closedAtPercent.rawValue)
@@ -163,7 +169,7 @@ struct HomeLayout: Decodable, Equatable, Sendable {
         case briturnBLEIdleSeconds, briturnBLEAckSeconds
         case genericDeviceIcon, lightGroupIcon, speakerIcon, roomIcon, categoryIcons, specCodeIcons, categoryTypes, categoryTypeSingular, typeColours, speakerColour
         case positionCodes, closedAtPercent, positionInverted
-        case batteryCodes, batteryLowPercent, batteryIcon, batteryLowIcon, offlineIcon, offIcon
+        case batteryCodes, datapointNames, batteryLowPercent, batteryIcon, batteryLowIcon, offlineIcon, offIcon
         case primaryPowerRule
     }
 }

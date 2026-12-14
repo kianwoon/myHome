@@ -67,6 +67,7 @@
 		53C0C655A48499FF2686921B /* SpeechListener.swift in Sources */ = {isa = PBXBuildFile; fileRef = D81E52A4F1713C9E3DA1F9EC /* SpeechListener.swift */; };
 		558DF05C2920C4A50B488D14 /* HomeAgentTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BF919AA7EDED51AD9305F30 /* HomeAgentTools.swift */; };
 		565F1D52F5224FF1C82116CA /* SidebarSettingsButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83EA9D09560160D6EC5BC7CB /* SidebarSettingsButton.swift */; };
+		572BC3445961FC0ED4D4D457 /* DatapointNameTranslator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30C71FFFF22CD85E900CE8E2 /* DatapointNameTranslator.swift */; };
 		57586F356AD3CDAA2808DC20 /* ScenesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A125230D8F2C66F56BC1EE8E /* ScenesView.swift */; };
 		579FEFC95101223956F5AF85 /* BriturnModel+Identify.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C78C771F305B89FC5055401 /* BriturnModel+Identify.swift */; };
 		5827F9E96705F21EC3B30358 /* WallpaperSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94E6AC317E1E446DD65C98C1 /* WallpaperSheet.swift */; };
@@ -234,6 +235,7 @@
 		2ABDBF412A7CED5B7653571C /* BriturnViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriturnViews.swift; sourceTree = "<group>"; };
 		2B98F9FE07DF7101447DB4CF /* DeviceIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceIntents.swift; sourceTree = "<group>"; };
 		30AA2CA98B2FA5BEA1CEAD6E /* CarbonHotkeyRegistrar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarbonHotkeyRegistrar.swift; sourceTree = "<group>"; };
+		30C71FFFF22CD85E900CE8E2 /* DatapointNameTranslator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatapointNameTranslator.swift; sourceTree = "<group>"; };
 		3128E4E2FC710B46421BD6E9 /* DatapointRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatapointRow.swift; sourceTree = "<group>"; };
 		3496177E7F93E418B7C4C8AD /* CloudService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudService.swift; sourceTree = "<group>"; };
 		3664BAE55C2370E5BCB47631 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
@@ -476,6 +478,7 @@
 				3496177E7F93E418B7C4C8AD /* CloudService.swift */,
 				0754C7DB634D1CCFEBFB1185 /* ConfigMissingView.swift */,
 				6A354BB6D65DC3214F167516 /* DatapointControl.swift */,
+				30C71FFFF22CD85E900CE8E2 /* DatapointNameTranslator.swift */,
 				3128E4E2FC710B46421BD6E9 /* DatapointRow.swift */,
 				C2A6905C6C4BCF54B7B4A5D6 /* DeviceModel.swift */,
 				CF984A0B0BC1BB9C22EF14E3 /* DeviceModel+Display.swift */,
@@ -861,6 +864,7 @@
 				5EEA7BAA467612CBC6D1D156 /* CloudService.swift in Sources */,
 				99B92FC5D9AF3B57572E31A3 /* ConfigMissingView.swift in Sources */,
 				1C80D29FB7B8153B34980324 /* DatapointControl.swift in Sources */,
+				572BC3445961FC0ED4D4D457 /* DatapointNameTranslator.swift in Sources */,
 				AF8DC13EA1AA975EED1398E2 /* DatapointRow.swift in Sources */,
 				62FF64532C359CA6D3F45C2B /* DeviceModel+Display.swift in Sources */,
 				7B97DBA45E47F7F60CEF439F /* DeviceModel+Power.swift in Sources */,

@@ -21,6 +21,8 @@ final class HomeServices {
     let speakers: SpeakerModel
     let casts: CastModel
     let context: HomeContext
+    /// Translates datapoint names the schema ships in another language than the phone's, on device.
+    let translator = DatapointNameTranslator()
     /// The user's scenes and the one gate scenes run through; shared by the UI and Siri.
     let scenes: SceneStore
     let sceneRuns: SceneRunModel
@@ -51,7 +53,8 @@ final class HomeServices {
         let keepOn = KeepOnStore(ledger: ledger)
         let assignments = RoomAssignments(ledger: ledger)
         context = HomeContext(session: session, briturn: briturn, speakers: speakers, casts: casts,
-                              favorites: favorites, keepOn: keepOn, assignments: assignments, tuyaBLE: tuyaBLE)
+                              favorites: favorites, keepOn: keepOn, assignments: assignments, tuyaBLE: tuyaBLE,
+                              translator: translator)
         let sceneStore = SceneStore(ledger: ledger)
         scenes = sceneStore
         // Sync is unavailable (and its settings row hidden) when the app's plist names no sync file.

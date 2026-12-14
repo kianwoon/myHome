@@ -29,11 +29,20 @@ struct DatapointControl: Identifiable, Equatable {
     /// Every datapoint the page can show, ordered by dp id. Raw dps hold
     /// opaque bytes and are left out; an enum without options or a value
     /// without a usable range falls back to a read-only text row.
-    static func datapoints(from spec: TuyaProductSpec?) -> [DatapointControl] {
+    ///
+    /// The label is, first found wins: the plist's name for the code (`codeNames`), the name the
+    /// owner gave the dp in the Tuya app (`ownerNames`, by dp id), the schema's own name when the
+    /// reader can read it, the schema name's on-device translation (`translations`, by schema
+    /// name), else the code made readable.
+    static func datapoints(from spec: TuyaProductSpec?, codeNames: [String: String] = [:],
+                           ownerNames: [String: String] = [:],
+                           translations: [String: String] = [:]) -> [DatapointControl] {
         guard let spec = spec else { return [] }
         return spec.spec.compactMap { dpId, dp -> DatapointControl? in
+            let label = codeNames[dp.code] ?? ownerNames[dpId]
+                ?? dp.label(readerLanguage: .reader, translations: translations)
             func make(_ kind: Kind, writable: Bool) -> DatapointControl {
-                DatapointControl(dpId: dpId, code: dp.code, label: dp.label, kind: kind, writable: writable)
+                DatapointControl(dpId: dpId, code: dp.code, label: label, kind: kind, writable: writable)
             }
             func matches(_ name: String) -> Bool { dp.type.caseInsensitiveCompare(name) == .orderedSame }
             if matches(DeviceModel.booleanType) { return make(.boolean, writable: dp.isWritable) }

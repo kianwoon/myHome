@@ -15,6 +15,8 @@ protocol CloudService: Sendable, TuyaActivationService {
     func productSpecs(productIds: [String]) async throws -> [String: TuyaProductSpec]
     func deviceStatus(deviceId: String) async throws -> TuyaJSONObject
     func deviceSecKey(deviceId: String) async throws -> String?
+    /// The owner's own datapoint names (dp id -> name) from the Tuya app; empty when none.
+    func deviceDatapointNames(deviceId: String) async throws -> [String: String]
     func publishDPS(deviceId: String, dps: TuyaJSONObject) async throws
     func renameDevice(deviceId: String, name: String) async throws
     func rooms() async throws -> [TuyaRoom]
@@ -35,6 +37,11 @@ protocol CloudService: Sendable, TuyaActivationService {
 }
 
 extension TuyaCloudClient: CloudService {}
+
+extension CloudService {
+    /// A service with no per-device names (test fakes) reports none.
+    func deviceDatapointNames(deviceId: String) async throws -> [String: String] { [:] }
+}
 
 /// Builds a service for the given account; the real one wraps TuyaCloudClient.
 typealias CloudServiceFactory = @Sendable (TuyaCloudConfig, TuyaCloudCredentials) throws -> CloudService

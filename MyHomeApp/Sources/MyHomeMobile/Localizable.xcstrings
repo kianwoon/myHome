@@ -72,6 +72,7 @@
     "device.ble.reachable" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Controllable over Bluetooth (nearby)" } } } },
     "device.section.controls" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Controls" } } } },
     "device.section.status" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Status" } } } },
+    "device.translate" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Translate control names" } } } },
     "device.value.off" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Off" } } } },
     "device.value.on" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "On" } } } },
     "device.wifi.connect" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Connect to Wi-Fi" } } } },

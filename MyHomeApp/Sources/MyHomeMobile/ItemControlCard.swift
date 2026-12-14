@@ -165,6 +165,7 @@ struct ItemControlCard: View {
             }
         case .device(let row):
             if let model = context.deviceModel(row) {
+                if let translator = model.translator { TranslateNamesRow(translator: translator, names: model.untranslatedNames) }
                 let power = model.powerControl?.dpId
                 // A quick card shows settings (speed, mode, level), not extra switches: an on/off datapoint
                 // other than power is often a one-shot action (a filter or counter reset) that a stray tap

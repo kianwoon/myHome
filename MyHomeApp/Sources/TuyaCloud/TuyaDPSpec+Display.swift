@@ -9,7 +9,7 @@ extension Locale.Language {
     }
 
     /// The script of this language's likely full form ("en" -> Latn, "zh" -> Hans).
-    var maximalIdentifierScript: Locale.Script? {
+    public var maximalIdentifierScript: Locale.Script? {
         Locale.Language(identifier: maximalIdentifier).script
     }
 }
@@ -39,10 +39,20 @@ extension TuyaDPSpec {
     /// language (e.g. a Chinese name for an English reader) falls back.
     public var label: String { label(readerLanguage: .reader) }
 
-    public func label(readerLanguage: Locale.Language) -> String {
-        guard let name = Self.cleanName(name), Self.isReadable(name, by: readerLanguage) else {
-            return Self.readable(code)
-        }
+    ///
+    /// `translations` maps a schema name to its translation into the reader's language (made by
+    /// the caller, e.g. on device); a name the reader cannot read uses its translation before
+    /// falling back to the code.
+    public func label(readerLanguage: Locale.Language, translations: [String: String] = [:]) -> String {
+        guard let name = Self.cleanName(name) else { return Self.readable(code) }
+        if Self.isReadable(name, by: readerLanguage) { return name }
+        return translations[name].flatMap(Self.cleanName) ?? Self.readable(code)
+    }
+
+    /// The schema's name when the reader cannot read it (so it needs translating); nil when the
+    /// name is absent or already readable.
+    public func foreignName(readerLanguage: Locale.Language = .reader) -> String? {
+        guard let name = Self.cleanName(name), !Self.isReadable(name, by: readerLanguage) else { return nil }
         return name
     }
 

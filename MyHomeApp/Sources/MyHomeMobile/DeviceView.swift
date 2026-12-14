@@ -30,6 +30,7 @@ struct DeviceView: View {
             if model.datapoints.isEmpty {
                 GlowSection { Text(model.emptyMessage).foregroundStyle(.secondary) }
             }
+            if let translator = model.translator { TranslateNamesRow(translator: translator, names: model.untranslatedNames) }
             if !model.writableDatapoints.isEmpty {
                 GlowSection("device.section.controls") {
                     ForEach(model.writableDatapoints) { control in
