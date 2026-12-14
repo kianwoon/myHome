@@ -25,7 +25,7 @@ enum HomeItem: Identifiable {
     var title: String {
         switch self {
         case .device(let row): return row.device.name
-        case .lights(let group): return group.title
+        case .lights(let group): return group.displayTitle
         case .speaker(let record): return record.name
         case .cast(let record): return record.name
         }

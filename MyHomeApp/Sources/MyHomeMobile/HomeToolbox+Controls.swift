@@ -92,7 +92,7 @@ extension HomeToolbox {
     }
 
     private func lightFields(_ group: BriturnGroup) -> [String: JSONValue] {
-        var fields: [String: JSONValue] = ["target": .string(group.title), "kind": .string("lightGroup"),
+        var fields: [String: JSONValue] = ["target": .string(group.displayTitle), "kind": .string("lightGroup"),
                                            "online": .bool(!group.controllable.isEmpty)]
         let state = group.representativeState
         if let on = group.powerState { fields["on"] = .bool(on) }

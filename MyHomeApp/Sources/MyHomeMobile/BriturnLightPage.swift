@@ -123,6 +123,7 @@ struct BriturnLightPage: View {
         let enabled = subject.isLit
         let dimmed = model.layout?.briturnDisabledOpacity ?? 1
         return VStack(spacing: 0) {
+            statusBlock(subject)
             levelBlock(subject)
                 .padding(.top, m.levelTopSpacing)
             LightLamp(tint: tint(subject), isOn: subject.isOn, level: brightness) {
@@ -146,6 +147,22 @@ struct BriturnLightPage: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// The full status of a group ("0 of 2 on, 1 offline") and, for lights that cannot be reached,
+    /// when each was last seen and what to check.
+    @ViewBuilder private func statusBlock(_ subject: Subject) -> some View {
+        if subject.detail != nil || !subject.unreachable.isEmpty {
+            VStack(spacing: m.fineSpacing) {
+                if let detail = subject.detail {
+                    Text(detail)
+                        .font(GlowTheme.font(m.swatchTitleSize, .semibold))
+                        .foregroundStyle(Color.glow(.textMuted))
+                }
+                BriturnOfflineNote(model: model, rows: subject.unreachable, centered: true)
+            }
+            .padding(.top, m.levelTopSpacing)
+        }
     }
 
     /// The level ("70%" or "Off") over the colour's name, or what to do to switch the light on.

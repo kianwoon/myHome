@@ -303,6 +303,10 @@
 		<real>220</real>
 		<key>hueTolerance</key>
 		<real>0.01</real>
+		<key>identifyPulseSeconds</key>
+		<real>0.8</real>
+		<key>identifyPulses</key>
+		<integer>2</integer>
 		<key>lampBorder</key>
 		<real>1</real>
 		<key>lampFillEndOpacity</key>

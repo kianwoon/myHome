@@ -38,6 +38,11 @@ final class DeviceModel: ObservableObject {
     /// The cloud's `meta.wifiEnable` for this device, read on `load` while it is Bluetooth-reachable
     /// and the plist has `wifiConnect`; nil = unknown (or not asked), which hides "Connect to Wi-Fi".
     @Published private(set) var wifiEnabled: Bool?
+    /// What the latest home refresh said about the device: online in the cloud (nil = not known),
+    /// and when the app last saw it online (nil when it never did). Kept here because `row` is
+    /// fixed when the model is built.
+    @Published private(set) var cloudOnline: Bool?
+    @Published private(set) var lastSeenOnline: Date?
 
     let row: DeviceRow
     /// Every shown datapoint (boolean, enum, value, read-only text), by dp id.
@@ -152,6 +157,16 @@ final class DeviceModel: ObservableObject {
         errorCode = nil
         await onRenamed()
         return true
+    }
+
+    /// True when the cloud lists the device offline and it is not in Bluetooth range: the page then
+    /// says when it was last seen and what to check.
+    var isOffline: Bool { cloudOnline == false && !bleReachable }
+
+    /// The home refresh hands in the cloud's online flag and the time the app last saw the device online.
+    func updateLink(online: Bool?, lastSeen: Date?) {
+        if cloudOnline != online { cloudOnline = online }
+        if lastSeenOnline != lastSeen { lastSeenOnline = lastSeen }
     }
 
     /// The home refresh hands in the latest room map entry (a move made elsewhere shows up).

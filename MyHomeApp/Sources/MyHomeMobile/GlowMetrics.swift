@@ -406,6 +406,10 @@ extension GlowTheme {
             let fineGlyph: Double
             /// Turn of the "Fine tune" chevron when the fold is open.
             let fineOpenDegrees: Double
+            /// "Identify": how many times the light switches away from its power and back, and the
+            /// seconds it holds each way.
+            let identifyPulses: Int
+            let identifyPulseSeconds: Double
         }
 
         /// The Voice tab: bubbles, the tiles under a reply, and the composer with its mic.

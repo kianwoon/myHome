@@ -16,7 +16,12 @@ struct BriturnRow: Identifiable, Equatable {
     /// True while `isOn`/`state` come from the last-launch cache and no fresh reading has replaced
     /// them yet. Drawn with an "updating" indicator.
     var stale = false
+    /// The user's own name for the light (`LightAliasStore`); set on the rows `BriturnModel.groups`
+    /// hands out. Identity and grouping keep using the cloud name.
+    var alias: String?
     var id: String { device.canonicalID }
+    /// What the user reads: their own name for the light, else the cloud's.
+    var displayName: String { alias ?? device.name }
     /// Function name that marks a light as power-switchable (cloud-reported).
     static let powerFunction = "POWER"
     var canSwitch: Bool { device.supportsLighting && device.functions.contains(Self.powerFunction) }
@@ -86,12 +91,22 @@ final class BriturnModel: ObservableObject {
     private let cache = BriturnCacheStore()
     private var cloudReadings: [String: BriturnState] = [:]
     private var lastReadAt: Date?
+    /// When the app last got a reading from each light (cloud or Bluetooth), kept in the launch cache.
+    /// Only a real reading stamps it; an optimistic switch does not.
+    private(set) var lastSeen: [String: Date] = [:]
+    /// The user's own light names, by `BriturnRow.id`.
+    @Published var aliases: [String: String]
+    let aliasStore: LightAliasStore
+    /// The light an Identify is running on (see `BriturnModel+Identify`).
+    @Published var identifyingID: String?
     /// The one quick retry after a launch read fails (spent once per sign-in).
     private var launchRetry: Task<Void, Never>?
     private var launchRetryUsed = false
 
     init(configResult: Result<BriturnCloudConfig, AppConfig.Failure>, settings: AppSettings?) {
         self.settings = settings
+        aliasStore = LightAliasStore()
+        aliases = aliasStore.load()
         let home = settings?.home
         ble = home?.briturnBLEHeardSeconds.map {
             BriturnBLERoute(heardWithin: $0, idleSeconds: home?.briturnBLEIdleSeconds,
@@ -117,6 +132,9 @@ final class BriturnModel: ObservableObject {
     /// Shows the last launch's lights and readings, marked stale until a fresh read replaces them.
     private func adopt(_ snapshot: BriturnSnapshot) {
         lastReadAt = snapshot.savedAt
+        lastSeen = Dictionary(snapshot.lights.compactMap { light in
+            light.seenAt.map { (light.device.canonicalID, $0) }
+        }, uniquingKeysWith: { first, _ in first })
         rows = snapshot.lights.map { light in
             let state = light.reading?.state
             if let state = state { cloudReadings[light.device.canonicalID] = state }
@@ -227,6 +245,7 @@ final class BriturnModel: ObservableObject {
         launchRetry = nil
         rows = []
         cloudReadings = [:]
+        lastSeen = [:]
         lastReadAt = nil
         cache.clear()
     }
@@ -234,7 +253,8 @@ final class BriturnModel: ObservableObject {
     /// Writes the current device list and cloud readings to the launch cache.
     private func persistCache() {
         guard !rows.isEmpty else { cache.clear(); return }
-        cache.save(BriturnSnapshot(savedAt: lastReadAt ?? Date(), devices: rows.map(\.device), readings: cloudReadings))
+        cache.save(BriturnSnapshot(savedAt: lastReadAt ?? Date(), devices: rows.map(\.device), readings: cloudReadings,
+                                   seen: lastSeen))
     }
 
     // MARK: - Devices
@@ -340,7 +360,7 @@ final class BriturnModel: ObservableObject {
     }
 
     /// Lights grouped by cloud group (else by name), for the grouped section.
-    var groups: [BriturnGroup] { BriturnGroup.make(from: rows) }
+    var groups: [BriturnGroup] { BriturnGroup.make(from: rows.map(aliased)) }
 
     /// Digits of the MAC shown beside a name; 0 when settings are unusable.
     var idSuffixLength: Int { settings?.briturnIdSuffixLength ?? 0 }
@@ -568,6 +588,7 @@ final class BriturnModel: ObservableObject {
         rows[index].isOn = state.on
         rows[index].stale = false
         cloudReadings[id] = state
+        lastSeen[id] = Date()
     }
 
     // MARK: - Bluetooth
@@ -596,6 +617,8 @@ final class BriturnModel: ObservableObject {
     private func applyBLE(_ state: BriturnState, to id: String, cloudSilent: Bool = false) {
         guard let index = rows.firstIndex(where: { $0.id == id }) else { return }
         let row = rows[index]
+        // An advert is a real reading from the light, whether or not it replaces the shown state.
+        lastSeen[id] = Date()
         if let wrote = lastWriteAt[id], Date().timeIntervalSince(wrote) < readbackHoldOff { return }
         guard cloudSilent || row.state == nil || row.stateViaBLE || !row.device.online else { return }
         guard row.state != state || !row.stateViaBLE else { return }
@@ -735,6 +758,9 @@ final class BriturnModel: ObservableObject {
             phase = .signedOut
         }
     }
+
+    /// A command the light never confirmed (shown through `errorCode` like any other).
+    func reportCommandUnconfirmed() { errorCode = Self.code(BriturnCloudError.commandUnconfirmed) }
 
     /// What the user reads: the client's plain-language description, not its code.
     static func code(_ error: Error) -> String {

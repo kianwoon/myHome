@@ -38,10 +38,14 @@ public struct BriturnSnapshot: Codable, Equatable {
         public let device: BriturnCloudDevice
         /// Last good cloud reading; nil when the light never reported one.
         public let reading: Reading?
+        /// When the app last got a reading from this light (cloud or Bluetooth); nil when it never
+        /// did, and for a cache written before this was recorded.
+        public let seenAt: Date?
 
-        public init(device: BriturnCloudDevice, reading: Reading?) {
+        public init(device: BriturnCloudDevice, reading: Reading?, seenAt: Date? = nil) {
             self.device = device
             self.reading = reading
+            self.seenAt = seenAt
         }
     }
 
@@ -56,9 +60,11 @@ public struct BriturnSnapshot: Codable, Equatable {
 
     /// Builds a snapshot from the current devices and the cloud readings keyed by canonical id.
     /// Readings of lights no longer in `devices` are dropped.
-    public init(savedAt: Date, devices: [BriturnCloudDevice], readings: [String: BriturnState]) {
+    public init(savedAt: Date, devices: [BriturnCloudDevice], readings: [String: BriturnState],
+                seen: [String: Date] = [:]) {
         self.init(savedAt: savedAt, lights: devices.map { device in
-            Light(device: device, reading: readings[device.canonicalID].map(Reading.init))
+            Light(device: device, reading: readings[device.canonicalID].map(Reading.init),
+                  seenAt: seen[device.canonicalID])
         })
     }
 

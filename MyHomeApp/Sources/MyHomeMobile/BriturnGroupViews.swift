@@ -22,13 +22,13 @@ struct BriturnGroupView: View {
         } label: {
             HStack {
                 VStack(alignment: .leading) {
-                    Text(group.title)
+                    Text(group.displayTitle)
                     Text(group.summary).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if group.isStale { BriturnUpdatingMark() }
                 if let on = group.powerState {
-                    Toggle(group.title, isOn: binding(on))
+                    Toggle(group.displayTitle, isOn: binding(on))
                         .labelsHidden()
                         .disabled(model.busyID != nil || group.controllable.isEmpty)
                 } else {
@@ -100,14 +100,17 @@ struct BriturnRowView: View {
     /// the row has no bulb.
     var symbol: String?
     var tint: Color?
+    /// False when the light's tile is Keep on: Identify would switch it off for a moment.
+    var identifyAllowed = true
 
     @State private var showPage = false
+    @State private var renameTarget: String?
 
     var body: some View {
         HStack {
             if let symbol { BriturnLightGlyph(symbol: symbol, tint: tint) }
             VStack(alignment: .leading) {
-                Text(row.device.name)
+                Text(row.displayName)
                 if !suffix.isEmpty {
                     Text(suffix)
                         .font(group.hasDuplicateName(row) ? .caption.monospaced() : .caption2.monospaced())
@@ -131,7 +134,7 @@ struct BriturnRowView: View {
             if row.stale { BriturnUpdatingMark() }
             if row.canSwitch {
                 if let on = row.isOn {
-                    Toggle(row.device.name, isOn: binding(on))
+                    Toggle(row.displayName, isOn: binding(on))
                         .labelsHidden()
                         .disabled(model.busyID != nil)
                 } else {
@@ -139,6 +142,12 @@ struct BriturnRowView: View {
                 }
             }
         }
+        .contextMenu {
+            Button { renameTarget = row.id } label: { Label("device.rename", systemImage: "pencil") }
+            Button { model.identify(id: row.id) } label: { Label("menu.light.identify", systemImage: "scope") }
+                .disabled(!identifyAllowed || !model.canIdentify(row))
+        }
+        .lightRenameAlert(model: model, target: $renameTarget)
         .sheet(isPresented: $showPage) { BriturnLightPage(model: model, target: .row(row.id)) }
     }
 

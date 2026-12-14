@@ -80,7 +80,7 @@ struct BriturnGroupEditorView: View {
                     .foregroundStyle(model.isTicked(row) ? Color.primary : Color.secondary)
                 BriturnLightGlyph(symbol: lightSymbol, tint: nil)
                 VStack(alignment: .leading) {
-                    Text(row.device.name)
+                    Text(briturn.displayName(of: row))
                     if let other {
                         Text("group.editor.inOtherGroup \(other)").font(.caption).foregroundStyle(.secondary)
                     } else if !suffix(row).isEmpty {

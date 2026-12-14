@@ -6,6 +6,9 @@ import Foundation
 extension BriturnRow {
     var isControllable: Bool { canSwitch && (device.online || bleLive) }
 
+    /// No reading, and neither the cloud nor Bluetooth can reach the light.
+    var isUnreachable: Bool { isOn == nil && !device.online && !bleLive }
+
     /// Trailing `length` hex chars of the MAC, uppercased ("Downlight8A35"
     /// convention); empty when the light has no MAC.
     func idSuffix(length: Int) -> String {
@@ -30,12 +33,32 @@ struct BriturnGroup: Identifiable, Equatable {
     /// Like `isOn`, but nil while no controllable light has reported (drawn as unknown, not off).
     var powerState: Bool? { controllable.contains { $0.isOn != nil } ? isOn : nil }
     /// Lights with no reading that neither the cloud nor Bluetooth can reach.
-    var offlineCount: Int { rows.filter { $0.isOn == nil && !$0.device.online && !$0.bleLive }.count }
-    /// "1 of 2 on · 1 offline": every light counts toward the total, so an offline one is not hidden.
+    var offlineCount: Int { offlineRows.count }
+    /// The lights counted by `offlineCount`.
+    var offlineRows: [BriturnRow] { rows.filter(\.isUnreachable) }
+    /// The full detail for a light's page: "1 of 2 on, 1 offline". Every light counts toward the
+    /// total, so an offline one is not hidden.
     var summary: String {
-        guard knownCount > 0 else { return String(localized: "tile.unknown") }
+        guard knownCount > 0 else {
+            return offlineCount == 0 ? String(localized: "tile.unknown") : String(localized: "tile.offlineOf \(offlineCount) \(rows.count)")
+        }
         let base = HomeText.onOf(onCount, rows.count)
         return offlineCount == 0 ? base : String(localized: "tile.summary.offline \(base) \(offlineCount)")
+    }
+
+    /// The tile's one short status, by priority: a light that cannot be reached ("Offline" for a
+    /// single light, "1 of 2 offline" for several), else how many are on. nil when no light has
+    /// reported yet (the caller shows "Checking…").
+    var tileProblem: String? {
+        guard offlineCount > 0 else { return nil }
+        return rows.count == 1 ? String(localized: "tile.offline") : String(localized: "tile.offlineOf \(offlineCount) \(rows.count)")
+    }
+
+    /// The name the user reads for the group: a lone light with no cloud group shows its own name
+    /// (`BriturnRow.alias`); a cloud group keeps its name. `title` stays the identity.
+    var displayTitle: String {
+        if rows.count == 1, let row = rows.first, Self.key(title) == Self.key(row.device.name) { return row.displayName }
+        return title
     }
 
     var supportsColour: Bool { controllable.contains(where: \.supportsColour) }
@@ -49,9 +72,9 @@ struct BriturnGroup: Identifiable, Equatable {
         return states.first { $0.on && $0.hasColour } ?? states.first { $0.on } ?? states.first
     }
 
-    /// Whether `row`'s name occurs more than once in this group.
+    /// Whether the name shown for `row` occurs more than once in this group.
     func hasDuplicateName(_ row: BriturnRow) -> Bool {
-        rows.filter { Self.key($0.device.name) == Self.key(row.device.name) }.count > 1
+        rows.filter { Self.key($0.displayName) == Self.key(row.displayName) }.count > 1
     }
 
     /// Case- and whitespace-insensitive grouping key.

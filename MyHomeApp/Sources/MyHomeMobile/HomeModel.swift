@@ -38,6 +38,9 @@ final class HomeModel: ObservableObject {
     /// and those devices must not fall into "Other" for that refresh.
     private var rooms: [String: String]
     private var online: [String: Bool] = [:]
+    /// When each device was last listed online by a refresh (`DeviceSeenStore`).
+    private var seenOnline: [String: Date]
+    private let seenStore: DeviceSeenStore
     private var specs: [String: TuyaProductSpec] = [:]
     static let roomsDefaultsKey = "myhome.tuyaRoomMap"
     private let defaults: UserDefaults
@@ -49,6 +52,8 @@ final class HomeModel: ObservableObject {
          bluetooth: TuyaBLERoute? = nil) {
         self.bluetooth = bluetooth
         self.defaults = defaults
+        seenStore = DeviceSeenStore(defaults: defaults)
+        seenOnline = seenStore.load()
         rooms = defaults.dictionary(forKey: Self.roomsDefaultsKey) as? [String: String] ?? [:]
         self.service = service
         self.settings = settings
@@ -81,7 +86,13 @@ final class HomeModel: ObservableObject {
                 rooms.merge(try await service.roomMap()) { $1 }
                 defaults.set(rooms, forKey: Self.roomsDefaultsKey)
             } catch { decorationError = error }
-            do { online = try await service.deviceOnline() } catch { decorationError = error }
+            do {
+                online = try await service.deviceOnline()
+                // Only a device listed online is stamped: a failed lookup or an offline one keeps its old time.
+                let now = Date()
+                for (id, isOnline) in online where isOnline { seenOnline[id] = now }
+                seenStore.save(seenOnline)
+            } catch { decorationError = error }
             do {
                 let fresh = try await service.productSpecs(productIds: devices.map { $0.productId })
                 specs.merge(fresh) { $1 }
@@ -133,12 +144,14 @@ final class HomeModel: ObservableObject {
         for row in rows {
             if let existing = models[row.id], existing.row.device == row.device, existing.row.spec == row.spec {
                 existing.updateRoom(rooms[row.id])
+                existing.updateLink(online: row.online, lastSeen: seenOnline[row.id])
                 continue
             }
             let model = DeviceModel(row: row, service: service, settings: settings,
                                     onSessionExpired: onSessionExpired, onSessionUsed: onSessionUsed,
                                     onRenamed: { [weak self] in await self?.refresh() },
                                     bluetooth: bluetooth, roomName: rooms[row.id])
+            model.updateLink(online: row.online, lastSeen: seenOnline[row.id])
             models[row.id] = model
             // Counts and the "On now" strip read these models' values.
             forwards[row.id] = model.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }

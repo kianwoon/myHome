@@ -62,6 +62,9 @@ struct TileView: View {
     var offline: Bool = false
     /// True when the user marked the item Keep on: a small lock sits beside the state words.
     var keptOn: Bool = false
+    /// True when the state words report a problem (a light that cannot be reached): red, semibold,
+    /// without dimming the tile.
+    var problem: Bool = false
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -121,8 +124,8 @@ struct TileView: View {
         HStack(spacing: m.pillSpacing) {
             Text(state)
                 // Semibold when offline: thin red strokes wash out on the dimmed glass.
-                .font(GlowTheme.font(m.stateSize, offline ? .semibold : .regular))
-                .foregroundStyle(offline ? Color.glow(.dangerText) : stateInk)
+                .font(GlowTheme.font(m.stateSize, offline || problem ? .semibold : .regular))
+                .foregroundStyle(offline || problem ? Color.glow(.dangerText) : stateInk)
                 .lineLimit(1)
             if keptOn {
                 // The state ink: grey on the white card, the system's secondary on glass.

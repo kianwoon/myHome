@@ -23,12 +23,15 @@ struct ItemTile: View {
     @State private var resetTarget: String?
     /// The Tuya device "Remove…" was chosen for.
     @State private var removeTarget: String?
+    /// The light "Rename" was chosen for.
+    @State private var renameTarget: String?
     /// A tap would turn off a Keep-on item: asking first.
     @State private var confirmKeptOff = false
 
     var body: some View {
         content
             .contextMenu { menu }
+            .lightRenameAlert(model: context.briturn, target: $renameTarget)
             .confirmationDialog("keepOn.confirm.title \(item.title)", isPresented: $confirmKeptOff, titleVisibility: .visible) {
                 Button("keepOn.confirm.action", role: .destructive) {
                     Task { await context.setOn(item, false, overridingKeepOn: true) }
@@ -80,7 +83,14 @@ struct ItemTile: View {
         TileView(icon: layout.icon(for: item), title: item.title, state: stateText,
                  isOn: context.isLit(item, layout: layout), busy: context.isBusy(item) || isUpdating, layout: layout,
                  tint: context.iconColour(item, layout: layout), battery: batteryLevel, offline: isOffline,
-                 keptOn: context.isKeptOn(item) && context.canKeepOn(item))
+                 keptOn: context.isKeptOn(item) && context.canKeepOn(item), problem: hasLightProblem)
+    }
+
+    /// A light group with a light that cannot be reached: its state words are red (the tile itself
+    /// stays white or glass by whether anything is on).
+    private var hasLightProblem: Bool {
+        if case .lights(let group) = item { return group.tileProblem != nil }
+        return false
     }
 
     /// A tap that turns `item` off asks first when it is Keep on; turning on never asks.
@@ -157,11 +167,14 @@ struct ItemTile: View {
             guard let on = model.isOn else { return String(localized: "tile.unknown") }
             return on ? String(localized: "tile.on") : String(localized: "tile.off")
         case .lights(let group):
-            // A lit light is named by its colour ("Warm white", "Ocean"), a group adds how many are on.
-            // One that is off simply reads "Off"; unknown or offline lights keep the group's summary.
-            if context.isOn(item) == false, group.offlineCount == 0, group.knownCount > 0 { return String(localized: "tile.off") }
-            guard let name = context.lightColourName(item) else { return group.summary }
-            return group.rows.count > 1 ? String(localized: "tile.colourGroup \(name) \(group.summary)") : name
+            // One short status, by priority: a light that cannot be reached ("Offline", "1 of 2 offline"),
+            // else "Checking…" until a light reports, "Off", "1 of 2 on" while some are off, and a lit
+            // light or group by its colour ("Warm white", "Ocean"). The full count is on the light's page.
+            if let problem = group.tileProblem { return problem }
+            guard group.knownCount > 0, let on = context.isOn(item) else { return String(localized: "tile.unknown") }
+            if !on { return String(localized: "tile.off") }
+            if group.rows.count > 1, group.onCount < group.rows.count { return HomeText.onOf(group.onCount, group.rows.count) }
+            return context.lightColourName(item) ?? String(localized: "tile.on")
         case .speaker(let record):
             guard let on = context.speakers.isOn(record.id) else {
                 return context.speakers.hasFailed(record.id) ? String(localized: "tile.offline") : String(localized: "tile.unknown")
@@ -225,11 +238,13 @@ struct ItemTile: View {
             }
             if case .signedIn = context.briturn.phase {
                 if group.rows.count == 1, let row = group.rows.first {
+                    lightActions(row)
                     Button(role: .destructive) { resetTarget = row.id } label: { Label("menu.removeReset", systemImage: "trash") }
                 } else {
                     // A grouped tile: each light gets its own actions.
                     ForEach(group.rows) { row in
                         Menu {
+                            lightActions(row)
                             if row.device.groupID != nil {
                                 Button { Task { _ = await context.briturn.removeFromGroup(id: row.id) } } label: {
                                     Label("menu.removeFromGroup", systemImage: "square.stack.3d.up.slash")
@@ -238,7 +253,7 @@ struct ItemTile: View {
                             Button(role: .destructive) { resetTarget = row.id } label: {
                                 Label("menu.removeReset", systemImage: "trash")
                             }
-                        } label: { Label(row.device.name, systemImage: "lightbulb") }
+                        } label: { lightLabel(row, in: group) }
                     }
                 }
             }
@@ -251,6 +266,25 @@ struct ItemTile: View {
                 }
             } label: { Label("menu.room", systemImage: "square.grid.2x2") }
         }
+    }
+
+    /// A light's name in a menu; two lights that share a name tell themselves apart by the short id
+    /// suffix, as secondary text under the name.
+    private func lightLabel(_ row: BriturnRow, in group: BriturnGroup) -> some View {
+        Label {
+            Text(row.displayName)
+            if group.hasDuplicateName(row) { Text(row.idSuffix(length: context.briturn.idSuffixLength)) }
+        } icon: {
+            Image(systemName: "lightbulb")
+        }
+    }
+
+    /// "Rename" and "Identify" for one light. Identify is off while the light cannot be reached or
+    /// has no reading, and for a Keep-on tile (it switches the light off for a moment).
+    @ViewBuilder private func lightActions(_ row: BriturnRow) -> some View {
+        Button { renameTarget = row.id } label: { Label("device.rename", systemImage: "pencil") }
+        Button { context.briturn.identify(id: row.id) } label: { Label("menu.light.identify", systemImage: "scope") }
+            .disabled(context.isKeptOn(item) || !context.briturn.canIdentify(row))
     }
 
     private var removeConfirming: Binding<Bool> {
@@ -304,6 +338,13 @@ struct GroupLightsSheet: View {
             ScrollView {
                 VStack(spacing: GlowTheme.metrics.screen.contentSpacing) {
                     if let group = context.briturn.groups.first(where: { $0.id == groupID }) {
+                        if group.rows.count > 1 {
+                            // The full status the tile's one short word leaves out ("0 of 2 on, 1 offline").
+                            Text(group.summary)
+                                .font(GlowTheme.font(rooms.contentsSize, .semibold))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        BriturnOfflineNote(model: context.briturn, rows: group.offlineRows)
                         if group.supportsBrightness { groupRow }
                         ForEach(group.rows) { row in lightRow(row, group: group) }
                     }
@@ -312,7 +353,7 @@ struct GroupLightsSheet: View {
                 .padding(.vertical, GlowTheme.metrics.screen.sectionSpacing)
             }
             .glowScreen()
-            .navigationTitle(context.briturn.groups.first { $0.id == groupID }?.title ?? "")
+            .navigationTitle(context.briturn.groups.first { $0.id == groupID }?.displayTitle ?? "")
             .navigationBarTitleDisplayMode(.inline)
             // The bar sits on the wallpaper: white in both appearances.
             .toolbarColorScheme(.dark, for: .navigationBar)
@@ -349,7 +390,8 @@ struct GroupLightsSheet: View {
         let lit = row.isOn == true && row.device.online
         let content = BriturnRowView(model: context.briturn, row: row, group: group,
                                      symbol: layout.lightGroupIcon,
-                                     tint: lit ? context.iconColour(.lights(group), layout: layout) : nil)
+                                     tint: lit ? context.iconColour(.lights(group), layout: layout) : nil,
+                                     identifyAllowed: !context.isKeptOn(.lights(group)))
             .padding(rooms.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
         if lit {

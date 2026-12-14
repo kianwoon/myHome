@@ -181,7 +181,7 @@ struct RoomsTab: View {
     static func matches(_ item: HomeItem, _ text: String) -> Bool {
         if item.title.localizedStandardContains(text) { return true }
         if case .lights(let group) = item {
-            return group.rows.contains { $0.device.name.localizedStandardContains(text) }
+            return group.rows.contains { $0.displayName.localizedStandardContains(text) || $0.device.name.localizedStandardContains(text) }
         }
         return false
     }

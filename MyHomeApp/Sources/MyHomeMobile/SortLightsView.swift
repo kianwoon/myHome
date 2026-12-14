@@ -83,7 +83,7 @@ struct SortLightsSheet: View {
     private func row(_ group: BriturnGroup) -> some View {
         HStack {
             VStack(alignment: .leading) {
-                Text(verbatim: group.title)
+                Text(verbatim: group.displayTitle)
                 Text("rooms.contents.lights \(group.rows.count)")
                     .font(.footnote)
                     .foregroundStyle(.secondary)

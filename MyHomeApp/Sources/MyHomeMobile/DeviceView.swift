@@ -9,6 +9,13 @@ struct DeviceView: View {
 
     var body: some View {
         List {
+            if model.isOffline {
+                // A Tuya device from the cloud list connects over Wi-Fi; the list carries no other route.
+                GlowSection {
+                    Text("tile.offline").font(.footnote.weight(.semibold)).foregroundStyle(Color.glow(.dangerText))
+                    OfflineNoteView(lastSeen: model.lastSeenOnline, links: [.wifi])
+                }
+            }
             if model.bleReachable {
                 GlowSection {
                     Label("device.ble.reachable", systemImage: "antenna.radiowaves.left.and.right")
