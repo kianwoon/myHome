@@ -10,15 +10,24 @@ struct EqualHeightGrid<Item: Identifiable, Cell: View>: View {
     let spacing: Double
     var adaptive: [GridItem]?
     @ViewBuilder let cell: (Item) -> Cell
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// One column from the plist's `singleColumnFrom` Text Size up; the words need the width.
+    private var effectiveColumns: Int { typeSize >= GlowTheme.singleColumnFrom ? 1 : max(1, columns) }
 
     private var rows: [[Item]] {
-        let width = max(1, columns)
+        let width = effectiveColumns
         return stride(from: 0, to: items.count, by: width).map { Array(items[$0..<min($0 + width, items.count)]) }
     }
 
     var body: some View {
+        grid.dynamicTypeSize(...GlowTheme.gridCap)
+    }
+
+    @ViewBuilder private var grid: some View {
         if let adaptive {
-            LazyVGrid(columns: adaptive, spacing: spacing) {
+            LazyVGrid(columns: typeSize >= GlowTheme.singleColumnFrom ? [GridItem(.flexible(), spacing: spacing)] : adaptive,
+                      spacing: spacing) {
                 ForEach(items) { cell($0) }
             }
         } else {
@@ -28,7 +37,7 @@ struct EqualHeightGrid<Item: Identifiable, Cell: View>: View {
                         ForEach(rows[index]) { item in
                             cell(item).frame(maxHeight: .infinity)
                         }
-                        ForEach(0..<max(0, columns - rows[index].count), id: \.self) { _ in
+                        ForEach(0..<max(0, effectiveColumns - rows[index].count), id: \.self) { _ in
                             Color.clear.frame(maxWidth: .infinity).gridCellUnsizedAxes(.vertical)
                         }
                     }

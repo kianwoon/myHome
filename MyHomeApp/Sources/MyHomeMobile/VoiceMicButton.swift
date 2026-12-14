@@ -16,9 +16,9 @@ struct VoiceMicButton: View {
 
     var body: some View {
         Image(systemName: listening ? "waveform" : "mic.fill")
-            .font(.system(size: m.micGlyph))
+            .font(GlowTheme.font(m.micGlyph))
             .foregroundStyle(Color.glow(.ink))
-            .frame(width: m.micSize, height: m.micSize)
+            .glowSquare(m.micSize)
             .background(Color.glow(.paper).opacity(GlowTheme.metrics.tile.onFillOpacity), in: Circle())
             .shadow(color: Color.glow(.ink).opacity(GlowTheme.metrics.tile.onShadowOpacity),
                     radius: GlowTheme.radius(forBlur: GlowTheme.metrics.tile.onShadowBlur), x: 0, y: GlowTheme.metrics.tile.onShadowOffsetY)

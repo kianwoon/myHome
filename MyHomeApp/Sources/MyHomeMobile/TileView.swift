@@ -97,9 +97,9 @@ struct TileView: View {
     private var face: some View {
         HStack(spacing: m.contentSpacing) {
             Image(systemName: icon)
-                .font(.system(size: m.glyphSize))
+                .font(GlowTheme.font(m.glyphSize))
                 .foregroundStyle(iconInk)
-                .frame(width: m.iconSize, height: m.iconSize)
+                .glowSquare(m.iconSize)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
@@ -126,11 +126,11 @@ struct TileView: View {
                 // Semibold when offline: thin red strokes wash out on the dimmed glass.
                 .font(GlowTheme.font(m.stateSize, offline || problem ? .semibold : .regular))
                 .foregroundStyle(offline || problem ? Color.glow(.dangerText) : stateInk)
-                .lineLimit(1)
+                .lineLimit(m.nameLines)
             if keptOn {
                 // The state ink: grey on the white card, the system's secondary on glass.
                 Image(systemName: m.keepOnSymbol)
-                    .font(.system(size: m.keepOnGlyphSize, weight: .semibold))
+                    .font(GlowTheme.font(m.keepOnGlyphSize, .semibold))
                     .foregroundStyle(stateInk)
                     .accessibilityLabel(Text("tile.keepOn"))
             }
@@ -180,13 +180,13 @@ struct GlowPill<Label: View>: View {
 
     var body: some View {
         HStack(spacing: m.pillSpacing) {
-            if let symbol { Image(systemName: symbol).font(.system(size: m.pillGlyphSize, weight: .heavy)) }
+            if let symbol { Image(systemName: symbol).font(GlowTheme.font(m.pillGlyphSize, .heavy)) }
             label()
         }
         .font(GlowTheme.font(m.pillSize, .heavy))
         .foregroundStyle(Color.glow(ink))
         .padding(.horizontal, m.pillHorizontalPadding)
-        .frame(height: m.pillHeight)
+        .glowMinHeight(m.pillHeight)
         .background(Color.glow(fill), in: Capsule())
     }
 }

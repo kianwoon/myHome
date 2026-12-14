@@ -69,9 +69,9 @@ struct PhoneScenesSection: View {
         let shape = RoundedRectangle(cornerRadius: tile.radius)
         return HStack(spacing: tile.contentSpacing) {
             Image(systemName: icon)
-                .font(.system(size: phone.sceneGlyph, weight: .semibold))
+                .font(GlowTheme.font(phone.sceneGlyph, .semibold))
                 .foregroundStyle(.primary)
-                .frame(width: phone.sceneCircle, height: phone.sceneCircle)
+                .glowSquare(phone.sceneCircle)
                 .background(Color.primary.opacity(phone.sceneCircleOpacity), in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {

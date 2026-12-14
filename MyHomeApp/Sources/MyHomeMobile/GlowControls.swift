@@ -31,9 +31,9 @@ struct GlowRoundLabel: View {
 
     var body: some View {
         let face = Image(systemName: symbol)
-            .font(.system(size: glyphSize ?? m.roundGlyph, weight: .semibold))
+            .font(GlowTheme.font(glyphSize ?? m.roundGlyph, .semibold))
             .foregroundStyle(glass ? Color.primary : Color.glow(glyph))
-            .frame(width: m.roundSize, height: m.roundSize)
+            .glowSquare(m.roundSize)
         if glass {
             face.glowGlass(in: Circle(), interactive: true).contentShape(Circle())
         } else {
@@ -73,7 +73,7 @@ struct GlowSearchField: View {
     var body: some View {
         HStack(spacing: m.searchSpacing) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: m.searchGlyph, weight: .semibold))
+                .font(GlowTheme.font(m.searchGlyph, .semibold))
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             // The system draws a TextField prompt in its own placeholder colour (a style set on the
@@ -87,7 +87,7 @@ struct GlowSearchField: View {
                 .autocorrectionDisabled()
         }
         .padding(.horizontal, m.searchPadding)
-        .frame(height: m.searchHeight)
+        .glowMinHeight(m.searchHeight)
         .glowGlass(in: RoundedRectangle(cornerRadius: m.searchRadius))
     }
 }
@@ -117,7 +117,7 @@ struct GlowSegmented<Option: Hashable>: View {
         if glass {
             row
                 .padding(m.glassSegmentPadding)
-                .frame(height: m.segmentHeight)
+                .glowMinHeight(m.segmentHeight)
                 .glowGlass(in: Capsule())
                 .stateMotion(value: selection)
                 .accessibilityElement(children: .contain)
@@ -125,7 +125,7 @@ struct GlowSegmented<Option: Hashable>: View {
         } else {
             row
                 .padding(m.segmentPadding)
-                .frame(height: m.segmentHeight)
+                .glowMinHeight(m.segmentHeight)
                 .background(Color.glow(.surface), in: RoundedRectangle(cornerRadius: m.segmentRadius))
                 .overlay(RoundedRectangle(cornerRadius: m.segmentRadius).strokeBorder(Color.glow(.border), lineWidth: m.borderWidth))
                 .stateMotion(value: selection)

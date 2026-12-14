@@ -91,13 +91,13 @@ struct OnNowSection: View {
         return Button { confirmAllOff = true } label: {
             HStack(spacing: pill.spacing) {
                 if let icon = layout.offIcon {
-                    Image(systemName: icon).font(.system(size: pill.glyphSize, weight: .heavy))
+                    Image(systemName: icon).font(GlowTheme.font(pill.glyphSize, .heavy))
                 }
                 Text("home.allOff").font(GlowTheme.font(pill.textSize, .semibold))
             }
             .foregroundStyle(.primary)
             .padding(.horizontal, pill.horizontalPadding)
-            .frame(height: pill.height)
+            .glowMinHeight(pill.height)
             .glowGlass(in: Capsule(), interactive: true)
             .opacity(disabled ? pill.disabledOpacity : 1)
         }

@@ -85,9 +85,9 @@ struct BriturnLightGlyph: View {
     var body: some View {
         let m = GlowTheme.metrics.tile
         Image(systemName: symbol)
-            .font(.system(size: m.glyphSize))
+            .font(GlowTheme.font(m.glyphSize))
             .foregroundStyle(tint ?? Color.primary)
-            .frame(width: m.iconSize, height: m.iconSize)
+            .glowSquare(m.iconSize)
             .accessibilityHidden(true)
     }
 }

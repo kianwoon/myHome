@@ -139,20 +139,24 @@ struct RoomCardLook: View {
     @ViewBuilder private var typeStatusLine: some View {
         let line = status.stateLine
         let lit = !status.on.isEmpty || status.open > 0
+        // The pieces are joined as `Text`, so each takes only a weight; the one scaled font goes on the line.
         let words = line.text.map {
-            Text($0).font(GlowTheme.font(m.summarySize, lit ? .bold : .regular)).foregroundStyle(lit ? .primary : .secondary)
+            Text($0).fontWeight(lit ? .bold : .regular).foregroundStyle(lit ? .primary : .secondary)
         }
         let offline = line.offline > 0
             ? Text("rooms.status.offline \(line.offline)")
-                .font(GlowTheme.font(m.summarySize, .regular)).foregroundStyle(Color.glow(.dangerText))
+                .fontWeight(.regular).foregroundStyle(Color.glow(.dangerText))
             : nil
-        switch (words, offline) {
-        case (let words?, let offline?):
-            words + Text("rooms.status.separator").font(GlowTheme.font(m.summarySize, .regular)).foregroundStyle(.secondary) + offline
-        case (let only?, nil): only
-        case (nil, let only?): only
-        case (nil, nil): EmptyView()
+        Group {
+            switch (words, offline) {
+            case (let words?, let offline?):
+                words + Text("rooms.status.separator").fontWeight(.regular).foregroundStyle(.secondary) + offline
+            case (let only?, nil): only
+            case (nil, let only?): only
+            case (nil, nil): EmptyView()
+            }
         }
+        .font(GlowTheme.font(m.summarySize))
     }
 
     /// The circles of the types the card holds, in one row: as many as fit the card's width. A type
@@ -163,10 +167,10 @@ struct RoomCardLook: View {
         return SingleRowLayout(spacing: m.dotSpacing) {
             ForEach(isTypeCard ? Array(status.types.prefix(1)) : status.types) { glyph in
                 Circle().fill(glyph.lit ? paper.opacity(GlowTheme.metrics.tile.onFillOpacity) : Color.primary.opacity(m.offFillOpacity))
-                    .frame(width: size, height: size)
+                    .glowSquare(size)
                     .overlay {
                         Image(systemName: glyph.symbol)
-                            .font(.system(size: glyphSize, weight: .semibold))
+                            .font(GlowTheme.font(glyphSize, .semibold))
                             .foregroundStyle(glyph.lit ? AnyShapeStyle(glyph.tint) : AnyShapeStyle(.secondary))
                     }
             }

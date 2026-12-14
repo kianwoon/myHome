@@ -28,6 +28,7 @@ struct LightLamp: View {
                         .frame(maxHeight: .infinity, alignment: .bottom)
                 }
                 Image(systemName: "sun.max")
+                    // Deliberately fixed: the lamp is a fixed-size picture of a bulb and its sun sits inside it.
                     .font(.system(size: m.lampIconSize, weight: .semibold))
                     .foregroundStyle(Color.glow(isOn && level > m.lampIconMinLevel ? .litInk : .iconIdle))
                     .padding(.bottom, m.lampIconBottom)

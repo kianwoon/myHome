@@ -77,10 +77,53 @@ enum GlowTheme {
         }
     }
 
-    /// The look's system font at a configured point size, in the configured design.
-    static func font(_ size: Double, _ weight: Font.Weight) -> Font {
-        .system(size: CGFloat(size), weight: weight, design: fontDesign)
+    /// The look's system font at a configured point size, in the configured design (or `design`). It is
+    /// a description, not a `Font`: `.font(_:)` on a view turns it into a font that follows the Text
+    /// Size setting (see `GlowFontModifier`).
+    static func font(_ size: Double, _ weight: Font.Weight = .regular, design: Font.Design? = nil) -> GlowFont {
+        GlowFont(size: size, weight: weight, design: design ?? fontDesign)
     }
+
+    // MARK: - Dynamic Type
+
+    /// The text style a configured point size scales like (`typography.textStyles` in the plist).
+    static func textStyle(forSize size: Double) -> Font.TextStyle {
+        let steps = metrics.typography.textStyles
+        let name = (steps.first { size < $0.upTo } ?? steps.last)?.style
+        switch name {
+        case "largeTitle": return .largeTitle
+        case "title": return .title
+        case "title2": return .title2
+        case "title3": return .title3
+        case "headline": return .headline
+        case "body": return .body
+        case "callout": return .callout
+        case "subheadline": return .subheadline
+        case "footnote": return .footnote
+        case "caption": return .caption
+        case "caption2": return .caption2
+        default: fatalError("\(metricsResource).plist: unknown text style \(name ?? "(none)")")
+        }
+    }
+
+    /// A `DynamicTypeSize` by its case name, for the caps and thresholds in the plist.
+    static func typeSize(named name: String) -> DynamicTypeSize {
+        let all: [String: DynamicTypeSize] = [
+            "xSmall": .xSmall, "small": .small, "medium": .medium, "large": .large, "xLarge": .xLarge,
+            "xxLarge": .xxLarge, "xxxLarge": .xxxLarge, "accessibility1": .accessibility1,
+            "accessibility2": .accessibility2, "accessibility3": .accessibility3,
+            "accessibility4": .accessibility4, "accessibility5": .accessibility5,
+        ]
+        guard let size = all[name] else { fatalError("\(metricsResource).plist: unknown type size \(name)") }
+        return size
+    }
+
+    /// The largest Text Size every screen follows.
+    static var contentCap: DynamicTypeSize { typeSize(named: metrics.typography.contentCap) }
+    /// The largest Text Size a tile / card grid follows.
+    static var gridCap: DynamicTypeSize { typeSize(named: metrics.typography.gridCap) }
+    /// From this Text Size up, a grid has a single column.
+    static var singleColumnFrom: DynamicTypeSize { typeSize(named: metrics.typography.singleColumnFrom) }
 
     /// A token as the colour maths' type, for mixing a light's colour toward white or black.
     static func rgb(_ token: Token) -> BriturnRGB {
@@ -133,6 +176,71 @@ enum GlowTheme {
     private static let fullTurn = 360.0
 }
 
+/// A font as the plist describes it: a point size at the default Text Size, a weight and a design.
+struct GlowFont {
+    let size: Double
+    let weight: Font.Weight
+    let design: Font.Design
+}
+
+/// Applies a `GlowFont` scaled to the Text Size. `@ScaledMetric` reads the view's own `dynamicTypeSize`
+/// environment value, so it updates live when the user changes Text Size and honours a
+/// `.dynamicTypeSize(...cap)` set above it (Apple: ScaledMetric, "relativeTo" a text style).
+private struct GlowFontModifier: ViewModifier {
+    let font: GlowFont
+    @ScaledMetric private var scaled: CGFloat
+
+    init(_ font: GlowFont) {
+        self.font = font
+        _scaled = ScaledMetric(wrappedValue: CGFloat(font.size), relativeTo: GlowTheme.textStyle(forSize: font.size))
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: scaled, weight: font.weight, design: font.design))
+    }
+}
+
+/// A square box that grows with the Text Size, like the glyph or words it holds.
+private struct GlowSquareModifier: ViewModifier {
+    @ScaledMetric private var side: CGFloat
+
+    init(_ side: Double) {
+        _side = ScaledMetric(wrappedValue: CGFloat(side), relativeTo: GlowTheme.textStyle(forSize: side))
+    }
+
+    func body(content: Content) -> some View {
+        content.frame(width: side, height: side)
+    }
+}
+
+/// A minimum height that grows with the Text Size, for a control whose words may wrap.
+private struct GlowMinHeightModifier: ViewModifier {
+    @ScaledMetric private var height: CGFloat
+    let alignment: Alignment
+
+    init(_ height: Double, alignment: Alignment) {
+        self.alignment = alignment
+        _height = ScaledMetric(wrappedValue: CGFloat(height), relativeTo: GlowTheme.textStyle(forSize: height))
+    }
+
+    func body(content: Content) -> some View {
+        content.frame(minHeight: height, alignment: alignment)
+    }
+}
+
+extension View {
+    /// A Glow font that follows the Text Size setting.
+    func font(_ glowFont: GlowFont) -> some View { modifier(GlowFontModifier(glowFont)) }
+
+    /// A `side` x `side` box (at the default Text Size) that scales with the Text Size.
+    func glowSquare(_ side: Double) -> some View { modifier(GlowSquareModifier(side)) }
+
+    /// At least `height` tall (at the default Text Size), growing with the Text Size and with the words.
+    func glowMinHeight(_ height: Double, alignment: Alignment = .center) -> some View {
+        modifier(GlowMinHeightModifier(height, alignment: alignment))
+    }
+}
+
 extension Color {
     /// A Glow palette colour.
     static func glow(_ token: GlowTheme.Token) -> Color { GlowTheme.color(token) }
@@ -160,6 +268,7 @@ extension View {
     func glowScreen() -> some View {
         scrollContentBackground(.hidden)
             .background { GlowWallpaper() }
+            .dynamicTypeSize(...GlowTheme.contentCap)
     }
 
     /// Animates changes of `value` per the theme's state-animation setting.

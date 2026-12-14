@@ -42,7 +42,7 @@ struct PhoneHomeContent: View {
                 capsuleButton(symbol: "person", label: "home.accounts", action: onAccounts)
             }
             .padding(.horizontal, m.capsulePadding)
-            .frame(height: m.capsuleHeight)
+            .glowMinHeight(m.capsuleHeight)
             .glowGlass(in: Capsule(), interactive: true)
         }
     }
@@ -50,9 +50,9 @@ struct PhoneHomeContent: View {
     private func capsuleButton(symbol: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: m.capsuleGlyph, weight: .semibold))
+                .font(GlowTheme.font(m.capsuleGlyph, .semibold))
                 .foregroundStyle(.primary)
-                .frame(width: m.capsuleButton, height: m.capsuleButton)
+                .glowSquare(m.capsuleButton)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -97,7 +97,7 @@ struct PhoneHomeContent: View {
         let hint = GlowTheme.metrics.hint
         return HStack(spacing: hint.spacing) {
             Image(systemName: m.hintIcon)
-                .font(.system(size: hint.glyphSize))
+                .font(GlowTheme.font(hint.glyphSize))
                 .foregroundStyle(.primary)
                 .accessibilityHidden(true)
             Text("home.favorites.empty")

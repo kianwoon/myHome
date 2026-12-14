@@ -105,9 +105,9 @@ struct BriturnLightPage: View {
             Task { await subject.power(!subject.isOn) }
         } label: {
             Image(systemName: "power")
-                .font(.system(size: m.backGlyph, weight: .heavy))
+                .font(GlowTheme.font(m.backGlyph, .heavy))
                 .foregroundStyle(Color.glow(on ? .litInk : .textMuted))
-                .frame(width: size, height: size)
+                .glowSquare(size)
                 .background(on ? tint(subject) : Color.glow(.raised), in: Circle())
                 .overlay {
                     if !on {
@@ -237,12 +237,12 @@ struct BriturnLightPage: View {
                 HStack(spacing: m.fineSpacing / 2) {
                     Text("light.fineTune").font(GlowTheme.font(m.swatchTitleSize, .heavy))
                     Image(systemName: "chevron.down")
-                        .font(.system(size: m.fineGlyph, weight: .heavy))
+                        .font(GlowTheme.font(m.fineGlyph, .heavy))
                         .rotationEffect(.degrees(fineOpen ? m.fineOpenDegrees : 0))
                 }
                 .foregroundStyle(Color.glow(.textSecondary))
                 .frame(maxWidth: .infinity)
-                .frame(height: GlowTheme.metrics.controls.segmentHeight)
+                .glowMinHeight(GlowTheme.metrics.controls.segmentHeight)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

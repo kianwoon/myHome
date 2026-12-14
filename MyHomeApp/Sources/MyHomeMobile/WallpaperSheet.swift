@@ -91,7 +91,7 @@ struct WallpaperSheet: View {
     /// The glass tile with an image icon and a dashed edge, shown until a photo is chosen.
     private var placeholder: some View {
         Image(systemName: "photo")
-            .font(.system(size: m.placeholderGlyph, weight: .regular))
+            .font(GlowTheme.font(m.placeholderGlyph))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .glowGlass(in: shape)
             .overlay {
@@ -130,9 +130,9 @@ struct WallpaperSheet: View {
     /// The accent-coloured check on the chosen preview.
     private var badge: some View {
         Image(systemName: "checkmark")
-            .font(.system(size: m.badgeGlyph, weight: .heavy))
+            .font(GlowTheme.font(m.badgeGlyph, .heavy))
             .foregroundStyle(Color.glow(.paper))
-            .frame(width: m.badgeSize, height: m.badgeSize)
+            .glowSquare(m.badgeSize)
             .background(GlowTheme.systemColour(named: GlowTheme.metrics.tabBar.accentName) ?? .accentColor, in: Circle())
             .padding(m.badgeInset)
             .accessibilityHidden(true)

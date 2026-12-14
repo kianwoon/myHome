@@ -303,13 +303,13 @@ struct RoomDetailView: View {
         return Button { if offersOff { confirmOff = true } else { context.switchRoom(room) } } label: {
             HStack(spacing: detail.capsuleSpacing) {
                 if let icon = layout.offIcon {
-                    Image(systemName: icon).font(.system(size: detail.capsuleGlyphSize, weight: .semibold))
+                    Image(systemName: icon).font(GlowTheme.font(detail.capsuleGlyphSize, .semibold))
                 }
                 Text(title).font(GlowTheme.font(detail.capsuleTextSize, .semibold))
             }
             .foregroundStyle(.primary)
             .padding(.horizontal, detail.capsuleHorizontalPadding)
-            .frame(height: detail.capsuleHeight)
+            .glowMinHeight(detail.capsuleHeight)
             .glowGlass(in: Capsule(), interactive: true)
             .opacity(busy ? GlowTheme.metrics.controls.disabledOpacity : 1)
         }

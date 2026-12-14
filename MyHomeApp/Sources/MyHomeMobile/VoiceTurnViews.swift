@@ -63,7 +63,7 @@ struct VoiceTurnView: View {
                     if let detail = turn.detail, detail != reply {
                         DisclosureGroup {
                             Text(detail)
-                                .font(.system(size: m.detailSize, design: .monospaced))
+                                .font(GlowTheme.font(m.detailSize, design: .monospaced))
                                 .wallpaperText(GlowTheme.metrics.glass.subtextOpacity)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         } label: {

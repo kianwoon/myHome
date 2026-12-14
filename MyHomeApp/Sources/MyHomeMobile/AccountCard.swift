@@ -36,9 +36,9 @@ struct AccountCard<Destination: View>: View {
         VStack(alignment: .leading, spacing: m.cardSpacing) {
             HStack(spacing: m.cardSpacing) {
                 Image(systemName: symbol)
-                    .font(.system(size: m.glyphSize, weight: .semibold))
+                    .font(GlowTheme.font(m.glyphSize, .semibold))
                     .foregroundStyle(tint)
-                    .frame(width: m.iconSize, height: m.iconSize)
+                    .glowSquare(m.iconSize)
                     .background(paper.opacity(GlowTheme.metrics.tile.onFillOpacity), in: Circle())
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {

@@ -7,6 +7,7 @@ extension GlowTheme {
     struct Metrics: Decodable {
         /// The font design of every text: the boards use plain San Francisco (`default`).
         let fontDesign: FontDesign
+        let typography: Typography
         let screen: Screen
         let halo: Halo
         let allOff: AllOff
@@ -47,6 +48,22 @@ extension GlowTheme {
         /// A system font design by name; any other value fails the decode, naming the key.
         enum FontDesign: String, Decodable {
             case `default`, rounded, serif, monospaced
+        }
+
+        /// Dynamic Type (the iPhone / iPad Text Size setting). A configured point size scales like the
+        /// text style of the first `textStyles` step whose `upTo` is above it (`Font.TextStyle` names:
+        /// caption2 ... largeTitle). `contentCap` is the largest size any screen follows, `gridCap` the
+        /// largest a tile / card grid follows, and from `singleColumnFrom` up a grid has one column
+        /// (all `DynamicTypeSize` case names).
+        struct Typography: Decodable {
+            struct Step: Decodable {
+                let upTo: Double
+                let style: String
+            }
+            let textStyles: [Step]
+            let contentCap: String
+            let gridCap: String
+            let singleColumnFrom: String
         }
 
         struct Screen: Decodable {

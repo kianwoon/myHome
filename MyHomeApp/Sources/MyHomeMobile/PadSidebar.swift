@@ -47,9 +47,9 @@ struct PadSidebar: View {
     private var brand: some View {
         HStack(spacing: m.brandSpacing) {
             Image(systemName: MainSection.home.symbol)
-                .font(.system(size: m.brandGlyph, weight: .heavy))
+                .font(GlowTheme.font(m.brandGlyph, .heavy))
                 .foregroundStyle(Color.glow(.onText))
-                .frame(width: m.brandTile, height: m.brandTile)
+                .glowSquare(m.brandTile)
                 .background(Color.glow(.onFill), in: RoundedRectangle(cornerRadius: m.brandRadius))
                 .accessibilityHidden(true)
             Text(verbatim: HomeHeader.appName)
@@ -67,15 +67,15 @@ struct PadSidebar: View {
                 Button { selection = item } label: {
                     HStack(spacing: m.rowSpacing) {
                         Image(systemName: item.symbol)
-                            .font(.system(size: m.rowGlyph, weight: chosen ? .heavy : .semibold))
-                            .frame(width: m.rowGlyph)
+                            .font(GlowTheme.font(m.rowGlyph, chosen ? .heavy : .semibold))
+                            .glowSquare(m.rowGlyph)
                         Text(item.title)
                             .font(GlowTheme.font(m.rowSize, chosen ? .heavy : .bold))
                         Spacer(minLength: 0)
                     }
                     .foregroundStyle(chosen ? selectedTint : Color.primary)
                     .padding(.horizontal, m.rowHorizontalPadding)
-                    .frame(height: m.rowHeight)
+                    .glowMinHeight(m.rowHeight)
                     .background(Color.glow(.paper).opacity(chosen ? m.selectedOpacity : 0),
                                 in: RoundedRectangle(cornerRadius: m.rowRadius))
                     .contentShape(RoundedRectangle(cornerRadius: m.rowRadius))
@@ -116,7 +116,7 @@ struct PadSidebar: View {
                 }
             }
             .padding(.horizontal, m.rowHorizontalPadding)
-            .frame(height: m.roomHeight)
+            .glowMinHeight(m.roomHeight)
             .background(Color.glow(.paper).opacity(open ? m.selectedOpacity : 0),
                         in: RoundedRectangle(cornerRadius: m.roomRadius))
             .contentShape(RoundedRectangle(cornerRadius: m.roomRadius))
@@ -134,7 +134,7 @@ struct PadSidebar: View {
                 Circle().fill(Color.primary.opacity(dots.on > 0 ? GlowTheme.metrics.tile.onFillOpacity : m.idleDotOpacity))
             }
         }
-        .frame(width: m.roomDot, height: m.roomDot)
+        .glowSquare(m.roomDot)
         .accessibilityHidden(true)
     }
 
@@ -142,9 +142,9 @@ struct PadSidebar: View {
         Button(action: onAccounts) {
             HStack(spacing: m.accountsSpacing) {
                 Image(systemName: "person")
-                    .font(.system(size: m.accountsGlyph, weight: .semibold))
+                    .font(GlowTheme.font(m.accountsGlyph, .semibold))
                     .foregroundStyle(.primary)
-                    .frame(width: m.accountsAvatar, height: m.accountsAvatar)
+                    .glowSquare(m.accountsAvatar)
                     .background(Color.glow(.paper).opacity(m.selectedOpacity), in: Circle())
                     .accessibilityHidden(true)
                 Text("home.accounts")
@@ -153,7 +153,7 @@ struct PadSidebar: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, m.accountsPadding)
-            .frame(height: m.accountsHeight)
+            .glowMinHeight(m.accountsHeight)
             .glowGlass(in: RoundedRectangle(cornerRadius: m.accountsRadius), interactive: true)
             .contentShape(RoundedRectangle(cornerRadius: m.accountsRadius))
         }

@@ -13,9 +13,9 @@ struct PadVoiceCard: View {
         Button(action: onOpen) {
             HStack(spacing: m.spacing) {
                 Image(systemName: "mic.fill")
-                    .font(.system(size: m.glyph))
+                    .font(GlowTheme.font(m.glyph))
                     .foregroundStyle(Color.glow(.ink))
-                    .frame(width: m.circle, height: m.circle)
+                    .glowSquare(m.circle)
                     .background(Color.glow(.paper).opacity(GlowTheme.metrics.tile.onFillOpacity), in: Circle())
                     .accessibilityHidden(true)
                 Text("voice.mic")

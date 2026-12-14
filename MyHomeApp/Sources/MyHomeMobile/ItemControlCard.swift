@@ -95,9 +95,9 @@ struct ItemControlCard: View {
         GlowSection {
             HStack(spacing: tile.contentSpacing) {
                 Image(systemName: layout.icon(for: current))
-                    .font(.system(size: tile.glyphSize))
+                    .font(GlowTheme.font(tile.glyphSize))
                     .foregroundStyle(.primary)
-                    .frame(width: tile.cardIconSize, height: tile.cardIconSize)
+                    .glowSquare(tile.cardIconSize)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(current.title)
@@ -106,7 +106,7 @@ struct ItemControlCard: View {
                     Text(context.stateText(current, layout: layout))
                         .font(GlowTheme.font(tile.stateSize, .regular))
                         .foregroundStyle(problem ? Color.glow(.dangerText) : Color.secondary)
-                        .lineLimit(1)
+                        .lineLimit(tile.nameLines)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if hasPower { powerButton }
@@ -128,9 +128,9 @@ struct ItemControlCard: View {
         let disabled = !context.canToggle(current) || context.isBusy(current)
         Button(action: togglePower) {
             Image(systemName: "power")
-                .font(.system(size: tile.cardPowerGlyph, weight: .semibold))
+                .font(GlowTheme.font(tile.cardPowerGlyph, .semibold))
                 .foregroundStyle(lit ? context.iconColour(current, layout: layout) : Color.primary)
-                .frame(width: size, height: size)
+                .glowSquare(size)
                 .background { if lit { Circle().fill(Color.glow(.paper).opacity(tile.onFillOpacity)) } }
                 .glowGlassIf(!lit, in: Circle())
                 .contentShape(Circle())

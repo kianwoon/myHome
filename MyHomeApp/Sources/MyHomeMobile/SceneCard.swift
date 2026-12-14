@@ -62,9 +62,9 @@ struct SceneCard: View {
     /// The scene's glyph in a translucent circle; dark while the scene runs.
     private var icon: some View {
         Image(systemName: scene.icon ?? GlowTheme.metrics.scene.defaultIcon)
-            .font(.system(size: phone.sceneGlyph, weight: .semibold))
+            .font(GlowTheme.font(phone.sceneGlyph, .semibold))
             .foregroundStyle(running ? Color.glow(.paper) : Color.primary)
-            .frame(width: phone.sceneCircle, height: phone.sceneCircle)
+            .glowSquare(phone.sceneCircle)
             .background(running ? Color.glow(.ink) : Color.primary.opacity(phone.sceneCircleOpacity), in: Circle())
             .accessibilityHidden(true)
     }
@@ -76,7 +76,7 @@ struct SceneCard: View {
                 .font(GlowTheme.font(m.capsuleTextSize, .semibold))
                 .foregroundStyle(Color.glow(.ink))
                 .padding(.horizontal, m.capsulePadding)
-                .frame(height: m.capsuleHeight)
+                .glowMinHeight(m.capsuleHeight)
                 .background(running ? Color.glow(.ink).opacity(m.stopFillOpacity)
                                     : Color.glow(.paper).opacity(tile.onFillOpacity), in: Capsule())
                 .contentShape(Capsule())

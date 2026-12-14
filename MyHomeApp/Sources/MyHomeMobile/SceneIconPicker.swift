@@ -14,9 +14,9 @@ struct SceneIconPicker: View {
                 let chosen = symbol == selection
                 Button { onPick(symbol) } label: {
                     Image(systemName: symbol)
-                        .font(.system(size: m.pickerGlyphSize, weight: .semibold))
+                        .font(GlowTheme.font(m.pickerGlyphSize, .semibold))
                         .foregroundStyle(Color.glow(chosen ? .onText : .controlGlyph))
-                        .frame(width: m.pickerIconSize, height: m.pickerIconSize)
+                        .glowSquare(m.pickerIconSize)
                         .background(Color.glow(chosen ? .onFill : .control), in: Circle())
                 }
                 .buttonStyle(.borderless)

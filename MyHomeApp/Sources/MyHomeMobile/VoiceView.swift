@@ -127,9 +127,9 @@ private struct VoiceScreen: View {
     private var sendButton: some View {
         Button(action: sendTyped) {
             Image(systemName: "arrow.up")
-                .font(.system(size: m.sendGlyph, weight: .bold))
+                .font(GlowTheme.font(m.sendGlyph, .bold))
                 .foregroundStyle(Color.glow(.ink))
-                .frame(width: m.micSize, height: m.micSize)
+                .glowSquare(m.micSize)
                 .background(Color.glow(.paper).opacity(GlowTheme.metrics.tile.onFillOpacity), in: Circle())
                 .contentShape(Circle())
         }
