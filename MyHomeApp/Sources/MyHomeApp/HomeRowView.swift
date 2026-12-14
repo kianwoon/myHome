@@ -19,14 +19,29 @@ struct HomeRowView: View {
     private var isBriturn: Bool { entry.members.allSatisfy { $0.category.lowercased() == DeviceGroup.briturnCategory } }
     private var isLight: Bool { isGroup || device?.kind == .light }
 
+    /// Group rows expand only from their chevron, so a click on the rest of the row selects it.
+    @State private var expanded = false
+
     var body: some View {
         if case .lightGroup(let name, let members) = entry {
-            DisclosureGroup {
-                ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
-                    HomeLightMemberRow(device: member, number: index + 1)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Button { withAnimation(.snappy) { expanded.toggle() } } label: {
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .rotationEffect(.degrees(expanded ? 90 : 0))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(expanded ? "Hide lights in \(name)" : "Show lights in \(name)")
+                    rowContent
                 }
-            } label: {
-                rowContent
+                if expanded {
+                    ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
+                        HomeLightMemberRow(device: member, number: index + 1)
+                    }
+                }
             }
             .help(name)
         } else {
