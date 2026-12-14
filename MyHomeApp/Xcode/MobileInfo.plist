@@ -18,8 +18,8 @@
 		<string>_googlecast._tcp</string>
 	</array>
 	<!-- Export compliance: every cipher the app uses comes from Apple's OS (CryptoKit,
-	     Security, HTTPS), so it uses only exempt encryption. Revisit if a non-Apple
-	     crypto library or a custom cipher is ever added. -->
+	     CommonCrypto, Security incl. the Tuya login RSA, HTTPS), so it uses only exempt
+	     encryption. Revisit if a non-Apple crypto library or a custom cipher is ever added. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSAppTransportSecurity</key>
