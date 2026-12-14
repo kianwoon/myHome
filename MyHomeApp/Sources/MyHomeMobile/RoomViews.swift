@@ -1,11 +1,10 @@
 import SwiftUI
 
-/// Rooms tab, arranged like the desktop: Tuya rooms, then Briturn light
-/// groups, then devices in no room, each under its own header. A card opens
-/// the room; its switch drives the whole room. A Rooms / Types picker switches
-/// to device tiles grouped by type instead (see `HomeTypeGroup`). The search
-/// bar narrows the rooms by name and lists the devices and light groups whose
-/// name (or one of whose lights' names) matches, wherever they live.
+/// Rooms tab (Glow, docs/glow-mockup/Rooms.dc.html): the title, a search field, a Rooms | Types
+/// control and a two-column grid of cards. A room card opens the room; a type card opens that
+/// type's tiles. The search narrows the rooms by name and lists the devices and light groups whose
+/// name (or one of whose lights' names) matches, wherever they live. Rooms are listed in the
+/// desktop's order: Tuya rooms, then Briturn light groups, then speakers, then devices in no room.
 struct RoomsTab: View {
     @ObservedObject var context: HomeContext
     let layout: HomeLayout
@@ -15,78 +14,104 @@ struct RoomsTab: View {
     @AppStorage("roomsGrouping") private var grouping: RoomsGrouping = .rooms
     @Environment(\.horizontalSizeClass) private var sizeClass
 
+    private var screen: GlowTheme.Metrics.Screen { GlowTheme.metrics.screen }
+    private var controls: GlowTheme.Metrics.Controls { GlowTheme.metrics.controls }
+    private var compact: Bool { sizeClass != .regular }
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: layout.gridSpacing) {
+                VStack(alignment: .leading, spacing: controls.titleSpacing) {
+                    if compact { header }
+                    GlowSearchField(text: $query, prompt: "rooms.search")
                     if trimmedQuery.isEmpty {
-                        groupingPicker
-                        switch grouping {
-                        case .rooms: allRooms
-                        case .types: allTypes
-                        }
-                    } else {
-                        searchResults(trimmedQuery)
+                        GlowSegmented(options: RoomsGrouping.allCases, selection: $grouping,
+                                      title: Self.title, label: "rooms.groupBy")
                     }
+                    VStack(alignment: .leading, spacing: screen.sectionSpacing) { content }
+                        .padding(.top, GlowTheme.metrics.rooms.gridTopSpacing)
+                    if context.rooms.isEmpty { emptyState }
+                    ErrorLines(context: context)
                 }
-                .padding(layout.gridSpacing)
-                if context.rooms.isEmpty {
-                    if context.tuya?.loading == true || context.briturn.loading {
-                        ProgressView()
-                    } else {
-                        Text("rooms.none").foregroundStyle(.secondary)
-                    }
-                }
-                ErrorLines(context: context)
+                .padding(.horizontal, screen.sidePadding)
+                .padding(.top, compact ? screen.headerTopPadding : 0)
+                .padding(.bottom, screen.sectionSpacing)
             }
-            .navigationTitle("tab.rooms")
+            .glowScreen()
+            .navigationTitle(compact ? "" : "tab.rooms")
+            .toolbar(compact ? .hidden : .automatic, for: .navigationBar)
+            .toolbar {
+                if !compact {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        addMenu { Label("rooms.add", systemImage: "plus") }
+                    }
+                }
+            }
             .navigationDestination(for: String.self) { id in
                 RoomDetailView(context: context, roomID: id, layout: layout)
             }
-            .refreshable { await context.refresh(userInitiated: true) }
-            .searchable(text: $query, prompt: Text("rooms.search"))
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button { showAddSpeaker = true } label: { Label("speaker.add", systemImage: "hifispeaker") }
-                        Button { showNearby = true } label: {
-                            Label("nearby.title", systemImage: "antenna.radiowaves.left.and.right")
-                        }
-                    } label: { Label("rooms.add", systemImage: "plus") }
-                }
+            .navigationDestination(for: TypeRoute.self) { route in
+                TypeDetailView(context: context, kind: route.kind, layout: layout)
             }
+            .refreshable { await context.refresh(userInitiated: true) }
             .sheet(isPresented: $showAddSpeaker) { AddSpeakerView(context: context, layout: layout) }
             .sheet(isPresented: $showNearby) { NearbyBluetoothView(context: context) }
         }
+        .fontDesign(.rounded)
     }
 
-    @ViewBuilder private var allRooms: some View {
-        ForEach(HomeRoom.Section.allCases, id: \.self) { section in
-            let rooms = context.rooms.filter { $0.section == section }
-            if !rooms.isEmpty {
-                Text(Self.header(section)).font(.title3.weight(.semibold))
-                roomGrid(rooms)
+    /// The title and, where the navigation bar's button would be, the add menu.
+    private var header: some View {
+        HStack {
+            GlowTitle(key: "tab.rooms")
+            Spacer(minLength: 0)
+            addMenu {
+                GlowRoundLabel(symbol: "plus").accessibilityLabel(Text("rooms.add"))
             }
         }
     }
 
-    private var groupingPicker: some View {
-        Picker("rooms.groupBy", selection: $grouping) {
-            ForEach(RoomsGrouping.allCases, id: \.self) { option in
-                Text(Self.title(option)).tag(option)
+    private func addMenu<Face: View>(@ViewBuilder label: () -> Face) -> some View {
+        Menu {
+            Button { showAddSpeaker = true } label: { Label("speaker.add", systemImage: "hifispeaker") }
+            Button { showNearby = true } label: {
+                Label("nearby.title", systemImage: "antenna.radiowaves.left.and.right")
             }
-        }
-        .pickerStyle(.segmented)
+        } label: { label() }
     }
 
-    /// Every device, light group and speaker as tiles, one section per type.
-    @ViewBuilder private var allTypes: some View {
-        ForEach(HomeTypeGroup.build(context.allItems, types: layout.categoryTypes ?? [:])) { group in
-            Label { Self.header(group.kind) } icon: { Image(systemName: icon(for: group)) }
-                .font(.title3.weight(.semibold))
-            tileGrid(group.items)
+    @ViewBuilder private var emptyState: some View {
+        if context.tuya?.loading == true || context.briturn.loading {
+            ProgressView().tint(Color.glow(.textMuted)).frame(maxWidth: .infinity)
+        } else {
+            Text("rooms.none")
+                .font(GlowTheme.font(GlowTheme.metrics.tile.stateSize, .regular))
+                .foregroundStyle(Color.glow(.textMuted))
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        if !trimmedQuery.isEmpty {
+            searchResults(trimmedQuery)
+        } else {
+            switch grouping {
+            case .rooms: roomGrid(HomeRoom.Section.allCases.flatMap { section in context.rooms.filter { $0.section == section } })
+            case .types: typeGrid
+            }
+        }
+    }
+
+    /// One card per type; a card opens that type's tiles.
+    private var typeGrid: some View {
+        let groups = HomeTypeGroup.build(context.allItems, types: layout.categoryTypes ?? [:])
+        return LazyVGrid(columns: cardColumns, spacing: GlowTheme.metrics.rooms.spacing) {
+            ForEach(groups) { group in
+                NavigationLink(value: TypeRoute(kind: group.kind)) {
+                    RoomCardLook(name: Self.header(group.kind), dots: context.deviceDots(group.items))
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 
@@ -94,11 +119,11 @@ struct RoomsTab: View {
         let rooms = context.rooms.filter { $0.displayName.localizedStandardContains(text) }
         let items = context.allItems.filter { Self.matches($0, text) }
         if !rooms.isEmpty {
-            Text("rooms.title").font(.title3.weight(.semibold))
+            sectionTitle("rooms.title")
             roomGrid(rooms)
         }
         if !items.isEmpty {
-            Text("rooms.search.devices").font(.title3.weight(.semibold))
+            sectionTitle("rooms.search.devices")
             tileGrid(items)
         }
         if rooms.isEmpty && items.isEmpty {
@@ -106,25 +131,34 @@ struct RoomsTab: View {
         }
     }
 
+    private func sectionTitle(_ key: LocalizedStringKey) -> some View {
+        Text(key)
+            .font(GlowTheme.font(screen.sectionTitleSize, .heavy))
+            .foregroundStyle(Color.glow(.text))
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// Two flexible columns on the iPhone; the layout's adaptive columns on the iPad.
+    private var cardColumns: [GridItem] {
+        let spacing = GlowTheme.metrics.rooms.spacing
+        if compact { return Array(repeating: GridItem(.flexible(), spacing: spacing), count: layout.roomGridColumns) }
+        return layout.roomColumns(sizeClass)
+    }
+
     private func roomGrid(_ rooms: [HomeRoom]) -> some View {
-        LazyVGrid(columns: layout.roomColumns(sizeClass), spacing: layout.gridSpacing) {
+        LazyVGrid(columns: cardColumns, spacing: GlowTheme.metrics.rooms.spacing) {
             ForEach(rooms) { room in
-                RoomCard(context: context, room: room, layout: layout)
+                RoomCard(context: context, room: room)
             }
         }
     }
 
     private func tileGrid(_ items: [HomeItem]) -> some View {
-        LazyVGrid(columns: layout.tileColumns(sizeClass), spacing: layout.gridSpacing) {
+        LazyVGrid(columns: layout.glowTileColumns(sizeClass), spacing: GlowTheme.metrics.tile.spacing) {
             ForEach(items) { item in
                 ItemTile(context: context, item: item, layout: layout)
             }
         }
-    }
-
-    /// A type's header symbol: its first item's icon, else the generic device one.
-    private func icon(for group: HomeTypeGroup) -> String {
-        group.items.first.map(layout.icon(for:)) ?? layout.genericDeviceIcon
     }
 
     /// An item matches on its own title; a light group also on any light's name.
@@ -138,15 +172,6 @@ struct RoomsTab: View {
 }
 
 extension RoomsTab {
-    static func header(_ section: HomeRoom.Section) -> LocalizedStringKey {
-        switch section {
-        case .rooms: return "rooms.title"
-        case .lights: return "rooms.section.lights"
-        case .speakers: return "rooms.section.speakers"
-        case .unassigned: return "rooms.section.unassigned"
-        }
-    }
-
     /// A configured type name is shown as written; the built-in kinds are localized.
     static func header(_ kind: HomeTypeGroup.Kind) -> Text {
         switch kind {
@@ -165,40 +190,52 @@ extension RoomsTab {
     }
 }
 
-/// One room card. The switch is a sibling of the NavigationLink, not inside
-/// its label, so taps on it are not swallowed by the link.
+extension HomeLayout {
+    /// Columns of a tile grid in the Glow screens: the theme's fixed count on the iPhone, the
+    /// layout's adaptive columns on the iPad.
+    func glowTileColumns(_ sizeClass: UserInterfaceSizeClass?) -> [GridItem] {
+        let tile = GlowTheme.metrics.tile
+        if sizeClass != .regular {
+            return Array(repeating: GridItem(.flexible(), spacing: tile.spacing), count: tile.columns)
+        }
+        return tileColumns(sizeClass)
+    }
+}
+
+/// What a type card pushes: the tiles of that type.
+struct TypeRoute: Hashable {
+    let kind: HomeTypeGroup.Kind
+}
+
+/// One room card. A tap opens the room. The room has no switch on its face; turning everything in
+/// it on or off is in the card's long-press menu and its accessibility actions.
 struct RoomCard: View {
     @ObservedObject var context: HomeContext
     let room: HomeRoom
-    let layout: HomeLayout
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            NavigationLink(value: room.id) { label }.buttonStyle(.plain)
-            Toggle(room.displayName, isOn: binding)
-                .labelsHidden()
-                .padding(layout.gridSpacing)
-                .disabled(!context.canSwitch(room) || context.isBusy(room))
+        NavigationLink(value: room.id) {
+            RoomCardLook(name: Text(verbatim: room.displayName), dots: context.deviceDots(room.items))
         }
+        .buttonStyle(.plain)
+        .contextMenu { if context.canSwitch(room) { switchButton } }
+        .accessibilityElement(children: .combine)
+        .accessibilityAction(named: Text(switchTitle)) { toggle() }
     }
 
-    private var label: some View {
-        let counts = context.counts(room.items)
-        return VStack(alignment: .leading, spacing: layout.gridSpacing / 2) {
-            Image(systemName: layout.icon(for: room)).font(.title2)
-            Spacer(minLength: 0)
-            Text(room.displayName).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
-            Text(HomeText.onOf(counts.on, counts.total)).font(.caption).foregroundStyle(.secondary)
+    private var switchButton: some View {
+        Button { toggle() } label: {
+            Label(switchTitle, systemImage: "power")
         }
-        .padding(layout.gridSpacing)
-        .frame(maxWidth: .infinity, minHeight: layout.tileMinHeight, alignment: .topLeading)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: layout.cornerRadius))
-        .contentShape(RoundedRectangle(cornerRadius: layout.cornerRadius))
+        .disabled(context.isBusy(room))
     }
 
-    private var binding: Binding<Bool> {
-        Binding(get: { context.isOn(room) },
-                set: { value in Task { await context.setRoom(room, to: value) } })
+    private var switchTitle: LocalizedStringKey { context.isOn(room) ? "rooms.turnOff" : "rooms.turnOn" }
+
+    private func toggle() {
+        guard context.canSwitch(room), !context.isBusy(room) else { return }
+        let value = !context.isOn(room)
+        Task { await context.setRoom(room, to: value) }
     }
 }
 
@@ -207,28 +244,63 @@ struct RoomDetailView: View {
     @ObservedObject var context: HomeContext
     let roomID: String
     let layout: HomeLayout
-    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
-        ScrollView {
-            if let room = context.room(id: roomID) {
-                LazyVGrid(columns: layout.tileColumns(sizeClass), spacing: layout.gridSpacing) {
-                    ForEach(room.items) { item in
-                        ItemTile(context: context, item: item, layout: layout)
-                    }
-                }
-                .padding(layout.gridSpacing)
-                .navigationTitle(room.displayName)
-            } else {
-                ContentUnavailableView("rooms.gone", systemImage: layout.roomIcon)
-            }
-            ErrorLines(context: context)
+        if let room = context.room(id: roomID) {
+            TileGridPage(context: context, items: room.items, layout: layout) { Text(verbatim: room.displayName) }
+        } else {
+            ContentUnavailableView("rooms.gone", systemImage: layout.roomIcon).glowScreen()
         }
-        .refreshable { await context.refresh(userInitiated: true) }
     }
 }
 
-/// The Tuya and Briturn error codes, each shown only when set.
+/// Type detail: the tiles of one type.
+struct TypeDetailView: View {
+    @ObservedObject var context: HomeContext
+    let kind: HomeTypeGroup.Kind
+    let layout: HomeLayout
+
+    var body: some View {
+        let group = HomeTypeGroup.build(context.allItems, types: layout.categoryTypes ?? [:]).first { $0.kind == kind }
+        TileGridPage(context: context, items: group?.items ?? [], layout: layout) { RoomsTab.header(kind) }
+    }
+}
+
+/// A pushed page of device tiles under a navigation title, on the Glow background.
+private struct TileGridPage: View {
+    @ObservedObject var context: HomeContext
+    let items: [HomeItem]
+    let layout: HomeLayout
+    let title: () -> Text
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    init(context: HomeContext, items: [HomeItem], layout: HomeLayout, title: @escaping () -> Text) {
+        self.context = context
+        self.items = items
+        self.layout = layout
+        self.title = title
+    }
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: layout.glowTileColumns(sizeClass), spacing: GlowTheme.metrics.tile.spacing) {
+                ForEach(items) { item in
+                    ItemTile(context: context, item: item, layout: layout)
+                }
+            }
+            .padding(.horizontal, GlowTheme.metrics.screen.sidePadding)
+            .padding(.vertical, GlowTheme.metrics.screen.contentSpacing)
+            ErrorLines(context: context).padding(.horizontal, GlowTheme.metrics.screen.sidePadding)
+        }
+        .glowScreen()
+        .navigationTitle(title())
+        .toolbar(.visible, for: .navigationBar)
+        .refreshable { await context.refresh(userInitiated: true) }
+        .fontDesign(.rounded)
+    }
+}
+
+/// The Tuya and Briturn error codes, each shown only when set, in the status colour.
 struct ErrorLines: View {
     @ObservedObject var context: HomeContext
 
@@ -237,7 +309,7 @@ struct ErrorLines: View {
             if let code = context.tuya?.errorCode { Text(code) }
             if let code = context.briturn.errorCode { Text(code) }
         }
-        .font(.footnote)
-        .foregroundStyle(.red)
+        .font(GlowTheme.font(GlowTheme.metrics.tile.stateSize, .regular))
+        .foregroundStyle(Color.glow(.dangerText))
     }
 }

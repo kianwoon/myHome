@@ -17,6 +17,11 @@ struct SceneEditorView: View {
                     TextField("scene.name.placeholder", text: Binding(
                         get: { scene.name }, set: { name in edit { $0.name = name } }))
                 }
+                Section("scene.icon") {
+                    SceneIconPicker(selection: scene.icon ?? GlowTheme.metrics.scene.defaultIcon) { symbol in
+                        edit { $0.icon = symbol }
+                    }
+                }
                 Section("scene.steps") {
                     ForEach(scene.steps) { step in
                         SceneStepRow(step: step, options: options) { changed in

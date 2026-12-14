@@ -12,6 +12,9 @@ struct MyHomeMobileApp: App {
                 // Navigation and selection carry no colour: colour is kept for what devices are doing.
                 .tint(.primary)
                 .toggleStyle(NeutralSwitchStyle())
+                // The Glow design is dark only, in the rounded system font.
+                .preferredColorScheme(.dark)
+                .fontDesign(.rounded)
         }
     }
 }

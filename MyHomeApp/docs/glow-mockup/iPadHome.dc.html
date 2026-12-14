@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iPad Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#FFFFFF}a:hover{color:#D7DBE2}
+button{font:inherit;color:inherit;border:0;margin:0;cursor:pointer;text-align:left}
+svg{display:block}
+</style>
+</helmet>
+<div style="width: 1180px; height: 820px; position: relative; overflow: hidden; background: #0D1015; color: #F3F1EC; font-family: ui-rounded, 'SF Pro Rounded', -apple-system, system-ui, sans-serif; display: flex">
+  <aside style="width: 240px; flex: 0 0 auto; box-sizing: border-box; padding: 32px 16px 24px; background: #0A0D11; border-right: 1px solid #1C2129; display: flex; flex-direction: column; gap: 6px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 10px 18px">
+      <div style="width: 32px; height: 32px; border-radius: 10px; background: #E8EBF0; color: #11141A; display: flex; align-items: center; justify-content: center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+      </div>
+      <div style="font-size: 20px; font-weight: 800">MyHome</div>
+    </div>
+    <nav aria-label="Sections" style="display: flex; flex-direction: column; gap: 4px">
+      <a href="iPadHome.dc.html" aria-current="page" style="height: 44px; border-radius: 14px; padding: 0 12px; background: rgba(255, 255, 255, 0.14); color: #FFFFFF; text-decoration: none; display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 800">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+      <a href="Rooms.dc.html" style="height: 44px; border-radius: 14px; padding: 0 12px; color: #B7BDC8; text-decoration: none; display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 700">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Rooms</a>
+      <a href="Main.dc.html" style="height: 44px; border-radius: 14px; padding: 0 12px; color: #B7BDC8; text-decoration: none; display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 700">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 3v4M17 5h4"/></svg>Scenes</a>
+      <a href="Voice.dc.html" style="height: 44px; border-radius: 14px; padding: 0 12px; color: #B7BDC8; text-decoration: none; display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 700">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/></svg>Voice</a>
+    </nav>
+    <div style="margin: 22px 12px 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #8B93A1">Rooms</div>
+    <sc-for list="{{roomNav}}" as="rn" hint-placeholder-count="6">
+      <a href="Rooms.dc.html" style="height: 40px; border-radius: 12px; padding: 0 12px; color: #D7DBE2; text-decoration: none; display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 600">
+        <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 4px; {{rn.dot}}"></span>
+        <span style="flex: 1">{{rn.name}}</span>
+        <span style="font-size: 13px; color: #8B93A1">{{rn.count}}</span>
+      </a>
+    </sc-for>
+    <div style="flex: 1"></div>
+    <button style="height: 52px; border-radius: 14px; padding: 0 12px; background: #13171D; display: flex; align-items: center; gap: 10px">
+      <span style="width: 32px; height: 32px; border-radius: 16px; background: #232833; color: #D7DBE2; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
+      <span style="font-size: 15px; font-weight: 700">Accounts</span>
+    </button>
+  </aside>
+
+  <main style="flex: 1; min-width: 0; position: relative; padding: 36px 32px 32px; box-sizing: border-box; display: flex; gap: 24px">
+    <div aria-hidden="true" style="position: absolute; top: -160px; left: 40px; width: 480px; height: 320px; border-radius: 50%; background: #FFB866; filter: blur(80px); opacity: 0.16"></div>
+
+    <div style="position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 26px">
+      <div>
+        <h1 style="margin: 0; font-size: 34px; line-height: 1.15; font-weight: 800">Good evening</h1>
+        <div style="margin-top: 4px; font-size: 16px; color: #B7BDC8; display: flex; align-items: center; gap: 8px">
+          <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #F3F1EC; box-shadow: 0 0 10px rgba(243, 241, 236, 0.6)"></span>
+          {{summary}}
+        </div>
+      </div>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 19px; font-weight: 800">Scenes</h2>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+          <button style="height: 88px; box-sizing: border-box; padding: 12px 14px; border-radius: 22px; background: #161A21; border: 1.5px solid #F3F1EC; color: #D7DBE2; display: flex; flex-direction: column; justify-content: space-between">
+            <span style="display: flex; justify-content: space-between; align-items: center; width: 100%"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16M17 4v16M2 9h5M2 15h5M17 9h5M17 15h5"/></svg><span style="font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 10px; background: #F3F1EC; color: #11141A">Running 2/5</span></span>
+            <span style="width: 100%"><span style="display: block; font-size: 15px; font-weight: 800; color: #F3F1EC">Movie night</span><span aria-hidden="true" style="display: flex; gap: 3px; margin-top: 6px"><span style="flex: 1; height: 5px; border-radius: 3px; background: #FFB866"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #7DB8FF"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #2C323D"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #2C323D"></span></span></span>
+          </button>
+          <button style="height: 88px; box-sizing: border-box; padding: 12px 14px; border-radius: 22px; background: #161A21; border: 1px solid #232833; color: #D7DBE2; display: flex; flex-direction: column; justify-content: space-between">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            <span style="width: 100%"><span style="display: block; font-size: 15px; font-weight: 800; color: #F3F1EC">Good night</span><span aria-hidden="true" style="display: flex; gap: 3px; margin-top: 6px"><span style="flex: 1; height: 5px; border-radius: 3px; background: #2C323D"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #2C323D"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #2C323D"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #5A4A33"></span></span></span>
+          </button>
+          <button style="height: 88px; box-sizing: border-box; padding: 12px 14px; border-radius: 22px; background: #161A21; border: 1px solid #232833; color: #D7DBE2; display: flex; flex-direction: column; justify-content: space-between">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <span style="width: 100%"><span style="display: block; font-size: 15px; font-weight: 800; color: #F3F1EC">Wake up</span><span aria-hidden="true" style="display: flex; gap: 3px; margin-top: 6px"><span style="flex: 1; height: 5px; border-radius: 3px; background: #E6F0FF"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #FFD9A0"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #FFD9A0"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #E8EBF0"></span></span></span>
+          </button>
+          <button style="height: 88px; box-sizing: border-box; padding: 12px 14px; border-radius: 22px; background: #161A21; border: 1px solid #232833; color: #D7DBE2; display: flex; flex-direction: column; justify-content: space-between">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            <span style="width: 100%"><span style="display: block; font-size: 15px; font-weight: 800; color: #F3F1EC">Leaving home</span><span aria-hidden="true" style="display: flex; gap: 3px; margin-top: 6px"><span style="flex: 1; height: 5px; border-radius: 3px; background: #2C323D"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #2C323D"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #2C323D"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #2C323D"></span></span></span>
+          </button>
+        </div>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 19px; font-weight: 800">Rooms</h2>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+          <sc-for list="{{rooms}}" as="r" hint-placeholder-count="4">
+            <div style="position: relative; overflow: hidden; box-sizing: border-box; padding: 16px; border-radius: 24px; display: flex; flex-direction: column; gap: 12px; {{r.cardStyle}}">
+              <div aria-hidden="true" style="position: absolute; top: -60px; right: -50px; width: 170px; height: 140px; border-radius: 50%; filter: blur(34px); {{r.halo}}"></div>
+              <div style="position: relative; display: flex; justify-content: space-between; align-items: baseline">
+                <div style="font-size: 18px; font-weight: 800">{{r.name}}</div>
+                <div style="font-size: 13px; font-weight: 700; {{r.subStyle}}">{{r.summary}}</div>
+              </div>
+              <div style="position: relative; display: flex; flex-direction: column; gap: 6px">
+                <sc-for list="{{r.devices}}" as="d" hint-placeholder-count="3">
+                  <button aria-pressed="{{d.on}}" style="height: 40px; box-sizing: border-box; padding: 0 12px; border-radius: 13px; display: flex; align-items: center; gap: 10px; {{d.style}}">
+                    <span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 5px; flex: 0 0 auto; {{d.dot}}"></span>
+                    <span style="flex: 1; min-width: 0; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{d.name}}</span>
+                    <span style="font-size: 12px; font-weight: 800; opacity: 0.75">{{d.state}}</span>
+                  </button>
+                </sc-for>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+    </div>
+
+    <aside style="position: relative; width: 300px; flex: 0 0 auto; display: flex; flex-direction: column; gap: 16px">
+      <section style="border-radius: 26px; background: #13171D; border: 1px solid #1F242D; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px">
+          <h2 style="margin: 0; font-size: 19px; font-weight: 800">On now</h2>
+          <button style="height: 32px; padding: 0 12px; border-radius: 16px; background: #2A1A17; color: #FF9C86; font-size: 13px; font-weight: 800">Turn all off</button>
+        </div>
+        <sc-for list="{{onNow}}" as="o" hint-placeholder-count="4">
+          <div style="height: 56px; display: flex; align-items: center; gap: 12px">
+            <span style="width: 36px; height: 36px; border-radius: 18px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; {{o.iconStyle}}">
+              <sc-if value="{{o.isFan}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.83 16.38a6.08 6.08 0 0 1-8.62-7l5.41 1.45a6.08 6.08 0 0 1 7-8.62l-1.45 5.41a6.08 6.08 0 0 1 8.62 7l-5.41-1.45a6.08 6.08 0 0 1-7 8.62l1.45-5.41Z"/></svg></sc-if>
+              <sc-if value="{{o.isLight}}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg></sc-if>
+            </span>
+            <span style="flex: 1; min-width: 0">
+              <span style="display: block; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{o.name}}</span>
+              <span style="display: block; font-size: 12px; color: #9AA2B1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{o.where}}</span>
+            </span>
+            <button role="switch" aria-checked="true" aria-label="{{o.name}}" style="width: 51px; height: 31px; border-radius: 16px; flex: 0 0 auto; position: relative; {{o.trackStyle}}">
+              <span aria-hidden="true" style="position: absolute; top: 2px; right: 2px; width: 27px; height: 27px; border-radius: 14px; background: #FFFFFF"></span>
+            </button>
+          </div>
+        </sc-for>
+      </section>
+
+      <a href="Voice.dc.html" style="border-radius: 26px; background: #13171D; border: 1px solid #1F242D; padding: 18px; display: flex; align-items: center; gap: 14px; text-decoration: none; color: #F3F1EC">
+        <span style="width: 56px; height: 56px; border-radius: 28px; flex: 0 0 auto; background: radial-gradient(circle at 35% 30%, #FFFFFF, #D5DAE2 50%, #8B93A1); color: #11141A; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 30px -8px rgba(255, 255, 255, 0.4)">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/></svg>
+        </span>
+        <span style="min-width: 0">
+          <span style="display: block; font-size: 16px; font-weight: 800">Hold to talk</span>
+          <span style="display: block; font-size: 13px; color: #9AA2B1">or say “小家小家”</span>
+          <span style="display: block; margin-top: 6px; font-size: 13px; color: #B7BDC8">Last: Kitchen fan is off.</span>
+        </span>
+      </a>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    // Lights: the colour the bulb reports. n: a non-light device that is on (one neutral look). x: off.
+    const light = { w: '#FFB866', s: '#FFD9A0', b: '#7DB8FF' };
+    const NEUTRAL = '#E8EBF0';
+    const onColour = (k) => light[k] || (k === 'n' ? NEUTRAL : null);
+    const rooms = [
+      { name: 'Living room', devices: [['Floor lamp', 'w', 'Warm white'], ['TV backlight', 'b', 'Ocean'], ['Speaker', 'x']] },
+      { name: 'Bedroom', devices: [['Ceiling', 's', 'Soft white'], ['Bedside lamps', 's', 'Soft white'], ['Air purifier', 'x']] },
+      { name: 'Kitchen', devices: [['Kitchen fan', 'n', 'Speed 2'], ['Kettle', 'x'], ['Counter light', 'x']] },
+      { name: 'Study', devices: [['Desk lamp', 'x'], ['Monitor plug', 'x'], ['Speaker', 'x']] }
+    ];
+    const roomCards = rooms.map((r) => {
+      const on = r.devices.filter((d) => d[1] !== 'x').length;
+      const glow = r.devices.map((d) => light[d[1]]).find(Boolean);
+      return {
+        name: r.name,
+        summary: on ? on + ' of ' + r.devices.length + ' on' : 'All off',
+        subStyle: on ? 'color:#E8EBF0' : 'color:#8B93A1',
+        cardStyle: on ? 'background:#191D24;border:1px solid #3A414D' : 'background:#13171D;border:1px solid #1F242D',
+        halo: glow ? 'background:' + glow + ';opacity:.32' : 'opacity:0',
+        devices: r.devices.map((d) => {
+          const c = onColour(d[1]);
+          return {
+            name: d[0], on: !!c, state: c ? d[2] : 'Off',
+            style: light[d[1]] ? 'background:linear-gradient(160deg,#FFFFFF66,' + c + ' 60%);background-color:' + c + ';color:#1A1408'
+              : c ? 'background:' + NEUTRAL + ';color:#11141A'
+              : 'background:#1C2129;color:#D7DBE2',
+            dot: c ? 'background:rgba(0,0,0,.3)' : 'background:#3A414D'
+          };
+        })
+      };
+    });
+    const onNow = [
+      { name: 'Floor lamp', where: 'Living room · Warm white 70%', k: 'w' },
+      { name: 'TV backlight', where: 'Living room · Ocean 30%', k: 'b' },
+      { name: 'Bedroom lights', where: 'Bedroom · Soft white · 2 on', k: 's' },
+      { name: 'Kitchen fan', where: 'Kitchen · Speed 2', k: 'n' }
+    ].map((o) => {
+      const c = onColour(o.k);
+      return {
+        ...o, isLight: !!light[o.k], isFan: o.k === 'n',
+        iconStyle: 'background:' + c + ';color:#11141A' + (light[o.k] ? ';box-shadow:0 0 14px ' + c + '88' : ''),
+        trackStyle: 'background:' + c
+      };
+    });
+    const dot = (c) => 'background:' + c + (c === NEUTRAL ? '' : ';box-shadow:0 0 8px ' + c);
+    return {
+      rooms: roomCards,
+      onNow,
+      summary: '5 devices on in 3 rooms',
+      roomNav: [
+        { name: 'Living room', count: '2', dot: dot(light.w) },
+        { name: 'Bedroom', count: '2', dot: dot(light.s) },
+        { name: 'Kitchen', count: '1', dot: dot(NEUTRAL) },
+        { name: 'Study', count: '', dot: 'background:#2C323D' },
+        { name: 'Bathroom', count: '', dot: 'background:#2C323D' },
+        { name: 'Balcony', count: '', dot: 'background:#2C323D' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

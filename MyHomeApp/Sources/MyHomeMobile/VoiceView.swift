@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The Voice tab: hold the mic to talk (or type), the agent answers on screen
-/// and aloud. Needs the voice settings from the plist, which a signed-in app has.
+/// The Voice tab (Glow, docs/glow-mockup/Voice.dc.html): hold the orb to talk (or type), the agent
+/// answers on screen and aloud. Needs the voice settings from the plist, which a signed-in app has.
 struct VoiceView: View {
     let services: HomeServices
 
@@ -20,63 +20,101 @@ private struct VoiceScreen: View {
     @State private var typed = ""
     @State private var showSettings = false
 
+    private var screen: GlowTheme.Metrics.Screen { GlowTheme.metrics.screen }
+    private var controls: GlowTheme.Metrics.Controls { GlowTheme.metrics.controls }
+    private var m: GlowTheme.Metrics.Voice { GlowTheme.metrics.voice }
+
     init(services: HomeServices, voice: VoiceConfig, models: ModelSettingsStore) {
         _model = StateObject(wrappedValue: VoiceModel(services: services, voice: voice))
         self.models = models
     }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 12) {
-                transcript
-                if let issue = model.issue { IssueBanner(issue: issue, onModelSettings: { showSettings = true }) }
-                composer
-                micButton
+        VStack(spacing: 0) {
+            header
+            transcript.padding(.top, m.transcriptTopSpacing)
+            if let issue = model.issue {
+                IssueBanner(issue: issue, onModelSettings: { showSettings = true })
+                    .padding(.top, m.bubbleSpacing)
             }
-            .padding()
-            .navigationTitle("voice.title")
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    if !model.turns.isEmpty {
-                        Button("voice.clear", systemImage: "trash") { model.clear() }
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("voice.settings", systemImage: "gearshape") { showSettings = true }
-                }
+            VoiceOrb(listener: model.listener, speaker: model.speaker, busy: model.busy,
+                     onPress: model.pressBegan, onRelease: model.pressEnded)
+                .padding(.top, m.orbTopSpacing)
+            composer.padding(.top, m.orbBottomSpacing)
+        }
+        .padding(.horizontal, screen.sidePadding)
+        .padding(.top, screen.headerTopPadding)
+        .padding(.bottom, screen.contentSpacing)
+        .fontDesign(.rounded)
+        .sheet(isPresented: $showSettings) { ModelSettingsView(store: models, standalone: true) }
+    }
+
+    private var header: some View {
+        HStack {
+            GlowTitle(key: "voice.title")
+            Spacer(minLength: 0)
+            HStack(spacing: controls.buttonSpacing) {
+                GlowRoundButton(symbol: "trash", label: "voice.clear") { model.clear() }
+                    .disabled(model.turns.isEmpty)
+                    .opacity(model.turns.isEmpty ? controls.disabledOpacity : 1)
+                GlowRoundButton(symbol: "slider.horizontal.3", label: "voice.settings") { showSettings = true }
             }
-            .sheet(isPresented: $showSettings) { ModelSettingsView(store: models, standalone: true) }
         }
     }
 
     private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
+                LazyVStack(alignment: .leading, spacing: m.bubbleSpacing) {
                     if model.turns.isEmpty {
-                        Text("voice.hint").foregroundStyle(.secondary).frame(maxWidth: .infinity)
-                            .multilineTextAlignment(.center).padding(.top, 40)
+                        Text("voice.hint")
+                            .font(GlowTheme.font(m.hintSize, .regular))
+                            .foregroundStyle(Color.glow(.textMuted))
+                            .frame(maxWidth: .infinity)
+                            .multilineTextAlignment(.center)
+                            .padding(.top, m.hintTopPadding)
                     }
                     ForEach(model.turns) { VoiceTurnView(turn: $0).id($0.id) }
                     LiveTranscript(listener: model.listener)
-                    if model.busy { ProgressView().frame(maxWidth: .infinity) }
+                    if model.busy { ProgressView().tint(Color.glow(.textMuted)).frame(maxWidth: .infinity) }
                 }
             }
+            .scrollBounceBehavior(.basedOnSize)
             .onChange(of: model.turns.count) { _, _ in
                 if let last = model.turns.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
             }
         }
     }
 
+    private var canSend: Bool { !typed.trimmed.isEmpty && !model.busy }
+
     private var composer: some View {
-        HStack {
-            TextField("voice.placeholder", text: $typed, axis: .vertical)
-                .textFieldStyle(.roundedBorder)
+        HStack(alignment: .bottom, spacing: m.composerSpacing) {
+            TextField("voice.placeholder", text: $typed,
+                      prompt: Text("voice.placeholder").foregroundStyle(Color.glow(.textMuted)), axis: .vertical)
+                .lineLimit(1...m.composerMaxLines)
+                .font(GlowTheme.font(controls.searchTextSize, .regular))
+                .foregroundStyle(Color.glow(.text))
                 .submitLabel(.send)
                 .onSubmit(sendTyped)
-            Button("voice.send", systemImage: "paperplane.fill", action: sendTyped)
-                .labelStyle(.iconOnly)
-                .disabled(typed.trimmed.isEmpty || model.busy)
+                .padding(.horizontal, m.composerPadding)
+                .padding(.vertical, m.composerVerticalPadding)
+                .frame(minHeight: m.composerHeight)
+                .background(Color.glow(.surface), in: RoundedRectangle(cornerRadius: m.composerRadius))
+                .overlay(RoundedRectangle(cornerRadius: m.composerRadius)
+                    .strokeBorder(Color.glow(.border), lineWidth: controls.borderWidth))
+            Button(action: sendTyped) {
+                Image(systemName: "arrow.up")
+                    .font(.system(size: m.sendGlyph, weight: .bold))
+                    .foregroundStyle(Color.glow(.text))
+                    .frame(width: m.composerHeight, height: m.composerHeight)
+                    .background(Color.glow(.bubble), in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canSend)
+            .opacity(canSend ? 1 : controls.disabledOpacity)
+            .accessibilityLabel("voice.send")
         }
     }
 
@@ -84,41 +122,5 @@ private struct VoiceScreen: View {
         let text = typed
         typed = ""
         Task { await model.send(text) }
-    }
-
-    private var micButton: some View {
-        MicButton(listener: model.listener, busy: model.busy, onPress: model.pressBegan, onRelease: model.pressEnded)
-    }
-}
-
-/// Press and hold to listen, release to send.
-private struct MicButton: View {
-    @ObservedObject var listener: SpeechListener
-    let busy: Bool
-    let onPress: () -> Void
-    let onRelease: () -> Void
-    @State private var holding = false
-
-    var body: some View {
-        let active = listener.isListening || holding
-        Image(systemName: active ? "waveform" : "mic.fill")
-            .font(.system(size: 40))
-            .foregroundStyle(OnLook.foreground)
-            .frame(width: 96, height: 96)
-            .background(OnLook.fill, in: Circle())
-            .scaleEffect(active ? 1.1 : 1)
-            .animation(.easeOut(duration: 0.15), value: active)
-            .opacity(busy ? 0.4 : 1)
-            .accessibilityLabel("voice.mic")
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { _ in
-                    guard !holding else { return }
-                    holding = true
-                    onPress()
-                }
-                .onEnded { _ in
-                    holding = false
-                    onRelease()
-                })
     }
 }

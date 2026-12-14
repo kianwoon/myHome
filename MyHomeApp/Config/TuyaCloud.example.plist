@@ -188,6 +188,9 @@
         <string>battery.75percent</string>
         <key>batteryLowIcon</key>
         <string>battery.25percent</string>
+        <!-- Optional: SF Symbol on an "On now" card's turn-off button; absent = the word "Off". -->
+        <key>offIcon</key>
+        <string>power</string>
         <!-- Optional: SF Symbol in a tile's red "offline" badge; absent = the words alone. -->
         <key>offlineIcon</key>
         <string>wifi.slash</string>

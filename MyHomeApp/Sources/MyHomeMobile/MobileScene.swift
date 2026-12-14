@@ -9,11 +9,15 @@ struct MobileScene: Codable, Identifiable, Equatable {
     var id: UUID
     var name: String
     var steps: [MobileSceneStep]
+    /// SF Symbol name chosen in the editor; nil (and any scene saved before icons) takes the
+    /// theme's default icon.
+    var icon: String?
 
-    init(id: UUID = UUID(), name: String = "", steps: [MobileSceneStep] = []) {
+    init(id: UUID = UUID(), name: String = "", steps: [MobileSceneStep] = [], icon: String? = nil) {
         self.id = id
         self.name = name
         self.steps = steps
+        self.icon = icon
     }
 
     /// The trimmed name, or "Untitled scene" while it is empty.
@@ -22,7 +26,7 @@ struct MobileScene: Codable, Identifiable, Equatable {
         return trimmed.isEmpty ? String(localized: "scene.untitled") : trimmed
     }
 
-    private enum Keys: String, CodingKey { case id, name, steps }
+    private enum Keys: String, CodingKey { case id, name, steps, icon }
 
     /// Decodes one step or nothing, so a bad element does not fail the array.
     private struct LossyStep: Decodable {
@@ -36,6 +40,7 @@ struct MobileScene: Codable, Identifiable, Equatable {
         name = (try? container.decodeIfPresent(String.self, forKey: .name)) ?? ""
         let lossy = (try? container.decodeIfPresent([LossyStep].self, forKey: .steps)) ?? []
         steps = lossy.compactMap(\.step)
+        icon = (try? container.decodeIfPresent(String.self, forKey: .icon)).flatMap { $0 }
     }
 }
 

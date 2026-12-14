@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iPhone Light control</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#FFFFFF}a:hover{color:#D7DBE2}
+button{font:inherit;color:inherit;border:0;margin:0;cursor:pointer;text-align:left}
+svg{display:block}
+input[type=range]{-webkit-appearance:none;appearance:none;height:28px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:#232833}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:14px;background:#F3F1EC;margin-top:-10px;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #0D1015; color: #F3F1EC; font-family: ui-rounded, 'SF Pro Rounded', -apple-system, system-ui, sans-serif; box-sizing: border-box">
+  <div aria-hidden="true" style="position: absolute; left: 50%; top: 220px; width: 520px; height: 520px; margin-left: -260px; border-radius: 50%; filter: blur(80px); transition: opacity .3s, background .3s; background: {{color}}; opacity: {{haloOpacity}}"></div>
+
+  <div style="position: relative; padding: 58px 20px 0; display: flex; flex-direction: column; align-items: center">
+    <div style="width: 100%; display: flex; justify-content: space-between; align-items: center">
+      <a href="Rooms.dc.html" aria-label="Back to Living room" style="width: 44px; height: 44px; border-radius: 22px; background: rgba(26, 31, 39, 0.8); border: 1px solid #262C37; color: #D7DBE2; display: flex; align-items: center; justify-content: center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+      </a>
+      <div style="text-align: center">
+        <h1 style="margin: 0; font-size: 18px; font-weight: 800">Floor lamp</h1>
+        <div style="font-size: 13px; color: #9AA2B1">Living room</div>
+      </div>
+      <button onClick="{{togglePower}}" aria-label="Power" aria-pressed="{{on}}" style="width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; transition: background .3s; {{powerStyle}}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>
+      </button>
+    </div>
+
+    <div style="margin-top: 20px; text-align: center">
+      <div style="font-size: 56px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em">{{levelText}}</div>
+      <div style="font-size: 14px; font-weight: 700; color: #9AA2B1">{{colorName}}</div>
+    </div>
+
+    <button onClick="{{togglePower}}" aria-label="Brightness {{levelText}}, tap to switch" style="margin-top: 20px; position: relative; width: 140px; height: 300px; border-radius: 44px; background: #1A1E26; border: 1px solid #2A303B; overflow: hidden; box-shadow: {{pillShadow}}">
+      <div style="position: absolute; left: 0; right: 0; bottom: 0; transition: height .25s, background .3s; height: {{fillHeight}}; background: {{fillBg}}"></div>
+      <div style="position: absolute; left: 0; right: 0; bottom: 22px; display: flex; justify-content: center; color: {{iconColor}}">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </div>
+    </button>
+
+    <input type="range" min="1" max="100" value="{{level}}" onChange="{{setLevel}}" aria-label="Brightness" style="margin-top: 24px; width: 300px">
+
+    <div style="margin-top: 28px; width: 100%; display: flex; flex-direction: column; gap: 12px">
+      <div style="font-size: 14px; font-weight: 800; color: #B7BDC8">White and colour</div>
+      <div style="display: flex; justify-content: space-between">
+        <sc-for list="{{swatches}}" as="sw" hint-placeholder-count="8">
+          <button onClick="{{sw.pick}}" aria-label="{{sw.name}}" aria-pressed="{{sw.selected}}" style="width: 38px; height: 38px; border-radius: 19px; background: {{sw.hex}}; {{sw.ring}}"></button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="margin-top: 24px; width: 100%; height: 60px; box-sizing: border-box; padding: 0 16px; border-radius: 18px; background: rgba(22, 26, 33, 0.85); border: 1px solid #232833; display: flex; align-items: center; gap: 12px">
+      <div style="width: 34px; height: 34px; border-radius: 17px; background: #232833; color: #B7BDC8; display: flex; align-items: center; justify-content: center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      </div>
+      <div style="flex: 1">
+        <div style="font-size: 15px; font-weight: 700">Schedule</div>
+        <div style="font-size: 13px; color: #9AA2B1">Off at 23:30 every day</div>
+      </div>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6B7383" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { on: true, level: 70, pick: 0 };
+  }
+  renderVals() {
+    const sws = [
+      { name: 'Warm', hex: '#FFB866' }, { name: 'Soft', hex: '#FFD9A0' },
+      { name: 'Neutral', hex: '#FFF1D6' }, { name: 'Cool', hex: '#E6F0FF' },
+      { name: 'Rose', hex: '#FF7A9A' }, { name: 'Violet', hex: '#A98BFF' },
+      { name: 'Ocean', hex: '#7DB8FF' }, { name: 'Mint', hex: '#5EE1A8' }
+    ];
+    const s = this.state;
+    const c = sws[s.pick];
+    return {
+      on: s.on,
+      level: s.level,
+      color: c.hex,
+      colorName: !s.on ? 'Tap the lamp to switch on' : s.pick < 4 ? c.name + ' white' : c.name,
+      levelText: s.on ? s.level + '%' : 'Off',
+      haloOpacity: s.on ? (0.12 + s.level / 100 * 0.45).toFixed(2) : 0,
+      fillHeight: s.on ? s.level + '%' : '0%',
+      fillBg: 'linear-gradient(180deg,' + c.hex + ',' + c.hex + 'CC)',
+      iconColor: s.on && s.level > 12 ? '#1B1206' : '#6B7383',
+      pillShadow: s.on ? '0 20px 60px -20px ' + c.hex : 'none',
+      powerStyle: s.on ? 'background:' + c.hex + ';color:#1B1206' : 'background:#1A1F27;color:#9AA2B1;border:1px solid #262C37',
+      togglePower: () => this.setState({ on: !this.state.on }),
+      setLevel: (e) => this.setState({ level: Number(e.target.value), on: true }),
+      swatches: sws.map((sw, i) => ({
+        ...sw,
+        selected: i === s.pick,
+        ring: i === s.pick ? 'box-shadow:0 0 0 3px #0D1015,0 0 0 5px ' + sw.hex : 'box-shadow:none',
+        pick: () => this.setState({ pick: i, on: true })
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

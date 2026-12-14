@@ -74,35 +74,54 @@ struct MainTabView: View {
         }
     }
 
-    /// Compact width (iPhone, narrow iPad window): the tab bar.
+    /// Compact width (iPhone, narrow iPad window): the floating tab bar. The `TabView` still holds
+    /// each section (so its navigation stack and state survive a tab change) but its own bar is hidden.
     private func tabLayout(_ layout: HomeLayout) -> some View {
-        TabView {
+        TabView(selection: $section) {
             ForEach(MainSection.allCases) { item in
                 content(item, layout)
-                    .tabItem { Label(item.title, systemImage: item.symbol) }
+                    // Scroll content, and pages pushed from it, stop above the floating bar.
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        Color.clear.frame(height: FloatingTabBar.clearance)
+                    }
+                    // The hide request comes from each tab's content, which is where TabView reads it.
+                    .toolbar(.hidden, for: .tabBar)
+                    .tag(item)
             }
+        }
+        .overlay {
+            // Placed from the screen's bottom edge (as the mockup measures it), not the safe area.
+            FloatingTabBar(selection: $section)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .ignoresSafeArea(edges: .bottom)
         }
         .tint(.primary)
     }
 
     /// Regular width (iPad): the sections in a sidebar, the chosen one in the detail column.
     private func sidebarLayout(_ layout: HomeLayout) -> some View {
-        NavigationSplitView {
-            List(MainSection.allCases, selection: Binding<MainSection?>(
-                get: { section }, set: { if let new = $0 { section = new } })) { item in
-                // The implicit row tag is `id` (a String); tag the section itself so it matches the selection type.
-                Label(item.title, systemImage: item.symbol).tag(item)
-            }
-        } detail: {
+        // A fixed sidebar column and the section beside it (docs/glow-mockup/iPadHome.dc.html), not the
+        // system split view, whose sidebar chrome cannot be drawn to the mockup. Each section keeps
+        // its own navigation stack.
+        HStack(spacing: 0) {
+            PadSidebar(context: context, selection: $section, onAccounts: onAccounts)
             content(section, layout)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .background { Color.glow(.background).ignoresSafeArea() }
         .tint(.primary)
     }
 
-    @ViewBuilder private func content(_ item: MainSection, _ layout: HomeLayout) -> some View {
+    /// One section on the Glow background (its lists and forms draw none of their own).
+    private func content(_ item: MainSection, _ layout: HomeLayout) -> some View {
+        sectionView(item, layout).glowScreen()
+    }
+
+    @ViewBuilder private func sectionView(_ item: MainSection, _ layout: HomeLayout) -> some View {
         switch item {
         case .home:
-            HomeView(context: context, scenes: services.scenes, runs: services.sceneRuns, layout: layout, onAccounts: onAccounts)
+            HomeView(context: context, scenes: services.scenes, runs: services.sceneRuns, layout: layout, onAccounts: onAccounts,
+                     onOpenVoice: { section = .voice })
         case .rooms: RoomsTab(context: context, layout: layout)
         case .scenes: ScenesView(scenes: services.scenes, runs: services.sceneRuns, context: context)
         case .voice: VoiceView(services: services)

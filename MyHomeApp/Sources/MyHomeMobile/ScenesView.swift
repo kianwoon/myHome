@@ -22,6 +22,7 @@ struct ScenesView: View {
                     }
                     .onMove(perform: scenes.move)
             }
+            .glowScreen()
             .overlay {
                 if scenes.scenes.isEmpty {
                     ContentUnavailableView {
@@ -52,7 +53,7 @@ struct ScenesView: View {
                 VStack(alignment: .leading) {
                     Text(scene.displayName)
                     Text("scenes.steps \(scene.steps.count)").font(.caption).foregroundStyle(.secondary)
-                    if let layout = context.settings?.home { SceneColourStrip(scene: scene, layout: layout) }
+                    SceneColourStrip(scene: scene)
                 }
             }
             RunSceneButton(scene: scene, runs: runs)

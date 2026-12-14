@@ -1,113 +1,123 @@
 import SwiftUI
 
-/// Home tab: summary line, the "On now" strip (tap to turn off) and the
-/// favorites grid. The Accounts button stays here.
+/// Home tab ("Glow", docs/glow-mockup/Main.dc.html): on the iPhone a header (greeting, summary,
+/// Accounts button), the "On now" chips, the scene cards and a two-column grid of tiles, over a
+/// halo of the brightest lit light. The iPad has its own arrangement (`PadHomeContent`, from
+/// docs/glow-mockup/iPadHome.dc.html) inside the sidebar shell.
 struct HomeView: View {
     @ObservedObject var context: HomeContext
     @ObservedObject var scenes: SceneStore
     @ObservedObject var runs: SceneRunModel
     let layout: HomeLayout
     let onAccounts: () -> Void
-    @State private var confirmAllOff = false
+    /// Opens the Voice section (the iPad's voice card).
+    var onOpenVoice: () -> Void = {}
+    /// The scene just added from the "New scene" card, open in the editor sheet.
+    @State private var newSceneID: UUID?
     @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var screen: GlowTheme.Metrics.Screen { GlowTheme.metrics.screen }
+    private var compact: Bool { sizeClass != .regular }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: layout.gridSpacing) {
-                    Text(HomeText.devicesOn(context.onCount)).font(.title3.weight(.semibold))
-                    if !context.onNowItems.isEmpty { onNow }
-                    SceneStrip(scenes: scenes, runs: runs, layout: layout)
-                    favorites
-                    ErrorLines(context: context)
+                if compact {
+                    VStack(alignment: .leading, spacing: screen.sectionSpacing) {
+                        HomeHeader(devicesOn: context.onCount, roomsOn: roomsOn, onAccounts: onAccounts)
+                            .padding(.horizontal, screen.sidePadding)
+                        OnNowSection(context: context, layout: layout)
+                        SceneStrip(scenes: scenes, runs: runs, onNewScene: addScene)
+                        favorites
+                        ErrorLines(context: context).padding(.horizontal, screen.sidePadding)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, screen.headerTopPadding)
+                    .padding(.bottom, screen.sectionSpacing)
+                } else {
+                    PadHomeContent(context: context, scenes: scenes, runs: runs, layout: layout,
+                                   onNewScene: addScene, onOpenVoice: onOpenVoice)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(layout.gridSpacing)
             }
-            .navigationTitle("home.title")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: onAccounts) {
-                        Label("home.accounts", systemImage: "person.crop.circle")
+            .background { AmbientHalo(colour: context.haloColour, pad: !compact) }
+            .refreshable { await context.refresh(userInitiated: true) }
+            // The header stands in for the navigation bar's title; on the iPad the Accounts button is
+            // the sidebar's.
+            .navigationTitle("")
+            .toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: newSceneBinding) {
+                if let id = newSceneID {
+                    NavigationStack {
+                        SceneEditorView(sceneID: id, scenes: scenes, runs: runs, context: context)
+                            .toolbar {
+                                ToolbarItem(placement: .confirmationAction) {
+                                    Button("accounts.done") { newSceneID = nil }
+                                }
+                            }
                     }
                 }
             }
-            .refreshable { await context.refresh(userInitiated: true) }
         }
+        .fontDesign(.rounded)
     }
 
-    /// Everything that is on, one row each with its own switch, and one
-    /// button (confirmed first) that turns them all off.
-    private var onNow: some View {
-        VStack(alignment: .leading, spacing: layout.gridSpacing / 2) {
-            HStack {
-                Text("home.onNow").font(.headline)
-                Spacer()
-                Button("home.allOff", role: .destructive) { confirmAllOff = true }
-                    .buttonStyle(.bordered)
-                    // Red is reserved for destructive actions and failures; the neutral app tint would hide it.
-                    .tint(.red)
-                    .disabled(context.onNowItems.allSatisfy { context.isBusy($0) })
-            }
-            VStack(spacing: 0) {
-                ForEach(context.onNowItems) { item in
-                    onRow(item)
-                    if item.id != context.onNowItems.last?.id { Divider() }
-                }
-            }
-            .padding(.horizontal, layout.gridSpacing)
-            .background(.quaternary, in: RoundedRectangle(cornerRadius: layout.cornerRadius))
-        }
-        .confirmationDialog("home.allOff.confirm", isPresented: $confirmAllOff, titleVisibility: .visible) {
-            Button("home.allOff", role: .destructive) {
-                let items = context.onNowItems
-                Task { for item in items { await context.setOn(item, false) } }
-            }
-        }
+    /// How many rooms have something on.
+    private var roomsOn: Int { context.rooms.filter { context.isOn($0) }.count }
+
+    /// The "New scene" card: adds an empty scene and opens it in the editor.
+    private func addScene() {
+        let scene = MobileScene()
+        scenes.add(scene)
+        newSceneID = scene.id
     }
 
-    private func onRow(_ item: HomeItem) -> some View {
-        HStack {
-            Image(systemName: layout.icon(for: item))
-                .foregroundStyle(context.lightColour(item) ?? .primary)
-                .frame(width: layout.gridSpacing * 2)
-            VStack(alignment: .leading) {
-                Text(item.title).lineLimit(1)
-                if let detail = detail(item) {
-                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-            }
-            Spacer()
-            if context.isBusy(item) { ProgressView() }
-            Toggle(item.title, isOn: Binding(get: { context.isOn(item) == true },
-                                             set: { value in Task { await context.setOn(item, value) } }))
-                .labelsHidden()
-                .disabled(context.isBusy(item))
-        }
-        .padding(.vertical, layout.gridSpacing / 2)
+    private var newSceneBinding: Binding<Bool> {
+        Binding(get: { newSceneID != nil }, set: { if !$0 { newSceneID = nil } })
     }
 
-    /// The room it is in, and for a light group how many of its lights are on.
-    private func detail(_ item: HomeItem) -> String? {
-        let room = context.rooms.first { $0.items.contains { $0.key == item.key } }?.displayName
-        var parts = [String]()
-        if let room = room, room != item.title { parts.append(room) }
-        if case .lights(let group) = item { parts.append(group.summary) }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    /// The pinned items; until anything is pinned, every light group and device, so Home is full —
+    /// lights first, then what is on, as in the design.
+    private var gridItems: [HomeItem] {
+        let pinned = context.favoriteItems
+        guard pinned.isEmpty else { return pinned }
+        let all = context.allItems
+        func rank(_ item: HomeItem) -> Int {
+            let light: Bool
+            if case .lights = item { light = true } else { light = false }
+            return (light ? 0 : 2) + (context.isOn(item) == true ? 0 : 1)
+        }
+        return all.enumerated()
+            .sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }
+            .map(\.element)
+    }
+
+    /// Two flexible columns on the iPhone; the layout's adaptive columns on the iPad.
+    private var columns: [GridItem] {
+        let tile = GlowTheme.metrics.tile
+        if compact {
+            return Array(repeating: GridItem(.flexible(), spacing: tile.spacing), count: tile.columns)
+        }
+        return layout.tileColumns(sizeClass)
     }
 
     private var favorites: some View {
-        VStack(alignment: .leading) {
-            Text("home.favorites").font(.headline)
+        VStack(alignment: .leading, spacing: screen.contentSpacing) {
+            Text("home.favorites")
+                .font(GlowTheme.font(screen.sectionTitleSize, .heavy))
+                .foregroundStyle(Color.glow(.text))
+                .accessibilityAddTraits(.isHeader)
             if context.favoriteItems.isEmpty {
-                Text("home.favorites.empty").font(.callout).foregroundStyle(.secondary)
-            } else {
-                LazyVGrid(columns: layout.tileColumns(sizeClass), spacing: layout.gridSpacing) {
-                    ForEach(context.favoriteItems) { item in
-                        ItemTile(context: context, item: item, layout: layout)
-                    }
+                Text("home.favorites.empty")
+                    .font(GlowTheme.font(GlowTheme.metrics.tile.stateSize, .regular))
+                    .foregroundStyle(Color.glow(.textMuted))
+                    .lineLimit(1)
+            }
+            LazyVGrid(columns: columns, spacing: GlowTheme.metrics.tile.spacing) {
+                ForEach(gridItems) { item in
+                    ItemTile(context: context, item: item, layout: layout)
                 }
             }
         }
+        .padding(.horizontal, screen.sidePadding)
     }
 }

@@ -11,6 +11,8 @@ struct ItemTile: View {
     @ObservedObject var context: HomeContext
     let item: HomeItem
     let layout: HomeLayout
+    /// How the item looks: a tile, or (the iPad's room cards) one slim row. Every action is the same.
+    var face: Face = .tile
     @State private var showLights = false
     @State private var showGroupEditor = false
     @State private var showControls = false
@@ -64,10 +66,22 @@ struct ItemTile: View {
             }
     }
 
+    enum Face { case tile, row }
+
+    @ViewBuilder private var label: some View {
+        switch face {
+        case .tile: tile
+        case .row:
+            PadDeviceRow(title: item.title, state: stateText, isOn: context.isOn(item) == true,
+                         busy: context.isBusy(item) || isUpdating, light: context.lightRGB(item))
+        }
+    }
+
     private var tile: TileView {
         TileView(icon: layout.icon(for: item), title: item.title, state: stateText,
                  isOn: context.isOn(item) == true, busy: context.isBusy(item) || isUpdating, layout: layout,
-                 battery: batteryLevel, lightColour: context.lightColour(item), offline: isOffline)
+                 battery: batteryLevel, light: context.lightRGB(item), offline: isOffline,
+                 level: context.lightBrightness(item))
     }
 
     /// Unreachable, where the state text reads "Offline": a device offline in the cloud and out
@@ -98,23 +112,23 @@ struct ItemTile: View {
         switch item {
         case .device(let row):
             if let model = context.deviceModel(row), model.powerControl == nil {
-                NavigationLink { DeviceView(model: model) } label: { tile }.buttonStyle(.plain)
+                NavigationLink { DeviceView(model: model) } label: { label }.buttonStyle(.plain)
             } else {
                 toggleButton
             }
         case .lights:
-            Button { showPage = true } label: { tile }.buttonStyle(.plain)
+            Button { showPage = true } label: { label }.buttonStyle(.plain)
         case .speaker:
             toggleButton
         case .cast:
-            Button { showCast = true } label: { tile }.buttonStyle(.plain)
+            Button { showCast = true } label: { label }.buttonStyle(.plain)
         }
     }
 
     private var toggleButton: some View {
         Button {
             Task { await context.setOn(item, !(context.isOn(item) ?? false)) }
-        } label: { tile }
+        } label: { label }
         .buttonStyle(.plain)
         .disabled(!context.canToggle(item) || context.isBusy(item))
     }
@@ -129,7 +143,11 @@ struct ItemTile: View {
             guard let on = model.isOn else { return String(localized: "tile.unknown") }
             return on ? String(localized: "tile.on") : String(localized: "tile.off")
         case .lights(let group):
-            return group.summary
+            // A lit light is named by its colour ("Warm white", "Ocean"), a group adds how many are on.
+            // One that is off simply reads "Off"; unknown or offline lights keep the group's summary.
+            if context.isOn(item) == false, group.offlineCount == 0, group.knownCount > 0 { return String(localized: "tile.off") }
+            guard let name = context.lightColourName(item) else { return group.summary }
+            return group.rows.count > 1 ? String(localized: "tile.colourGroup \(name) \(group.summary)") : name
         case .speaker(let record):
             guard let on = context.speakers.isOn(record.id) else {
                 return context.speakers.hasFailed(record.id) ? String(localized: "tile.offline") : String(localized: "tile.unknown")

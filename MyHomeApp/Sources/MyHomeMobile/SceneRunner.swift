@@ -16,6 +16,8 @@ struct SceneRunner {
     var sleep: (Int) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
     /// Told when a wait starts (with the time it ends) and when it is over (nil).
     var onWait: (Date?) -> Void = { _ in }
+    /// Told as each step starts, with its 1-based position in the scene.
+    var onStep: (Int) -> Void = { _ in }
 
     func run(_ scene: MobileScene) async -> SceneRunResult {
         let toolbox = HomeToolbox(context: context)
@@ -23,7 +25,8 @@ struct SceneRunner {
         var blocked = Set<String>()
         var outcomes: [SceneStepOutcome] = []
         var stopped = false
-        for step in scene.steps {
+        for (index, step) in scene.steps.enumerated() {
+            onStep(index + 1)
             if Task.isCancelled { stopped = true }
             if case .wait(let requested) = step.action {
                 let outcome = await wait(step, requested: requested, options: options)
@@ -151,6 +154,8 @@ final class SceneRunModel: ObservableObject {
     @Published private(set) var resultSceneId: UUID?
     /// When the wait step now in progress ends; nil while no wait is running.
     @Published private(set) var waitEndsAt: Date?
+    /// The 1-based position of the step now running; nil while no scene runs.
+    @Published private(set) var runningStep: Int?
     private let context: HomeContext
     /// The run in progress, kept so Stop can cancel it.
     private var runTask: Task<SceneRunResult, Never>?
@@ -170,12 +175,14 @@ final class SceneRunModel: ObservableObject {
         result = nil
         var runner = SceneRunner(context: context)
         runner.onWait = { [weak self] endsAt in self?.waitEndsAt = endsAt }
+        runner.onStep = { [weak self] step in self?.runningStep = step }
         let task = Task { await runner.run(scene) }
         runTask = task
         let outcome = await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
         result = outcome
         resultSceneId = scene.id
         waitEndsAt = nil
+        runningStep = nil
         runTask = nil
         runningId = nil
         return outcome

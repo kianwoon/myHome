@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Colour key</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#FFFFFF}a:hover{color:#D7DBE2}
+svg{display:block}
+</style>
+</helmet>
+<div style="width: 960px; min-height: 1220px; box-sizing: border-box; padding: 52px 56px; background: #0D1015; color: #F3F1EC; font-family: ui-rounded, 'SF Pro Rounded', -apple-system, system-ui, sans-serif; display: flex; flex-direction: column; gap: 28px">
+  <div style="display: flex; flex-direction: column; gap: 10px; max-width: 720px">
+    <div style="font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA2B1">Glow · colour key</div>
+    <h1 style="margin: 0; font-size: 40px; line-height: 1.1; font-weight: 800">Every colour answers one question: what is this device doing right now?</h1>
+    <p style="margin: 0; font-size: 16px; line-height: 1.5; color: #B7BDC8">Nothing is coloured for decoration. A colour on screen is either a real light's colour or a reserved status, and it always comes with words or an icon, so it reads the same to every eye.</p>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+
+    <section style="border-radius: 24px; background: #13171D; border: 1px solid #1F242D; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; align-items: baseline; gap: 10px"><span style="font-size: 14px; font-weight: 800; color: #9AA2B1">1</span><h2 style="margin: 0; font-size: 19px; font-weight: 800">Bright means on, dark means off</h2></div>
+      <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #B7BDC8">Lightness carries the state, not hue, so it still works if you're colour-blind or in bright sunlight. Every tile also says On, Off or a level.</p>
+      <div style="display: flex; gap: 10px">
+        <div style="flex: 1; height: 64px; border-radius: 16px; background: #161A21; border: 1px solid #232833; padding: 0 14px; display: flex; flex-direction: column; justify-content: center"><span style="font-size: 14px; font-weight: 800">Fan</span><span style="font-size: 12px; color: #9AA2B1">Off</span></div>
+        <div style="flex: 1; height: 64px; border-radius: 16px; background: #E8EBF0; color: #11141A; padding: 0 14px; display: flex; flex-direction: column; justify-content: center"><span style="font-size: 14px; font-weight: 800">Fan</span><span style="font-size: 12px; color: #3D4350">Speed 2</span></div>
+      </div>
+    </section>
+
+    <section style="border-radius: 24px; background: #13171D; border: 1px solid #1F242D; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; align-items: baseline; gap: 10px"><span style="font-size: 14px; font-weight: 800; color: #9AA2B1">2</span><h2 style="margin: 0; font-size: 19px; font-weight: 800">A light glows in its real colour</h2></div>
+      <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #B7BDC8">The colour comes from what the bulb reports (its RGB, or white temperature), not from a theme. A lamp set to rose glows rose. If the bulb doesn't report a colour, it gets the plain "on" look from rule 3.</p>
+      <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px">
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 40px; border-radius: 12px; background: #FFB866; box-shadow: 0 0 16px rgba(255, 184, 102, 0.5)"></span><span style="font-size: 12px; color: #B7BDC8">Warm 2700K</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 40px; border-radius: 12px; background: #FFD9A0; box-shadow: 0 0 16px rgba(255, 217, 160, 0.45)"></span><span style="font-size: 12px; color: #B7BDC8">Soft 3500K</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 40px; border-radius: 12px; background: #E6F0FF; box-shadow: 0 0 16px rgba(230, 240, 255, 0.4)"></span><span style="font-size: 12px; color: #B7BDC8">Cool 6000K</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 40px; border-radius: 12px; background: #FF7A9A; box-shadow: 0 0 16px rgba(255, 122, 154, 0.45)"></span><span style="font-size: 12px; color: #B7BDC8">RGB rose</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 40px; border-radius: 12px; background: #7DB8FF; box-shadow: 0 0 16px rgba(125, 184, 255, 0.45)"></span><span style="font-size: 12px; color: #B7BDC8">RGB ocean</span></div>
+      </div>
+    </section>
+
+    <section style="border-radius: 24px; background: #13171D; border: 1px solid #1F242D; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; align-items: baseline; gap: 10px"><span style="font-size: 14px; font-weight: 800; color: #9AA2B1">3</span><h2 style="margin: 0; font-size: 19px; font-weight: 800">Everything else that's on gets one look</h2></div>
+      <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #B7BDC8">Fans, plugs, speakers and purifiers that are on all share the same bright neutral tile. The icon and name say what a device is. Colour never stands for a device type.</p>
+      <div style="display: flex; gap: 10px">
+        <div style="flex: 1; height: 52px; border-radius: 14px; background: #E8EBF0; color: #11141A; padding: 0 14px; display: flex; align-items: center; font-size: 14px; font-weight: 800">Fan · On</div>
+        <div style="flex: 1; height: 52px; border-radius: 14px; background: #E8EBF0; color: #11141A; padding: 0 14px; display: flex; align-items: center; font-size: 14px; font-weight: 800">Plug · On</div>
+        <div style="flex: 1; height: 52px; border-radius: 14px; background: #E8EBF0; color: #11141A; padding: 0 14px; display: flex; align-items: center; font-size: 14px; font-weight: 800">Speaker · On</div>
+      </div>
+    </section>
+
+    <section style="border-radius: 24px; background: #13171D; border: 1px solid #1F242D; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; align-items: baseline; gap: 10px"><span style="font-size: 14px; font-weight: 800; color: #9AA2B1">4</span><h2 style="margin: 0; font-size: 19px; font-weight: 800">Status colours are reserved</h2></div>
+      <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #B7BDC8">They only appear as small badges with an icon and words, never as a tile fill, so a red bulb can't be mistaken for an error. These match the app's existing red, orange and green.</p>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; align-items: center; gap: 12px"><span style="height: 28px; padding: 0 10px; border-radius: 14px; background: #3A1719; color: #FF9C9C; font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>Offline</span><span style="font-size: 13px; color: #B7BDC8">Red: failed, offline, destructive</span></div>
+        <div style="display: flex; align-items: center; gap: 12px"><span style="height: 28px; padding: 0 10px; border-radius: 14px; background: #3A2508; color: #FFC266; font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 8v5M12 17h.01"/></svg>12% battery</span><span style="font-size: 13px; color: #B7BDC8">Orange: needs attention, partly done</span></div>
+        <div style="display: flex; align-items: center; gap: 12px"><span style="height: 28px; padding: 0 10px; border-radius: 14px; background: #0F2E1A; color: #6EE08E; font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Connected</span><span style="font-size: 13px; color: #B7BDC8">Green: done, connected (setup flows)</span></div>
+      </div>
+    </section>
+
+    <section style="border-radius: 24px; background: #13171D; border: 1px solid #1F242D; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; align-items: baseline; gap: 10px"><span style="font-size: 14px; font-weight: 800; color: #9AA2B1">5</span><h2 style="margin: 0; font-size: 19px; font-weight: 800">Selection and navigation have no colour</h2></div>
+      <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #B7BDC8">The selected tab, picker segment and voice orb are white on graphite, so nothing you tap to navigate looks like a device that's on.</p>
+      <div style="display: flex; gap: 10px; align-items: center">
+        <span style="height: 40px; padding: 0 16px; border-radius: 20px; background: rgba(255, 255, 255, 0.14); color: #FFFFFF; font-size: 14px; font-weight: 800; display: flex; align-items: center">Selected</span>
+        <span style="height: 40px; padding: 0 16px; border-radius: 20px; color: #9AA2B1; font-size: 14px; font-weight: 700; display: flex; align-items: center">Not selected</span>
+        <span style="width: 40px; height: 40px; border-radius: 20px; background: radial-gradient(circle at 35% 30%, #FFFFFF, #C9CED8 60%, #8B93A1); box-shadow: 0 0 18px rgba(255, 255, 255, 0.35)"></span>
+      </div>
+    </section>
+
+    <section style="border-radius: 24px; background: #13171D; border: 1px solid #1F242D; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; align-items: baseline; gap: 10px"><span style="font-size: 14px; font-weight: 800; color: #9AA2B1">6</span><h2 style="margin: 0; font-size: 19px; font-weight: 800">A scene shows what it will do</h2></div>
+      <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #B7BDC8">Scenes have no colour of their own. A card shows a strip of the light colours it will set (rule 2), with dark segments for what it turns off.</p>
+      <div style="height: 64px; border-radius: 18px; background: #161A21; border: 1px solid #232833; padding: 10px 14px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between">
+        <span style="font-size: 14px; font-weight: 800">Movie night</span>
+        <span aria-hidden="true" style="display: flex; gap: 4px"><span style="flex: 1; height: 6px; border-radius: 3px; background: #FFB866"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: #7DB8FF"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: #2C323D"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: #2C323D"></span></span>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":1220}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

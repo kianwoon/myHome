@@ -71,6 +71,15 @@ enum LightTint {
 
     static func color(_ row: BriturnRow) -> Color? { rgb(row).map(color) }
 
+    /// The average brightness of the group's lights that are on and freshly read, as a fraction
+    /// of full (0...1); nil when none qualify.
+    static func brightness(_ group: BriturnGroup) -> Double? {
+        let lit = group.rows.filter { $0.isOn == true && !$0.stale }.compactMap { $0.state?.brightnessPercent }
+        guard !lit.isEmpty else { return nil }
+        let full = Double(BriturnControlRange.percent.upperBound)
+        return Double(lit.reduce(0, +)) / Double(lit.count) / full
+    }
+
     /// What a scene's light step will show; nil when its colour cannot be read.
     static func rgb(_ look: LightLook) -> BriturnRGB? {
         switch look {
@@ -88,7 +97,37 @@ extension HomeContext {
     /// The colour of a light item that is on; nil for everything else (devices, speakers, a light
     /// that is off, stale or reports no colour), which then takes the neutral `OnLook`.
     func lightColour(_ item: HomeItem) -> Color? {
+        lightRGB(item).map(LightTint.color)
+    }
+
+    /// The same colour as channels, for mixing toward white or black.
+    func lightRGB(_ item: HomeItem) -> BriturnRGB? {
         guard case .lights(let group) = item, isOn(item) == true else { return nil }
-        return LightTint.rgb(group).map(LightTint.color)
+        return LightTint.rgb(group)
+    }
+
+    /// What a lit light is called: a white's temperature ("Warm white") or a colour's hue ("Ocean"),
+    /// from the first lit light of the group; nil for anything else or when it cannot be named.
+    func lightColourName(_ item: HomeItem) -> String? {
+        guard case .lights(let group) = item, lightRGB(item) != nil,
+              let state = group.rows.first(where: { LightTint.rgb($0) != nil })?.state else { return nil }
+        if state.hasColour {
+            return GlowTheme.hueName(red: Double(state.r), green: Double(state.g), blue: Double(state.b))
+        }
+        let white = state.w + state.cool
+        return white > 0 ? GlowTheme.whiteName(coolShare: Double(state.cool) / Double(white)) : nil
+    }
+
+    /// How bright a lit light item is, 0...1; nil for everything else and for a light with no fresh reading.
+    func lightBrightness(_ item: HomeItem) -> Double? {
+        guard case .lights(let group) = item, isOn(item) == true else { return nil }
+        return LightTint.brightness(group)
+    }
+
+    /// The colour of the brightest lit light, for the ambient halo; nil when no light is lit.
+    var haloColour: Color? {
+        allItems
+            .compactMap { item in lightColour(item).map { (colour: $0, level: lightBrightness(item) ?? 0) } }
+            .max { $0.level < $1.level }?.colour
     }
 }

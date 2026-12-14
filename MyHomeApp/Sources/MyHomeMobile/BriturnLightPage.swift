@@ -10,17 +10,19 @@ enum BriturnTarget: Hashable, Identifiable {
     var id: Self { self }
 }
 
-/// Full-screen, non-scrolling controls for one light or group: power, a
-/// vertical brightness bar, and (as the lights support) white temperature and
-/// colour. Nothing is confirmed with a button: every control sends when the
-/// finger lifts, after a short debounce, and the page ignores reported state
-/// while a touch or a send is pending (and for the readback lag after).
+/// Full-screen controls for one light or group (Glow, docs/glow-mockup/Light.dc.html): a header
+/// with back and power, the level and the colour's name, a big lamp (a tap switches the light), a
+/// brightness slider and a row of white and colour presets, over a halo in the light's colour. As the
+/// lights support, a "Fine tune" fold keeps the continuous white-temperature slider and colour wheel.
+/// Nothing is confirmed with a button: every control sends when the finger lifts, after a short
+/// debounce, and the page ignores reported state while a touch or a send is pending (and for the
+/// readback lag after).
 struct BriturnLightPage: View {
     @ObservedObject var model: BriturnModel
     let target: BriturnTarget
     @Environment(\.dismiss) private var dismiss
 
-    private enum Mode: Hashable { case white, colour }
+    enum Mode: Hashable { case white, colour }
 
     @State private var brightness = Double(BriturnControlRange.percent.upperBound)
     @State private var cct = BriturnLightPage.cctMidpoint
@@ -28,6 +30,7 @@ struct BriturnLightPage: View {
     @State private var saturation = 0.0
     @State private var mode: Mode = .white
     @State private var seeded = false
+    @State private var fineOpen = false
     /// A finger is on a control.
     @State private var touching = false
     /// The debounced send, and whether it must carry the white/colour (not just the level).
@@ -38,23 +41,28 @@ struct BriturnLightPage: View {
     private static let cctSpan = Double(BriturnControlRange.cct.lowerBound)...Double(BriturnControlRange.cct.upperBound)
     private static let cctMidpoint = (cctSpan.lowerBound + cctSpan.upperBound) / 2
 
+    private var m: GlowTheme.Metrics.Light { GlowTheme.metrics.light }
+    private var screen: GlowTheme.Metrics.Screen { GlowTheme.metrics.screen }
+
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 16) {
+        ScrollView {
+            VStack(spacing: 0) {
+                header
                 if let subject = subject {
                     content(subject)
                 }
             }
-            .padding()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .navigationTitle(subject?.title ?? "")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("accounts.done") { dismiss() }
-                }
-            }
+            .padding(.horizontal, screen.sidePadding)
+            .frame(maxWidth: m.columnWidth)
+            .padding(.top, screen.headerTopPadding)
+            .padding(.bottom, screen.sectionSpacing)
+            .frame(maxWidth: .infinity)
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(alignment: .top) { halo }
+        .background { Color.glow(.background).ignoresSafeArea() }
+        .presentationBackground(Color.glow(.background))
+        .fontDesign(.rounded)
         .onAppear(perform: seed)
         .onChange(of: subject?.state) { _, _ in
             if !touching && pending == nil && Date() >= holdUntil { seed() }
@@ -62,75 +70,220 @@ struct BriturnLightPage: View {
         .onDisappear { pending?.cancel() }
     }
 
+    // MARK: - Header
+
+    private var header: some View {
+        HStack {
+            GlowRoundButton(symbol: "chevron.left", label: "accounts.done", glyph: .controlGlyph,
+                            glyphSize: m.backGlyph, fillOpacity: m.backFillOpacity) { dismiss() }
+            Spacer(minLength: 0)
+            Text(subject?.title ?? "")
+                .font(GlowTheme.font(m.titleSize, .heavy))
+                .foregroundStyle(Color.glow(.text))
+                .lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            if let subject = subject { powerButton(subject) } else { Color.clear.frame(width: GlowTheme.metrics.controls.roundSize) }
+        }
+    }
+
+    private func powerButton(_ subject: Subject) -> some View {
+        let size = GlowTheme.metrics.controls.roundSize
+        let on = subject.isOn
+        return Button {
+            Task { await subject.power(!subject.isOn) }
+        } label: {
+            Image(systemName: "power")
+                .font(.system(size: m.backGlyph, weight: .heavy))
+                .foregroundStyle(Color.glow(on ? .litInk : .textMuted))
+                .frame(width: size, height: size)
+                .background(on ? tint(subject) : Color.glow(.raised), in: Circle())
+                .overlay {
+                    if !on {
+                        Circle().strokeBorder(Color.glow(.raisedBorder), lineWidth: GlowTheme.metrics.controls.roundBorder)
+                    }
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!subject.canPower || model.busyID != nil)
+        .stateMotion(value: on)
+        .stateMotion(value: tint(subject))
+        .accessibilityLabel("briturn.control.power")
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    // MARK: - Content
+
     private func content(_ subject: Subject) -> some View {
         // Not gated on a send in flight: the model queues the newest change.
         let enabled = subject.isLit
         let dimmed = model.layout?.briturnDisabledOpacity ?? 1
-        return VStack(spacing: 16) {
-            powerButton(subject)
+        return VStack(spacing: 0) {
+            levelBlock(subject)
+                .padding(.top, m.levelTopSpacing)
+            LightLamp(tint: tint(subject), isOn: subject.isOn, level: brightness) {
+                guard subject.canPower, model.busyID == nil else { return }
+                Task { await subject.power(!subject.isOn) }
+            }
+            .padding(.top, m.lampTopSpacing)
+            .accessibilityLabel("briturn.control.power")
+            .accessibilityValue(Text(levelText(subject)))
             if subject.supportsBrightness, let layout = model.layout {
                 Group {
-                    BriturnBrightnessBar(level: $brightness, width: layout.briturnBarWidth,
-                                         height: layout.briturnBarHeight,
-                                         cornerRadius: layout.briturnBarCornerRadius,
-                                         hapticStep: layout.briturnHapticStepPercent,
-                                         onBegin: begin, onEnd: { release(tone: false) },
-                                         onCancel: { touching = false })
+                    GlowSlider(value: $brightness, range: Double(BriturnControlRange.percent.lowerBound)...Double(BriturnControlRange.percent.upperBound),
+                               label: "briturn.control.brightness", step: layout.briturnHapticStepPercent,
+                               onBegin: begin, onEnd: { release(tone: false) })
+                        .frame(width: m.sliderWidth)
+                        .padding(.top, m.sliderTopSpacing)
                     tone(subject, layout)
                 }
                 .disabled(!enabled)
                 .opacity(enabled ? 1 : dimmed)
             }
         }
+        .frame(maxWidth: .infinity)
     }
 
-    private func powerButton(_ subject: Subject) -> some View {
-        Button {
-            Task { await subject.power(!subject.isOn) }
-        } label: {
-            Image(systemName: "power")
-                .font(.largeTitle)
-                .foregroundStyle(subject.isOn ? subject.lightColour.map(LightTint.foreground(on:)) ?? OnLook.foreground : .white)
-                .frame(maxWidth: .infinity, minHeight: model.layout?.briturnBarWidth ?? 0)
+    /// The level ("70%" or "Off") over the colour's name, or what to do to switch the light on.
+    private func levelBlock(_ subject: Subject) -> some View {
+        VStack(spacing: 0) {
+            Text(levelText(subject))
+                .font(GlowTheme.font(m.levelSize, .heavy))
+                .tracking(m.levelSize * m.levelTracking)
+                .foregroundStyle(Color.glow(.text))
+                .minimumScaleFactor(m.levelMinScale)
+                .lineLimit(1)
+            Text(subject.isOn ? (colourName(subject) ?? " ") : String(localized: "light.hint.off"))
+                .font(GlowTheme.font(m.nameSize, .bold))
+                .foregroundStyle(Color.glow(.textMuted))
+                .multilineTextAlignment(.center)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(subject.isOn ? subject.lightColour ?? .primary : .gray)
-        .disabled(!subject.canPower || model.busyID != nil)
-        .accessibilityLabel("briturn.control.power")
+        .stateMotion(value: subject.isOn)
     }
 
+    private func levelText(_ subject: Subject) -> String {
+        subject.isOn ? level.formatted(.percent.precision(.fractionLength(0))) : String(localized: "light.off")
+    }
+
+    /// The white presets and colour presets the light supports, and (folded) the continuous controls.
     @ViewBuilder private func tone(_ subject: Subject, _ layout: HomeLayout) -> some View {
         let active = activeMode(subject)
-        if subject.supportsWhite && subject.supportsColour {
-            Picker(subject.title, selection: modeBinding) {
-                Text("briturn.control.white").tag(Mode.white)
-                Text("briturn.control.colour").tag(Mode.colour)
+        let swatches = LightSwatch.presets(white: subject.supportsWhite, colour: subject.supportsColour)
+        if !swatches.isEmpty {
+            LightSwatchRow(swatches: swatches, isChosen: { swatch in
+                subject.isOn && swatch.matches(white: active == .white, cct: cct, hue: hue, saturation: saturation)
+            }, pick: pick)
+            .padding(.top, m.swatchTopSpacing)
+        }
+        if subject.supportsWhite || subject.supportsColour {
+            fineTune(subject, layout, active: active)
+                .padding(.top, m.fineTopSpacing)
+        }
+    }
+
+    /// The continuous controls: a fold that opens the white-temperature slider or the colour wheel.
+    private func fineTune(_ subject: Subject, _ layout: HomeLayout, active: Mode) -> some View {
+        VStack(spacing: m.fineSpacing) {
+            Button { withAnimation { fineOpen.toggle() } } label: {
+                HStack(spacing: m.fineSpacing / 2) {
+                    Text("light.fineTune").font(GlowTheme.font(m.swatchTitleSize, .heavy))
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: m.fineGlyph, weight: .heavy))
+                        .rotationEffect(.degrees(fineOpen ? m.fineOpenDegrees : 0))
+                }
+                .foregroundStyle(Color.glow(.textSecondary))
+                .frame(maxWidth: .infinity)
+                .frame(height: GlowTheme.metrics.controls.segmentHeight)
+                .contentShape(Rectangle())
             }
-            .pickerStyle(.segmented)
-        }
-        if active == .white && subject.supportsWhite {
-            HStack {
-                Text("briturn.control.warm").font(.caption2)
-                Slider(value: $cct, in: Self.cctSpan, onEditingChanged: { began in
-                    if began { begin() } else { release(tone: true) }
-                })
-                Text("briturn.control.cool").font(.caption2)
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(.isButton)
+            if fineOpen {
+                if subject.supportsWhite && subject.supportsColour {
+                    GlowSegmented(options: [Mode.white, Mode.colour], selection: modeBinding,
+                                  title: { $0 == .white ? "briturn.control.white" : "briturn.control.colour" },
+                                  label: "briturn.control.temperature")
+                }
+                if active == .white && subject.supportsWhite {
+                    HStack(spacing: m.fineSpacing) {
+                        fineLabel("briturn.control.warm")
+                        GlowSlider(value: $cct, range: Self.cctSpan, label: "briturn.control.temperature",
+                                   step: layout.briturnHapticStepPercent,
+                                   onBegin: begin, onEnd: { release(tone: true) })
+                        fineLabel("briturn.control.cool")
+                    }
+                }
+                if active == .colour && subject.supportsColour {
+                    BriturnColourWheel(hue: $hue, saturation: $saturation,
+                                       knobSize: layout.briturnKnobSize, hueSteps: layout.briturnHueSteps,
+                                       onBegin: begin, onEnd: { release(tone: true) })
+                        .frame(maxWidth: layout.briturnWheelSize, maxHeight: layout.briturnWheelSize)
+                }
             }
         }
-        if active == .colour && subject.supportsColour {
-            BriturnColourWheel(hue: $hue, saturation: $saturation,
-                               knobSize: layout.briturnKnobSize, hueSteps: layout.briturnHueSteps,
-                               onBegin: begin, onEnd: { release(tone: true) })
-                .frame(maxWidth: layout.briturnWheelSize, maxHeight: layout.briturnWheelSize)
+    }
+
+    private func fineLabel(_ key: LocalizedStringKey) -> some View {
+        Text(key)
+            .font(GlowTheme.font(GlowTheme.metrics.tile.stateSize, .semibold))
+            .foregroundStyle(Color.glow(.textMuted))
+    }
+
+    // MARK: - Colour
+
+    /// The colour the lit light shows: what the controls are set to (so a pick shows at once), else
+    /// what the light reports, else the neutral on colour.
+    private func tint(_ subject: Subject) -> Color {
+        controlsRGB(subject)?.swiftUI ?? subject.lightColour ?? Color.glow(.onFill)
+    }
+
+    /// The colour the white or colour controls are set to; nil for a light with neither.
+    private func controlsRGB(_ subject: Subject) -> BriturnRGB? {
+        guard subject.supportsWhite || subject.supportsColour else { return nil }
+        if activeMode(subject) == .colour {
+            return BriturnRGB(bytes: BriturnColour.rgb(hue: hue, saturation: saturation))
         }
+        return LightTint.endpoints.map { BriturnRGB.white(cct: Int(cct.rounded()), warm: $0.warm, cool: $0.cool) }
+    }
+
+    /// "Warm white" ... "Cool white" or "Red" ... "Pink"; nil for a light with no colour control.
+    private func colourName(_ subject: Subject) -> String? {
+        guard let rgb = controlsRGB(subject) else { return nil }
+        if activeMode(subject) == .colour {
+            // A chosen preset goes by its own name ("Rose"), any other colour by its hue's.
+            let presets = LightSwatch.presets(white: false, colour: subject.supportsColour)
+            if let hit = presets.first(where: { $0.matches(white: false, cct: cct, hue: hue, saturation: saturation) }) {
+                return hit.name
+            }
+            return GlowTheme.hueName(red: rgb.red, green: rgb.green, blue: rgb.blue)
+        }
+        return GlowTheme.whiteName(coolShare: cct / Double(BriturnControlRange.cct.upperBound))
+    }
+
+    /// The glow behind the page: a large blurred disc in the light's colour, brighter with the level.
+    private var halo: some View {
+        let subject = subject
+        let on = subject?.isOn == true
+        let top = Double(BriturnControlRange.percent.upperBound)
+        return Circle()
+            .fill(subject.map(tint) ?? Color.glow(.onFill))
+            .frame(width: m.haloSize, height: m.haloSize)
+            .blur(radius: m.haloBlur)
+            .opacity(on ? m.haloBaseOpacity + brightness / top * m.haloLevelOpacity : 0)
+            .padding(.top, m.haloTop)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .stateMotion(value: on)
     }
 
     // MARK: - Values
 
-    private var level: Int { Int(brightness.rounded()) }
-    private var whiteChange: BriturnAdjustment { .white(cct: Int(cct.rounded()), brightness: level) }
+    private var level: Double { Double(Int(brightness.rounded())) / Double(BriturnControlRange.percent.upperBound) }
+    private var levelPercent: Int { Int(brightness.rounded()) }
+    private var whiteChange: BriturnAdjustment { .white(cct: Int(cct.rounded()), brightness: levelPercent) }
     private var colourChange: BriturnAdjustment {
-        .colour(BriturnColour.rgb(hue: hue, saturation: saturation), brightness: level)
+        .colour(BriturnColour.rgb(hue: hue, saturation: saturation), brightness: levelPercent)
     }
 
     /// The mode shown: the only one the lights support, else the user's pick.
@@ -148,6 +301,24 @@ struct BriturnLightPage: View {
             pendingTone = false
             dispatch(newMode == .white ? whiteChange : colourChange)
         })
+    }
+
+    /// A preset was tapped: set the controls to it and send it at once.
+    private func pick(_ swatch: LightSwatch) {
+        pending?.cancel()
+        pending = nil
+        pendingTone = false
+        switch swatch.kind {
+        case .white(let temperature):
+            cct = Double(temperature)
+            mode = .white
+            dispatch(whiteChange)
+        case .colour(let presetHue, let presetSaturation):
+            hue = presetHue
+            saturation = presetSaturation
+            mode = .colour
+            dispatch(colourChange)
+        }
     }
 
     // MARK: - Sending
@@ -176,7 +347,7 @@ struct BriturnLightPage: View {
             if withTone, let subject = subject {
                 dispatch(activeMode(subject) == .white ? whiteChange : colourChange)
             } else {
-                dispatch(.brightness(level))
+                dispatch(.brightness(levelPercent))
             }
         }
     }
