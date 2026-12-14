@@ -283,8 +283,11 @@ public struct DeviceState {
         guard let value = dps["2"], let number = value.doubleValue, value.stringValue == nil else {
             return nil
         }
-        return min(max(number, 10), 1000)
+        return min(max(number, Self.brightnessRange.lowerBound), Self.brightnessRange.upperBound)
     }
+
+    /// Raw range of a Tuya light's brightness dp; the clamp above and any slider share it.
+    public static let brightnessRange: ClosedRange<Double> = 10...1000
 
     public var colorTempKey: String? {
         guard let value = dps["3"], value.doubleValue != nil else { return nil }

@@ -12,7 +12,6 @@ struct HomeRowView: View {
     let entry: HomeEntry
 
     /// Raw range of a Tuya light's brightness dp (same clamp as `DeviceState.brightness`).
-    private static let tuyaBrightness: ClosedRange<Double> = 10...1000
 
     private var title: String { store.title(for: entry) }
     private var unavailable: Bool { store.isUnavailable(entry) }
@@ -106,9 +105,11 @@ struct HomeRowView: View {
         return status.cool > status.w ? "cool white" : "white"
     }
 
-    /// The fan's string dp that is not its speed (a mode such as "nature"), when present.
+    /// The fan's first writable choice setting that is not its speed (a mode such as "nature"), from its spec.
     private func fanMode(_ state: DeviceState) -> String? {
-        ["2", "3"].lazy.filter { $0 != state.fanSpeedKey }.compactMap { state.value($0)?.stringValue }.first?.capitalized
+        state.capabilities.lazy
+            .filter { $0.kind == .enumeration && $0.isWritable && $0.dpId != state.fanSpeedKey }
+            .compactMap { state.value($0.dpId)?.stringValue }.first?.capitalized
     }
 
     // MARK: Control
@@ -152,7 +153,7 @@ struct HomeRowView: View {
     private var lightControl: some View {
         HStack(spacing: 12) {
             if isBriturn || state?.brightness != nil {
-                HomeLevelSlider(value: brightnessValue, range: isBriturn ? 0...100 : Self.tuyaBrightness,
+                HomeLevelSlider(value: brightnessValue, range: isBriturn ? 0...100 : DeviceState.brightnessRange,
                                 label: "\(title) brightness",
                                 text: { homePercent(isBriturn ? $0 : $0 / 10) }, commit: commitBrightness)
             }
