@@ -9,6 +9,8 @@ struct PadSidebar: View {
     let layout: HomeLayout
     @Binding var selection: MainSection
     let onAccounts: () -> Void
+    /// The room whose screen is showing, drawn in the same light pill as the chosen section.
+    let openRoomID: String?
     /// Opens the room with this id.
     let onRoom: (String) -> Void
 
@@ -98,11 +100,12 @@ struct PadSidebar: View {
 
     private func roomRow(_ room: HomeRoom) -> some View {
         let dots = context.deviceDots(room.items, layout: layout)
+        let open = openRoomID == room.id
         return Button { onRoom(room.id) } label: {
             HStack(spacing: m.rowSpacing) {
                 dot(dots)
                 Text(verbatim: room.displayName)
-                    .font(GlowTheme.font(m.roomNameSize, .semibold))
+                    .font(GlowTheme.font(m.roomNameSize, open ? .heavy : .semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -114,9 +117,12 @@ struct PadSidebar: View {
             }
             .padding(.horizontal, m.rowHorizontalPadding)
             .frame(height: m.roomHeight)
+            .background(Color.glow(.paper).opacity(open ? m.selectedOpacity : 0),
+                        in: RoundedRectangle(cornerRadius: m.roomRadius))
             .contentShape(RoundedRectangle(cornerRadius: m.roomRadius))
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(open ? .isSelected : [])
     }
 
     /// A lit light's colour with a glow, the neutral on colour for something else that is on, else dim.

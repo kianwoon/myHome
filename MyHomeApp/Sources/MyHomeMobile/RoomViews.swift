@@ -11,6 +11,8 @@ struct RoomsTab: View {
     let layout: HomeLayout
     /// The tab's navigation stack, owned by the caller so the iPad sidebar's room rows can open a room.
     @Binding var path: NavigationPath
+    /// The id of the room whose screen is open in this tab (nil on the list), for the iPad sidebar's highlight.
+    @Binding var openRoom: String?
     @State private var query = ""
     @State private var showAddSpeaker = false
     @State private var showNearby = false
@@ -47,7 +49,10 @@ struct RoomsTab: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: String.self) { id in
                 RoomDetailView(context: context, roomID: id, layout: layout)
+                    .onAppear { openRoom = id }
             }
+            // Back on the list: no room is open. A device page pushed over a room keeps its room.
+            .onChange(of: path.count) { if path.isEmpty { openRoom = nil } }
             .navigationDestination(for: TypeRoute.self) { route in
                 TypeDetailView(context: context, kind: route.kind, layout: layout)
             }

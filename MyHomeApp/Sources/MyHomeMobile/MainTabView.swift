@@ -38,6 +38,8 @@ struct MainTabView: View {
     @SceneStorage("mainSection") private var section: MainSection = .home
     /// The Rooms section's navigation stack, so a sidebar room row can open that room.
     @State private var roomsPath = NavigationPath()
+    /// The room open in the Rooms section, highlighted in the sidebar.
+    @State private var openRoomID: String?
     /// False until the first activation, whose states the launch load reads.
     @State private var returningToForeground = false
     /// The window's frame (safe areas included), measured for the wallpaper photo; nil until laid out.
@@ -100,6 +102,7 @@ struct MainTabView: View {
         // its own navigation stack.
         HStack(spacing: 0) {
             PadSidebar(context: context, layout: layout, selection: $section, onAccounts: onAccounts,
+                       openRoomID: section == .rooms ? openRoomID : nil,
                        onRoom: { id in
                            // The room's screen inside the Rooms section, replacing whatever was open there.
                            roomsPath = NavigationPath([id])
@@ -132,7 +135,7 @@ struct MainTabView: View {
         case .home:
             HomeView(context: context, scenes: services.scenes, runs: services.sceneRuns, layout: layout, onAccounts: onAccounts,
                      onOpenVoice: { section = .voice })
-        case .rooms: RoomsTab(context: context, layout: layout, path: $roomsPath)
+        case .rooms: RoomsTab(context: context, layout: layout, path: $roomsPath, openRoom: $openRoomID)
         case .scenes: ScenesView(scenes: services.scenes, runs: services.sceneRuns, context: context)
         case .voice: VoiceView(services: services)
         }
