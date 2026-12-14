@@ -145,7 +145,9 @@ private struct CapabilityRow: View {
     }
 
     private var numberLabel: String {
-        let text = DPSValue.format(numberValue)
+        // The slider works in raw units (what the device accepts); the label shows
+        // the declared scale, so "Add ele" 16 at scale 3 reads 0.016 kwh, not 16.
+        let text = capability.displayNumber(numberValue)
         if let unit = capability.unit, !unit.isEmpty {
             return "\(text) \(unit)"
         }

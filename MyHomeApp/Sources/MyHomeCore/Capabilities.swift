@@ -11,9 +11,12 @@ public struct DPDeclaration: Decodable, Hashable {
     public let code: String
     public let type: String
     public let values: [String: DPSValue]
+    /// The schema's access mode as the roster stores it from the cloud spec
+    /// (TuyaDPSpec.access: "rw", "ro", "wr"); nil when the source did not say.
+    public let access: String?
 
     private enum CodingKeys: String, CodingKey {
-        case code, type, values
+        case code, type, values, access
     }
 
     public init(from decoder: Decoder) throws {
@@ -25,6 +28,7 @@ public struct DPDeclaration: Decodable, Hashable {
         } else {
             values = [:]
         }
+        access = try? container.decodeIfPresent(String.self, forKey: .access)
     }
 }
 
@@ -44,6 +48,9 @@ public struct Capability: Identifiable, Hashable {
     public let maxValue: Double?
     public let step: Double?
     public let unit: String?
+    /// Decimal places the raw integer carries (Tuya "scale"): shown value = raw / 10^scale.
+    public let scale: Int
+    public let access: String?
 
     public var id: String { dpId }
 
@@ -51,6 +58,7 @@ public struct Capability: Identifiable, Hashable {
         self.dpId = dpId
         code = declaration.code
         type = declaration.type
+        access = declaration.access
 
         let values = declaration.values
         range = (values["range"]?.arrayValue ?? []).compactMap { value in
@@ -60,6 +68,23 @@ public struct Capability: Identifiable, Hashable {
         maxValue = values["max"]?.doubleValue
         step = values["step"]?.doubleValue
         unit = values["unit"]?.stringValue
+        scale = max(Int((values["scale"]?.doubleValue ?? 0).rounded()), 0)
+    }
+
+    /// Writable unless the schema's stated mode has no "w" — the same rule as
+    /// TuyaDPSpec.isWritable, which the iPhone/iPad pages already gate on.
+    /// Read-only dps (measurements, calibration, internal fields) are never controls.
+    public var isWritable: Bool { access.map { $0.lowercased().contains("w") } ?? true }
+
+    /// A raw reported integer in display units (applies the declared scale).
+    public func scaled(_ raw: Double) -> Double {
+        scale == 0 ? raw : raw / pow(10, Double(scale))
+    }
+
+    /// A raw reported integer as display text, with as many decimals as the scale declares.
+    public func displayNumber(_ raw: Double) -> String {
+        guard scale > 0 else { return DPSValue.format(raw) }
+        return String(format: "%.\(scale)f", scaled(raw))
     }
 
     public var kind: CapabilityKind {
@@ -72,6 +97,7 @@ public struct Capability: Identifiable, Hashable {
     }
 
     public var isInteractive: Bool {
+        guard isWritable else { return false }
         switch kind {
         case .boolean:
             return true
@@ -111,7 +137,7 @@ public extension Capability {
             if let flag = value.boolValue { return flag ? "On" : "Off" }
         case .integer:
             if let number = value.doubleValue {
-                let text = DPSValue.format(number)
+                let text = displayNumber(number)
                 guard let unit, !unit.isEmpty else { return text }
                 return "\(text) \(unit)"
             }
