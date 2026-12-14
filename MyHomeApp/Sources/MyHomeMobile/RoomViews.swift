@@ -277,7 +277,7 @@ struct RoomDetailView: View {
                 }
                 Text(title).font(GlowTheme.font(detail.capsuleTextSize, .semibold))
             }
-            .foregroundStyle(Color.glow(.paper))
+            .foregroundStyle(.primary)
             .padding(.horizontal, detail.capsuleHorizontalPadding)
             .frame(height: detail.capsuleHeight)
             .glowGlass(in: Capsule(), interactive: true)

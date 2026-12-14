@@ -38,6 +38,8 @@ struct MainTabView: View {
     @SceneStorage("mainSection") private var section: MainSection = .home
     /// False until the first activation, whose states the launch load reads.
     @State private var returningToForeground = false
+    /// The window's frame (safe areas included), measured for the wallpaper photo; nil until laid out.
+    @State private var windowFrame: CGRect?
     let onAccounts: () -> Void
 
     init(services: HomeServices, session: SessionModel, onAccounts: @escaping () -> Void) {
@@ -102,6 +104,14 @@ struct MainTabView: View {
         // The wallpaper behind the whole window, the sidebar's glass included. It only changes down
         // the screen, so each section's own wallpaper (`glowScreen`) meets it without a seam.
         .background { GlowWallpaper() }
+        // A photo wallpaper is laid out once over the whole window, so every section's own wallpaper
+        // shows its part of the same picture.
+        .coordinateSpace(name: GlowWallpaper.windowSpace)
+        .background {
+            Color.clear.ignoresSafeArea()
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(GlowWallpaper.windowSpace)) } action: { windowFrame = $0 }
+        }
+        .environment(\.wallpaperWindow, windowFrame)
         .tint(.primary)
     }
 

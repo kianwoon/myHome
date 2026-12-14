@@ -9,15 +9,15 @@ extension GlowTheme {
         let fontDesign: FontDesign
         let screen: Screen
         let halo: Halo
-        let header: Header
-        let greeting: Greeting
         let allOff: AllOff
         let hint: Hint
         let wallpaper: Wallpaper
+        let wallpaperSheet: WallpaperSheet
         let glass: Glass
         let phone: Phone
         let typeColour: TypeColour
         let scene: Scene
+        let sceneCard: SceneCard
         let tile: Tile
         let tabBar: TabBar
         let colourNames: ColourNames
@@ -65,20 +65,6 @@ extension GlowTheme {
             let blur: Double, opacity: Double
         }
 
-        struct Header: Decodable {
-            let summarySpacing: Double
-            let dotSize: Double
-            let dotGlowBlur: Double
-            let dotGlowOpacity: Double
-        }
-
-        /// Hours (0...23) at which each part of the day starts; the evening runs until the morning.
-        struct Greeting: Decodable {
-            let morningStartHour: Int
-            let afternoonStartHour: Int
-            let eveningStartHour: Int
-        }
-
         struct AllOff: Decodable {
             let height: Double
             let horizontalPadding: Double
@@ -89,24 +75,7 @@ extension GlowTheme {
             let disabledOpacity: Double
         }
 
-        /// One line of the iPad's "On now" card (icon, name, switch).
-        struct OnNowRow: Decodable {
-            let rowHeight: Double
-            let rowSpacing: Double
-            let icon: Double
-            let glyph: Double
-            let glowBlur: Double
-            let glowOpacity: Double
-            let nameSize: Double
-            let detailSize: Double
-            let switchWidth: Double
-            let switchHeight: Double
-            let knob: Double
-            let knobInset: Double
-        }
-
-        /// The glass card that stands in for Favorites until something is pinned
-        /// (docs/ios27-option-a). Its text is white at `Glass.subtextOpacity`.
+        /// The glass card that stands in for Favorites until something is pinned (docs/ios27-option-a).
         struct Hint: Decodable {
             let radius: Double
             let horizontalPadding: Double
@@ -114,7 +83,6 @@ extension GlowTheme {
             let spacing: Double
             let glyphSize: Double
             let textSize: Double
-            let textOpacity: Double
         }
 
         /// Where the four wallpaper colours sit along the gradient (0 top ... 1 bottom): the day board's
@@ -122,12 +90,50 @@ extension GlowTheme {
         struct Wallpaper: Decodable {
             let lightStops: [Double]
             let darkStops: [Double]
+            /// The user's own photo: the UserDefaults key of the choice, the file name in Application
+            /// Support, the longest side and JPEG quality it is stored at, and the dark scrim's opacity.
+            let choiceDefaultsKey: String
+            let photoFileName: String
+            let photoMaxPixels: Int
+            let photoJPEGQuality: Double
+            let photoScrimOpacity: Double
         }
 
-        /// Real iOS 26 glass over the wallpaper: the tint's strength and the opacities of white on it.
+        /// The Wallpaper sheet (docs/ios27-option-a/WallpaperOptionA.dc.html).
+        struct WallpaperSheet: Decodable {
+            let sidePadding: Double
+            let topPadding: Double
+            let contentSpacing: Double
+            let titleSize: Double
+            let explanationSize: Double
+            let explanationOpacity: Double
+            let columns: Int
+            let gridSpacing: Double
+            let previewHeight: Double
+            let previewRadius: Double
+            let textSpacing: Double
+            let nameSize: Double
+            let detailSize: Double
+            /// The white outline of the chosen preview and its gap, and the check badge on it.
+            let outlineWidth: Double
+            let outlineGap: Double
+            let badgeSize: Double
+            let badgeGlyph: Double
+            let badgeInset: Double
+            let placeholderGlyph: Double
+            let dashWidth: Double
+            let dashLength: Double
+            let dashOpacity: Double
+            let shadowOpacity: Double
+            let shadowBlur: Double
+            let shadowOffsetY: Double
+            let doneHeight: Double
+            let donePadding: Double
+            let doneTextSize: Double
+        }
+
+        /// Real iOS 26 glass over the wallpaper: drawn by the system, so only the text on it has numbers here.
         struct Glass: Decodable {
-            /// Opacity of `Token.glassTint` in the glass, so white text reads over the light wallpaper.
-            let tintOpacity: Double
             /// An offline tile: how faint its glass and text are.
             let dimmedOpacity: Double
             /// Secondary white text and glyphs on glass or the wallpaper (a state line, a summary).
@@ -179,24 +185,9 @@ extension GlowTheme {
         }
 
         struct Scene: Decodable {
-            let width: Double, height: Double
-            let radius: Double
-            let horizontalPadding: Double
-            let verticalPadding: Double
+            /// The scene icon picker's grid spacing and the gap above it.
             let spacing: Double
-            let borderWidth: Double
-            let runningBorderWidth: Double
-            let iconSize: Double
-            let nameSize: Double
-            let stripHeight: Double
-            let stripSpacing: Double
-            let stripRadius: Double
             let stripTopSpacing: Double
-            let segmentMinOpacity: Double
-            let pillSize: Double
-            let pillHorizontalPadding: Double
-            let pillVerticalPadding: Double
-            let pillRadius: Double
             /// SF Symbol of a scene with no icon of its own, and of the "New scene" card.
             let defaultIcon: String
             let newIcon: String
@@ -204,6 +195,26 @@ extension GlowTheme {
             let icons: [String]
             let pickerIconSize: Double
             let pickerGlyphSize: Double
+        }
+
+        /// One scene card of the Scenes tab and the iPad Home (docs/ios27-option-a/ScenesOptionA.dc.html):
+        /// the cards' gap and padding, the Run / Stop capsule, and the progress bar of a running scene.
+        struct SceneCard: Decodable {
+            let spacing: Double
+            let padding: Double
+            let contentSpacing: Double
+            let nameSize: Double
+            let detailSize: Double
+            let capsuleHeight: Double
+            let capsulePadding: Double
+            let capsuleTextSize: Double
+            /// The fill of the Stop capsule on the near-white running card, as black at this opacity.
+            let stopFillOpacity: Double
+            let progressHeight: Double
+            let progressSpacing: Double
+            let progressRadius: Double
+            /// The steps still to run, as black at this opacity.
+            let progressRestOpacity: Double
         }
 
         struct Tile: Decodable {
@@ -297,13 +308,10 @@ extension GlowTheme {
             let dotGlyphSize: Double
             let dotSpacing: Double
             let nameSize: Double
-            /// The "2 lights" line (white at `contentsOpacity`), and how many types it names before "N more".
+            /// The "2 lights" line, and how many types it names before "N more".
             let contentsSize: Double
-            let contentsOpacity: Double
             let contentsMaxTypes: Int
             let summarySize: Double
-            /// "All off" is white at this opacity; "N on" is plain white.
-            let idleOpacity: Double
             let contentsTopPadding: Double
         }
 
@@ -389,7 +397,7 @@ extension GlowTheme {
             let fineOpenDegrees: Double
         }
 
-        /// The Voice tab: bubbles, the orb with its glow, ripples and bars, and the composer.
+        /// The Voice tab: bubbles, the tiles under a reply, and the composer with its mic.
         struct Voice: Decodable {
             let transcriptTopSpacing: Double
             let bubbleSpacing: Double
@@ -404,44 +412,14 @@ extension GlowTheme {
             let detailSize: Double
             let hintSize: Double
             let hintTopPadding: Double
-            let orbFrame: Double
-            let orbSize: Double
-            let orbSpacing: Double
-            let orbTopSpacing: Double
-            let orbBottomSpacing: Double
-            let labelSize: Double
-            let glowStartOpacity: Double
-            /// Where the glow has faded out, as a fraction of half the frame (the mockup's `transparent 70%`
-            /// of a corner-to-centre radius, which is just under half the frame).
-            let glowEnd: Double
-            let breatheListeningSeconds: Double
-            let breatheSpeakingSeconds: Double
-            let breatheScale: Double
-            let breatheMinOpacity: Double
-            let breatheMaxOpacity: Double
-            let rippleInset: Double
-            let rippleWidth: Double
-            let rippleFromScale: Double
-            let rippleToScale: Double
-            let rippleOpacity: Double
-            let rippleSeconds: Double
-            let rippleDelay: Double
-            let listeningScale: Double
-            let sphereCenterX: Double, sphereCenterY: Double
-            let sphereMid: Double
-            let shadowOffsetY: Double
-            let shadowBlur: Double
-            let shadowSpread: Double
-            let shadowOpacity: Double
+            /// The round mic button beside the field, and how much it swells while listening.
+            let micSize: Double
             let micGlyph: Double
-            let barCount: Int
-            let barWidth: Double
-            let barHeight: Double
-            let barRadius: Double
-            let barSpacing: Double
-            let barSeconds: Double
-            let barDelay: Double
-            let barMinScale: Double
+            let listeningScale: Double
+            /// The tiles under a reply: their width, and how many at most.
+            let tileWidth: Double
+            let maxTiles: Int
+            let composerBottomPadding: Double
             let composerHeight: Double
             let composerRadius: Double
             let composerPadding: Double

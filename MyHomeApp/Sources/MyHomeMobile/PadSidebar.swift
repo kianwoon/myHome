@@ -35,7 +35,10 @@ struct PadSidebar: View {
         .background { Rectangle().fill(.clear).glowGlass(in: Rectangle()).ignoresSafeArea() }
     }
 
-    private var subtext: Color { Color.glow(.paper).opacity(GlowTheme.metrics.glass.subtextOpacity) }
+    private var subtext: Color { .secondary }
+
+    /// The chosen section's tint: the accent the tab bar uses for its selected item.
+    private var selectedTint: Color { GlowTheme.systemColour(named: GlowTheme.metrics.tabBar.accentName) ?? .accentColor }
 
     private var brand: some View {
         HStack(spacing: m.brandSpacing) {
@@ -47,7 +50,7 @@ struct PadSidebar: View {
                 .accessibilityHidden(true)
             Text(verbatim: HomeHeader.appName)
                 .font(GlowTheme.font(m.brandSize, .heavy))
-                .foregroundStyle(Color.glow(.paper))
+                .foregroundStyle(.primary)
         }
         .padding(.horizontal, m.brandHorizontalPadding)
         .padding(.bottom, m.brandBottomPadding)
@@ -66,7 +69,7 @@ struct PadSidebar: View {
                             .font(GlowTheme.font(m.rowSize, chosen ? .heavy : .bold))
                         Spacer(minLength: 0)
                     }
-                    .foregroundStyle(chosen ? Color.glow(.paper) : subtext)
+                    .foregroundStyle(chosen ? selectedTint : Color.primary)
                     .padding(.horizontal, m.rowHorizontalPadding)
                     .frame(height: m.rowHeight)
                     .background(Color.glow(.paper).opacity(chosen ? m.selectedOpacity : 0),
@@ -98,7 +101,7 @@ struct PadSidebar: View {
                 dot(dots)
                 Text(verbatim: room.displayName)
                     .font(GlowTheme.font(m.roomNameSize, .semibold))
-                    .foregroundStyle(Color.glow(.paper))
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if dots.on > 0 {
@@ -120,7 +123,7 @@ struct PadSidebar: View {
             if let colour = dots.halo?.swiftUI {
                 Circle().fill(colour).shadow(color: colour, radius: GlowTheme.radius(forBlur: m.roomDotGlowBlur))
             } else {
-                Circle().fill(Color.glow(.paper).opacity(dots.on > 0 ? GlowTheme.metrics.tile.onFillOpacity : m.idleDotOpacity))
+                Circle().fill(Color.primary.opacity(dots.on > 0 ? GlowTheme.metrics.tile.onFillOpacity : m.idleDotOpacity))
             }
         }
         .frame(width: m.roomDot, height: m.roomDot)
@@ -132,13 +135,13 @@ struct PadSidebar: View {
             HStack(spacing: m.accountsSpacing) {
                 Image(systemName: "person")
                     .font(.system(size: m.accountsGlyph, weight: .semibold))
-                    .foregroundStyle(Color.glow(.paper))
+                    .foregroundStyle(.primary)
                     .frame(width: m.accountsAvatar, height: m.accountsAvatar)
                     .background(Color.glow(.paper).opacity(m.selectedOpacity), in: Circle())
                     .accessibilityHidden(true)
                 Text("home.accounts")
                     .font(GlowTheme.font(m.accountsSize, .bold))
-                    .foregroundStyle(Color.glow(.paper))
+                    .foregroundStyle(.primary)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, m.accountsPadding)

@@ -32,7 +32,7 @@ struct GlowRoundLabel: View {
     var body: some View {
         let face = Image(systemName: symbol)
             .font(.system(size: glyphSize ?? m.roundGlyph, weight: .semibold))
-            .foregroundStyle(Color.glow(glass ? .paper : glyph))
+            .foregroundStyle(glass ? Color.primary : Color.glow(glyph))
             .frame(width: m.roundSize, height: m.roundSize)
         if glass {
             face.glowGlass(in: Circle(), interactive: true).contentShape(Circle())
@@ -70,17 +70,15 @@ struct GlowSearchField: View {
     let prompt: LocalizedStringKey
 
     private var m: GlowTheme.Metrics.Controls { GlowTheme.metrics.controls }
-    private var subtext: Color { Color.glow(.paper).opacity(GlowTheme.metrics.glass.subtextOpacity) }
-
     var body: some View {
         HStack(spacing: m.searchSpacing) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: m.searchGlyph, weight: .semibold))
-                .foregroundStyle(subtext)
+                .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
-            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(subtext))
+            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(.secondary))
                 .font(GlowTheme.font(m.searchTextSize, .regular))
-                .foregroundStyle(Color.glow(.paper))
+                .foregroundStyle(.primary)
                 .submitLabel(.search)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -137,7 +135,7 @@ struct GlowSegmented<Option: Hashable>: View {
         if glass {
             Text(text)
                 .font(GlowTheme.font(m.glassSegmentTextSize, .semibold))
-                .foregroundStyle(Color.glow(selected ? .ink : .paper))
+                .foregroundStyle(selected ? Color.glow(.ink) : Color.primary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(selected ? Color.glow(.paper).opacity(GlowTheme.metrics.tile.onFillOpacity) : .clear, in: Capsule())
                 .contentShape(Capsule())

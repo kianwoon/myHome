@@ -9,11 +9,12 @@ extension HomeContext {
     }
 }
 
-/// What the iPad Home shows inside its scroll view (docs/glow-mockup/iPadHome.dc.html): on the left
-/// the greeting and summary, the scenes in a grid and a card per room with its devices; on the right
-/// the "On now" card and the voice card. In a column narrower than the theme's `stackBelowWidth`
-/// (an iPad held upright) the right-hand cards move above the sections, in one column.
-/// Devices pinned as favourites, which the mockup has no place for, follow the rooms.
+/// What the iPad Home shows inside its scroll view (docs/ios27-option-a/iPadHomeOptionA.dc.html):
+/// the title and summary with a glass + button; on the left "On Now" (the rooms as labels over grids
+/// of the tiles that are on), on the right the "Hold to talk" card and the scenes as cards; below,
+/// full width, the room cards in a grid. In a column narrower than the theme's `stackBelowWidth` (an
+/// iPad held upright) the right-hand cards move above the sections, in one column. Devices pinned
+/// as favourites, which the board has no place for, follow the rooms.
 struct PadHomeContent: View {
     @ObservedObject var context: HomeContext
     @ObservedObject var scenes: SceneStore
@@ -38,24 +39,25 @@ struct PadHomeContent: View {
         }
     }
 
+    private var onNow: some View {
+        OnNowSection(context: context, layout: layout, columns: m.onNowColumns, titleSize: m.sectionTitleSize)
+    }
+
     private var content: some View {
-        Group {
+        VStack(alignment: .leading, spacing: m.sectionSpacing) {
+            header
             if stacked {
-                VStack(alignment: .leading, spacing: m.sectionSpacing) {
-                    header
-                    aside
-                    sections
-                }
+                aside
+                onNow
             } else {
                 HStack(alignment: .top, spacing: m.columnSpacing) {
-                    VStack(alignment: .leading, spacing: m.sectionSpacing) {
-                        header
-                        sections
-                    }
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    onNow.frame(maxWidth: .infinity, alignment: .topLeading)
                     aside.frame(width: m.asideWidth)
                 }
             }
+            roomsSection
+            favorites
+            ErrorLines(context: context)
         }
         .padding(.top, m.topPadding)
         .padding(.horizontal, m.horizontalPadding)
@@ -63,38 +65,59 @@ struct PadHomeContent: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
+    /// The title block and the glass + that adds a scene.
     private var header: some View {
-        HomeHeader(devicesOn: context.onCount, roomsOn: context.rooms.filter { context.isOn($0) }.count)
-    }
-
-    private var aside: some View {
-        VStack(spacing: m.asideSpacing) {
-            PadOnNowPanel(context: context, layout: layout)
-            PadVoiceCard(onOpen: onOpenVoice)
+        HStack(alignment: .top) {
+            HomeHeader(devicesOn: context.onCount, roomsOn: context.rooms.filter { context.isOn($0) }.count)
+            Spacer(minLength: 0)
+            GlowRoundButton(symbol: GlowTheme.metrics.scene.newIcon, label: "scenes.new", glass: true, action: onNewScene)
         }
     }
 
-    private var sections: some View {
+    /// The voice card over the scenes.
+    private var aside: some View {
         VStack(alignment: .leading, spacing: m.sectionSpacing) {
-            SceneStrip(scenes: scenes, runs: runs, onNewScene: onNewScene, grid: true)
-            roomsSection
-            favorites
-            ErrorLines(context: context)
+            PadVoiceCard(onOpen: onOpenVoice)
+            scenesSection
         }
     }
 
     private func title(_ key: LocalizedStringKey) -> some View {
         Text(key)
-            .font(GlowTheme.font(m.sectionTitleSize, .heavy))
+            .font(GlowTheme.font(m.sectionTitleSize, .bold))
             .wallpaperText()
             .accessibilityAddTraits(.isHeader)
     }
 
-    /// The rooms that have something in them, two to a row; the cards of a row are as tall as its tallest.
+    /// "Scenes": a card per scene (a tap on the card only runs / stops it here; editing is in the
+    /// Scenes section), and the last run's outcome under them.
+    private var scenesSection: some View {
+        VStack(alignment: .leading, spacing: m.contentSpacing) {
+            title("scenes.title")
+            if scenes.scenes.isEmpty {
+                Text("scenes.empty.hint")
+                    .font(GlowTheme.font(GlowTheme.metrics.tile.stateSize, .regular))
+                    .wallpaperText(GlowTheme.metrics.glass.subtextOpacity)
+            } else {
+                GlassEffectContainer {
+                    VStack(spacing: GlowTheme.metrics.sceneCard.spacing) {
+                        ForEach(scenes.scenes) { scene in SceneCard(scene: scene, runs: runs) }
+                    }
+                }
+            }
+            SceneWaitingText(runs: runs)
+                .wallpaperText(GlowTheme.metrics.glass.subtextOpacity)
+            if let result = runs.result {
+                Text(result.spokenText)
+                    .font(.caption)
+                    .wallpaperText(result.allSent ? GlowTheme.metrics.glass.subtextOpacity : 1)
+            }
+        }
+    }
+
+    /// The rooms that have something in them, as the Rooms tab's glass cards in equal-height rows.
     @ViewBuilder private var roomsSection: some View {
         let rooms = context.orderedRooms.filter { !$0.items.isEmpty }
-        let pad = GlowTheme.metrics.pad.rooms
-        let rows = stride(from: 0, to: rooms.count, by: pad.columns).map { Array(rooms[$0..<min($0 + pad.columns, rooms.count)]) }
         VStack(alignment: .leading, spacing: m.contentSpacing) {
             title("rooms.title")
             if rooms.isEmpty && context.unassignedGroups.isEmpty {
@@ -102,18 +125,8 @@ struct PadHomeContent: View {
                     .font(GlowTheme.font(GlowTheme.metrics.tile.stateSize, .regular))
                     .wallpaperText(GlowTheme.metrics.glass.subtextOpacity)
             } else if !rooms.isEmpty {
-                Grid(horizontalSpacing: pad.spacing, verticalSpacing: pad.spacing) {
-                    ForEach(rows.indices, id: \.self) { index in
-                        GridRow {
-                            ForEach(rows[index]) { room in
-                                PadRoomCard(context: context, room: room, layout: layout)
-                            }
-                            // A short last row keeps its cards one column wide.
-                            ForEach(0..<(pad.columns - rows[index].count), id: \.self) { _ in
-                                Color.clear.gridCellUnsizedAxes(.vertical)
-                            }
-                        }
-                    }
+                EqualHeightGrid(items: rooms, columns: m.roomColumns, spacing: GlowTheme.metrics.rooms.spacing) { room in
+                    RoomCard(context: context, room: room, layout: layout)
                 }
             }
             UnassignedLightsSection(context: context, layout: layout, titleSize: m.sectionTitleSize,
@@ -125,13 +138,14 @@ struct PadHomeContent: View {
         if !context.favoriteItems.isEmpty {
             VStack(alignment: .leading, spacing: m.contentSpacing) {
                 title("home.favorites")
-                LazyVGrid(columns: layout.glowTileColumns(.regular), spacing: GlowTheme.metrics.tile.spacing) {
-                    ForEach(context.favoriteItems) { item in
-                        ItemTile(context: context, item: item, layout: layout)
+                GlassEffectContainer {
+                    LazyVGrid(columns: layout.glowTileColumns(.regular), spacing: GlowTheme.metrics.tile.spacing) {
+                        ForEach(context.favoriteItems) { item in
+                            ItemTile(context: context, item: item, layout: layout)
+                        }
                     }
                 }
             }
         }
     }
 }
-

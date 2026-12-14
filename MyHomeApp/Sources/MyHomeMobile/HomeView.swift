@@ -31,6 +31,10 @@ struct HomeView: View {
             // The iPhone's boards show the bare wallpaper; the iPad keeps the halo of the lit light.
             .background { AmbientHalo(colour: compact ? nil : context.haloColour, pad: !compact) }
             .refreshable { await context.refresh(userInitiated: true) }
+            // The iPad's room cards open the room.
+            .navigationDestination(for: String.self) { id in
+                RoomDetailView(context: context, roomID: id, layout: layout)
+            }
             // The header stands in for the navigation bar's title; on the iPad the Accounts button is
             // the sidebar's.
             .navigationTitle("")

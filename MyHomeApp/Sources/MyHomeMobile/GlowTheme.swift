@@ -26,7 +26,6 @@ enum GlowTheme {
         case warnFill = "GlowWarnFill"
         case warnText = "GlowWarnText"
         case dashed = "GlowDashed"
-        case segmentOff = "GlowSegmentOff"
         case barFill = "GlowBarFill"
         /// Pure white and black: the ends light colours are mixed toward and the tint of overlays.
         case paper = "GlowPaper"
@@ -38,30 +37,17 @@ enum GlowTheme {
         case lampBorder = "GlowLampBorder"
         case litInk = "GlowLitInk"
         case iconIdle = "GlowIconIdle"
-        /// A request bubble on the Voice tab and the send button.
-        case bubble = "GlowBubble"
-        /// The mid and edge stops of the Voice orb's sphere gradient (the highlight is `paper`).
-        case orbMid = "GlowOrbMid"
-        case orbEdge = "GlowOrbEdge"
-        /// The iPad: the sidebar's fill and its right edge, the dimmest text (counts, "All off"), the
-        /// panels (On now, an idle room card) with their edge, and the off look of a device row in a
-        /// room card with its dot.
+        /// The iPad: the sidebar's fill and its right edge, and the dimmest text (counts, "All off").
         case sidebar = "GlowSidebar"
         case sidebarBorder = "GlowSidebarBorder"
         case textDim = "GlowTextDim"
-        case panel = "GlowPanel"
-        case panelBorder = "GlowPanelBorder"
-        case rowOff = "GlowRowOff"
-        case rowDot = "GlowRowDot"
         /// The wallpaper behind every screen, top to bottom: the day colours in light appearance, the
         /// night ones in dark. Where each stop sits is `Metrics.Wallpaper`.
         case wallpaperTop = "GlowWallpaperTop"
         case wallpaperMid = "GlowWallpaperMid"
         case wallpaperLow = "GlowWallpaperLow"
         case wallpaperBottom = "GlowWallpaperBottom"
-        /// The dark tint every glass shape carries so white text on it reads over the light wallpaper
-        /// (its strength is `Metrics.Glass.tintOpacity`), and the grey state line of an on tile.
-        case glassTint = "GlowGlassTint"
+        /// The grey state line of an on tile.
         case tileSubtext = "GlowTileSubtext"
     }
 
@@ -108,12 +94,6 @@ enum GlowTheme {
     private static let cssBlurPerRadius = 2.0
 
     // MARK: - Words
-
-    /// The greeting's `Localizable.xcstrings` key for an hour of the day.
-    static func greetingKey(hour: Int, _ greeting: Metrics.Greeting = metrics.greeting) -> String {
-        if hour >= greeting.eveningStartHour || hour < greeting.morningStartHour { return "home.greeting.evening" }
-        return hour >= greeting.afternoonStartHour ? "home.greeting.afternoon" : "home.greeting.morning"
-    }
 
     /// The name of a bucket for `value`: the first whose `upTo` is above it, else the last.
     static func bucketName(_ value: Double, in buckets: [Metrics.Bucket]) -> String? {

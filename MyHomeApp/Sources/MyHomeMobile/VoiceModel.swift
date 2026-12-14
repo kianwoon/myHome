@@ -7,6 +7,8 @@ struct VoiceTurn: Identifiable, Equatable {
     let request: String
     var reply: String?
     var detail: String?
+    /// The items the agent's tools wrote to for this request (`HomeActionLog`); their tiles show under the reply.
+    var itemKeys: [String] = []
 }
 
 /// Something to tell the user, with the button that fixes it (if any).
@@ -74,9 +76,11 @@ final class VoiceModel: ObservableObject {
         turns.append(VoiceTurn(request: request))
         let index = turns.count - 1
         do {
-            let reply = try await services.makeRunner().run(request, history: history)
+            let log = HomeActionLog()
+            let reply = try await services.makeRunner(log: log).run(request, history: history)
             turns[index].reply = reply.spokenText
             turns[index].detail = reply.detailText
+            turns[index].itemKeys = log.keys
             speaker.speak(reply.spokenText)
         } catch {
             turns.remove(at: index)

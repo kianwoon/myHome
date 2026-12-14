@@ -1,27 +1,50 @@
 import SwiftUI
 
-/// Scenes tab: every scene with a Run button, a link to its editor, a + button
-/// that adds a scene and opens it, and swipe to delete.
+/// Scenes tab (docs/ios27-option-a/ScenesOptionA.dc.html) on the wallpaper: a glass + button (adds a
+/// scene and opens it), the large title and a card per scene (`SceneCard`). Tapping a card opens its
+/// editor; swiping or the long-press menu deletes it; Edit (shown with two or more scenes) reorders.
 struct ScenesView: View {
     @ObservedObject var scenes: SceneStore
     @ObservedObject var runs: SceneRunModel
     @ObservedObject var context: HomeContext
     @State private var path: [UUID] = []
 
+    private var screen: GlowTheme.Metrics.Screen { GlowTheme.metrics.screen }
+    private var controls: GlowTheme.Metrics.Controls { GlowTheme.metrics.controls }
+
     var body: some View {
         NavigationStack(path: $path) {
             List {
-                if runs.waitEndsAt != nil { Section { SceneWaitingText(runs: runs) } }
-                if let result = runs.result, runs.resultSceneId != nil {
-                    Section { SceneResultText(result: result) }
+                header
+                if runs.waitEndsAt != nil {
+                    SceneWaitingText(runs: runs)
+                        .wallpaperText(GlowTheme.metrics.glass.subtextOpacity)
+                        .listRow()
                 }
-                ForEach(scenes.scenes) { scene in row(scene) }
-                    .onDelete { offsets in
-                        let ids = offsets.map { scenes.scenes[$0].id }
-                        ids.forEach(scenes.delete)
-                    }
-                    .onMove(perform: scenes.move)
+                if let result = runs.result, runs.resultSceneId != nil {
+                    Text(result.spokenText)
+                        .font(.callout)
+                        .wallpaperText(result.allSent ? GlowTheme.metrics.glass.subtextOpacity : 1)
+                        .listRow()
+                }
+                ForEach(scenes.scenes) { scene in
+                    SceneCard(scene: scene, runs: runs) { path.append(scene.id) }
+                        .contextMenu {
+                            Button { path.append(scene.id) } label: { Label("scenes.edit", systemImage: "pencil") }
+                            Button(role: .destructive) { scenes.delete(id: scene.id) } label: {
+                                Label("scenes.delete", systemImage: "trash")
+                            }
+                        }
+                        .listRow()
+                }
+                .onDelete { offsets in
+                    let ids = offsets.map { scenes.scenes[$0].id }
+                    ids.forEach(scenes.delete)
+                }
+                .onMove(perform: scenes.move)
             }
+            .listStyle(.plain)
+            .listRowSpacing(GlowTheme.metrics.sceneCard.spacing)
             .glowScreen()
             .overlay {
                 if scenes.scenes.isEmpty {
@@ -34,34 +57,25 @@ struct ScenesView: View {
                     .environment(\.colorScheme, .dark)
                 }
             }
-            .navigationTitle("tab.scenes")
-            // The bar's title and buttons sit on the wallpaper too: white in both appearances.
-            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: UUID.self) { id in
                 SceneEditorView(sceneID: id, scenes: scenes, runs: runs, context: context)
             }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    if scenes.scenes.count > 1 { EditButton() }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: addScene) { Label("scenes.add", systemImage: "plus") }
-                }
-            }
         }
+        .fontDesign(GlowTheme.fontDesign)
     }
 
-    private func row(_ scene: MobileScene) -> some View {
-        HStack {
-            NavigationLink(value: scene.id) {
-                VStack(alignment: .leading) {
-                    Text(scene.displayName)
-                    Text("scenes.steps \(scene.steps.count)").font(.caption).foregroundStyle(.secondary)
-                    SceneColourStrip(scene: scene)
-                }
+    /// The glass + (and Edit) at the top right, then the title.
+    private var header: some View {
+        VStack(alignment: .leading, spacing: controls.titleSpacing) {
+            HStack(spacing: controls.buttonSpacing) {
+                Spacer(minLength: 0)
+                if scenes.scenes.count > 1 { EditButton().buttonStyle(.glass) }
+                GlowRoundButton(symbol: "plus", label: "scenes.add", glass: true, action: addScene)
             }
-            RunSceneButton(scene: scene, runs: runs)
+            GlowTitle(key: "tab.scenes").padding(.top, -controls.titleOverlap)
         }
+        .listRow()
     }
 
     private func addScene() {
@@ -71,22 +85,13 @@ struct ScenesView: View {
     }
 }
 
-/// The play button of a scene. While that scene runs it becomes Stop; it is disabled while another scene runs.
-struct RunSceneButton: View {
-    let scene: MobileScene
-    @ObservedObject var runs: SceneRunModel
-
-    var body: some View {
-        let running = runs.runningId == scene.id
-        Button { if running { runs.stop() } else { runs.start(scene) } } label: {
-            if running {
-                Label("scenes.stop", systemImage: "stop.fill").labelStyle(.iconOnly)
-            } else {
-                Label("scenes.run", systemImage: "play.fill").labelStyle(.iconOnly)
-            }
-        }
-        .buttonStyle(.borderless)
-        .disabled((runs.isRunning && !running) || scene.steps.isEmpty)
+private extension View {
+    /// A list row with no chrome: the wallpaper shows through, the content keeps the screen's side padding.
+    func listRow() -> some View {
+        let side = GlowTheme.metrics.screen.sidePadding
+        return listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 0, leading: side, bottom: 0, trailing: side))
     }
 }
 

@@ -92,13 +92,13 @@ struct RoomCardLook: View {
             VStack(alignment: .leading, spacing: 0) {
                 name
                     .font(GlowTheme.font(m.nameSize, .bold))
-                    .foregroundStyle(paper)
+                    .foregroundStyle(.primary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 if let contents {
                     Text(contents)
                         .font(GlowTheme.font(m.contentsSize, .regular))
-                        .foregroundStyle(paper.opacity(m.contentsOpacity))
+                        .foregroundStyle(.secondary)
                         .lineLimit(3)
                         .multilineTextAlignment(.leading)
                         .padding(.top, m.contentsTopPadding)
@@ -121,11 +121,11 @@ struct RoomCardLook: View {
         if !status.on.isEmpty {
             Text("rooms.status.on \(status.on.count)")
                 .font(GlowTheme.font(m.summarySize, .bold))
-                .foregroundStyle(paper)
+                .foregroundStyle(.primary)
         } else if status.switchable {
             Text("rooms.allOff")
                 .font(GlowTheme.font(m.summarySize, .regular))
-                .foregroundStyle(paper.opacity(m.idleOpacity))
+                .foregroundStyle(.secondary)
         }
     }
 

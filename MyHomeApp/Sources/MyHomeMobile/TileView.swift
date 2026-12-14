@@ -70,9 +70,11 @@ struct TileView: View {
     /// A reachable item that is on takes the white card; everything else is glass.
     private var lit: Bool { isOn && !offline }
 
-    private var nameInk: Color { lit ? .glow(.ink) : .glow(.paper) }
-    private var iconInk: Color { lit ? tint : .glow(.paper) }
-    private var stateInk: Color { lit ? .glow(.tileSubtext) : Color.glow(.paper).opacity(glass.subtextOpacity) }
+    /// On the white card: black, the type colour and grey. On glass: the system's own foreground
+    /// styles, so the glass keeps them readable in whatever Liquid Glass setting is on.
+    private var nameInk: Color { lit ? .glow(.ink) : .primary }
+    private var iconInk: Color { lit ? tint : .primary }
+    private var stateInk: Color { lit ? .glow(.tileSubtext) : .secondary }
 
     var body: some View {
         // The glass is the face's own (not a background): inside a `GlassEffectContainer` a glass

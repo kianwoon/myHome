@@ -1,11 +1,37 @@
 import SwiftUI
 
-/// The screen backdrop (docs/ios27-option-a): a vertical gradient wallpaper, the day board in light
-/// appearance and the night board in dark. Colours are the `GlowWallpaper*` colour sets, where
-/// each stop sits is `GlowTheme.Metrics.Wallpaper`. Fills whatever it is the background of, safe
-/// areas included.
+/// The screen backdrop (docs/ios27-option-a): the day board's gradient in light appearance and the
+/// night board's in dark, or the user's own photo (`WallpaperStore`) under a dark scrim in both.
+/// Gradient colours are the `GlowWallpaper*` colour sets, where each stop sits is
+/// `GlowTheme.Metrics.Wallpaper`. Fills whatever it is the background of, safe areas included.
 struct GlowWallpaper: View {
     @Environment(\.colorScheme) private var scheme
+    @ObservedObject private var store = WallpaperStore.shared
+
+    /// The coordinate space of the window the wallpaper is drawn in, and (as an environment value) its
+    /// frame: set by the iPad's sidebar shell, whose sections each draw the wallpaper, so one photo
+    /// spans all of them without a seam.
+    static let windowSpace = "glowWallpaperWindow"
+
+    var body: some View {
+        Group {
+            if let photo = store.activePhoto {
+                WallpaperPhoto(image: photo)
+            } else {
+                WallpaperGradient(scheme: scheme)
+            }
+        }
+        // Clipped before the safe areas are ignored, so the fill reaches every screen edge
+        // without growing the view's own layout.
+        .clipped()
+        .ignoresSafeArea()
+    }
+}
+
+/// The wallpaper's gradient for one appearance. The Wallpaper sheet draws the day and the night
+/// one side by side, whatever the current appearance is.
+struct WallpaperGradient: View {
+    let scheme: ColorScheme
 
     private static let tokens: [GlowTheme.Token] = [.wallpaperTop, .wallpaperMid, .wallpaperLow, .wallpaperBottom]
 
@@ -14,19 +40,57 @@ struct GlowWallpaper: View {
         let stops = scheme == .dark ? m.darkStops : m.lightStops
         LinearGradient(stops: zip(Self.tokens, stops).map { Gradient.Stop(color: .glow($0), location: $1) },
                        startPoint: .top, endPoint: .bottom)
-            // Clipped before the safe areas are ignored, so the fill reaches every screen edge
-            // without growing the view's own layout.
+            .environment(\.colorScheme, scheme)
+    }
+}
+
+/// The chosen photo, scaled to fill, under a dark scrim so white text stays readable. Where the
+/// window's size is known (the iPad shell) the photo is laid out over the whole window and this
+/// view shows its own part of it.
+private struct WallpaperPhoto: View {
+    let image: UIImage
+    @Environment(\.wallpaperWindow) private var window
+
+    var body: some View {
+        GeometryReader { proxy in
+            let own = proxy.size
+            let canvas = window?.size ?? own
+            let origin: CGPoint = window.map {
+                let mine = proxy.frame(in: .named(GlowWallpaper.windowSpace)).origin
+                return CGPoint(x: mine.x - $0.minX, y: mine.y - $0.minY)
+            } ?? .zero
+            ZStack {
+                Image(uiImage: image).resizable().scaledToFill()
+                Color.glow(.ink).opacity(GlowTheme.metrics.wallpaper.photoScrimOpacity)
+            }
+            .frame(width: canvas.width, height: canvas.height)
             .clipped()
-            .ignoresSafeArea()
+            .offset(x: -origin.x, y: -origin.y)
+            .frame(width: own.width, height: own.height, alignment: .topLeading)
+            .clipped()
+        }
+    }
+}
+
+private struct WallpaperWindowKey: EnvironmentKey {
+    static let defaultValue: CGRect? = nil
+}
+
+extension EnvironmentValues {
+    /// The frame (in `GlowWallpaper.windowSpace`) of the window the wallpaper spans, when several
+    /// views draw it side by side.
+    var wallpaperWindow: CGRect? {
+        get { self[WallpaperWindowKey.self] }
+        set { self[WallpaperWindowKey.self] = newValue }
     }
 }
 
 extension View {
-    /// Real iOS 26 glass in `shape`, tinted dark (`Token.glassTint` at the theme's strength) so white
-    /// text stays readable over the light day wallpaper. `interactive` makes it react to touch.
+    /// Real iOS 26 glass in `shape`, exactly as the system draws it: no tint of ours, so the user's
+    /// Liquid Glass setting (Clear or Tinted) and Reduce Transparency decide the look. `interactive`
+    /// makes it react to touch.
     func glowGlass(in shape: some Shape, interactive: Bool = false) -> some View {
-        let tint = Color.glow(.glassTint).opacity(GlowTheme.metrics.glass.tintOpacity)
-        return glassEffect(Glass.regular.tint(tint).interactive(interactive), in: shape)
+        glassEffect(interactive ? Glass.regular.interactive() : Glass.regular, in: shape)
     }
 
     /// Text that sits straight on the wallpaper: white, with a soft shadow so it reads on the

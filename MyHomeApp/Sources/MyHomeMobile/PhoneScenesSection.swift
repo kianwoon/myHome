@@ -66,25 +66,24 @@ struct PhoneScenesSection: View {
 
     /// The glass tile: glyph in a translucent circle, then the name and the detail line.
     private func face(icon: String, name: String, detail: String?) -> some View {
-        let paper = Color.glow(.paper)
         let shape = RoundedRectangle(cornerRadius: tile.radius)
         return HStack(spacing: tile.contentSpacing) {
             Image(systemName: icon)
                 .font(.system(size: phone.sceneGlyph, weight: .semibold))
-                .foregroundStyle(paper)
+                .foregroundStyle(.primary)
                 .frame(width: phone.sceneCircle, height: phone.sceneCircle)
-                .background(paper.opacity(phone.sceneCircleOpacity), in: Circle())
+                .background(Color.primary.opacity(phone.sceneCircleOpacity), in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(name)
                     .font(GlowTheme.font(tile.nameSize, .semibold))
-                    .foregroundStyle(paper)
+                    .foregroundStyle(.primary)
                     .lineLimit(tile.nameLines)
                     .fixedSize(horizontal: false, vertical: true)
                 if let detail {
                     Text(detail)
                         .font(GlowTheme.font(tile.stateSize, .regular))
-                        .foregroundStyle(paper.opacity(GlowTheme.metrics.glass.subtextOpacity))
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
             }

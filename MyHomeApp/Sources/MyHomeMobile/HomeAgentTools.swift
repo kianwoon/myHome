@@ -13,8 +13,8 @@ enum HomeAgentTools {
     static let setLight = "set_light"
 
     @MainActor
-    static func make(context: HomeContext, voice: VoiceConfig) -> [AgentTool] {
-        let toolbox = HomeToolbox(context: context)
+    static func make(context: HomeContext, voice: VoiceConfig, log: HomeActionLog? = nil) -> [AgentTool] {
+        let toolbox = HomeToolbox(context: context, log: log)
         return [ListRoomsTool(toolbox: toolbox, voice: voice),
                 ListDevicesTool(toolbox: toolbox, voice: voice),
                 SetPowerTool(toolbox: toolbox, voice: voice),

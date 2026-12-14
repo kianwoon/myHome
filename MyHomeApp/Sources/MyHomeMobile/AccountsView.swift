@@ -9,6 +9,7 @@ struct AccountsView: View {
     /// The assistant's model settings; nil when the app config has none.
     let models: ModelSettingsStore?
     let onDone: (() -> Void)?
+    @State private var showWallpaper = false
 
     var body: some View {
         NavigationStack {
@@ -25,6 +26,7 @@ struct AccountsView: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    wallpaperRow
                     Text("accounts.privacy")
                         .font(GlowTheme.font(GlowTheme.metrics.rooms.contentsSize, .regular))
                         .wallpaperText(GlowTheme.metrics.glass.subtextOpacity)
@@ -37,6 +39,7 @@ struct AccountsView: View {
                 .frame(maxWidth: .infinity)
             }
             .glowScreen()
+            .sheet(isPresented: $showWallpaper) { WallpaperSheet() }
             .navigationTitle("accounts.nav.title")
             // The bar sits on the wallpaper: white in both appearances.
             .toolbarColorScheme(.dark, for: .navigationBar)
@@ -67,15 +70,23 @@ struct AccountsView: View {
     }
 
     /// The "Assistant model" row: a glass row with a chevron.
-    private var modelRow: some View {
+    private var modelRow: some View { glassRow("accounts.model", symbol: "cpu") }
+
+    /// The "Wallpaper" row: opens the wallpaper sheet.
+    private var wallpaperRow: some View {
+        Button { showWallpaper = true } label: { glassRow("wallpaper.title", symbol: "photo") }
+            .buttonStyle(.plain)
+    }
+
+    /// A glass row with a symbol, a title and a chevron.
+    private func glassRow(_ title: LocalizedStringKey, symbol: String) -> some View {
         let rooms = GlowTheme.metrics.rooms
         return HStack {
-            Label("accounts.model", systemImage: "cpu")
+            Label(title, systemImage: symbol)
                 .font(GlowTheme.font(rooms.nameSize, .semibold))
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(GlowTheme.font(rooms.contentsSize, .semibold))
         }
-        .foregroundStyle(Color.glow(.paper))
         .padding(rooms.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glowGlass(in: RoundedRectangle(cornerRadius: rooms.cardRadius), interactive: true)

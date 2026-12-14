@@ -11,8 +11,6 @@ struct ItemTile: View {
     @ObservedObject var context: HomeContext
     let item: HomeItem
     let layout: HomeLayout
-    /// How the item looks: a tile, or (the iPad's room cards) one slim row. Every action is the same.
-    var face: Face = .tile
     /// Home's "On now" tiles: a tap turns the item off, whatever kind it is (the menu keeps the rest).
     var turnsOff = false
     @State private var showLights = false
@@ -68,19 +66,7 @@ struct ItemTile: View {
             }
     }
 
-    enum Face { case tile, row }
-
-    @ViewBuilder private var label: some View {
-        switch face {
-        case .tile: tile
-        case .row:
-            PadDeviceRow(icon: layout.icon(for: item), title: item.title, state: stateText, isOn: context.isOn(item) == true,
-                         busy: context.isBusy(item) || isUpdating, tint: context.iconColour(item, layout: layout),
-                         offline: isOffline)
-        }
-    }
-
-    private var tile: TileView {
+    private var label: TileView {
         TileView(icon: layout.icon(for: item), title: item.title, state: stateText,
                  isOn: context.isOn(item) == true, busy: context.isBusy(item) || isUpdating, layout: layout,
                  tint: context.iconColour(item, layout: layout), battery: batteryLevel, offline: isOffline)

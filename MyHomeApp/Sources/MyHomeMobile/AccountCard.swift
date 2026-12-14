@@ -31,7 +31,6 @@ struct AccountCard<Destination: View>: View {
     private var m: GlowTheme.Metrics.Accounts { GlowTheme.metrics.accounts }
     private var rooms: GlowTheme.Metrics.Rooms { GlowTheme.metrics.rooms }
     private var paper: Color { Color.glow(.paper) }
-    private var subtext: Color { paper.opacity(GlowTheme.metrics.glass.subtextOpacity) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: m.cardSpacing) {
@@ -43,8 +42,8 @@ struct AccountCard<Destination: View>: View {
                     .background(paper.opacity(GlowTheme.metrics.tile.onFillOpacity), in: Circle())
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(name).font(GlowTheme.font(rooms.nameSize, .bold)).foregroundStyle(paper)
-                    Text(controls).font(GlowTheme.font(rooms.contentsSize, .regular)).foregroundStyle(subtext)
+                    Text(name).font(GlowTheme.font(rooms.nameSize, .bold)).foregroundStyle(.primary)
+                    Text(controls).font(GlowTheme.font(rooms.contentsSize, .regular)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
             }
@@ -60,13 +59,13 @@ struct AccountCard<Destination: View>: View {
         let font = GlowTheme.font(rooms.contentsSize, .regular)
         switch status {
         case .notConnected:
-            Text("accounts.status.notConnected").font(font).foregroundStyle(subtext)
+            Text("accounts.status.notConnected").font(font).foregroundStyle(.secondary)
         case .unavailable:
             Text("accounts.status.unavailable").font(font).foregroundStyle(Color.glow(.dangerText))
         case .account(let masked):
             Label { Text(verbatim: masked) } icon: { Image(systemName: "checkmark.circle.fill") }
                 .font(font)
-                .foregroundStyle(paper)
+                .foregroundStyle(.primary)
         }
     }
 
@@ -87,7 +86,7 @@ struct AccountCard<Destination: View>: View {
     @ViewBuilder private func capsule(_ title: LocalizedStringKey, lit: Bool) -> some View {
         let label = Text(title)
             .font(GlowTheme.font(m.buttonTextSize, .semibold))
-            .foregroundStyle(lit ? Color.glow(.ink) : paper)
+            .foregroundStyle(lit ? Color.glow(.ink) : Color.primary)
             .frame(maxWidth: .infinity, minHeight: m.buttonHeight)
         if lit {
             label.background(paper.opacity(GlowTheme.metrics.tile.onFillOpacity), in: Capsule()).contentShape(Capsule())

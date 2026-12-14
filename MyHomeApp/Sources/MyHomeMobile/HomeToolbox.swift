@@ -8,6 +8,8 @@ import HomeAgent
 @MainActor
 struct HomeToolbox {
     let context: HomeContext
+    /// Told which targets a write was attempted on; the Voice tab shows their tiles under the reply.
+    var log: HomeActionLog?
 
     var targets: HomeTargets { HomeTargets(context: context) }
 
@@ -89,7 +91,9 @@ struct HomeToolbox {
         case .target(let target): first = target
         }
         var fields: [String: JSONValue] = ["target": .string(first.name), "on": .bool(value)]
-        switch await setPower(first, on: value) {
+        let outcome = await setPower(first, on: value)
+        log?.note(first)
+        switch outcome {
         case .done: fields["status"] = .string("done")
         case .partial(let on, let total):
             fields["status"] = .string("partial")

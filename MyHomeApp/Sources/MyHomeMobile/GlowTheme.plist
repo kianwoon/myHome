@@ -29,19 +29,6 @@
         <key>blur</key><real>60</real>
         <key>opacity</key><real>0.3</real>
     </dict>
-    <key>header</key>
-    <dict>
-        <key>summarySpacing</key><real>8</real>
-        <key>dotSize</key><real>8</real>
-        <key>dotGlowBlur</key><real>10</real>
-        <key>dotGlowOpacity</key><real>0.6</real>
-    </dict>
-    <key>greeting</key>
-    <dict>
-        <key>morningStartHour</key><integer>5</integer>
-        <key>afternoonStartHour</key><integer>12</integer>
-        <key>eveningStartHour</key><integer>17</integer>
-    </dict>
     <!-- docs/ios27-option-a/HomeOptionA.dc.html: the "Turn All Off" glass capsule. -->
     <key>allOff</key>
     <dict>
@@ -60,7 +47,6 @@
         <key>spacing</key><real>12</real>
         <key>glyphSize</key><real>22</real>
         <key>textSize</key><real>15</real>
-        <key>textOpacity</key><real>0.92</real>
     </dict>
     <!-- Wallpaper stops (0 top ... 1 bottom) for GlowWallpaperTop / Mid / Low / Bottom: the day board in light appearance, the night board in dark. -->
     <key>wallpaper</key>
@@ -69,11 +55,48 @@
         <array><real>0</real><real>0.34</real><real>0.68</real><real>1</real></array>
         <key>darkStops</key>
         <array><real>0</real><real>0.38</real><real>0.72</real><real>1</real></array>
+        <!-- The user's own photo: where the choice is kept (UserDefaults), the file in Application Support, its size and quality limits, and the dark scrim over it. -->
+        <key>choiceDefaultsKey</key><string>wallpaperChoice</string>
+        <key>photoFileName</key><string>wallpaper.jpg</string>
+        <key>photoMaxPixels</key><integer>2400</integer>
+        <key>photoJPEGQuality</key><real>0.8</real>
+        <key>photoScrimOpacity</key><real>0.35</real>
     </dict>
-    <!-- Real glass (iOS 26) tinted with GlowGlassTint so white text reads over the light day wallpaper. -->
+    <!-- docs/ios27-option-a/WallpaperOptionA.dc.html: the Wallpaper sheet. -->
+    <key>wallpaperSheet</key>
+    <dict>
+        <key>sidePadding</key><real>20</real>
+        <key>topPadding</key><real>16</real>
+        <key>contentSpacing</key><real>16</real>
+        <key>titleSize</key><real>17</real>
+        <key>explanationSize</key><real>15</real>
+        <key>explanationOpacity</key><real>0.9</real>
+        <key>columns</key><integer>2</integer>
+        <key>gridSpacing</key><real>14</real>
+        <key>previewHeight</key><real>210</real>
+        <key>previewRadius</key><real>22</real>
+        <key>textSpacing</key><real>8</real>
+        <key>nameSize</key><real>15</real>
+        <key>detailSize</key><real>13</real>
+        <key>outlineWidth</key><real>3</real>
+        <key>outlineGap</key><real>2</real>
+        <key>badgeSize</key><real>26</real>
+        <key>badgeGlyph</key><real>14</real>
+        <key>badgeInset</key><real>8</real>
+        <key>placeholderGlyph</key><real>34</real>
+        <key>dashWidth</key><real>1</real>
+        <key>dashLength</key><real>6</real>
+        <key>dashOpacity</key><real>0.5</real>
+        <key>shadowOpacity</key><real>0.2</real>
+        <key>shadowBlur</key><real>18</real>
+        <key>shadowOffsetY</key><real>4</real>
+        <key>doneHeight</key><real>44</real>
+        <key>donePadding</key><real>16</real>
+        <key>doneTextSize</key><real>17</real>
+    </dict>
+    <!-- Real glass (iOS 26), drawn by the system in the user's Liquid Glass setting: no tint of our own. -->
     <key>glass</key>
     <dict>
-        <key>tintOpacity</key><real>0.52</real>
         <key>dimmedOpacity</key><real>0.78</real>
         <key>subtextOpacity</key><real>0.75</real>
         <key>textShadowOpacity</key><real>0.25</real>
@@ -111,27 +134,26 @@
         <key>minContrast</key><real>3</real>
         <key>darkenStep</key><real>0.05</real>
     </dict>
+    <key>sceneCard</key>
+    <dict>
+        <key>spacing</key><real>10</real>
+        <key>padding</key><real>14</real>
+        <key>contentSpacing</key><real>12</real>
+        <key>nameSize</key><real>17</real>
+        <key>detailSize</key><real>13</real>
+        <key>capsuleHeight</key><real>34</real>
+        <key>capsulePadding</key><real>16</real>
+        <key>capsuleTextSize</key><real>15</real>
+        <key>stopFillOpacity</key><real>0.08</real>
+        <key>progressHeight</key><real>5</real>
+        <key>progressSpacing</key><real>4</real>
+        <key>progressRadius</key><real>3</real>
+        <key>progressRestOpacity</key><real>0.14</real>
+    </dict>
     <key>scene</key>
     <dict>
-        <key>width</key><real>150</real>
-        <key>height</key><real>84</real>
-        <key>radius</key><real>22</real>
-        <key>horizontalPadding</key><real>14</real>
-        <key>verticalPadding</key><real>12</real>
         <key>spacing</key><real>10</real>
-        <key>borderWidth</key><real>1</real>
-        <key>runningBorderWidth</key><real>1.5</real>
-        <key>iconSize</key><real>20</real>
-        <key>nameSize</key><real>15</real>
-        <key>stripHeight</key><real>5</real>
-        <key>stripSpacing</key><real>3</real>
-        <key>stripRadius</key><real>3</real>
         <key>stripTopSpacing</key><real>6</real>
-        <key>segmentMinOpacity</key><real>0.3</real>
-        <key>pillSize</key><real>11</real>
-        <key>pillHorizontalPadding</key><real>8</real>
-        <key>pillVerticalPadding</key><real>3</real>
-        <key>pillRadius</key><real>10</real>
         <key>defaultIcon</key><string>sparkles</string>
         <key>newIcon</key><string>plus</string>
         <key>icons</key>
@@ -245,10 +267,8 @@
         <key>dotSpacing</key><real>6</real>
         <key>nameSize</key><real>17</real>
         <key>contentsSize</key><real>13</real>
-        <key>contentsOpacity</key><real>0.8</real>
         <key>contentsMaxTypes</key><integer>3</integer>
         <key>summarySize</key><real>15</real>
-        <key>idleOpacity</key><real>0.72</real>
         <key>contentsTopPadding</key><real>2</real>
     </dict>
     <!-- The accounts / welcome screen: glass service cards. tuyaColourType / briturnColourType name the typeColours entry each service's icon takes. -->
@@ -352,43 +372,13 @@
         <key>detailSize</key><real>13</real>
         <key>hintSize</key><real>15</real>
         <key>hintTopPadding</key><real>40</real>
-        <key>orbFrame</key><real>150</real>
-        <key>orbSize</key><real>104</real>
-        <key>orbSpacing</key><real>10</real>
-        <key>orbTopSpacing</key><real>12</real>
-        <key>orbBottomSpacing</key><real>20</real>
-        <key>labelSize</key><real>16</real>
-        <key>glowStartOpacity</key><real>0.28</real>
-        <key>glowEnd</key><real>0.99</real>
-        <key>breatheListeningSeconds</key><real>1.2</real>
-        <key>breatheSpeakingSeconds</key><real>4</real>
-        <key>breatheScale</key><real>1.12</real>
-        <key>breatheMinOpacity</key><real>0.55</real>
-        <key>breatheMaxOpacity</key><real>0.9</real>
-        <key>rippleInset</key><real>20</real>
-        <key>rippleWidth</key><real>2</real>
-        <key>rippleFromScale</key><real>0.9</real>
-        <key>rippleToScale</key><real>1.7</real>
-        <key>rippleOpacity</key><real>0.6</real>
-        <key>rippleSeconds</key><real>1.4</real>
-        <key>rippleDelay</key><real>0.7</real>
+        <!-- The mic button beside the field, how much it swells while listening, and the tiles shown under a reply (their width, and how many at most). -->
+        <key>micSize</key><real>56</real>
+        <key>micGlyph</key><real>24</real>
         <key>listeningScale</key><real>1.08</real>
-        <key>sphereCenterX</key><real>0.35</real>
-        <key>sphereCenterY</key><real>0.3</real>
-        <key>sphereMid</key><real>0.5</real>
-        <key>shadowOffsetY</key><real>18</real>
-        <key>shadowBlur</key><real>50</real>
-        <key>shadowSpread</key><real>-12</real>
-        <key>shadowOpacity</key><real>0.45</real>
-        <key>micGlyph</key><real>36</real>
-        <key>barCount</key><integer>5</integer>
-        <key>barWidth</key><real>5</real>
-        <key>barHeight</key><real>36</real>
-        <key>barRadius</key><real>3</real>
-        <key>barSpacing</key><real>4</real>
-        <key>barSeconds</key><real>0.8</real>
-        <key>barDelay</key><real>0.15</real>
-        <key>barMinScale</key><real>0.35</real>
+        <key>tileWidth</key><real>170</real>
+        <key>maxTiles</key><integer>6</integer>
+        <key>composerBottomPadding</key><real>8</real>
         <key>composerHeight</key><real>48</real>
         <key>composerRadius</key><real>24</real>
         <key>composerPadding</key><real>16</real>
@@ -450,12 +440,14 @@
             <key>columnSpacing</key><real>24</real>
             <key>sectionSpacing</key><real>26</real>
             <key>contentSpacing</key><real>12</real>
-            <key>greetingSize</key><real>34</real>
+            <key>titleSize</key><real>34</real>
             <key>summarySize</key><real>16</real>
             <key>textSpacing</key><real>4</real>
-            <key>sectionTitleSize</key><real>19</real>
+            <key>sectionTitleSize</key><real>20</real>
+            <!-- Columns of the "On Now" tiles and of the room cards. -->
+            <key>onNowColumns</key><integer>3</integer>
+            <key>roomColumns</key><integer>3</integer>
             <key>asideWidth</key><real>300</real>
-            <key>asideSpacing</key><real>16</real>
             <key>stackBelowWidth</key><real>900</real>
         </dict>
         <key>halo</key>
@@ -467,79 +459,15 @@
             <key>blur</key><real>80</real>
             <key>opacity</key><real>0.16</real>
         </dict>
-        <key>scenes</key>
-        <dict>
-            <key>columns</key><integer>4</integer>
-            <key>spacing</key><real>12</real>
-            <key>height</key><real>88</real>
-        </dict>
-        <key>rooms</key>
-        <dict>
-            <key>columns</key><integer>2</integer>
-            <key>spacing</key><real>14</real>
-            <key>radius</key><real>24</real>
-            <key>padding</key><real>16</real>
-            <key>contentSpacing</key><real>12</real>
-            <key>nameSize</key><real>18</real>
-            <key>contentsSize</key><real>12</real>
-            <key>contentsMaxTypes</key><integer>4</integer>
-            <key>summarySize</key><real>13</real>
-            <key>borderWidth</key><real>1</real>
-            <key>haloWidth</key><real>170</real>
-            <key>haloHeight</key><real>140</real>
-            <key>haloOffsetX</key><real>50</real>
-            <key>haloOffsetY</key><real>-60</real>
-            <key>haloBlur</key><real>34</real>
-            <key>haloOpacity</key><real>0.32</real>
-            <key>rowSpacing</key><real>6</real>
-            <key>rowHeight</key><real>40</real>
-            <key>rowRadius</key><real>13</real>
-            <key>rowHorizontalPadding</key><real>12</real>
-            <key>rowContentSpacing</key><real>10</real>
-            <key>rowDot</key><real>10</real>
-            <key>rowGlyph</key><real>15</real>
-            <key>rowNameSize</key><real>14</real>
-            <key>rowStateSize</key><real>12</real>
-            <key>rowStateOpacity</key><real>0.75</real>
-            <key>rowDotOpacity</key><real>0.3</real>
-            <key>litHighlightOpacity</key><real>0.4</real>
-            <key>litStop</key><real>0.6</real>
-            <key>litAngle</key><real>160</real>
-        </dict>
-        <key>onNow</key>
-        <dict>
-            <key>radius</key><real>26</real>
-            <key>padding</key><real>18</real>
-            <key>spacing</key><real>6</real>
-            <key>titleBottomSpacing</key><real>6</real>
-            <key>pillHeight</key><real>32</real>
-            <key>pillHorizontalPadding</key><real>12</real>
-            <key>pillSize</key><real>13</real>
-            <key>rowHeight</key><real>56</real>
-            <key>rowSpacing</key><real>12</real>
-            <key>icon</key><real>36</real>
-            <key>glyph</key><real>18</real>
-            <key>glowBlur</key><real>14</real>
-            <key>glowOpacity</key><real>0.53</real>
-            <key>nameSize</key><real>15</real>
-            <key>detailSize</key><real>12</real>
-            <key>switchWidth</key><real>51</real>
-            <key>switchHeight</key><real>31</real>
-            <key>knob</key><real>27</real>
-            <key>knobInset</key><real>2</real>
-        </dict>
+        <!-- The "Hold to talk" card (docs/ios27-option-a/iPadHomeOptionA.dc.html): a glass card with a near-white mic circle. -->
         <key>voice</key>
         <dict>
-            <key>radius</key><real>26</real>
-            <key>padding</key><real>18</real>
+            <key>radius</key><real>24</real>
+            <key>padding</key><real>16</real>
             <key>spacing</key><real>14</real>
-            <key>orb</key><real>56</real>
+            <key>circle</key><real>52</real>
             <key>glyph</key><real>24</real>
-            <key>titleSize</key><real>16</real>
-            <key>shadowOffsetY</key><real>10</real>
-            <key>shadowBlur</key><real>30</real>
-            <key>shadowSpread</key><real>-8</real>
-            <key>shadowOpacity</key><real>0.4</real>
+            <key>titleSize</key><real>17</real>
         </dict>
     </dict>
 </dict>

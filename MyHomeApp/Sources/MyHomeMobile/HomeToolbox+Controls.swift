@@ -138,6 +138,7 @@ extension HomeToolbox {
         }
         let outcome = await writeDatapoint(model, dpId: datapoint.dpId, value: sent)
         if outcome == .busy { return Self.status("busy") }
+        log?.note(resolved)
         var fields: [String: JSONValue] = ["target": .string(row.device.name), "control": .string(datapoint.label)]
         if let shown = Self.shownValue(sent, for: datapoint) { fields["value"] = shown }
         if case .unconfirmed(let code) = outcome { return Self.status(code ?? "not_confirmed", fields) }
@@ -295,6 +296,7 @@ extension HomeToolbox {
         case .item(.device), .item(.speaker), .item(.cast): return Self.status("not_a_light", ["target": .string(resolved.name)])
         }
         let outcome = await applyLight(request, to: groups)
+        log?.note(resolved)
         let applied = outcome.applied, supported = outcome.supported
         var fields: [String: JSONValue] = ["target": .string(resolved.name)]
         if let level = request.brightness { fields["brightness"] = .number(Double(level)) }

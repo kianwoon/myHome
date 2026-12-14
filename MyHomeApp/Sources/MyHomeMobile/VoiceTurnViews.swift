@@ -1,52 +1,65 @@
 import SwiftUI
 import UIKit
 
-/// A chat bubble (docs/glow-mockup/Voice.dc.html): the user's on the right in a raised fill with its
-/// corner squared at the bottom right; the answer on the left on a surface with an outline and its
-/// corner squared at the bottom left.
+/// What the user said (docs/ios27-option-a/VoiceOptionA.dc.html): a glass bubble on the right, its
+/// corner squared at the bottom right. The assistant's reply is plain wallpaper text (`VoiceReply`).
 private struct VoiceBubble: View {
     let text: String
-    let isUser: Bool
     /// Dimmed text for words still being recognized.
     var provisional = false
 
     private var m: GlowTheme.Metrics.Voice { GlowTheme.metrics.voice }
 
     private var shape: UnevenRoundedRectangle {
-        UnevenRoundedRectangle(topLeadingRadius: m.bubbleRadius,
-                               bottomLeadingRadius: isUser ? m.bubbleRadius : m.bubbleTail,
-                               bottomTrailingRadius: isUser ? m.bubbleTail : m.bubbleRadius,
-                               topTrailingRadius: m.bubbleRadius)
+        UnevenRoundedRectangle(topLeadingRadius: m.bubbleRadius, bottomLeadingRadius: m.bubbleRadius,
+                               bottomTrailingRadius: m.bubbleTail, topTrailingRadius: m.bubbleRadius)
     }
 
     var body: some View {
         Text(text)
             .font(GlowTheme.font(m.textSize, .regular))
-            .foregroundStyle(Color.glow(provisional ? .textMuted : .text))
+            .foregroundStyle(provisional ? Color.secondary : Color.primary)
             .multilineTextAlignment(.leading)
             .padding(.horizontal, m.bubbleHorizontalPadding)
             .padding(.vertical, m.bubbleVerticalPadding)
-            .background(Color.glow(isUser ? .bubble : .surface), in: shape)
-            .overlay {
-                if !isUser { shape.strokeBorder(Color.glow(.border), lineWidth: m.bubbleBorder) }
-            }
-            .frame(maxWidth: isUser ? m.userMaxWidth : m.replyMaxWidth, alignment: isUser ? .trailing : .leading)
-            .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
+            .glowGlass(in: shape)
+            .frame(maxWidth: m.userMaxWidth, alignment: .trailing)
+            .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }
 
-/// One exchange: what was asked, the short answer and (folded) what the tools reported.
+/// One exchange: what was asked, the short answer as plain text on the wallpaper, the tiles of the
+/// devices the request changed (as they are now) and (folded) what the tools reported.
 struct VoiceTurnView: View {
     let turn: VoiceTurn
+    let context: HomeContext
+    let layout: HomeLayout?
 
     private var m: GlowTheme.Metrics.Voice { GlowTheme.metrics.voice }
 
+    /// The tiles to show: the items the request wrote to that still exist, at most the configured number.
+    private var items: [HomeItem] {
+        turn.itemKeys.prefix(m.maxTiles).compactMap { context.item(key: $0) }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: m.bubbleSpacing) {
-            VoiceBubble(text: turn.request, isUser: true)
+            VoiceBubble(text: turn.request)
             if let reply = turn.reply {
                 VStack(alignment: .leading, spacing: m.bubbleSpacing) {
-                    VoiceBubble(text: reply, isUser: false)
+                    Text(reply)
+                        .font(GlowTheme.font(m.textSize, .regular))
+                        .wallpaperText()
+                        .multilineTextAlignment(.leading)
+                    if let layout, !items.isEmpty {
+                        GlassEffectContainer {
+                            VStack(alignment: .leading, spacing: m.bubbleSpacing) {
+                                ForEach(items) { item in
+                                    ItemTile(context: context, item: item, layout: layout).frame(width: m.tileWidth)
+                                }
+                            }
+                        }
+                    }
                     if let detail = turn.detail, detail != reply {
                         DisclosureGroup {
                             Text(detail)
@@ -76,7 +89,7 @@ struct LiveTranscript: View {
     var body: some View {
         if listener.isListening {
             VoiceBubble(text: listener.transcript.isEmpty ? String(localized: "voice.listening") : listener.transcript,
-                        isUser: true, provisional: true)
+                        provisional: true)
         }
     }
 }

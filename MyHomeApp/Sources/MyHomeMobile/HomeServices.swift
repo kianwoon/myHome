@@ -107,12 +107,12 @@ final class HomeServices {
 
     /// A runner for the selected model with the home tools; throws what the
     /// factory throws (Apple unavailable, missing key, ...) or `AgentFailure`.
-    func makeRunner() throws -> HomeAgentRunner {
+    func makeRunner(log: HomeActionLog? = nil) throws -> HomeAgentRunner {
         guard let models = models, let voice = voice, let settings = try? agentSettings.get() else {
             throw AgentFailure.notConfigured
         }
         return try AgentEngineFactory.makeRunner(
-            config: models.config, settings: settings, tools: HomeAgentTools.make(context: context, voice: voice),
+            config: models.config, settings: settings, tools: HomeAgentTools.make(context: context, voice: voice, log: log),
             keys: models.keys, session: .shared)
     }
 

@@ -15,7 +15,7 @@ struct SortLightsBanner: View {
             HStack(spacing: m.cardPadding) {
                 Text("rooms.sort.banner \(context.unassignedGroups.count)")
                     .font(GlowTheme.font(m.summarySize, .heavy))
-                    .foregroundStyle(Color.glow(.paper))
+                    .foregroundStyle(.primary)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button { showSheet = true } label: {
