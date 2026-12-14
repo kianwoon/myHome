@@ -115,6 +115,7 @@
 		8E008474DB8790F2D7D5CBE2 /* HomeTargets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12ED8BB9A550B93F8DF5EF51 /* HomeTargets.swift */; };
 		8F02BC5948469F9888944993 /* HomeSync in Frameworks */ = {isa = PBXBuildFile; productRef = CB5BB6C0EA812BE15812979F /* HomeSync */; };
 		8F17915CBCC11A6A0D470EB3 /* TuyaCloud in Frameworks */ = {isa = PBXBuildFile; productRef = 661A006B14398BBA2A1B4F26 /* TuyaCloud */; };
+		908C7D3810585ADFF85432C4 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 3582BC5A21E1242B1A9CC852 /* PrivacyInfo.xcprivacy */; };
 		937580E73ACAACF5AFB787B1 /* SceneIconPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 206C682700DB9CAD00290CDE /* SceneIconPicker.swift */; };
 		94A2CA9182DCD2E3384CAB5A /* GlowPadMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACADA0BA42AF47EC65084172 /* GlowPadMetrics.swift */; };
 		950899846C9DE22091B67CB0 /* HomeContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41675D49CCC6BACB31E6D254 /* HomeContext.swift */; };
@@ -243,6 +244,7 @@
 		30C71FFFF22CD85E900CE8E2 /* DatapointNameTranslator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatapointNameTranslator.swift; sourceTree = "<group>"; };
 		3128E4E2FC710B46421BD6E9 /* DatapointRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatapointRow.swift; sourceTree = "<group>"; };
 		3496177E7F93E418B7C4C8AD /* CloudService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudService.swift; sourceTree = "<group>"; };
+		3582BC5A21E1242B1A9CC852 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		3664BAE55C2370E5BCB47631 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		388AD936E03C355E486E2F49 /* HousekeeperSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HousekeeperSettingsView.swift; sourceTree = "<group>"; };
 		39BC9B0D402D6FDB3A5DDD33 /* PadSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadSidebar.swift; sourceTree = "<group>"; };
@@ -549,6 +551,7 @@
 				F37CCC50B1938FC52791AFE0 /* PhoneHomeView.swift */,
 				AA85993C607CA09491F7B373 /* PhoneScenesSection.swift */,
 				43729F5EE44B302D409D6AEC /* PrimaryPowerRule.swift */,
+				3582BC5A21E1242B1A9CC852 /* PrivacyInfo.xcprivacy */,
 				6E3BF0DD4041AB951F55D65C /* ProviderFormView.swift */,
 				D6A9C58893DDDFA75CD61AC9 /* RoomCardView.swift */,
 				14830FA001D9D03260F1CF7B /* RoomViews.swift */,
@@ -760,6 +763,7 @@
 				2410B197829374CC1713C624 /* Assets.xcassets in Resources */,
 				B8DF887B6894107B1547C7DD /* GlowTheme.plist in Resources */,
 				3BE3C037AD39E4F3946167B9 /* Localizable.xcstrings in Resources */,
+				908C7D3810585ADFF85432C4 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -993,7 +997,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Xcode/MobileInfo.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = MyHome;
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "MyHome uses Bluetooth to switch and dim your Briturn lights when they are in range of your iPhone or iPad.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "MyHome uses Bluetooth to find, set up and control your lights and smart devices when they are in range of your iPhone or iPad, and to tell which room you are in when you ask.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "MyHome listens while you hold the microphone button, so you can speak a request to your home.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "MyHome turns what you say into text so the assistant can act on your request.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -1191,7 +1195,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Xcode/MobileInfo.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = MyHome;
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "MyHome uses Bluetooth to switch and dim your Briturn lights when they are in range of your iPhone or iPad.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "MyHome uses Bluetooth to find, set up and control your lights and smart devices when they are in range of your iPhone or iPad, and to tell which room you are in when you ask.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "MyHome listens while you hold the microphone button, so you can speak a request to your home.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "MyHome turns what you say into text so the assistant can act on your request.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

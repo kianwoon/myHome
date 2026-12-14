@@ -2,8 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Hardened Runtime (not App Sandbox): the app spawns the embedded Python
-	     bridge and talks to devices over LAN/BLE, which the sandbox would block.
+	<!-- Hardened Runtime (not App Sandbox): the app talks to devices over raw
+	     LAN sockets and BLE, which the sandbox would block. Without the sandbox
+	     it ships signed with Developer ID and notarized, not via the Mac App Store.
 	     Microphone and Bluetooth are the only protected resources it needs;
 	     network client/server access needs no hardened-runtime entitlement. -->
 	<key>com.apple.security.device.audio-input</key>

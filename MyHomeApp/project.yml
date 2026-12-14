@@ -119,7 +119,7 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "MyHome listens while you hold the microphone button, so you can speak a request to your home."
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "MyHome turns what you say into text so the assistant can act on your request."
-        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "MyHome uses Bluetooth to switch and dim your Briturn lights when they are in range of your iPhone or iPad."
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "MyHome uses Bluetooth to find, set up and control your lights and smart devices when they are in range of your iPhone or iPad, and to tell which room you are in when you ask."
         SWIFT_STRICT_CONCURRENCY: minimal
         ENABLE_USER_SCRIPT_SANDBOXING: NO
     scheme:
