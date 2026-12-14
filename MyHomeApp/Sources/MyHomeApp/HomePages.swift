@@ -152,7 +152,13 @@ struct HomePageView: View {
     private var overview: some View {
         let on = entries.filter { store.isOn($0) }
         return Form {
-            Section { SceneStrip() }
+            // The strip, then (only when present) the "Save as scene…" offer and the last scheduled run's record.
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    SceneStrip()
+                    SceneButtonsView(layout: .window)
+                }
+            }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
             if !habits.suggestions.isEmpty {

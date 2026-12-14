@@ -10,12 +10,27 @@ struct SpeakerManageSection: View {
     @State private var editing: KEFSpeakerRecord?
     @State private var confirmRemove = false
     @State private var refreshing = false
+    @State private var name = ""
 
     var body: some View {
-        if store.isKEF(device) {
-            kefSection
-        } else {
-            castSection
+        Group {
+            if store.isKEF(device) {
+                kefSection
+            } else {
+                castSection
+            }
+        }
+        .onAppear { name = device.name }
+    }
+
+    /// The speaker's name lives in MyHome's own record; Return saves it.
+    private var nameField: some View {
+        TextField("Name", text: $name).onSubmit {
+            if store.isKEF(device) {
+                store.updateKEFSpeaker(id: device.id, name: name)
+            } else {
+                store.updateCastSpeaker(id: device.id, name: name)
+            }
         }
     }
 
@@ -24,6 +39,7 @@ struct SpeakerManageSection: View {
     @ViewBuilder
     private var kefSection: some View {
         Section("Speaker details") {
+            nameField
             if let record = store.kefRecord(for: device) {
                 LabeledContent("Model", value: record.identity.model)
                 LabeledContent("Firmware", value: record.identity.firmware.isEmpty ? "–" : record.identity.firmware)
@@ -57,6 +73,7 @@ struct SpeakerManageSection: View {
     @ViewBuilder
     private var castSection: some View {
         Section("Speaker details") {
+            nameField
             if let record = store.castRecord(for: device) {
                 LabeledContent("Model", value: record.model.isEmpty ? "–" : record.model)
                 LabeledContent("Device ID", value: record.deviceID)

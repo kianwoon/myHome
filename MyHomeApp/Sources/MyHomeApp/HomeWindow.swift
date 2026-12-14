@@ -151,7 +151,8 @@ struct HomeWindow: View {
 
     @ToolbarContentBuilder
     private var toolbarItems: some ToolbarContent {
-        if currentPage == .type(.speakers) {
+        // Also on every page while no speaker exists: the Speakers page is hidden then, so this is the way to add the first one.
+        if currentPage == .type(.speakers) || HomeContent.deviceCount(of: .speakers, devices: store.devices) == 0 {
             ToolbarItem {
                 Menu {
                     Button("Add Google Home…") { addingCastSpeaker = true }

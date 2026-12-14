@@ -130,7 +130,8 @@ struct HomeInspector: View {
             HStack(spacing: 8) {
                 Text(store.title(for: entry)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 // Group names come from the Briturn cloud; only a single device renames here.
-                if !isGroup, primary != nil {
+                // Speakers rename in their own details section (a local record, not the Tuya cloud).
+                if !isGroup, primary != nil, !isSpeaker {
                     Button("Rename…") { showingRename = true }.controlSize(.small)
                 }
             }
@@ -148,6 +149,15 @@ struct HomeInspector: View {
         Binding(
             get: { entry.room },
             set: { newRoom in
+                // KEF and Cast speakers keep their room in MyHome's own record, not in the Tuya roster.
+                if let device = primary, isSpeaker {
+                    if store.isKEF(device) {
+                        store.updateKEFSpeaker(id: device.id, room: newRoom ?? "")
+                    } else {
+                        store.updateCastSpeaker(id: device.id, room: newRoom ?? "")
+                    }
+                    return
+                }
                 let lights = members
                 Task { await store.setRoom(members: lights, room: newRoom) }
             }
