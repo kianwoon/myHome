@@ -23,15 +23,34 @@ public struct ModelProvider: Codable, Equatable, Identifiable, Sendable {
     public var modelID: String?
     /// Keychain account holding this provider's API key (never the key itself).
     public var keychainAccount: String?
+    /// The base URL the user agreed to send their requests and home data to; nil until they do.
+    /// Tied to the URL, so pointing the provider somewhere else asks again. Older saved data
+    /// has no such field and decodes as nil (not agreed).
+    public var sharingConsentURL: String?
 
-    public init(id: String, displayName: String, kind: Kind, baseURL: String? = nil, modelID: String? = nil, keychainAccount: String? = nil) {
+    public init(id: String, displayName: String, kind: Kind, baseURL: String? = nil, modelID: String? = nil,
+                keychainAccount: String? = nil, sharingConsentURL: String? = nil) {
         self.id = id
         self.displayName = displayName
         self.kind = kind
         self.baseURL = baseURL
         self.modelID = modelID
         self.keychainAccount = keychainAccount
+        self.sharingConsentURL = sharingConsentURL
     }
+
+    /// True when this provider runs off the device and the user has not agreed to share with
+    /// its current base URL. Apple on-device never needs it.
+    public var needsSharingConsent: Bool {
+        guard kind == .openAICompatible else { return false }
+        guard let agreed = sharingConsentURL, let current = resolvedBaseURL?.absoluteString else { return true }
+        return agreed != current
+    }
+
+    /// Records the user's agreement for the current base URL.
+    public mutating func grantSharingConsent() { sharingConsentURL = resolvedBaseURL?.absoluteString }
+
+    public mutating func revokeSharingConsent() { sharingConsentURL = nil }
 
     public static func appleOnDevice(displayName: String) -> ModelProvider {
         ModelProvider(id: appleOnDeviceID, displayName: displayName, kind: .appleOnDevice)

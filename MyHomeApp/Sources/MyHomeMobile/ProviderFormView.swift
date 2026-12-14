@@ -13,6 +13,8 @@ struct ProviderFormView: View {
     @State private var apiKey = ""
     @State private var useNow = true
     @State private var keyFailed = false
+    /// The provider about to be saved and used, waiting for the user's OK to share with it.
+    @State private var asking: ModelProvider?
     @Environment(\.dismiss) private var dismiss
 
     private var presets: [HomeAgentSettings.Preset] { store.presets.filter { $0.kind == .openAICompatible } }
@@ -51,6 +53,11 @@ struct ProviderFormView: View {
                 }
             }
             .onAppear(perform: load)
+            .sharingConsentAlert($asking) { provider in
+                var agreed = provider
+                agreed.grantSharingConsent()
+                commit(agreed, select: true)
+            }
         }
     }
 
@@ -81,6 +88,12 @@ struct ProviderFormView: View {
         provider.displayName = name.trimmed
         provider.baseURL = baseURL.trimmed
         provider.modelID = modelID.trimmed
-        if store.save(provider, apiKey: apiKey, select: useNow) { dismiss() } else { keyFailed = true }
+        // Using it now sends requests to it, so that waits for the user's OK; saving alone does not.
+        if useNow && store.keepingConsent(provider).needsSharingConsent { asking = provider; return }
+        commit(provider, select: useNow)
+    }
+
+    private func commit(_ provider: ModelProvider, select: Bool) {
+        if store.save(provider, apiKey: apiKey, select: select) { dismiss() } else { keyFailed = true }
     }
 }

@@ -9,6 +9,8 @@ struct ModelSettingsView: View {
     @ObservedObject var store: ModelSettingsStore
     let standalone: Bool
     @State private var editing: ProviderForm?
+    /// A provider the user tapped that still needs their OK to share.
+    @State private var asking: ModelProvider?
     @Environment(\.dismiss) private var dismiss
 
     /// What the form sheet is editing: an existing provider or a new one.
@@ -40,6 +42,10 @@ struct ModelSettingsView: View {
         .navigationTitle("model.settings.title")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editing) { form in ProviderFormView(store: store, editing: form.provider) }
+        .sharingConsentAlert($asking) { provider in
+            store.grantConsent(provider)
+            store.select(provider.id)
+        }
     }
 
     @ToolbarContentBuilder private var done: some ToolbarContent {
@@ -47,7 +53,9 @@ struct ModelSettingsView: View {
     }
 
     private func row(_ provider: ModelProvider) -> some View {
-        Button { store.select(provider.id) } label: {
+        Button {
+            if provider.needsSharingConsent { asking = provider } else { store.select(provider.id) }
+        } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(provider.displayName).foregroundStyle(.primary)
@@ -61,6 +69,9 @@ struct ModelSettingsView: View {
             if provider.kind == .openAICompatible {
                 Button("model.delete", role: .destructive) { store.delete(provider) }
                 Button("model.edit") { editing = ProviderForm(provider: provider) }.tint(.blue)
+                if !provider.needsSharingConsent {
+                    Button("model.consent.revoke") { store.revokeConsent(provider) }.tint(.orange)
+                }
             }
         }
     }
@@ -72,7 +83,8 @@ struct ModelSettingsView: View {
             return String(localized: "model.apple.unavailable \(AgentErrorText.reason(why))")
         case .openAICompatible:
             let model = provider.modelID ?? ""
-            return store.hasKey(provider) ? model : String(localized: "model.noKey \(model)")
+            guard store.hasKey(provider) else { return String(localized: "model.noKey \(model)") }
+            return provider.needsSharingConsent ? String(localized: "model.consent.needed \(model)") : model
         }
     }
 

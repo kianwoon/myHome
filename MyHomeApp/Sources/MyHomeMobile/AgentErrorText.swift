@@ -17,6 +17,8 @@ enum AgentErrorText {
         case let error as HomeAgentError: return message(for: error)
         case let error as ProviderFailure: return message(for: error)
         case HomeServices.AgentFailure.notConfigured: return plain(String(localized: "error.agent.config"))
+        case HomeServices.AgentFailure.sharingNotAllowed(let name):
+            return settings(String(localized: "error.provider.consent \(name)"))
         case let error as SpeechError: return plain(error.text)
         case is AgentTransportError: return plain(String(localized: "error.provider.network"))
         default: return plain(String(localized: "error.agent.generic"))

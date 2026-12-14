@@ -30,6 +30,7 @@
 		262510AA4C8551313A92F3A7 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCE370A0D406B9D1ED7F60DA /* AppSettings.swift */; };
 		28EF5DF6A8BC6E614D6CD616 /* VoiceTurnViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AEDEABEC1348C5614BF93A8 /* VoiceTurnViews.swift */; };
 		299A349B73C71E4167B9585F /* SceneRunResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0438C03776494A53ACDC0501 /* SceneRunResult.swift */; };
+		2B3D207FDDCB2E0502B05ED2 /* SharingConsentAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A68677569A9B2C06E3D2902 /* SharingConsentAlert.swift */; };
 		2B49520D4EAEFD2E65933483 /* CastSpeakerCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1333EAEEC3061CD7BBFC9BBB /* CastSpeakerCard.swift */; };
 		2C6064262B8F5E05D9082FC2 /* OfflineNoteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77FBB83C8C8D950D78E1E02 /* OfflineNoteView.swift */; };
 		2EA169CEDE061036999B26D2 /* HomeContext+TileText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E83725F3EFF02A87031AACF /* HomeContext+TileText.swift */; };
@@ -214,6 +215,7 @@
 		083B82DCC720E9C5ADC083B7 /* CastModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CastModel.swift; sourceTree = "<group>"; };
 		08BE37C574875FB07C5F5801 /* LightRenameAlert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightRenameAlert.swift; sourceTree = "<group>"; };
 		090C43546A15724A0332C316 /* LaunchContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchContext.swift; sourceTree = "<group>"; };
+		0A68677569A9B2C06E3D2902 /* SharingConsentAlert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharingConsentAlert.swift; sourceTree = "<group>"; };
 		0AEC1FE03A2D878EBD3DBF96 /* OutputMuteSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutputMuteSettingsView.swift; sourceTree = "<group>"; };
 		0C4598BDAED33EE7CDE3BAEB /* HomeHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeHeader.swift; sourceTree = "<group>"; };
 		0CBF456E45D856842B23A6AC /* MyRoomModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyRoomModel.swift; sourceTree = "<group>"; };
@@ -571,6 +573,7 @@
 				8BFAF303536C0D50F56F7A6D /* ScheduleModel.swift */,
 				171A62585042F2E5751B07E2 /* SessionModel.swift */,
 				51F54813B73AC6E92E46E9C6 /* SetPowerIntent.swift */,
+				0A68677569A9B2C06E3D2902 /* SharingConsentAlert.swift */,
 				3664BAE55C2370E5BCB47631 /* SignInView.swift */,
 				59768A39B797690877922C55 /* SortLightsView.swift */,
 				3D65B3E860E5BA748108DD3A /* SpeakerModel.swift */,
@@ -959,6 +962,7 @@
 				6A6469E8E48F4ADC7EBD8F60 /* ScheduleModel.swift in Sources */,
 				B8C2DFF06749DBB98EE6E2B6 /* SessionModel.swift in Sources */,
 				48A91FAA01BFA6D44655B236 /* SetPowerIntent.swift in Sources */,
+				2B3D207FDDCB2E0502B05ED2 /* SharingConsentAlert.swift in Sources */,
 				5B147C8AD8CF3A49B90F0FEF /* SignInView.swift in Sources */,
 				24BA5C1E1A89EBA3A896B32E /* SortLightsView.swift in Sources */,
 				0F7469CCA82B93DD0D42A957 /* SpeakerModel.swift in Sources */,

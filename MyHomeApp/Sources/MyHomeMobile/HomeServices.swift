@@ -14,6 +14,9 @@ final class HomeServices {
     enum AgentFailure: Error {
         /// The config's voice or agent section is missing or invalid.
         case notConfigured
+        /// The selected provider runs off the device and the user has not agreed to share with it
+        /// (its display name). Nothing is sent until they do, in the model settings.
+        case sharingNotAllowed(String)
     }
 
     let session: SessionModel
@@ -137,6 +140,10 @@ final class HomeServices {
         guard let models = models, let voice = voice, let settings = try? agentSettings.get() else {
             throw AgentFailure.notConfigured
         }
+        // Every path to the model (Voice screen, iPad card, Siri) comes through here, so nothing
+        // leaves the device for a provider the user has not agreed to.
+        let selected = models.config.selected
+        if selected.needsSharingConsent { throw AgentFailure.sharingNotAllowed(selected.displayName) }
         return try AgentEngineFactory.makeRunner(
             config: models.config, settings: settings, tools: HomeAgentTools.make(context: context, voice: voice, log: log),
             keys: models.keys, session: .shared)

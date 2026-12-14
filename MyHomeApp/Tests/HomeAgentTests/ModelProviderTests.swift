@@ -9,6 +9,32 @@ final class ModelProviderTests: XCTestCase {
         XCTAssertNil(config.selected.configurationProblem)
     }
 
+    func testOnlyOffDeviceProvidersNeedSharingConsent() {
+        XCTAssertFalse(ModelProvider.appleOnDevice(displayName: "Apple").needsSharingConsent)
+        var custom = ModelProvider.openAICompatible(displayName: "Router", baseURL: "https://example.test/api/v1/", modelID: "m")
+        XCTAssertTrue(custom.needsSharingConsent)
+        custom.grantSharingConsent()
+        XCTAssertFalse(custom.needsSharingConsent)
+        custom.revokeSharingConsent()
+        XCTAssertTrue(custom.needsSharingConsent)
+    }
+
+    func testConsentLapsesWhenTheBaseURLChanges() {
+        var custom = ModelProvider.openAICompatible(displayName: "Router", baseURL: "https://example.test/api/v1", modelID: "m")
+        custom.grantSharingConsent()
+        custom.baseURL = "https://example.test/api/v1/"
+        XCTAssertFalse(custom.needsSharingConsent, "a trailing slash is the same endpoint")
+        custom.baseURL = "https://other.test/v1"
+        XCTAssertTrue(custom.needsSharingConsent)
+    }
+
+    func testDataSavedBeforeConsentDecodesAsNotAgreed() throws {
+        let saved = #"{"id":"x","displayName":"Router","kind":"openAICompatible","baseURL":"https://example.test/v1","modelID":"m","keychainAccount":"x"}"#
+        let provider = try JSONDecoder().decode(ModelProvider.self, from: Data(saved.utf8))
+        XCTAssertNil(provider.sharingConsentURL)
+        XCTAssertTrue(provider.needsSharingConsent)
+    }
+
     func testCodableRoundTripKeepsEverythingButNeverAKey() throws {
         var config = ModelProviderConfig.initial(appleDisplayName: "Apple")
         let custom = ModelProvider.openAICompatible(displayName: "Router", baseURL: "https://example.test/api/v1", modelID: "vendor/model-x")

@@ -41,13 +41,40 @@ final class ModelSettingsStore: ObservableObject {
 
     /// Adds or updates a provider. A blank `apiKey` keeps the stored key.
     /// Returns false when the key could not be stored in the Keychain.
+    /// The form rebuilds a provider from its fields, so `save` keeps the saved
+    /// agreement (which still lapses by itself if the base URL changed).
     @discardableResult
     func save(_ provider: ModelProvider, apiKey: String, select: Bool) -> Bool {
         let key = apiKey.trimmed
         if !key.isEmpty, let account = provider.keychainAccount, !keys.save(key, account: account) { return false }
-        config.add(provider, select: select)
+        config.add(keepingConsent(provider), select: select)
         persist()
         return true
+    }
+
+    /// The provider as it would be saved: with the agreement already on record for it.
+    func keepingConsent(_ provider: ModelProvider) -> ModelProvider {
+        var merged = provider
+        if merged.sharingConsentURL == nil {
+            merged.sharingConsentURL = config.providers.first { $0.id == provider.id }?.sharingConsentURL
+        }
+        return merged
+    }
+
+    /// The user agreed to share with this provider (at its current base URL).
+    func grantConsent(_ provider: ModelProvider) {
+        var agreed = keepingConsent(provider)
+        agreed.grantSharingConsent()
+        config.add(agreed)
+        persist()
+    }
+
+    /// Withdraws the agreement; the provider stays in the list but is not called until asked again.
+    func revokeConsent(_ provider: ModelProvider) {
+        var withdrawn = provider
+        withdrawn.revokeSharingConsent()
+        config.add(withdrawn)
+        persist()
     }
 
     func delete(_ provider: ModelProvider) {
