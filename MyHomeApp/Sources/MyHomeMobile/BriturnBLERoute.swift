@@ -106,6 +106,11 @@ final class BriturnBLERoute {
         liveKey(for: rowID).flatMap { manager.state(for: $0) }
     }
 
+    /// When the row's live light was last heard; nil when it is not live.
+    func heardAt(for rowID: String) -> Date? {
+        liveKey(for: rowID).flatMap { manager.lastAdvert(for: $0) }
+    }
+
     /// Sends one change over Bluetooth. False (nothing sent) when the row has
     /// no live peripheral: the caller then uses the cloud. `delivered` (main queue) says later
     /// whether the light acknowledged every write.

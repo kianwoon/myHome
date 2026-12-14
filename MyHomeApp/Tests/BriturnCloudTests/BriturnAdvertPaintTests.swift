@@ -6,9 +6,17 @@ final class BriturnAdvertPaintTests: XCTestCase {
     private let dark = BriturnState(on: false, rawPower: 0x24, mode: 0, r: 0, g: 0, b: 0, w: 200)
 
     private func paints(_ advert: BriturnState, shown: Bool?, reading: BriturnState?, viaBLE: Bool,
-                        online: Bool = true, silent: Bool = false) -> Bool {
+                        online: Bool = true, silent: Bool = false, fresh: Bool = true) -> Bool {
         BriturnAdvertPaint.shouldPaint(advert: advert, shown: shown, reading: reading,
-                                       readingViaBLE: viaBLE, cloudOnline: online, cloudSilent: silent)
+                                       readingViaBLE: viaBLE, cloudOnline: online, cloudSilent: silent,
+                                       heardSinceCommand: fresh)
+    }
+
+    /// The light did switch off, but the only advert held is from before the command: it must
+    /// not paint the light back on.
+    func testAdvertFromBeforeTheCommandDoesNotUndoIt() {
+        XCTAssertFalse(paints(lit, shown: false, reading: lit, viaBLE: true, fresh: false))
+        XCTAssertFalse(paints(lit, shown: false, reading: lit, viaBLE: false, fresh: false))
     }
 
     /// Group off missed one light: the row was shown off before any read-back while its last

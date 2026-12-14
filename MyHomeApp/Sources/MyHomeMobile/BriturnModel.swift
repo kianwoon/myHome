@@ -623,10 +623,12 @@ final class BriturnModel: ObservableObject {
         let row = rows[index]
         // An advert is a real reading from the light, whether or not it replaces the shown state.
         lastSeen[id] = Date()
-        if let wrote = lastWriteAt[id], Date().timeIntervalSince(wrote) < readbackHoldOff { return }
+        let wrote = lastWriteAt[id]
+        if let wrote, Date().timeIntervalSince(wrote) < readbackHoldOff { return }
+        let heardSinceCommand = wrote.map { wrote in ble?.heardAt(for: id).map { $0 > wrote } ?? false } ?? true
         guard BriturnAdvertPaint.shouldPaint(advert: state, shown: row.isOn, reading: row.state,
                                              readingViaBLE: row.stateViaBLE, cloudOnline: row.device.online,
-                                             cloudSilent: cloudSilent) else { return }
+                                             cloudSilent: cloudSilent, heardSinceCommand: heardSinceCommand) else { return }
         rows[index].state = state
         rows[index].stateViaBLE = true
         rows[index].isOn = state.on
