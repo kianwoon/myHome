@@ -1,0 +1,167 @@
+// Right-hand controls of the native window's device rows. Each one is a small
+// system control (slider, switch, segmented picker) that writes through the
+// same DeviceStore / DeviceController calls the old cards use. System colours
+// only; the row's look comes from HomeShared.swift.
+import SwiftUI
+import MyHomeCore
+import KEFControl
+import CastControl
+
+/// Slider with a trailing value readout. Follows `value` unless it is being
+/// dragged; commits once, when the drag ends. No retries.
+struct HomeLevelSlider: View {
+    let value: Double?
+    let range: ClosedRange<Double>
+    var step: Double?
+    var width: CGFloat = 150
+    let label: String
+    let text: (Double) -> String
+    let commit: (Double) -> Void
+    @State private var level: Double = 0
+    @State private var dragging = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            slider
+                .controlSize(.small)
+                .frame(width: width)
+                .accessibilityLabel(label)
+            Text(text(level))
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(width: 40, alignment: .trailing)
+        }
+        .onAppear { if let value { level = value } }
+        .onChange(of: value) { _, new in
+            if !dragging, let new { level = new }
+        }
+    }
+
+    @ViewBuilder
+    private var slider: some View {
+        if let step {
+            Slider(value: $level, in: range, step: step, onEditingChanged: editing)
+        } else {
+            Slider(value: $level, in: range, onEditingChanged: editing)
+        }
+    }
+
+    private func editing(_ isEditing: Bool) {
+        dragging = isEditing
+        if !isEditing { commit(level) }
+    }
+}
+
+/// Small switch with the row title as its accessibility label.
+struct HomeRowSwitch: View {
+    let title: String
+    let isOn: Bool
+    let set: (Bool) -> Void
+
+    var body: some View {
+        Toggle(title, isOn: Binding(get: { isOn }, set: set))
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .controlSize(.small)
+    }
+}
+
+func homePercent(_ value: Double) -> String { "\(Int(value.rounded()))%" }
+
+/// Open / Stop / Close, the curtain's own action dp (same call as the old card).
+struct HomeCurtainControl: View {
+    @EnvironmentObject private var store: DeviceStore
+    let device: Device
+    let state: DeviceState
+
+    var body: some View {
+        if let key = state.curtainActionKey {
+            Picker(store.displayTitle(for: device), selection: Binding(
+                get: { state.curtainAction ?? "" },
+                set: { value in Task { await store.dashboardCoverButton(device, key: key, value: value) } }
+            )) {
+                ForEach(CoverAction.allCases, id: \.self) { action in
+                    Text(action.rawValue.capitalized).tag(action.rawValue)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .controlSize(.small)
+            .fixedSize()
+        }
+    }
+}
+
+/// Fan speed over the device's real range, plus the power switch.
+struct HomeFanControl: View {
+    @EnvironmentObject private var store: DeviceStore
+    let device: Device
+    let state: DeviceState
+
+    /// Speed dp can be local-only; a cloud status without it leaves no control.
+    private var speedWritable: Bool {
+        !(store.statusViaCloud[device.id] == true && !state.hasNumericFanSpeed)
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if let key = state.fanSpeedKey {
+                HomeLevelSlider(value: Double(state.fanSpeed), range: 1...Double(state.fanSpeedMax), step: 1,
+                                label: "\(store.displayTitle(for: device)) speed",
+                                text: { "\(Int($0.rounded()))" }) { value in
+                    let level = Int(value.rounded())
+                    Task {
+                        await store.dashboardSetDps(device, [key: level],
+                                                    optimistic: [key: .number(Double(level))], as: .fanSpeed(level))
+                    }
+                }
+                .disabled(!speedWritable)
+            }
+            HomeRowSwitch(title: store.displayTitle(for: device), isOn: store.isOn(device)) { on in
+                Task { await store.dashboardPower(device, to: on) }
+            }
+        }
+    }
+}
+
+/// KEF speaker: volume up to the speaker's ceiling, and standby / active.
+struct HomeKEFControl: View {
+    @EnvironmentObject private var store: DeviceStore
+    @StateObject private var runner = KEFCommandRunner()
+    let device: Device
+
+    private var writable: Bool { store.reachability(for: device) != .offline && store.kefState(for: device) != nil }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            HomeLevelSlider(value: store.kefState(for: device)?.volume.map(Double.init),
+                            range: 0...Double(store.kefVolumeCeiling(for: device)), step: 1,
+                            label: "\(store.displayTitle(for: device)) volume", text: homePercent) { value in
+                Task { await runner.run(.volume(Int(value.rounded())), on: device) }
+            }
+            .disabled(!writable || store.kefState(for: device)?.volume == nil)
+            HomeRowSwitch(title: store.displayTitle(for: device), isOn: store.kefPower(for: device) == true) { on in
+                Task { await runner.run(.power(on), on: device) }
+            }
+            .disabled(!writable)
+        }
+    }
+}
+
+/// Cast speaker: volume only, as its card does.
+struct HomeCastControl: View {
+    @EnvironmentObject private var store: DeviceStore
+    @StateObject private var runner = KEFCommandRunner()
+    let device: Device
+
+    var body: some View {
+        let range = store.castConfig.volumeRange
+        let state = store.castState(for: device)
+        HomeLevelSlider(value: state?.volume.map(Double.init),
+                        range: Double(range.lowerBound)...Double(range.upperBound), step: 1,
+                        label: "\(store.displayTitle(for: device)) volume", text: homePercent) { value in
+            Task { await runner.run(.volume(Int(value.rounded())), on: device) }
+        }
+        .disabled(store.reachability(for: device) == .offline || state?.volume == nil)
+    }
+}
