@@ -76,7 +76,10 @@ struct GlowSearchField: View {
                 .font(.system(size: m.searchGlyph, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
-            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(.secondary))
+            // The system draws a TextField prompt in its own placeholder colour (a style set on the
+            // prompt is ignored), too faint on light glass, so the placeholder is drawn here.
+            TextField(prompt, text: $text, prompt: Text(verbatim: ""))
+                .glassPlaceholder(prompt, isEmpty: text.isEmpty, opacity: m.placeholderOpacity)
                 .font(GlowTheme.font(m.searchTextSize, .regular))
                 .foregroundStyle(.primary)
                 .submitLabel(.search)
@@ -223,4 +226,20 @@ struct GlowSlider: View {
     }
 
     private func tick(_ value: Double) -> Int { Int(value.rounded()) / max(step, 1) }
+}
+
+extension View {
+    /// Placeholder text for a field on glass, in the primary colour at `opacity`, shown while the
+    /// field is empty. Used instead of the system prompt, whose colour is too faint on light glass.
+    func glassPlaceholder(_ text: LocalizedStringKey, isEmpty: Bool, opacity: Double) -> some View {
+        overlay(alignment: .leading) {
+            if isEmpty {
+                Text(text)
+                    .foregroundStyle(.primary.opacity(opacity))
+                    .lineLimit(1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
 }

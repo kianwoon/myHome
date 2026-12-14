@@ -279,6 +279,9 @@ extension GlowTheme {
             let searchSpacing: Double
             let searchGlyph: Double
             let searchTextSize: Double
+            /// Opacity of placeholder text in glass fields, over the primary colour: the system
+            /// placeholder colour is too faint on light glass over the day wallpaper.
+            let placeholderOpacity: Double
             let borderWidth: Double
             let segmentHeight: Double
             let segmentRadius: Double

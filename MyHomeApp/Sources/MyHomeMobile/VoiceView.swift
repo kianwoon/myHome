@@ -102,8 +102,10 @@ private struct VoiceScreen: View {
     private var composer: some View {
         HStack(alignment: .bottom, spacing: m.composerSpacing) {
             TextField("voice.placeholder", text: $typed,
-                      prompt: Text("voice.placeholder").foregroundStyle(.secondary),
+                      prompt: Text(verbatim: ""),
                       axis: .vertical)
+                .glassPlaceholder("voice.placeholder", isEmpty: typed.isEmpty,
+                                  opacity: controls.placeholderOpacity)
                 .lineLimit(1...m.composerMaxLines)
                 .font(GlowTheme.font(controls.searchTextSize, .regular))
                 .foregroundStyle(.primary)
