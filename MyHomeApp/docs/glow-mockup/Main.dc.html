@@ -10,21 +10,19 @@
 <helmet>
 <style>
 body{margin:0}
-a{color:#FFFFFF}a:hover{color:#D7DBE2}
-button{font:inherit;color:inherit;border:0;margin:0;cursor:pointer;text-align:left}
+button{font:inherit;color:inherit;border:0;margin:0;cursor:pointer;text-align:left;background:none;padding:0}
 svg{display:block}
 </style>
 </helmet>
 <div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #0D1015; color: #F3F1EC; font-family: ui-rounded, 'SF Pro Rounded', -apple-system, system-ui, sans-serif; box-sizing: border-box">
-  <div aria-hidden="true" style="position: absolute; top: -140px; left: -80px; width: 360px; height: 300px; border-radius: 50%; background: {{halo}}; filter: blur(60px); opacity: {{haloOpacity}}"></div>
 
   <div style="position: relative; padding: 58px 20px 0; display: flex; flex-direction: column; gap: 22px">
     <div style="display: flex; justify-content: space-between; align-items: flex-start">
       <div style="display: flex; flex-direction: column; gap: 4px">
         <div style="font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA2B1">MyHome</div>
-        <h1 style="margin: 0; font-size: 32px; line-height: 1.1; font-weight: 800">Good evening</h1>
+        <h1 style="margin: 0; font-size: 32px; line-height: 1.1; font-weight: 800">Good afternoon</h1>
         <div style="font-size: 15px; color: #B7BDC8; display: flex; align-items: center; gap: 8px">
-          <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #F3F1EC; box-shadow: 0 0 10px rgba(243, 241, 236, 0.6)"></span>
+          <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; {{dotStyle}}"></span>
           <span>{{summary}}</span>
         </div>
       </div>
@@ -36,92 +34,62 @@ svg{display:block}
     <section style="display: flex; flex-direction: column; gap: 10px">
       <div style="display: flex; justify-content: space-between; align-items: center">
         <h2 style="margin: 0; font-size: 18px; font-weight: 800">On now</h2>
-        <button onClick="{{allOff}}" style="height: 32px; padding: 0 14px; border-radius: 16px; background: #2A1A17; color: #FF9C86; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>
-          Turn all off
-        </button>
+        <sc-if value="{{anyOn}}" hint-placeholder-val="{{ true }}">
+          <button onClick="{{allOff}}" style="height: 32px; padding: 0 14px; border-radius: 16px; background: #2A1A17; color: #FF9C86; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>
+            Turn all off
+          </button>
+        </sc-if>
       </div>
       <sc-if value="{{noneOn}}" hint-placeholder-val="{{ false }}">
-        <div style="height: 92px; border-radius: 22px; border: 1px dashed #2A303B; display: flex; align-items: center; justify-content: center; color: #9AA2B1; font-size: 15px">Everything is off. Sleep well.</div>
+        <div style="height: 52px; border-radius: 18px; border: 1px dashed #2A303B; display: flex; align-items: center; justify-content: center; color: #9AA2B1; font-size: 15px">Everything is off</div>
       </sc-if>
-      <div style="display: flex; gap: 10px; overflow: hidden; margin-right: -20px">
-        <sc-for list="{{onItems}}" as="it" hint-placeholder-count="3">
-          <div style="flex: 0 0 auto; width: 138px; height: 92px; box-sizing: border-box; padding: 12px; border-radius: 22px; background: #161A21; border: 1px solid #232833; display: flex; flex-direction: column; justify-content: space-between">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start">
-              <div style="width: 34px; height: 34px; border-radius: 17px; display: flex; align-items: center; justify-content: center; {{it.chipIcon}}">
-                <sc-if value="{{it.isLight}}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg></sc-if>
-                <sc-if value="{{it.isFan}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.83 16.38a6.08 6.08 0 0 1-8.62-7l5.41 1.45a6.08 6.08 0 0 1 7-8.62l-1.45 5.41a6.08 6.08 0 0 1 8.62 7l-5.41-1.45a6.08 6.08 0 0 1-7 8.62l1.45-5.41Z"/></svg></sc-if>
-                <sc-if value="{{it.isPlug}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></svg></sc-if>
+      <sc-if value="{{anyOn}}" hint-placeholder-val="{{ true }}">
+        <div style="border-radius: 22px; background: #161A21; border: 1px solid #232833; padding: 6px 14px 4px">
+          <sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+            <div style="padding: 8px 0 2px; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #9AA2B1">{{g.label}}</div>
+            <sc-for list="{{g.items}}" as="it" hint-placeholder-count="2">
+              <div style="height: 44px; display: flex; align-items: center; gap: 12px">
+                <div style="width: 30px; height: 30px; border-radius: 15px; color: #11141A; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; {{it.iconStyle}}">
+                  <sc-if value="{{it.isLight}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg></sc-if>
+                  <sc-if value="{{it.isFan}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.83 16.38a6.08 6.08 0 0 1-8.62-7l5.41 1.45a6.08 6.08 0 0 1 7-8.62l-1.45 5.41a6.08 6.08 0 0 1 8.62 7l-5.41-1.45a6.08 6.08 0 0 1-7 8.62l1.45-5.41Z"/></svg></sc-if>
+                  <sc-if value="{{it.isPlug}}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></svg></sc-if>
+                </div>
+                <div style="flex: 1; min-width: 0; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.name}}</div>
+                <button onClick="{{it.toggle}}" role="switch" aria-checked="true" aria-label="{{it.name}}" style="width: 48px; height: 28px; border-radius: 14px; position: relative; flex: 0 0 auto; {{it.trackStyle}}">
+                  <span style="position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 11px; background: #11141A"></span>
+                </button>
               </div>
-              <button onClick="{{it.toggle}}" aria-label="Turn off {{it.name}}" style="width: 30px; height: 30px; border-radius: 15px; background: #232833; color: #D7DBE2; display: flex; align-items: center; justify-content: center">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>
-              </button>
-            </div>
-            <div>
-              <div style="font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.name}}</div>
-              <div style="font-size: 12px; color: #9AA2B1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.where}}</div>
-            </div>
-          </div>
-        </sc-for>
-      </div>
+            </sc-for>
+          </sc-for>
+        </div>
+      </sc-if>
     </section>
 
     <section style="display: flex; flex-direction: column; gap: 10px">
       <h2 style="margin: 0; font-size: 18px; font-weight: 800">Scenes</h2>
-      <div style="display: flex; gap: 10px; overflow: hidden; margin-right: -20px">
-        <button style="flex: 0 0 auto; width: 150px; height: 84px; box-sizing: border-box; padding: 12px 14px; border-radius: 22px; background: #161A21; border: 1.5px solid #F3F1EC; display: flex; flex-direction: column; justify-content: space-between">
-          <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; color: #D7DBE2">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16M17 4v16M2 9h5M2 15h5M17 9h5M17 15h5"/></svg>
-            <span style="font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 10px; background: #F3F1EC; color: #11141A">Running 2/5</span>
-          </div>
-          <div style="width: 100%">
-            <div style="font-size: 15px; font-weight: 800">Movie night</div>
-            <div aria-hidden="true" style="display: flex; gap: 3px; margin-top: 6px"><span style="flex: 1; height: 5px; border-radius: 3px; background: #FFB866; opacity: 0.6"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #7DB8FF"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #2C323D"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #2C323D"></span></div>
-          </div>
-        </button>
-        <button style="flex: 0 0 auto; width: 150px; height: 84px; box-sizing: border-box; padding: 12px 14px; border-radius: 22px; background: #161A21; border: 1px solid #232833; display: flex; flex-direction: column; justify-content: space-between; color: #D7DBE2">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-          <div style="width: 100%">
-            <div style="font-size: 15px; font-weight: 800; color: #F3F1EC">Good night</div>
-            <div aria-hidden="true" style="display: flex; gap: 3px; margin-top: 6px"><span style="flex: 1; height: 5px; border-radius: 3px; background: #2C323D"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #2C323D"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #2C323D"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #FFB866; opacity: 0.4"></span></div>
-          </div>
-        </button>
-        <button style="flex: 0 0 auto; width: 150px; height: 84px; box-sizing: border-box; padding: 12px 14px; border-radius: 22px; background: #161A21; border: 1px solid #232833; display: flex; flex-direction: column; justify-content: space-between; color: #D7DBE2">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-          <div style="width: 100%">
-            <div style="font-size: 15px; font-weight: 800; color: #F3F1EC">Wake up</div>
-            <div aria-hidden="true" style="display: flex; gap: 3px; margin-top: 6px"><span style="flex: 1; height: 5px; border-radius: 3px; background: #E6F0FF"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #FFD9A0"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #FFD9A0"></span><span style="flex: 1; height: 5px; border-radius: 3px; background: #E8EBF0"></span></div>
-          </div>
-        </button>
+      <div style="display: flex; gap: 10px">
+        <sc-for list="{{scenes}}" as="s" hint-placeholder-count="2">
+          <button style="flex: 0 0 auto; width: 150px; height: 84px; box-sizing: border-box; padding: 12px 14px; border-radius: 22px; background: #161A21; border: 1px solid #232833; display: flex; flex-direction: column; justify-content: space-between; color: #D7DBE2">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 3v4M17 5h4"/></svg>
+            <div style="width: 100%">
+              <div style="font-size: 15px; font-weight: 800; color: #F3F1EC">{{s.name}}</div>
+              <div aria-hidden="true" style="display: flex; gap: 3px; margin-top: 6px">
+                <sc-for list="{{s.steps}}" as="st" hint-placeholder-count="4"><span style="flex: 1; height: 5px; border-radius: 3px; {{st.style}}"></span></sc-for>
+              </div>
+            </div>
+          </button>
+        </sc-for>
       </div>
     </section>
 
     <section style="display: flex; flex-direction: column; gap: 10px">
       <h2 style="margin: 0; font-size: 18px; font-weight: 800">Favorites</h2>
-      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
-        <sc-for list="{{favs}}" as="t" hint-placeholder-count="4">
-          <button onClick="{{t.toggle}}" aria-pressed="{{t.on}}" style="height: 116px; box-sizing: border-box; padding: 14px; border-radius: 24px; display: flex; flex-direction: column; justify-content: space-between; transition: background .3s, box-shadow .3s; {{t.tileStyle}}">
-            <div style="display: flex; justify-content: space-between; align-items: center; width: 100%">
-              <div style="width: 38px; height: 38px; border-radius: 19px; display: flex; align-items: center; justify-content: center; {{t.iconStyle}}">
-                <sc-if value="{{t.isLight}}" hint-placeholder-val="{{ true }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg></sc-if>
-                <sc-if value="{{t.isFan}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.83 16.38a6.08 6.08 0 0 1-8.62-7l5.41 1.45a6.08 6.08 0 0 1 7-8.62l-1.45 5.41a6.08 6.08 0 0 1 8.62 7l-5.41-1.45a6.08 6.08 0 0 1-7 8.62l1.45-5.41Z"/></svg></sc-if>
-                <sc-if value="{{t.isPlug}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></svg></sc-if>
-                <sc-if value="{{t.isSensor}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 20V6a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v14M2 20h20M14 12v.01"/></svg></sc-if>
-              </div>
-              <span style="font-size: 13px; font-weight: 800">{{t.badge}}</span>
-              <sc-if value="{{t.warn}}" hint-placeholder-val="{{ false }}">
-                <span style="height: 26px; padding: 0 9px; border-radius: 13px; background: #3A2508; color: #FFC266; font-size: 12px; font-weight: 800; display: flex; align-items: center; gap: 4px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 8v5M12 17h.01"/></svg>{{t.warn}}</span>
-              </sc-if>
-            </div>
-            <div style="width: 100%; display: flex; flex-direction: column; gap: 6px">
-              <div>
-                <div style="font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.name}}</div>
-                <div style="font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; {{t.subStyle}}">{{t.stateText}}</div>
-              </div>
-              <div aria-hidden="true" style="height: 4px; border-radius: 2px; {{t.trackStyle}}"><div style="height: 4px; border-radius: 2px; {{t.fillStyle}}"></div></div>
-            </div>
-          </button>
-        </sc-for>
+      <div style="border-radius: 22px; border: 1px dashed #2A303B; padding: 14px 16px; display: flex; gap: 12px; align-items: center">
+        <div style="width: 34px; height: 34px; border-radius: 17px; background: #232833; color: #9AA2B1; display: flex; align-items: center; justify-content: center; flex: 0 0 auto">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>
+        </div>
+        <div style="font-size: 14px; color: #B7BDC8; line-height: 1.35">Nothing pinned yet. Touch and hold any device in Rooms, then choose Favorite.</div>
       </div>
     </section>
   </div>
@@ -142,58 +110,45 @@ svg{display:block}
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { lamp: true, bed: true, fan: true, strip: true };
+    // Your home on 14 Dec at 2:43 pm: these five on, every light off.
+    this.state = { on: { water: true, internet: true, computer: true, monitor: true, studyFan: true } };
   }
   renderVals() {
-    // Colour rule 2: a light's colour is what the bulb reports (white temperature or RGB).
-    const mix = (hex, to, t) => {
-      const a = [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16));
-      const b = [1, 3, 5].map((i) => parseInt(to.substr(i, 2), 16));
-      return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join('');
-    };
+    // Real device names and rooms. colour = what the bulb reports when lit (lights only).
     const devices = [
-      { id: 'lamp', name: 'Floor lamp', room: 'Living room', kind: 'light', level: 70, hex: '#FFB866', colour: 'Warm white' },
-      { id: 'bed', name: 'Bedroom lights', room: 'Bedroom', kind: 'light', level: 45, hex: '#FFD9A0', colour: 'Soft white', group: '3 of 4 on' },
-      { id: 'fan', name: 'Kitchen fan', room: 'Kitchen', kind: 'fan', detail: 'Speed 2' },
-      { id: 'strip', name: 'TV backlight', room: 'Living room', kind: 'light', level: 30, hex: '#7DB8FF', colour: 'Ocean' },
-      { id: 'door', name: 'Front door', room: 'Hall', kind: 'sensor', detail: 'Closed', battery: 12 }
+      { id: 'livingSide', name: 'living side', room: 'Living room', kind: 'light', colour: '#FFB866' },
+      { id: 'water', name: 'Water', room: 'Living room', kind: 'plug' },
+      { id: 'diningSide', name: 'dining side', room: 'Dining room', kind: 'light', colour: '#FFD9A0' },
+      { id: 'internet', name: 'Internet', room: 'Study room', kind: 'plug' },
+      { id: 'computer', name: 'Main computer', room: 'Study room', kind: 'plug' },
+      { id: 'monitor', name: 'Monitor & Other', room: 'Study room', kind: 'plug' },
+      { id: 'studyFan', name: 'Study Fan', room: 'Study room', kind: 'fan' }
     ];
-    const s = this.state;
-    const items = devices.map((d) => {
-      const sensor = d.kind === 'sensor';
-      const on = !sensor && !!s[d.id];
-      const lit = on && d.kind === 'light';
-      const neutralOn = on && !lit;
-      return {
-        ...d, on,
-        isLight: d.kind === 'light', isFan: d.kind === 'fan', isPlug: false, isSensor: sensor,
-        where: d.group ? d.room + ' · ' + d.group : d.room,
-        toggle: sensor ? () => {} : () => this.setState({ [d.id]: !this.state[d.id] }),
-        chipIcon: lit ? 'background:' + d.hex + ';color:#1A1408;box-shadow:0 0 16px ' + d.hex + '88' : 'background:#E8EBF0;color:#11141A',
-        tileStyle: lit
-          ? 'background:radial-gradient(130% 100% at 15% 0%,' + mix(d.hex, '#FFFFFF', 0.45) + ' 0%,' + d.hex + ' 55%,' + mix(d.hex, '#000000', 0.22) + ' 100%);color:#1A1408;box-shadow:0 14px 32px -10px ' + d.hex + '99;border:1px solid transparent'
-          : neutralOn ? 'background:#E8EBF0;color:#11141A;border:1px solid transparent'
-          : 'background:#161A21;color:#F3F1EC;border:1px solid #232833',
-        iconStyle: lit ? 'background:rgba(255,255,255,.4)' : neutralOn ? 'background:rgba(0,0,0,.08)' : 'background:#232833;color:#9AA2B1',
-        subStyle: lit ? 'opacity:.78' : neutralOn ? 'color:#3D4350' : 'color:#9AA2B1',
-        badge: lit ? d.level + '%' : '',
-        warn: d.battery != null && d.battery <= 20 ? d.battery + '%' : '',
-        stateText: sensor ? d.detail : !on ? 'Off' : d.kind === 'fan' ? d.detail : d.colour + (d.group ? ' · ' + d.group : ''),
-        trackStyle: lit ? 'background:rgba(0,0,0,.16)' : 'background:transparent',
-        fillStyle: lit ? 'width:' + d.level + '%;background:rgba(0,0,0,.42)' : 'width:0'
-      };
+    const on = devices.filter((d) => this.state.on[d.id]);
+    const rooms = [...new Set(on.map((d) => d.room))];
+    const groups = rooms.map((room) => {
+      const items = on.filter((d) => d.room === room).map((d) => ({
+        ...d, isFan: d.kind === 'fan', isPlug: d.kind === 'plug', isLight: d.kind === 'light',
+        iconStyle: d.colour ? 'background:' + d.colour + ';box-shadow:0 0 14px ' + d.colour : 'background:#E8EBF0',
+        trackStyle: 'background:' + (d.colour || '#E8EBF0'),
+        toggle: () => this.setState({ on: { ...this.state.on, [d.id]: false } })
+      }));
+      return { label: room + ' · ' + items.length, items };
     });
-    const onItems = items.filter((i) => i.on);
-    const rooms = new Set(onItems.map((i) => i.room)).size;
-    const brightest = onItems.filter((i) => i.isLight).sort((a, b) => b.level - a.level)[0];
+    // A scene strip: one segment per step; white = turns something on, dark = turns it off.
+    const seg = (s) => s ? 'background:#E8EBF0' : 'background:#2C323D';
+    const scenes = [
+      { name: 'Working', steps: [1, 1, 1, 0, 1].map((s) => ({ style: seg(s) })) },
+      { name: 'Goodnight', steps: [0, 1, 0, 1].map((s) => ({ style: seg(s) })) }
+    ];
+    const n = on.length;
     return {
-      onItems,
-      noneOn: onItems.length === 0,
-      favs: items.filter((i) => i.id !== 'strip'),
-      summary: onItems.length === 0 ? 'Everything is off' : onItems.length + (onItems.length === 1 ? ' device on' : ' devices on') + ' in ' + rooms + (rooms === 1 ? ' room' : ' rooms'),
-      halo: brightest ? brightest.hex : '#000000',
-      haloOpacity: brightest ? 0.3 : 0,
-      allOff: () => this.setState({ lamp: false, bed: false, fan: false, strip: false })
+      groups, scenes,
+      anyOn: n > 0,
+      noneOn: n === 0,
+      dotStyle: n ? 'background:#F3F1EC;box-shadow:0 0 10px rgba(243,241,236,.6)' : 'background:#2C323D',
+      summary: n === 0 ? 'Everything is off' : n + (n === 1 ? ' device on' : ' devices on') + ' in ' + rooms.length + (rooms.length === 1 ? ' room' : ' rooms'),
+      allOff: () => this.setState({ on: {} })
     };
   }
 }

@@ -59,29 +59,49 @@
     </dict>
     <key>empty</key>
     <dict>
-        <key>height</key><real>92</real>
+        <key>height</key><real>52</real>
         <key>radius</key><real>22</real>
         <key>textSize</key><real>15</real>
         <key>lineWidth</key><real>1</real>
         <key>dash</key>
         <array><real>4</real><real>3</real></array>
     </dict>
-    <key>chip</key>
+    <key>onNowList</key>
     <dict>
-        <key>width</key><real>138</real>
-        <key>height</key><real>92</real>
-        <key>padding</key><real>12</real>
         <key>radius</key><real>22</real>
-        <key>spacing</key><real>10</real>
         <key>borderWidth</key><real>1</real>
+        <key>horizontalPadding</key><real>14</real>
+        <key>topPadding</key><real>6</real>
+        <key>bottomPadding</key><real>4</real>
+        <key>groupSize</key><real>12</real>
+        <key>groupTracking</key><real>0.06</real>
+        <key>groupTopPadding</key><real>8</real>
+        <key>groupBottomPadding</key><real>2</real>
+        <key>row</key>
+        <dict>
+            <key>rowHeight</key><real>44</real>
+            <key>rowSpacing</key><real>12</real>
+            <key>icon</key><real>30</real>
+            <key>glyph</key><real>16</real>
+            <key>glowBlur</key><real>14</real>
+            <key>glowOpacity</key><real>0.53</real>
+            <key>nameSize</key><real>15</real>
+            <key>detailSize</key><real>12</real>
+            <key>switchWidth</key><real>48</real>
+            <key>switchHeight</key><real>28</real>
+            <key>knob</key><real>22</real>
+            <key>knobInset</key><real>3</real>
+        </dict>
+    </dict>
+    <key>hint</key>
+    <dict>
+        <key>radius</key><real>22</real>
+        <key>horizontalPadding</key><real>16</real>
+        <key>verticalPadding</key><real>14</real>
+        <key>spacing</key><real>12</real>
         <key>iconSize</key><real>34</real>
         <key>glyphSize</key><real>18</real>
-        <key>glowBlur</key><real>16</real>
-        <key>glowOpacity</key><real>0.53</real>
-        <key>offSize</key><real>30</real>
-        <key>offGlyphSize</key><real>14</real>
-        <key>nameSize</key><real>14</real>
-        <key>detailSize</key><real>12</real>
+        <key>textSize</key><real>14</real>
     </dict>
     <key>scene</key>
     <dict>

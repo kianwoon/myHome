@@ -135,6 +135,14 @@ extension GlowTheme.Metrics {
             let switchHeight: Double
             let knob: Double
             let knobInset: Double
+
+            /// The numbers of one line, in the shape the shared row takes.
+            var row: GlowTheme.Metrics.OnNowRow {
+                GlowTheme.Metrics.OnNowRow(rowHeight: rowHeight, rowSpacing: rowSpacing, icon: icon, glyph: glyph,
+                                           glowBlur: glowBlur, glowOpacity: glowOpacity, nameSize: nameSize,
+                                           detailSize: detailSize, switchWidth: switchWidth, switchHeight: switchHeight,
+                                           knob: knob, knobInset: knobInset)
+            }
         }
 
         /// The Voice card under "On now".

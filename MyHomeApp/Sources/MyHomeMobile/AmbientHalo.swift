@@ -25,7 +25,7 @@ struct AmbientHalo: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
-        .ignoresSafeArea()
         .clipped()
+        .ignoresSafeArea()
     }
 }

@@ -29,6 +29,14 @@ final class SceneStore: ObservableObject {
 
     func scene(id: UUID) -> MobileScene? { scenes.first { $0.id == id } }
 
+    /// An empty scene for the "New scene" cards, with the first of the theme's icons no scene uses yet
+    /// (the default icon once all are used).
+    func makeNewScene() -> MobileScene {
+        let m = GlowTheme.metrics.scene
+        let used = Set(scenes.map { $0.icon ?? m.defaultIcon })
+        return MobileScene(icon: m.icons.first { !used.contains($0) } ?? m.defaultIcon)
+    }
+
     func add(_ scene: MobileScene) {
         scenes.append(scene)
         persist(namesChanged: true)

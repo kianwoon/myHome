@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Home tab ("Glow", docs/glow-mockup/Main.dc.html): on the iPhone a header (greeting, summary,
-/// Accounts button), the "On now" chips, the scene cards and a two-column grid of tiles, over a
-/// halo of the brightest lit light. The iPad has its own arrangement (`PadHomeContent`, from
+/// Accounts button), the "On now" list by room, the scene cards and the pinned tiles (a hint card
+/// until something is pinned), over a halo of the brightest lit light. The iPad has its own arrangement (`PadHomeContent`, from
 /// docs/glow-mockup/iPadHome.dc.html) inside the sidebar shell.
 struct HomeView: View {
     @ObservedObject var context: HomeContext
@@ -66,29 +66,13 @@ struct HomeView: View {
 
     /// The "New scene" card: adds an empty scene and opens it in the editor.
     private func addScene() {
-        let scene = MobileScene()
+        let scene = scenes.makeNewScene()
         scenes.add(scene)
         newSceneID = scene.id
     }
 
     private var newSceneBinding: Binding<Bool> {
         Binding(get: { newSceneID != nil }, set: { if !$0 { newSceneID = nil } })
-    }
-
-    /// The pinned items; until anything is pinned, every light group and device, so Home is full —
-    /// lights first, then what is on, as in the design.
-    private var gridItems: [HomeItem] {
-        let pinned = context.favoriteItems
-        guard pinned.isEmpty else { return pinned }
-        let all = context.allItems
-        func rank(_ item: HomeItem) -> Int {
-            let light: Bool
-            if case .lights = item { light = true } else { light = false }
-            return (light ? 0 : 2) + (context.isOn(item) == true ? 0 : 1)
-        }
-        return all.enumerated()
-            .sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }
-            .map(\.element)
     }
 
     /// Two flexible columns on the iPhone; the layout's adaptive columns on the iPad.
@@ -107,17 +91,38 @@ struct HomeView: View {
                 .foregroundStyle(Color.glow(.text))
                 .accessibilityAddTraits(.isHeader)
             if context.favoriteItems.isEmpty {
-                Text("home.favorites.empty")
-                    .font(GlowTheme.font(GlowTheme.metrics.tile.stateSize, .regular))
-                    .foregroundStyle(Color.glow(.textMuted))
-                    .lineLimit(1)
-            }
-            LazyVGrid(columns: columns, spacing: GlowTheme.metrics.tile.spacing) {
-                ForEach(gridItems) { item in
-                    ItemTile(context: context, item: item, layout: layout)
+                favoritesHint
+            } else {
+                LazyVGrid(columns: columns, spacing: GlowTheme.metrics.tile.spacing) {
+                    ForEach(context.favoriteItems) { item in
+                        ItemTile(context: context, item: item, layout: layout)
+                    }
                 }
             }
         }
         .padding(.horizontal, screen.sidePadding)
+    }
+
+    /// The dashed card shown until something is pinned: a star and how to pin.
+    private var favoritesHint: some View {
+        let m = GlowTheme.metrics.hint
+        let dashes = GlowTheme.metrics.empty
+        return HStack(spacing: m.spacing) {
+            Image(systemName: "star")
+                .font(.system(size: m.glyphSize, weight: .semibold))
+                .foregroundStyle(Color.glow(.textMuted))
+                .frame(width: m.iconSize, height: m.iconSize)
+                .background(Color.glow(.control), in: Circle())
+                .accessibilityHidden(true)
+            Text("home.favorites.empty")
+                .font(GlowTheme.font(m.textSize, .regular))
+                .foregroundStyle(Color.glow(.textSecondary))
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, m.horizontalPadding)
+        .padding(.vertical, m.verticalPadding)
+        .overlay(
+            RoundedRectangle(cornerRadius: m.radius)
+                .strokeBorder(Color.glow(.dashed), style: StrokeStyle(lineWidth: dashes.lineWidth, dash: dashes.dash.map { CGFloat($0) })))
     }
 }

@@ -31,7 +31,7 @@ struct PadOnNowPanel: View {
                     .frame(maxWidth: .infinity, minHeight: m.rowHeight, alignment: .leading)
             }
             ForEach(items) { item in
-                PadOnNowRow(context: context, item: item, layout: layout, detail: detail(item, rooms: rooms))
+                OnNowRow(context: context, item: item, layout: layout, metrics: m.row, detail: detail(item, rooms: rooms))
             }
         }
         .padding(m.padding)
@@ -76,65 +76,6 @@ struct PadOnNowPanel: View {
         }
         if case .lights(let group) = item, group.rows.count > 1 { parts.append(group.summary) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-}
-
-/// One line of the On now card.
-private struct PadOnNowRow: View {
-    @ObservedObject var context: HomeContext
-    let item: HomeItem
-    let layout: HomeLayout
-    let detail: String?
-
-    private var m: GlowTheme.Metrics.Pad.OnNow { GlowTheme.metrics.pad.onNow }
-    private var light: Color? { context.lightColour(item) }
-    private var tint: Color { light ?? Color.glow(.onFill) }
-
-    var body: some View {
-        HStack(spacing: m.rowSpacing) {
-            Image(systemName: layout.icon(for: item))
-                .font(.system(size: m.glyph, weight: .bold))
-                .foregroundStyle(Color.glow(.onText))
-                .frame(width: m.icon, height: m.icon)
-                .background(tint, in: Circle())
-                .shadow(color: (light ?? .clear).opacity(m.glowOpacity), radius: GlowTheme.radius(forBlur: m.glowBlur))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(item.title)
-                    .font(GlowTheme.font(m.nameSize, .bold))
-                    .foregroundStyle(Color.glow(.text))
-                    .lineLimit(1)
-                if let detail {
-                    Text(detail)
-                        .font(GlowTheme.font(m.detailSize, .regular))
-                        .foregroundStyle(Color.glow(.textMuted))
-                        .lineLimit(1)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            offSwitch
-        }
-        .frame(height: m.rowHeight)
-        .stateMotion(value: light)
-    }
-
-    /// A switch that is on (the item is in this list because it is on); flipping it turns the item off.
-    private var offSwitch: some View {
-        Button { Task { await context.setOn(item, false) } } label: {
-            Capsule()
-                .fill(tint)
-                .frame(width: m.switchWidth, height: m.switchHeight)
-                .overlay(alignment: .trailing) {
-                    Circle()
-                        .fill(Color.glow(.paper))
-                        .frame(width: m.knob, height: m.knob)
-                        .overlay { if context.isBusy(item) { ProgressView().controlSize(.mini).tint(Color.glow(.onText)) } }
-                        .padding(.trailing, m.knobInset)
-                }
-        }
-        .buttonStyle(.plain)
-        .disabled(context.isBusy(item))
-        .accessibilityLabel(Text("home.onNow.turnOff \(item.title)"))
     }
 }
 

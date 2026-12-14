@@ -61,7 +61,7 @@ struct ScenesView: View {
     }
 
     private func addScene() {
-        let scene = MobileScene()
+        let scene = scenes.makeNewScene()
         scenes.add(scene)
         path.append(scene.id)
     }

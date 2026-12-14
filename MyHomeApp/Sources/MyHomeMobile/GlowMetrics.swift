@@ -11,7 +11,8 @@ extension GlowTheme {
         let greeting: Greeting
         let allOff: AllOff
         let empty: Empty
-        let chip: Chip
+        let onNowList: OnNowList
+        let hint: Hint
         let scene: Scene
         let tile: Tile
         let tabBar: TabBar
@@ -79,20 +80,45 @@ extension GlowTheme {
             let dash: [Double]
         }
 
-        struct Chip: Decodable {
-            let width: Double, height: Double
-            let padding: Double
-            let radius: Double
-            let spacing: Double
-            let borderWidth: Double
-            let iconSize: Double
-            let glyphSize: Double
+        /// One line of an "On now" list (icon, name, switch), shared by the iPhone list and the iPad card.
+        struct OnNowRow: Decodable {
+            let rowHeight: Double
+            let rowSpacing: Double
+            let icon: Double
+            let glyph: Double
             let glowBlur: Double
             let glowOpacity: Double
-            let offSize: Double
-            let offGlyphSize: Double
             let nameSize: Double
             let detailSize: Double
+            let switchWidth: Double
+            let switchHeight: Double
+            let knob: Double
+            let knobInset: Double
+        }
+
+        /// The iPhone's "On now" card: every item that is on, grouped by room (Main.dc.html).
+        struct OnNowList: Decodable {
+            let radius: Double
+            let borderWidth: Double
+            let horizontalPadding: Double
+            let topPadding: Double
+            let bottomPadding: Double
+            let groupSize: Double
+            let groupTracking: Double
+            let groupTopPadding: Double
+            let groupBottomPadding: Double
+            let row: OnNowRow
+        }
+
+        /// The dashed card that stands in for Favorites until something is pinned (its dashes are `empty`'s).
+        struct Hint: Decodable {
+            let radius: Double
+            let horizontalPadding: Double
+            let verticalPadding: Double
+            let spacing: Double
+            let iconSize: Double
+            let glyphSize: Double
+            let textSize: Double
         }
 
         struct Scene: Decodable {

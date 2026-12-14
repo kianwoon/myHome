@@ -49,10 +49,11 @@
     "home.accounts" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Accounts" } } } },
     "home.title" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Home" } } } },
     "home.favorites" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Favorites" } } } },
-    "home.favorites.empty" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Touch and hold a tile, then choose Favorite, to pin it." } } } },
+    "home.favorites.empty" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing pinned yet. Touch and hold any device in Rooms, then choose Favorite." } } } },
     "home.allOff" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn all off" } } } },
     "home.allOff.confirm" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn off everything that is on?" } } } },
     "home.onNow" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "On now" } } } },
+    "home.onNow.group %@ %lld" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ · %2$lld" } } } },
     "home.onNow.turnOff %@" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn off %@" } } } },
     "home.summary.none" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing is on" } } } },
     "home.summary.on %lld" : { "localizations" : { "en" : { "variations" : { "plural" : {

@@ -14,6 +14,7 @@
 		0AEED582BDC93ED5F9E2FD22 /* MyHomeShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D6EE283E3CE9C9608DE676F /* MyHomeShortcuts.swift */; };
 		0B8861B9EDD4A849577C5BAC /* AddTuyaDeviceModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48EAED972B1E49E47D92896C /* AddTuyaDeviceModel.swift */; };
 		0F7469CCA82B93DD0D42A957 /* SpeakerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D65B3E860E5BA748108DD3A /* SpeakerModel.swift */; };
+		0FA2052E1A1B854F2D9A5470 /* OnNowRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81D7A92B8535EF0E053988EF /* OnNowRow.swift */; };
 		0FD3DD4C4EBBB7485646A182 /* ItemTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B4C7952510E0392FB0603E /* ItemTile.swift */; };
 		1065F5DBB2F3C076CE8CFCBC /* AppServices+SceneScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = F35986061F0DA976BABCF434 /* AppServices+SceneScheduler.swift */; };
 		1379C58F99108392C331A5AF /* HomeContents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72B45E4190A5E8162CEB58EE /* HomeContents.swift */; };
@@ -45,7 +46,6 @@
 		426837FD7872C1A3162376D4 /* BriturnCloud in Frameworks */ = {isa = PBXBuildFile; productRef = EF82370C420786B85961AB11 /* BriturnCloud */; };
 		42D0A3A586FC89C93CE09B61 /* NearbyBluetoothView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB763A87D760C516F74F918 /* NearbyBluetoothView.swift */; };
 		43FD135660E06B49E59462F5 /* KEFSpeakerCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75068B0AAD80282154960A73 /* KEFSpeakerCard.swift */; };
-		44543D59837CDF353F7EE0A7 /* OnNowCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76C67AD5998E02F1B0077B0A /* OnNowCard.swift */; };
 		48A91FAA01BFA6D44655B236 /* SetPowerIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51F54813B73AC6E92E46E9C6 /* SetPowerIntent.swift */; };
 		4901107272C0CDD2958100CE /* GlowTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = E44BC8A9D392FB93EF5A34E0 /* GlowTheme.swift */; };
 		499AA675227E7CC3966061E0 /* ScenesSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E8F21CAA352B4BA1836D2F5 /* ScenesSettingsView.swift */; };
@@ -64,6 +64,7 @@
 		597F120642BE8E45A5416117 /* CommandBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D898F519E81CDFABF41FADA /* CommandBarView.swift */; };
 		5AB344DF0170545A91ADFCC4 /* TuyaActivationAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C47CC7D756D571ACA90F954F /* TuyaActivationAdapter.swift */; };
 		5B147C8AD8CF3A49B90F0FEF /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3664BAE55C2370E5BCB47631 /* SignInView.swift */; };
+		5C555400F553DB06C68BF0AC /* OnNowSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4CBFE1B2DB83C23647DBA9F /* OnNowSection.swift */; };
 		5D83BC13E8B75586A1925F66 /* BriturnGroupViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C190AB765A9339211A68242 /* BriturnGroupViews.swift */; };
 		5EEA7BAA467612CBC6D1D156 /* CloudService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3496177E7F93E418B7C4C8AD /* CloudService.swift */; };
 		5FF6FB2C71C10453182C2601 /* HomeTargetEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B61B95518024EBB8653DC7D /* HomeTargetEntity.swift */; };
@@ -247,7 +248,6 @@
 		74A2FC00F9C22A4B185481C5 /* WifiConnectModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WifiConnectModel.swift; sourceTree = "<group>"; };
 		75068B0AAD80282154960A73 /* KEFSpeakerCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KEFSpeakerCard.swift; sourceTree = "<group>"; };
 		7638D8DDD262093EE3AC8A5B /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
-		76C67AD5998E02F1B0077B0A /* OnNowCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnNowCard.swift; sourceTree = "<group>"; };
 		78B4C7952510E0392FB0603E /* ItemTile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemTile.swift; sourceTree = "<group>"; };
 		7C078847084AB3B330437ACC /* SceneTriggersEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneTriggersEditor.swift; sourceTree = "<group>"; };
 		7C190AB765A9339211A68242 /* BriturnGroupViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriturnGroupViews.swift; sourceTree = "<group>"; };
@@ -257,6 +257,7 @@
 		7E6905FE50563C73EE4214FF /* CastPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CastPage.swift; sourceTree = "<group>"; };
 		7EC40AF69234BE95E9BE8D3D /* TuyaBLERoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TuyaBLERoute.swift; sourceTree = "<group>"; };
 		815A1729A43C29291C304A1E /* VoiceModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceModel.swift; sourceTree = "<group>"; };
+		81D7A92B8535EF0E053988EF /* OnNowRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnNowRow.swift; sourceTree = "<group>"; };
 		81FE9F3B979384342150D39A /* SpecControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpecControls.swift; sourceTree = "<group>"; };
 		83EA9D09560160D6EC5BC7CB /* SidebarSettingsButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarSettingsButton.swift; sourceTree = "<group>"; };
 		84E7109D9D020F6086EF6CC6 /* BriturnGroupEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriturnGroupEditorView.swift; sourceTree = "<group>"; };
@@ -301,6 +302,7 @@
 		D018C2E47FF01B3E3670F1E6 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D48416B1996D9F389EFCD501 /* HotkeyHUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyHUD.swift; sourceTree = "<group>"; };
 		D49A6569651C636839A42928 /* HomeToolbox+Actions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HomeToolbox+Actions.swift"; sourceTree = "<group>"; };
+		D4CBFE1B2DB83C23647DBA9F /* OnNowSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnNowSection.swift; sourceTree = "<group>"; };
 		D6101481FA52B5CDCCA15597 /* KEFSpeakerDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KEFSpeakerDetailView.swift; sourceTree = "<group>"; };
 		D61292C8B42A871ACA6692FC /* PadHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadHomeView.swift; sourceTree = "<group>"; };
 		D6A9C58893DDDFA75CD61AC9 /* RoomCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomCardView.swift; sourceTree = "<group>"; };
@@ -462,7 +464,8 @@
 				4DC34A9C50598E83EDA97EF6 /* MyHomeMobileApp.swift */,
 				9D6EE283E3CE9C9608DE676F /* MyHomeShortcuts.swift */,
 				5FB763A87D760C516F74F918 /* NearbyBluetoothView.swift */,
-				76C67AD5998E02F1B0077B0A /* OnNowCard.swift */,
+				81D7A92B8535EF0E053988EF /* OnNowRow.swift */,
+				D4CBFE1B2DB83C23647DBA9F /* OnNowSection.swift */,
 				D61292C8B42A871ACA6692FC /* PadHomeView.swift */,
 				D7D36E4691296A9A55CF8143 /* PadOnNowPanel.swift */,
 				B7CDE686E147E9A589829F1C /* PadRoomCard.swift */,
@@ -819,7 +822,8 @@
 				8D5E22D24FF3B2A27E03400B /* MyHomeMobileApp.swift in Sources */,
 				0AEED582BDC93ED5F9E2FD22 /* MyHomeShortcuts.swift in Sources */,
 				42D0A3A586FC89C93CE09B61 /* NearbyBluetoothView.swift in Sources */,
-				44543D59837CDF353F7EE0A7 /* OnNowCard.swift in Sources */,
+				0FA2052E1A1B854F2D9A5470 /* OnNowRow.swift in Sources */,
+				5C555400F553DB06C68BF0AC /* OnNowSection.swift in Sources */,
 				7389F31FD31EDECD365F7FD1 /* PadHomeView.swift in Sources */,
 				E78485631D2318F9C696E3A1 /* PadOnNowPanel.swift in Sources */,
 				C59FFACB120C475C869B6A10 /* PadRoomCard.swift in Sources */,
