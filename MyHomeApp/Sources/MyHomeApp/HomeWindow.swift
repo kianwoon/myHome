@@ -1,0 +1,192 @@
+// The native Mac window: a sidebar (Overview, Scenes, Rooms, Device types,
+// Settings), the selected page as a grouped Form, and a details inspector for
+// the selected row. System colours and controls only; follows the Mac's light /
+// dark setting. The command bar stays pinned under the window on every page.
+import AppKit
+import SwiftUI
+import MyHomeCore
+
+struct HomeWindow: View {
+    @EnvironmentObject private var store: DeviceStore
+    @ObservedObject private var scenes: SceneStore
+    @State private var page: HomePage? = HomeWindow.launchPage
+    /// The selected row's `HomeEntry.id`. Entries are looked up afresh on every
+    /// render, so a room change made in the inspector never leaves a stale copy.
+    @State private var selectedID: String? = HomeWindow.launchDeviceID.map { "device:" + $0 }
+    @State private var showInspector = HomeWindow.launchDeviceID != nil
+    @State private var addingSpeaker = false
+    @State private var addingCastSpeaker = false
+
+    /// Inspector width range in points; the system divider resizes it.
+    private let inspectorWidth: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (300, 360, 560)
+
+    @MainActor
+    init() {
+        _scenes = ObservedObject(wrappedValue: AppServices.shared.scenes)
+    }
+
+    // MARK: Launch hooks (diagnostics, same contract as the old dashboard)
+
+    private static var environment: [String: String] { ProcessInfo.processInfo.environment }
+
+    /// MYHOME_ROOM picks a room page, MYHOME_GROUP a device-type page ("briturn" lands on Lights).
+    private static var launchPage: HomePage {
+        if let room = environment["MYHOME_ROOM"], !room.isEmpty { return .room(room) }
+        if let name = environment["MYHOME_GROUP"], let kind = HomeContent.launchType(name) { return .type(kind) }
+        return .overview
+    }
+
+    /// MYHOME_DEVICE is a device id; its row (or its light group) opens in the inspector.
+    private static var launchDeviceID: String? {
+        environment["MYHOME_DEVICE"].flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    // MARK: Derived state
+
+    private var currentPage: HomePage { page ?? .overview }
+
+    private var pageEntries: [HomeEntry] { HomeContent.entries(for: currentPage, devices: store.devices) }
+
+    private var selectedEntry: HomeEntry? {
+        guard let id = selectedID else { return nil }
+        let all = HomeLayout.app.entries(store.devices)
+        return all.first { $0.id == id } ?? all.first { entry in entry.members.contains { "device:" + $0.id == id } }
+    }
+
+    // MARK: Body
+
+    var body: some View {
+        NavigationSplitView {
+            sidebar
+                .navigationSplitViewColumnWidth(min: 170, ideal: 210, max: 260)
+                .safeAreaInset(edge: .bottom, spacing: 0) { SidebarSettingsButton() }
+        } detail: {
+            HomePageView(page: currentPage, selectedID: $selectedID,
+                         onSelect: { showInspector = true },
+                         selectPage: { page = $0 })
+                .navigationTitle(HomeContent.title(of: currentPage))
+                .navigationSubtitle(currentPage == .scenes ? "" : HomeContent.summary(of: currentPage, entries: pageEntries, store: store))
+                .toolbar { toolbarItems }
+                .sheet(isPresented: $addingSpeaker) { AddKEFSpeakerView().environmentObject(store) }
+                .sheet(isPresented: $addingCastSpeaker) { AddCastSpeakerView().environmentObject(store) }
+                .inspector(isPresented: $showInspector) {
+                    Group {
+                        if let entry = selectedEntry {
+                            HomeInspector(entry: entry).id(entry.id)
+                        } else {
+                            ContentUnavailableView("No selection", systemImage: "sidebar.trailing",
+                                                   description: Text("Select a device to see its details."))
+                        }
+                    }
+                    .inspectorColumnWidth(min: inspectorWidth.min, ideal: inspectorWidth.ideal, max: inspectorWidth.max)
+                }
+        }
+        // Voice / text command bar (CommandBarView.swift); shares the store.
+        .safeAreaInset(edge: .bottom, spacing: 0) { CommandBarView(services: AppServices.shared) }
+        .task {
+            // The bridge spawn can transiently fail (slow host, killed process).
+            // Always fetch the roster at launch: BLE lights make `devices`
+            // non-empty even when the roster never loaded.
+            for _ in 0..<3 {
+                await store.refresh()
+                if !store.roster.isEmpty { break }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+            }
+            // Tuya and Briturn launch loads run side by side, otherwise Briturn
+            // statuses wait for the first poll cycle.
+            async let tuya: Void = store.loadAllStatuses()
+            await store.loadAllBriturnStatuses()
+            await tuya
+        }
+        // A page switch renders the cached state at once; the store then re-reads
+        // only the visible devices whose last read is stale, in the background.
+        .onChange(of: page) { _ in noteSwitch() }
+        .onAppear {
+            store.startPolling()
+            Task { if store.roster.isEmpty { await store.refresh() } }
+        }
+        .onDisappear { store.stopPolling() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await store.cloudSyncOnActivate() }
+        }
+    }
+
+    private func noteSwitch() {
+        store.dashboardDidSwitch(scope: HomeContent.title(of: currentPage), visible: pageEntries.flatMap(\.members))
+    }
+
+    // MARK: Sidebar
+
+    private var sidebar: some View {
+        let rooms = HomeLayout.app.rooms(store.devices)
+        return List(selection: $page) {
+            Label("Overview", systemImage: "house").tag(HomePage.overview)
+            Label("Scenes", systemImage: "play.circle")
+                .badge(scenes.scenes.count)
+                .tag(HomePage.scenes)
+            if !rooms.isEmpty {
+                Section("Rooms") {
+                    ForEach(rooms, id: \.self) { room in
+                        Label(room, systemImage: RoomIcon.icon(for: room))
+                            .badge(store.deviceCount(inRoom: room))
+                            .tag(HomePage.room(room))
+                    }
+                }
+            }
+            Section("Devices") {
+                ForEach(HomeContent.types) { kind in
+                    let count = HomeContent.deviceCount(of: kind, devices: store.devices)
+                    if count > 0 {
+                        Label(kind.title, systemImage: kind.icon)
+                            .badge(count)
+                            .tag(HomePage.type(kind))
+                    }
+                }
+            }
+        }
+        .listStyle(.sidebar)
+    }
+
+    // MARK: Toolbar
+
+    @ToolbarContentBuilder
+    private var toolbarItems: some ToolbarContent {
+        if currentPage == .type(.speakers) {
+            ToolbarItem {
+                Menu {
+                    Button("Add Google Home…") { addingCastSpeaker = true }
+                    Button("Add KEF Speaker…") { addingSpeaker = true }
+                } label: { Label("Add Speaker", systemImage: "plus") }
+            }
+        }
+        ToolbarItem {
+            Button { rescan() } label: {
+                if store.isWorking {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Label("Rescan", systemImage: "arrow.clockwise")
+                }
+            }
+            .keyboardShortcut("r", modifiers: .command)
+            .disabled(store.isWorking)
+            .help("Rescan the network for devices (⌘R)")
+        }
+        ToolbarItem {
+            Button { showInspector.toggle() } label: { Label("Details", systemImage: "sidebar.trailing") }
+                .help("Show or hide the details panel")
+        }
+    }
+
+    /// The LAN rescan, plus Briturn's own discovery on pages that show lights.
+    private func rescan() {
+        let includesLights: Bool
+        switch currentPage {
+        case .type(let kind): includesLights = kind == .lights
+        default: includesLights = true
+        }
+        Task {
+            await store.rescan()
+            if includesLights { await store.briturnScan() }
+        }
+    }
+}

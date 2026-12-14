@@ -24,8 +24,10 @@ struct HomeInspector: View {
                 InspectorLightSections(entry: entry)
             } else if let device = primary, isSpeaker {
                 Section("Speaker") { speakerControls(device) }
+                SpeakerManageSection(device: device)
             } else if let device = primary {
                 InspectorTuyaSections(device: device)
+                Section { ScheduleSection(device: device) }
             }
             Section("Device") { deviceRows }
             Section { footer }
@@ -33,7 +35,7 @@ struct HomeInspector: View {
         .formStyle(.grouped)
         .task(id: entry.id) { await loadStatus() }
         .sheet(isPresented: $showingRename) {
-            if let device = primary { RenameSheet(device: device).restoringSystemScheme() }
+            if let device = primary { RenameSheet(device: device) }
         }
     }
 

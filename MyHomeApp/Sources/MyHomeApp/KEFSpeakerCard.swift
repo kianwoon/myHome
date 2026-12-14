@@ -1,5 +1,5 @@
-// KEF speaker card + the shared control strip (card, detail panel and menu all
-// use it). Every control goes through DeviceController.perform — the same
+// KEF status badge + the shared control strip (the row inspector and the menu
+// both use it). Every control goes through DeviceController.perform — the same
 // command path as voice and text — and shows only CONFIRMED state.
 import SwiftUI
 import MyHomeCore
@@ -187,37 +187,3 @@ struct KEFControls: View {
     }
 }
 
-struct KEFSpeakerCard: View {
-    @EnvironmentObject private var store: DeviceStore
-    let device: Device
-    let isSelected: Bool
-    let onSelect: () -> Void
-
-    private var subtitle: String {
-        let model = store.kefRecord(for: device)?.identity.model ?? "LS50 Wireless II"
-        let display = KEFModel.isSupported(model) ? "LS50 Wireless II" : model
-        return device.room.isEmpty ? display : "\(display) · \(device.room)"
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top) {
-                Image(systemName: DeviceKind.speaker.iconName).font(.title2).glowIcon(.speaker)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(device.name).font(.headline).lineLimit(1)
-                    Text(subtitle).font(.caption).glowSubtext().lineLimit(1)
-                }
-                Spacer()
-                KEFBadgeView(badge: KEFBadge.of(device, store: store), stale: store.kefFreshness(for: device) == .stale)
-            }
-            KEFControls(device: device)
-            HStack { Spacer(); Button("Details", action: onSelect).controlSize(.small) }
-        }
-        .padding(12)
-        .glowCard(GlowLook.of(on: store.kefPower(for: device) == true), selected: isSelected, cornerRadius: 12)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onSelect)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(device.name), \(KEFBadge.of(device, store: store).title)")
-    }
-}

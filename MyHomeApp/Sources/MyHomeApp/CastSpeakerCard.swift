@@ -1,4 +1,4 @@
-// Google Home / Nest Mini (Cast) speaker card, detail panel and menu row.
+// Google Home / Nest Mini (Cast) controls and menu row.
 // Every control goes through DeviceController.perform — the same path as voice
 // and text — and shows only CONFIRMED state. Transport buttons talk to the
 // store directly (play/pause/stop are not part of the shared command set).
@@ -120,7 +120,7 @@ struct CastControls: View {
                 } else if !trimmed.isEmpty {
                     transport(.playSearch(trimmed))
                 }
-            }.restoringSystemScheme() }
+            } }
             if let error = runner.error ?? transportError ?? reading?.lastError?.message {
                 Label(error, systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(.red).lineLimit(2)
             }
@@ -174,109 +174,6 @@ struct CastPresetEditor: View {
                     if store.addCastPreset(name: name, url: url) != nil { name = ""; url = "" }
                 }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || url.isEmpty)
             }
-        }
-    }
-}
-
-struct CastBadgeView: View {
-    @EnvironmentObject private var store: DeviceStore
-    let device: Device
-
-    var body: some View {
-        let reading = store.castReading(for: device)
-        let offline = (reading?.failures ?? 0) > 0
-        let connecting = reading?.lastSuccess == nil && !offline
-        let stale = store.castFreshness(for: device) == .stale
-        let title = offline ? "Offline" : (connecting ? "Connecting" : (reading?.state.playback == .playing ? "Playing" : "Ready"))
-        Label(stale ? "\(title) · stale" : title, systemImage: offline ? "wifi.slash" : (connecting ? "ellipsis.circle" : "checkmark.circle.fill"))
-            .font(.caption.weight(.medium))
-            .foregroundStyle(offline ? .red : (connecting ? .secondary : .green))
-            .accessibilityLabel("Status: \(title)\(stale ? ", last known value" : "")")
-    }
-}
-
-struct CastSpeakerCard: View {
-    @EnvironmentObject private var store: DeviceStore
-    let device: Device
-    let isSelected: Bool
-    let onSelect: () -> Void
-
-    private var subtitle: String {
-        let model = store.castRecord(for: device)?.model ?? ""
-        let base = model.isEmpty ? "Google Cast" : model
-        return device.room.isEmpty ? base : "\(base) · \(device.room)"
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top) {
-                Image(systemName: DeviceKind.speaker.iconName).font(.title2).glowIcon(.speaker)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(device.name).font(.headline).lineLimit(1)
-                    Text(subtitle).font(.caption).glowSubtext().lineLimit(1)
-                }
-                Spacer()
-                CastBadgeView(device: device)
-            }
-            CastControls(device: device)
-            HStack { Spacer(); Button("Details", action: onSelect).controlSize(.small) }
-        }
-        .padding(12)
-        .glowCard(.off, selected: isSelected, cornerRadius: 12)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onSelect)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(device.name), Google Cast speaker")
-    }
-}
-
-struct CastSpeakerDetailView: View {
-    @EnvironmentObject private var store: DeviceStore
-    let device: Device
-    @State private var confirmRemove = false
-    @State private var refreshing = false
-    @State private var name = ""
-    @State private var room = ""
-
-    private var record: CastSpeakerRecord? { store.castRecord(for: device) }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    Image(systemName: DeviceKind.speaker.iconName).font(.largeTitle)
-                    VStack(alignment: .leading) {
-                        Text(device.name).font(.title2.weight(.semibold))
-                        CastBadgeView(device: device)
-                    }
-                }
-                CastControls(device: device)
-                Divider()
-                if let record {
-                    LabeledContent("Model", value: record.model.isEmpty ? "–" : record.model)
-                    LabeledContent("Device ID", value: record.deviceID)
-                    TextField("Name", text: $name).onSubmit { store.updateCastSpeaker(id: record.id, name: name) }
-                    TextField("Room", text: $room).onSubmit { store.updateCastSpeaker(id: record.id, room: room) }
-                }
-                Divider()
-                CastPresetEditor()
-                Divider()
-                HStack {
-                    Button("Refresh") {
-                        refreshing = true
-                        Task { await store.refreshCast(device.id, manual: true); refreshing = false }
-                    }.disabled(refreshing)
-                    Spacer()
-                    Button("Remove…", role: .destructive) { confirmRemove = true }
-                }
-                Text("Removing only forgets this speaker in MyHome; the speaker itself is untouched.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            .padding()
-        }
-        .onAppear { name = record?.name ?? ""; room = record?.room ?? "" }
-        .confirmationDialog("Remove \(device.name)?", isPresented: $confirmRemove) {
-            Button("Remove", role: .destructive) { store.removeCastSpeaker(id: device.id) }
         }
     }
 }

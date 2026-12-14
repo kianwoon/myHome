@@ -218,7 +218,7 @@ struct BriturnColorButton: View {
                     }
                 }
             }
-            .padding(14).restoringSystemScheme()
+            .padding(14)
         }
         .onChange(of: color) { _ in plateSwatch = nil }
     }
