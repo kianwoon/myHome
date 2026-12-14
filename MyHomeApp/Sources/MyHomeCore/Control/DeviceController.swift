@@ -477,8 +477,22 @@ public final class DeviceController: ObservableObject {
             if case .applied(let echo) = result, let current = echo?[dpId], Self.equivalent(current, value) {
                 return .definite(finish(device, expectation: expectation, result: .confirmed, evidence: "reply dps \(dpId)=\(current)"))
             }
-            let verified = await verifyByReadBack(expectation, device: device, since: started)
-            if result.ok || verified.isSuccess { return .definite(verified) }
+            let verdict = await readBackVerdict(expectation, device: device, since: started)
+            let verified = verdict.status
+            if verified.isSuccess { return .definite(verified) }
+            if result.ok {
+                // "ok" with no echo of the dp is not evidence the device got the
+                // write: a lost frame looks the same. When the read-back then
+                // could not read the device, or it still shows the old value,
+                // the outcome is unknown and an idempotent command is retried
+                // (re-read first). 2026-12-15: a curtain answered ok without an
+                // echo, was never read back, and never moved.
+                let echoed: Bool
+                if case .applied(let echo) = result, echo?[dpId] != nil { echoed = true } else { echoed = false }
+                var unconfirmed = !verdict.gotReading
+                if case .rejected = verified { unconfirmed = true }
+                return WriteAttempt(status: verified, ambiguous: !echoed && unconfirmed)
+            }
             let message = result.message ?? "set failed"
             var definite = false
             if case .failed(_, let flag) = result { definite = flag && !WriteFailureClass.isAmbiguous(message: message) }
@@ -566,9 +580,24 @@ public final class DeviceController: ObservableObject {
     /// device still reports something else; unverified when it could not be
     /// read (and says why).
     func verifyByReadBack(_ expectation: CapabilityMap.Expectation, device: Device, since started: Date) async -> OutcomeStatus {
-        let deadline = started.addingTimeInterval(config.verifyTimeout)
+        await readBackVerdict(expectation, device: device, since: started).status
+    }
+
+    /// A read-back's outcome, and whether any reading of the device came back.
+    struct ReadBackVerdict {
+        let status: OutcomeStatus
+        let gotReading: Bool
+    }
+
+    /// `verifyByReadBack` with whether the device could be read at all. The
+    /// window opens when this is called (after the write returned), so a slow
+    /// write cannot use it up before a single read; `started` still rejects
+    /// readings older than the command.
+    func readBackVerdict(_ expectation: CapabilityMap.Expectation, device: Device, since started: Date) async -> ReadBackVerdict {
+        let deadline = Date().addingTimeInterval(config.verifyTimeout)
         var lastMismatch: String?
         var lastProblem = "no reading"
+        var gotReading = false
         while true {
             let remaining = deadline.timeIntervalSinceNow
             guard remaining > 0 else { break }
@@ -579,20 +608,21 @@ public final class DeviceController: ObservableObject {
             }
             switch compare(expectation, to: reading, since: started, device: device) {
             case .match:
-                return finish(device, expectation: expectation, result: .confirmed, evidence: "read-back via \(reading.via)")
+                return ReadBackVerdict(status: finish(device, expectation: expectation, result: .confirmed, evidence: "read-back via \(reading.via)"), gotReading: true)
             case .mismatch(let text):
                 lastMismatch = text
+                gotReading = true
             case .unverifiable(let text):
-                return finish(device, expectation: expectation, result: .unverified(text), evidence: "read-back via \(reading.via)")
+                return ReadBackVerdict(status: finish(device, expectation: expectation, result: .unverified(text), evidence: "read-back via \(reading.via)"), gotReading: true)
             case .unavailable(let text):
                 lastProblem = text
             }
             try? await Task.sleep(nanoseconds: UInt64(config.settleInterval * 1_000_000_000))
         }
         if let lastMismatch {
-            return finish(device, expectation: expectation, result: .rejected("the device still reports \(lastMismatch) after \(Int(config.verifyTimeout.rounded()))s"), evidence: "read-back")
+            return ReadBackVerdict(status: finish(device, expectation: expectation, result: .rejected("the device still reports \(lastMismatch) after \(Int(config.verifyTimeout.rounded()))s"), evidence: "read-back"), gotReading: gotReading)
         }
-        return finish(device, expectation: expectation, result: .unverified(lastProblem), evidence: "no read-back")
+        return ReadBackVerdict(status: finish(device, expectation: expectation, result: .unverified(lastProblem), evidence: "no read-back"), gotReading: gotReading)
     }
 
     func finish(_ device: Device, expectation: CapabilityMap.Expectation, result: OutcomeStatus, evidence: String) -> OutcomeStatus {

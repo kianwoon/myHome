@@ -139,7 +139,8 @@ extension DeviceController {
         var attempt = await execute(plan, on: device, counter: counter)
         var retry = 0
         let policy = config.retry
-        while attempt.ambiguous, !attempt.status.wasSent, !Task.isCancelled,
+        // An "ok" the device never confirmed is ambiguous too, though it counts as sent.
+        while attempt.ambiguous, !attempt.status.isSuccess, !Task.isCancelled,
               policy.allowsRetry(command, attempts: counter.sent, remaining: deadline.timeIntervalSinceNow) {
             retry += 1
             let window = deadline.timeIntervalSinceNow - AppSettings.defaultControlReplyGrace

@@ -9,6 +9,9 @@ struct AppSettings: Decodable, Equatable, Sendable {
     let statusConfirmAttempts: Int
     /// Pause before each of those reads (the cloud status lags a publish).
     let statusConfirmDelaySeconds: Double
+    /// Times a write is published again when those reads still show the old
+    /// value (a lost write). Optional: absent, it is never resent.
+    let unconfirmedWriteRetries: Int?
 
     /// While the app is in front, how often light/device state is re-read
     /// (the desktop polls on the same cycle).
@@ -73,6 +76,9 @@ struct AppSettings: Decodable, Equatable, Sendable {
         guard settings.statusConfirmDelaySeconds >= 0 else {
             throw AppConfig.Failure.invalid(CodingKeys.statusConfirmDelaySeconds.rawValue)
         }
+        guard (settings.unconfirmedWriteRetries ?? 0) >= 0 else {
+            throw AppConfig.Failure.invalid(CodingKeys.unconfirmedWriteRetries.rawValue)
+        }
         guard settings.statusPollSeconds > 0 else {
             throw AppConfig.Failure.invalid(CodingKeys.statusPollSeconds.rawValue)
         }
@@ -115,7 +121,7 @@ struct AppSettings: Decodable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case statusConfirmAttempts, statusConfirmDelaySeconds, statusPollSeconds, launchReadRetrySeconds, deviceSyncEveryPolls
+        case statusConfirmAttempts, statusConfirmDelaySeconds, unconfirmedWriteRetries, statusPollSeconds, launchReadRetrySeconds, deviceSyncEveryPolls
         case segmentedPickerMaxOptions
         case briturnIdSuffixLength, scheduleCategory, home, voice, tuyaBLE, tuyaBLEActivation, nearbyBluetooth, wifiConnect, briturnAdd, briturnGroups, scenes
     }

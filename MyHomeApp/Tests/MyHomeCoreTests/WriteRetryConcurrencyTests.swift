@@ -158,6 +158,45 @@ final class WriteRetryConcurrencyTests: XCTestCase {
         XCTAssertEqual(result.outcomes.map(\.status), [.confirmed])
     }
 
+    func testOkWithoutEchoThatCannotBeReadIsRetried() async {
+        // 2026-12-15: a curtain answered ok without an echo after a slow write,
+        // was never read back, and never moved. The write must be retried.
+        controller = makeController(verify: 0.2)
+        bridge.setDelay = [curtain.id: 0.3]                          // slower than the verify window
+        bridge.onSet = { _, number in number == 1 ? ["ok": true] : ["ok": true, "dps": ["1": "open"]] }
+        let result = await run(.cover(.open), on: [curtain])
+        XCTAssertEqual(bridge.sets(curtain.id).count, 2, "an unconfirmed ok is an unknown outcome: retried once")
+        XCTAssertEqual(result.outcomes.map(\.status), [.confirmed])
+        XCTAssertGreaterThan(bridge.log.filter { $0.cmd == "status" && $0.id == curtain.id }.count, 0,
+                             "the slow write is still read back after it returns")
+    }
+
+    func testOkWithoutEchoStillShowingTheOldValueIsRetried() async {
+        var sets = 0
+        bridge.onSet = { _, number in sets = number; return ["ok": true] }
+        bridge.onStatus = { _ in ["ok": true, "dps": ["1": sets >= 2 ? "open" : "stop"]] }
+        let result = await run(.cover(.open), on: [curtain])
+        XCTAssertEqual(bridge.sets(curtain.id).count, 2, "the device still shows the old value: the write is resent")
+        XCTAssertEqual(result.outcomes.map(\.status), [.confirmed])
+    }
+
+    func testOkWithoutEchoConfirmedByReadBackIsNotRetried() async {
+        bridge.setDelay = [curtain.id: 0.3]
+        bridge.onSet = { _, _ in ["ok": true] }
+        bridge.onStatus = { _ in ["ok": true, "dps": ["1": "open"]] }
+        let result = await run(.cover(.open), on: [curtain])
+        XCTAssertEqual(bridge.sets(curtain.id).count, 1)
+        XCTAssertEqual(result.outcomes.map(\.status), [.confirmed], "read back after the slow write returned")
+    }
+
+    func testOkWithMismatchingEchoIsNotRetried() async {
+        bridge.onSet = { _, _ in ["ok": true, "dps": ["1": "stop"]] }
+        bridge.onStatus = { _ in ["ok": true, "dps": ["1": "stop"]] }
+        let result = await run(.cover(.open), on: [curtain])
+        XCTAssertEqual(bridge.sets(curtain.id).count, 1, "the device answered with another value: a rejection, not a lost write")
+        guard case .rejected = result.outcomes[0].status else { return XCTFail("\(result.outcomes[0].status)") }
+    }
+
     func testOnlyIdempotentCommandsAreRetryable() {
         let policy = WriteRetryPolicy(maxRetries: 3, backoff: 0, minRemaining: 0)
         for command: DeviceCommand in [.power(true), .level(40), .fanSpeed(2), .cover(.close), .volume(20), .mute(true), .mode("nature")] {
@@ -266,6 +305,7 @@ final class WriteRetryConcurrencyTests: XCTestCase {
     func testSameDeviceWritesAreSerializedAcrossCommands() async {
         bridge.setDelay = [fan.id: 0.15]
         bridge.onSet = { _, _ in ["ok": true] }
+        bridge.onStatus = { _ in ["ok": true, "dps": ["1": true, "3": 3]] }   // both writes read back as applied
         let controller = self.controller!
         async let first = controller.perform(CommandRequest(resolution: .single(fan), command: .power(true), origin: .text, confirmed: true))
         async let second = controller.perform(CommandRequest(resolution: .single(fan), command: .fanSpeed(3), origin: .text, confirmed: true))
@@ -298,6 +338,7 @@ final class WriteRetryConcurrencyTests: XCTestCase {
     func testCompoundClausesRunPerDeviceLanesInSpokenOrder() async {
         bridge.setDelay = [fan.id: 0.15, lamp.id: 0.15]
         bridge.onSet = { _, _ in ["ok": true] }
+        bridge.onStatus = { _ in ["ok": true, "dps": ["1": true, "3": 3]] }   // every write reads back as applied
         let assistant = AssistantCoordinator(controller: controller)
         let requests = [CommandRequest(resolution: .single(fan), command: .power(true), origin: .voice, confirmed: true),
                         CommandRequest(resolution: .single(lamp), command: .power(true), origin: .voice, confirmed: true),

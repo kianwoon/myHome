@@ -286,25 +286,44 @@ final class DeviceModel: ObservableObject {
         }
         errorCode = nil
         dpValues[dpId] = value
-        await confirm(dpId, value)
+        // A write the device never applied (a lost frame) reads back as the
+        // old value: publish it again, up to the configured count. Every
+        // writable dp is an absolute value, so a repeat is harmless.
+        var resends = 0
+        while await confirm(dpId, value) == .stillOld, resends < (settings.unconfirmedWriteRetries ?? 0) {
+            resends += 1
+            do {
+                try await service.publishDPS(deviceId: row.device.id, dps: TuyaJSONObject([(dpId, value)]))
+            } catch {
+                handle(error)
+                return
+            }
+            errorCode = nil
+            dpValues[dpId] = value
+        }
     }
+
+    enum Confirmation: Equatable { case confirmed, stillOld, unread }
 
     /// Re-reads status until the cloud shows `value`; gives up after the
     /// configured attempts and shows the cloud's value with an error code.
-    private func confirm(_ dpId: String, _ value: TuyaJSON) async {
+    @discardableResult
+    private func confirm(_ dpId: String, _ value: TuyaJSON) async -> Confirmation {
         var latest: [String: TuyaJSON]?
         for _ in 0..<settings.statusConfirmAttempts {
-            do { try await Task.sleep(for: .seconds(settings.statusConfirmDelaySeconds)) } catch { return }
-            guard let read = await fetchValues() else { return }
+            do { try await Task.sleep(for: .seconds(settings.statusConfirmDelaySeconds)) } catch { return .unread }
+            guard let read = await fetchValues() else { return .unread }
             latest = read
             if let current = read[dpId], current.sameValue(as: value) {
                 dpValues = read
-                return
+                return .confirmed
             }
             dpValues.merge(read.filter { $0.key != dpId }) { $1 }
         }
-        if let latest = latest { dpValues = latest }
+        guard let latest else { return .unread }
+        dpValues = latest
         errorCode = Self.notConfirmedCode
+        return .stillOld
     }
 
     private func readStatus() async {

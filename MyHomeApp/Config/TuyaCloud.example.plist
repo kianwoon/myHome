@@ -30,6 +30,11 @@
     <integer>5</integer>
     <key>statusConfirmDelaySeconds</key>
     <real>1.5</real>
+    <!-- When those reads still show the old value, publish the write again this
+         many times (the command is absolute, so a repeat is harmless). 0 or
+         absent: never resend. -->
+    <key>unconfirmedWriteRetries</key>
+    <integer>1</integer>
     <!-- While the app is open, re-read light/device state this often (the
          desktop's default poll interval), and reload the device lists every
          this-many polls (the desktop's cloud sync cycle). -->

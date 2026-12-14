@@ -57,9 +57,9 @@ public struct WriteRetryPolicy: Equatable, Sendable {
 struct WriteAttempt: Equatable, Sendable {
     var status: OutcomeStatus
     /// The transport failed in a way that does not say whether the device
-    /// applied the write (timeout, connection error, no reply). Only these
-    /// attempts are candidates for a retry; a bridge "ok" or a definite
-    /// rejection never are.
+    /// applied the write (timeout, connection error, no reply, or an "ok"
+    /// with no echo that no read-back could confirm). Only these attempts are
+    /// candidates for a retry; a confirmed write or a definite rejection never are.
     var ambiguous: Bool
 
     static func definite(_ status: OutcomeStatus) -> WriteAttempt {

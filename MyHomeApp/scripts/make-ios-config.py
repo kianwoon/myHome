@@ -22,7 +22,7 @@ EXAMPLE = os.path.join(ROOT, "Config", "TuyaCloud.example.plist")
 OUTPUT = os.path.join(ROOT, "Config", "TuyaCloud.plist")
 REQUIRED = ("clientId", "secret")
 NUMERIC = ("requestTimeoutSeconds", "sessionTTLSeconds", "statusConfirmDelaySeconds", "statusPollSeconds", "launchReadRetrySeconds")
-INTEGER = ("statusConfirmAttempts", "briturnIdSuffixLength", "deviceSyncEveryPolls")
+INTEGER = ("statusConfirmAttempts", "unconfirmedWriteRetries", "briturnIdSuffixLength", "deviceSyncEveryPolls")
 
 
 def option_name(key):

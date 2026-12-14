@@ -97,13 +97,16 @@ extension NativeBridge {
         guard let dps = dps?.objectValue, !dps.isEmpty, let local = BridgeJSON.localDPS(dps) else {
             return Reply.failure(texts(.dpsRequired))
         }
-        if exchange.shouldSkipLocal(id), case .served(let reply, _) = await cloudSet(device, dps),
+        let started = Date()
+        if exchange.shouldSkipLocal(id), case .served(let reply, let via) = await cloudSet(device, dps),
            reply["ok"] != .bool(false) {
+            logSet(id, path: "cloud-first via=\(via)", ok: true, echo: reply["dps"] != nil, started: started)
             return reply
         }
         var localError = texts(.setFailed)
         switch await exchange.set(id: id, dps: local) {
         case .ok(let outcome):
+            logSet(id, path: "local confirmed=\(outcome.confirmed)", ok: true, echo: outcome.dps != nil, started: started)
             var pairs: [(String, TuyaJSON)] = []
             if let echoed = outcome.dps { pairs.append(("dps", .object(BridgeJSON.jsonObject(echoed)))) }
             pairs.append(("confirmed", .bool(outcome.confirmed)))
@@ -113,8 +116,10 @@ extension NativeBridge {
         case .noLocalPath(let reason):
             localError = noPathText(reason)
         }
+        logSet(id, path: "local failed (\(localError)), trying cloud", ok: false, echo: false, started: started)
         switch await cloudSet(device, dps) {
-        case .served(var reply, _):
+        case .served(var reply, let via):
+            logSet(id, path: "cloud via=\(via)", ok: reply["ok"] != .bool(false), echo: reply["dps"] != nil, started: started)
             if reply["ok"] == .bool(false) {
                 // Nothing went upstream: the LOCAL error decides whether the
                 // outcome is unknown (timeout) or a rejection, so it leads.
@@ -122,8 +127,16 @@ extension NativeBridge {
             }
             return reply
         case .missed(let hint):
+            logSet(id, path: "cloud missed", ok: false, echo: false, started: started)
             return Reply.failure(localError, hint: hint)
         }
+    }
+
+    /// One line per set stage: which path answered, whether the device echoed
+    /// dps, and the time since the set began. Never dps values or keys.
+    private func logSet(_ id: String, path: String, ok: Bool, echo: Bool, started: Date) {
+        let elapsed = Int(Date().timeIntervalSince(started) * 1000)
+        NativeBackendLog.set.notice("bridge set id=\(id, privacy: .public) path=\(path, privacy: .public) ok=\(ok, privacy: .public) echo=\(echo, privacy: .public) took=\(elapsed, privacy: .public)ms")
     }
 
     /// bridge.py cloud_set_dps: only the dps the `codes` map can name travel to
