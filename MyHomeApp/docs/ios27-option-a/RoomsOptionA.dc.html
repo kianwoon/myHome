@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Option A Rooms</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+button{font:inherit;color:inherit;border:0;margin:0;cursor:pointer;text-align:left;background:none;padding:0}
+svg{display:block}
+.glass{background:rgba(30,30,36,.52);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.tile{min-height:64px;box-sizing:border-box;border-radius:20px;padding:10px 12px;display:flex;align-items:center;gap:10px;transition:background .25s}
+.tname{font-size:15px;font-weight:600;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.tstate{font-size:13px;line-height:1.2}
+.sect{margin:0;font-size:20px;font-weight:700;color:#fff;display:flex;align-items:center;gap:4px;text-shadow:0 1px 8px rgba(0,0,0,.25)}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; color: #fff; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; box-sizing: border-box; background: linear-gradient(180deg,#4C7BAA 0%,#6F93B3 34%,#9C8462 68%,#6A4A2A 100%)">
+  <div style="position: absolute; inset: 0; overflow-y: auto; padding: 56px 20px 120px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; justify-content: flex-end">
+      <button aria-label="Add room" class="glass" style="width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+    <h1 style="margin: -8px 0 0; font-size: 34px; font-weight: 700; text-shadow: 0 1px 10px rgba(0,0,0,.25)">Rooms</h1>
+    <div class="glass" style="height: 40px; border-radius: 20px; display: flex; padding: 3px; box-sizing: border-box">
+      <button aria-pressed="true" style="flex: 1; border-radius: 17px; background: rgba(255,255,255,.94); color: #000; font-size: 15px; font-weight: 600; text-align: center">Rooms</button>
+      <button aria-pressed="false" style="flex: 1; border-radius: 17px; font-size: 15px; font-weight: 600; text-align: center">Types</button>
+    </div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px"><button class="glass" style="border-radius: 22px; padding: 14px; min-height: 132px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 10px"><div style="display: flex; gap: 6px"><span style="width: 26px; height: 26px; border-radius: 13px; background: rgba(255,255,255,.94); color: #34C759; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></svg></span><span style="width: 26px; height: 26px; border-radius: 13px; background: rgba(255,255,255,.94); color: #34C759; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></svg></span><span style="width: 26px; height: 26px; border-radius: 13px; background: rgba(255,255,255,.94); color: #34C759; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></svg></span><span style="width: 26px; height: 26px; border-radius: 13px; background: rgba(255,255,255,.94); color: #30B0C7; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10.83 16.38a6.08 6.08 0 0 1-8.62-7l5.41 1.45a6.08 6.08 0 0 1 7-8.62l-1.45 5.41a6.08 6.08 0 0 1 8.62 7l-5.41-1.45a6.08 6.08 0 0 1-7 8.62l1.45-5.41Z"/></svg></span></div><div><div style="font-size: 17px; font-weight: 700">Study Room</div><div style="font-size: 13px; line-height: 1.3; color: rgba(255,255,255,.8); margin-top: 2px">6 plugs, 6 lights, 1 curtain, 1 more</div><div style="font-size: 15px; font-weight: 700; color: #fff">4 on</div></div></button><button class="glass" style="border-radius: 22px; padding: 14px; min-height: 132px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 10px"><div style="display: flex; gap: 6px"><span style="width: 26px; height: 26px; border-radius: 13px; background: rgba(255,255,255,.94); color: #34C759; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></svg></span></div><div><div style="font-size: 17px; font-weight: 700">Living Room</div><div style="font-size: 13px; line-height: 1.3; color: rgba(255,255,255,.8); margin-top: 2px">4 lights, 1 curtain, 1 fan, 2 more</div><div style="font-size: 15px; font-weight: 700; color: #fff">1 on</div></div></button><button class="glass" style="border-radius: 22px; padding: 14px; min-height: 132px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 10px"><div></div><div><div style="font-size: 17px; font-weight: 700">Dining Room</div><div style="font-size: 13px; line-height: 1.3; color: rgba(255,255,255,.8); margin-top: 2px">4 lights, 1 fan, 1 plug</div><div style="font-size: 15px; color: rgba(255,255,255,.72)">All off</div></div></button><button class="glass" style="border-radius: 22px; padding: 14px; min-height: 132px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 10px"><div></div><div><div style="font-size: 17px; font-weight: 700">Guest Room</div><div style="font-size: 13px; line-height: 1.3; color: rgba(255,255,255,.8); margin-top: 2px">6 lights, 1 curtain, 1 fan</div><div style="font-size: 15px; color: rgba(255,255,255,.72)">All off</div></div></button><button class="glass" style="border-radius: 22px; padding: 14px; min-height: 132px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 10px"><div></div><div><div style="font-size: 17px; font-weight: 700">Master Room</div><div style="font-size: 13px; line-height: 1.3; color: rgba(255,255,255,.8); margin-top: 2px">6 lights, 2 plugs, 1 air purifier, 2 more</div><div style="font-size: 15px; color: rgba(255,255,255,.72)">All off</div></div></button><button class="glass" style="border-radius: 22px; padding: 14px; min-height: 132px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 10px"><div></div><div><div style="font-size: 17px; font-weight: 700">Other</div><div style="font-size: 13px; line-height: 1.3; color: rgba(255,255,255,.8); margin-top: 2px">1 fan</div><div style="font-size: 15px; color: rgba(255,255,255,.72)">All off</div></div></button></div>
+  </div>
+  <nav aria-label="Sections" class="glass" style="position: absolute; left: 50%; transform: translateX(-50%); bottom: 26px; width: 324px; height: 62px; border-radius: 31px; display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px; box-sizing: border-box">
+    <a href="HomeOptionA.dc.html" style="color: #fff; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 10px; font-weight: 600">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+    <a href="RoomsOptionA.dc.html" aria-current="page" style="border-radius: 27px; background: rgba(255,255,255,.22); color: #FF9F0A; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 10px; font-weight: 600">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>Rooms</a>
+    <a href="HomeOptionA.dc.html" style="color: #fff; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 10px; font-weight: 600">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 6.3L21 10l-6.8 1.7L12 18l-2.2-6.3L3 10l6.8-1.7z"/></svg>Scenes</a>
+    <a href="Voice.dc.html" style="color: #fff; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 10px; font-weight: 600">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M19 11a7 7 0 0 1-14 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 18v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Voice</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>
