@@ -90,10 +90,11 @@ struct BriturnLightPage: View {
         } label: {
             Image(systemName: "power")
                 .font(.largeTitle)
+                .foregroundStyle(subject.isOn ? subject.lightColour.map(LightTint.foreground(on:)) ?? OnLook.foreground : .white)
                 .frame(maxWidth: .infinity, minHeight: model.layout?.briturnBarWidth ?? 0)
         }
         .buttonStyle(.borderedProminent)
-        .tint(subject.isOn ? .yellow : .gray)
+        .tint(subject.isOn ? subject.lightColour ?? .primary : .gray)
         .disabled(!subject.canPower || model.busyID != nil)
         .accessibilityLabel("briturn.control.power")
     }

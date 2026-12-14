@@ -9,6 +9,9 @@ struct MyHomeMobileApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(services: services, session: services.session, briturn: services.briturn)
+                // Navigation and selection carry no colour: colour is kept for what devices are doing.
+                .tint(.primary)
+                .toggleStyle(NeutralSwitchStyle())
         }
     }
 }

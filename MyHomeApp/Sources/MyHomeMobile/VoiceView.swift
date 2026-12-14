@@ -103,9 +103,9 @@ private struct MicButton: View {
         let active = listener.isListening || holding
         Image(systemName: active ? "waveform" : "mic.fill")
             .font(.system(size: 40))
-            .foregroundStyle(.white)
+            .foregroundStyle(OnLook.foreground)
             .frame(width: 96, height: 96)
-            .background(active ? Color.red : Color.accentColor, in: Circle())
+            .background(OnLook.fill, in: Circle())
             .scaleEffect(active ? 1.1 : 1)
             .animation(.easeOut(duration: 0.15), value: active)
             .opacity(busy ? 0.4 : 1)

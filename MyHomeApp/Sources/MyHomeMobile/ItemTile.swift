@@ -67,7 +67,19 @@ struct ItemTile: View {
     private var tile: TileView {
         TileView(icon: layout.icon(for: item), title: item.title, state: stateText,
                  isOn: context.isOn(item) == true, busy: context.isBusy(item) || isUpdating, layout: layout,
-                 battery: batteryLevel)
+                 battery: batteryLevel, lightColour: context.lightColour(item), offline: isOffline)
+    }
+
+    /// Unreachable, where the state text reads "Offline": a device offline in the cloud and out
+    /// of Bluetooth range, or a speaker that failed to answer. A light group's summary counts
+    /// its offline lights itself.
+    private var isOffline: Bool {
+        switch item {
+        case .device(let row): return !context.isReachable(row)
+        case .lights: return false
+        case .speaker(let record): return context.speakers.isOn(record.id) == nil && context.speakers.hasFailed(record.id)
+        case .cast(let record): return !context.casts.isReachable(record.id) && context.casts.hasFailed(record.id)
+        }
     }
 
     /// A device's last battery reading, kept while it reads offline (battery devices sleep).

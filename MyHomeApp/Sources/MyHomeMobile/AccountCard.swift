@@ -68,7 +68,7 @@ struct AccountCard<Destination: View>: View {
             EmptyView()
         } else {
             NavigationLink(destination: destination) {
-                Text("accounts.connect").frame(maxWidth: .infinity)
+                Text("accounts.connect").foregroundStyle(OnLook.foreground).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
         }

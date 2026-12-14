@@ -45,6 +45,8 @@ struct HomeView: View {
                 Spacer()
                 Button("home.allOff", role: .destructive) { confirmAllOff = true }
                     .buttonStyle(.bordered)
+                    // Red is reserved for destructive actions and failures; the neutral app tint would hide it.
+                    .tint(.red)
                     .disabled(context.onNowItems.allSatisfy { context.isBusy($0) })
             }
             VStack(spacing: 0) {
@@ -66,7 +68,9 @@ struct HomeView: View {
 
     private func onRow(_ item: HomeItem) -> some View {
         HStack {
-            Image(systemName: layout.icon(for: item)).frame(width: layout.gridSpacing * 2)
+            Image(systemName: layout.icon(for: item))
+                .foregroundStyle(context.lightColour(item) ?? .primary)
+                .frame(width: layout.gridSpacing * 2)
             VStack(alignment: .leading) {
                 Text(item.title).lineLimit(1)
                 if let detail = detail(item) {

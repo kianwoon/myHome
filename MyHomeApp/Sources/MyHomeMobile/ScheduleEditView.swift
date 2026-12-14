@@ -64,10 +64,12 @@ struct ScheduleEditView: View {
                 Button {
                     if on { days.remove(index) } else { days.insert(index) }
                 } label: {
-                    Text(index < names.count ? names[index] : "").font(.caption).frame(maxWidth: .infinity)
+                    Text(index < names.count ? names[index] : "").font(.caption)
+                        .foregroundStyle(on ? OnLook.foreground : .white)
+                        .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(on ? .accentColor : .gray)
+                .tint(on ? .primary : .gray)
             }
         }
     }

@@ -43,6 +43,21 @@ struct TileView: View {
     let layout: HomeLayout
     /// Battery level as a fraction of full; nil hides the battery reading.
     var battery: Double? = nil
+    /// The colour a light that is on really shows; nil takes the neutral on look.
+    var lightColour: Color? = nil
+    /// True when the item cannot be reached: its state shows as a red badge.
+    var offline: Bool = false
+
+    /// Off dims to `.quaternary`; on is the light's colour, else the neutral `OnLook`.
+    private var fill: AnyShapeStyle {
+        guard isOn else { return AnyShapeStyle(.quaternary) }
+        return AnyShapeStyle(lightColour ?? OnLook.fill)
+    }
+
+    private var foreground: AnyShapeStyle {
+        guard isOn else { return AnyShapeStyle(.primary) }
+        return AnyShapeStyle(lightColour.map(LightTint.foreground(on:)) ?? OnLook.foreground)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: layout.gridSpacing / 2) {
@@ -50,17 +65,20 @@ struct TileView: View {
             Spacer(minLength: 0)
             Text(title).font(.subheadline.weight(.medium)).lineLimit(2).multilineTextAlignment(.leading)
             HStack {
-                Text(state)
+                if offline {
+                    StatusBadge(tone: .red, symbol: layout.offlineIcon, layout: layout) { Text(state) }
+                } else {
+                    Text(state)
+                }
                 Spacer(minLength: 0)
                 if let battery { batteryLabel(battery) }
             }
             .font(.caption)
         }
-        .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+        .foregroundStyle(foreground)
         .padding(layout.gridSpacing)
         .frame(maxWidth: .infinity, minHeight: layout.tileMinHeight, alignment: .topLeading)
-        .background(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary),
-                    in: RoundedRectangle(cornerRadius: layout.cornerRadius))
+        .background(fill, in: RoundedRectangle(cornerRadius: layout.cornerRadius))
         .overlay(alignment: .topTrailing) {
             if busy { ProgressView().padding(layout.gridSpacing) }
         }
@@ -68,18 +86,43 @@ struct TileView: View {
     }
 
     /// The level as a percent with the configured symbol; at or below `batteryLowPercent` it
-    /// takes the low symbol and turns red (bold instead on a tinted, switched-on tile).
+    /// becomes an orange badge with the low symbol.
     @ViewBuilder private func batteryLabel(_ level: Double) -> some View {
         let low = layout.batteryLowPercent.map { level * 100 <= Double($0) } ?? false
         let symbol = low ? (layout.batteryLowIcon ?? layout.batteryIcon) : layout.batteryIcon
         let text = Text(level, format: .percent.precision(.fractionLength(0)))
-        HStack(spacing: layout.gridSpacing / 4) {
-            if let symbol { Image(systemName: symbol) }
-            text
+        Group {
+            if low {
+                StatusBadge(tone: .orange, symbol: symbol, layout: layout) { text }
+            } else {
+                HStack(spacing: layout.gridSpacing / 4) {
+                    if let symbol { Image(systemName: symbol) }
+                    text
+                }
+            }
         }
-        .fontWeight(low ? .bold : nil)
-        .foregroundStyle(low && !isOn ? AnyShapeStyle(.red) : AnyShapeStyle(.foreground))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("tile.battery \(text)"))
+    }
+}
+
+/// A small capsule with an icon and words in a status colour (red = offline or failed,
+/// orange = needs attention). Status colours appear only here, never as a tile fill.
+struct StatusBadge<Label: View>: View {
+    let tone: Color
+    let symbol: String?
+    let layout: HomeLayout
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        HStack(spacing: layout.gridSpacing / 4) {
+            if let symbol { Image(systemName: symbol) }
+            label()
+        }
+        .fontWeight(.semibold)
+        .foregroundStyle(LightTint.foreground(on: tone))
+        .padding(.horizontal, layout.gridSpacing / 2)
+        .padding(.vertical, layout.gridSpacing / 4)
+        .background(tone, in: Capsule())
     }
 }

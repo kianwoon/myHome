@@ -52,6 +52,7 @@ struct ScenesView: View {
                 VStack(alignment: .leading) {
                     Text(scene.displayName)
                     Text("scenes.steps \(scene.steps.count)").font(.caption).foregroundStyle(.secondary)
+                    if let layout = context.settings?.home { SceneColourStrip(scene: scene, layout: layout) }
                 }
             }
             RunSceneButton(scene: scene, runs: runs)

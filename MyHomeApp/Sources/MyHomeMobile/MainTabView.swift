@@ -82,6 +82,7 @@ struct MainTabView: View {
                     .tabItem { Label(item.title, systemImage: item.symbol) }
             }
         }
+        .tint(.primary)
     }
 
     /// Regular width (iPad): the sections in a sidebar, the chosen one in the detail column.
@@ -95,6 +96,7 @@ struct MainTabView: View {
         } detail: {
             content(section, layout)
         }
+        .tint(.primary)
     }
 
     @ViewBuilder private func content(_ item: MainSection, _ layout: HomeLayout) -> some View {

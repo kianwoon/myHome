@@ -1,5 +1,6 @@
 import BriturnCloud
 import Foundation
+import SwiftUI
 
 extension BriturnLightPage {
     /// The group or light the page controls, read fresh from the model.
@@ -16,6 +17,12 @@ extension BriturnLightPage {
         let power: (Bool) async -> Void
         /// Returns whether the change was accepted.
         let send: (BriturnAdjustment) async -> Bool
+
+        /// The colour the lit light(s) really show; nil when off or when no colour is reported.
+        var lightColour: Color? {
+            guard isOn, let state, let ends = LightTint.endpoints else { return nil }
+            return state.displayColour(warm: ends.warm, cool: ends.cool).map(LightTint.color)
+        }
     }
 
     var subject: Subject? {

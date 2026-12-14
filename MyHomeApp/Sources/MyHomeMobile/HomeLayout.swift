@@ -71,6 +71,8 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     /// SF Symbols beside a tile's battery level, normal and low. Optional: absent = the number alone.
     let batteryIcon: String?
     let batteryLowIcon: String?
+    /// SF Symbol in a tile's red "offline" badge. Optional: absent = the words alone.
+    let offlineIcon: String?
     /// How a device with several boolean controls picks its power control.
     let primaryPowerRule: PrimaryPowerRule
 
@@ -116,6 +118,7 @@ struct HomeLayout: Decodable, Equatable, Sendable {
         }
         if batteryIcon?.isEmpty == true { throw AppConfig.Failure.invalid(CodingKeys.batteryIcon.rawValue) }
         if batteryLowIcon?.isEmpty == true { throw AppConfig.Failure.invalid(CodingKeys.batteryLowIcon.rawValue) }
+        if offlineIcon?.isEmpty == true { throw AppConfig.Failure.invalid(CodingKeys.offlineIcon.rawValue) }
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -125,7 +128,7 @@ struct HomeLayout: Decodable, Equatable, Sendable {
         case briturnSendDebounceSeconds, briturnHapticStepPercent, briturnBLEHeardSeconds
         case briturnBLEIdleSeconds, briturnBLEAckSeconds
         case genericDeviceIcon, lightGroupIcon, speakerIcon, roomIcon, categoryIcons, specCodeIcons, categoryTypes
-        case batteryCodes, batteryLowPercent, batteryIcon, batteryLowIcon
+        case batteryCodes, batteryLowPercent, batteryIcon, batteryLowIcon, offlineIcon
         case primaryPowerRule
     }
 }
