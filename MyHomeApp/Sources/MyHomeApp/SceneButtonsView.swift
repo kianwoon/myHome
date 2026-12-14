@@ -65,31 +65,83 @@ struct SceneButtonsView: View {
         return "\(scene.displayName) · \(next)"
     }
 
+    /// The window layout shows the title with its first letter capitalised ("working" -> "Working").
+    private func displayTitle(_ scene: HomeScene) -> String {
+        let text = title(scene)
+        guard let first = text.first else { return text }
+        return first.uppercased() + text.dropFirst()
+    }
+
+    /// The window layout's larger button: play glyph, title, and how many actions the scene runs.
+    private func windowSceneButton(_ scene: HomeScene) -> some View {
+        let noSteps = scene.deviceSteps.isEmpty
+        let count = scene.deviceSteps.count
+        return Button {
+            model.run(scene, controller: controller)
+        } label: {
+            HStack(spacing: 8) {
+                if registry.isRunning(scene.id) {
+                    ProgressView().controlSize(.mini)
+                } else {
+                    Image(systemName: "play.fill")
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    if let wait = registry.waitState(scene.id) {
+                        SceneWaitCountdown(wait: wait)
+                    } else {
+                        Text(displayTitle(scene)).font(.callout.weight(.semibold))
+                    }
+                    Text("\(count) action\(count == 1 ? "" : "s")")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+        .disabled(model.isRunning || registry.isRunning(scene.id) || noSteps)
+        .help(noSteps ? "This scene has no steps yet." : "Run \(scene.displayName)")
+    }
+
     var body: some View {
         if !scenes.scenes.isEmpty || assistant.sceneOffer != nil {
             VStack(alignment: .leading, spacing: 6) {
                 offerRow
-                HStack(spacing: 8) {
-                    if layout == .window { Text("Scenes").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
-                    ForEach(scenes.scenes) { scene in
-                        let noSteps = scene.deviceSteps.isEmpty
-                        Button {
-                            model.run(scene, controller: controller)
-                        } label: {
+                if layout == .window {
+                    Text("Scenes").font(.headline)
+                    // Scenes that no longer fit on one row wrap onto the next.
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 8, alignment: .leading)],
+                              alignment: .leading, spacing: 8) {
+                        ForEach(scenes.scenes) { scene in
                             HStack(spacing: 4) {
-                                if registry.isRunning(scene.id) { ProgressView().controlSize(.mini) }
-                                if let wait = registry.waitState(scene.id) {
-                                    SceneWaitCountdown(wait: wait)
-                                } else {
-                                    Text(title(scene))
+                                windowSceneButton(scene)
+                                SceneStopButton(sceneId: scene.id, registry: registry)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                } else {
+                    HStack(spacing: 8) {
+                        ForEach(scenes.scenes) { scene in
+                            let noSteps = scene.deviceSteps.isEmpty
+                            Button {
+                                model.run(scene, controller: controller)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    if registry.isRunning(scene.id) { ProgressView().controlSize(.mini) }
+                                    if let wait = registry.waitState(scene.id) {
+                                        SceneWaitCountdown(wait: wait)
+                                    } else {
+                                        Text(title(scene))
+                                    }
                                 }
                             }
+                            .disabled(model.isRunning || registry.isRunning(scene.id) || noSteps)
+                            .help(noSteps ? "This scene has no steps yet." : "Run \(scene.displayName)")
+                            SceneStopButton(sceneId: scene.id, registry: registry)
                         }
-                        .disabled(model.isRunning || registry.isRunning(scene.id) || noSteps)
-                        .help(noSteps ? "This scene has no steps yet." : "Run \(scene.displayName)")
-                        SceneStopButton(sceneId: scene.id, registry: registry)
+                        Spacer(minLength: 0)
                     }
-                    Spacer(minLength: 0)
                 }
                 // A scheduled run is silent: this line is its record ("Good night ran at 11:30 PM — all done").
                 if let run = scheduler.lastRun {

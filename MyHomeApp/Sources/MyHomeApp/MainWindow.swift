@@ -552,7 +552,8 @@ struct DeviceCard: View {
                 Image(systemName: device.kind.iconName)
                     .font(.system(size: 20, weight: .medium))
                     .frame(width: 26)
-                    .foregroundStyle(isEnabled ? Color.accentColor : Color.secondary)
+                    .symbolVariant(isEnabled && power == true ? .fill : .none)
+                    .foregroundStyle(isEnabled && power == true ? Color.accentColor : Color.secondary)
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
@@ -580,10 +581,10 @@ struct DeviceCard: View {
                 // (open/stop/close) — a boolean toggle there writes garbage the
                 // device ignores, so it is hidden, not disabled.
                 if showPowerToggle {
-                    Toggle("", isOn: powerBinding)
+                    Toggle(device.name, isOn: powerBinding)
                         .labelsHidden()
                         .toggleStyle(.switch)
-                        .controlSize(.mini)
+                        .controlSize(.small)
                         // Unknown power normally disables the switch; a device reached over
                         // Bluetooth while the cloud is offline has no fresh state but can still
                         // be switched (the device confirms the value it lands on), as on iPhone.
@@ -604,23 +605,14 @@ struct DeviceCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .disabled(!isBriturn && !isEnabled)
+            .dimmedWhenOff(power)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         // Fill the shared card height set by EqualHeightCardGrid (the
         // dashboard's tallest card), content top-aligned, slack below.
         .frame(maxHeight: .infinity, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(
-                    isSelected ? Color.accentColor : Color.secondary.opacity(0.18),
-                    lineWidth: isSelected ? 2 : 1
-                )
-        )
+        .powerCardStyle(on: isEnabled && power == true, selected: isSelected, cornerRadius: 12)
         .opacity(isEnabled ? 1 : 0.55)
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onTapGesture(perform: onSelect)
@@ -1650,7 +1642,7 @@ struct BriturnGroupCard: View {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(.tint)
                 }
-                Toggle("", isOn: Binding(
+                Toggle(group, isOn: Binding(
                     get: { anyOn },
                     set: { newValue in
                         Task { await store.dashboardGroupPower(group, to: newValue) }
@@ -1658,9 +1650,11 @@ struct BriturnGroupCard: View {
                 ))
                 .labelsHidden()
                 .toggleStyle(.switch)
-                .controlSize(.mini)
+                .controlSize(.small)
                 BriturnColorButton(title: "", color: $color, onCCT: { scheduleCCTApply($0) })
                     .labelsHidden()
+                    .help("Group colour")
+                    .accessibilityLabel("\(group) colour")
                     .onChange(of: color) { newValue in
                         scheduleColorApply(newValue)
                     }
@@ -1682,10 +1676,7 @@ struct BriturnGroupCard: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(width: 240)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor))
-        )
+        .powerCardStyle(on: anyOn, selected: false, cornerRadius: 10)
         .onAppear {
             // Neutral until a real source paints the chip: the remembered
             // last-user colour seeds it, then live member derivation wins.
