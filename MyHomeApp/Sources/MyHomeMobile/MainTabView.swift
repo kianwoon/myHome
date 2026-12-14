@@ -44,6 +44,8 @@ struct MainTabView: View {
     @State private var returningToForeground = false
     /// The window's frame (safe areas included), measured for the wallpaper photo; nil until laid out.
     @State private var windowFrame: CGRect?
+    /// The one "My Room" scan, shared by the Home button and the iPad sidebar row.
+    @StateObject private var myRoom = MyRoomModel()
     let onAccounts: () -> Void
 
     init(services: HomeServices, session: SessionModel, onAccounts: @escaping () -> Void) {
@@ -69,6 +71,8 @@ struct MainTabView: View {
                 // Bluetooth scans only while the app is in front.
                 context.briturn.setForeground(scenePhase == .active)
                 context.tuyaBLE?.setForeground(scenePhase == .active)
+                // A My Room scan never outlives the app's time in front.
+                if scenePhase != .active { myRoom.cancel() }
                 guard scenePhase == .active else { return }
                 // Back in front: the same full refresh as pull-to-refresh, so
                 // every device shows what changed meanwhile; then the regular
@@ -77,7 +81,31 @@ struct MainTabView: View {
                 returningToForeground = true
                 await context.pollWhileActive()
             }
+            // Two rooms too close to call: ask which one.
+            .confirmationDialog("myRoom.choose", isPresented: Binding(get: { !myRoom.choices.isEmpty },
+                                                                      set: { if !$0 { myRoom.choices = [] } }),
+                                titleVisibility: .visible) {
+                ForEach(myRoom.choices) { choice in
+                    Button(choice.name) { openRoom(choice.id) }
+                }
+            }
         }
+    }
+
+    /// The room's screen in the Rooms section, replacing whatever was open there (a sidebar room
+    /// row, and My Room).
+    private func openRoom(_ id: String) {
+        roomsPath = NavigationPath([id])
+        openRoomID = id
+        section = .rooms
+    }
+
+    /// The My Room model while there are Bluetooth lights to listen for; nil hides the button.
+    private var myRoomIfAvailable: MyRoomModel? { MyRoomModel.isAvailable(context) ? myRoom : nil }
+
+    /// The My Room tap: scan, then open the room found.
+    private func findMyRoom() {
+        myRoom.find(context: context, open: openRoom)
     }
 
     /// Compact width (iPhone, narrow iPad window): the system tab bar, which iOS draws in its own
@@ -106,11 +134,12 @@ struct MainTabView: View {
         HStack(spacing: 0) {
             PadSidebar(context: context, layout: layout, selection: $section, onAccounts: onAccounts,
                        openRoomID: section == .rooms ? openRoomID : nil,
-                       onRoom: { id in
-                           // The room's screen inside the Rooms section, replacing whatever was open there.
-                           roomsPath = NavigationPath([id])
-                           openRoomID = id
-                           section = .rooms
+                       onRoom: openRoom,
+                       myRoom: myRoomIfAvailable,
+                       onMyRoom: {
+                           // The answer (or its message) shows on Home, so start there.
+                           section = .home
+                           findMyRoom()
                        })
             content(section, layout)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -138,7 +167,8 @@ struct MainTabView: View {
         switch item {
         case .home:
             HomeView(context: context, scenes: services.scenes, runs: services.sceneRuns, layout: layout, onAccounts: onAccounts,
-                     onOpenVoice: { section = .voice }, voice: services.voiceModel())
+                     onOpenVoice: { section = .voice }, voice: services.voiceModel(),
+                     myRoom: myRoomIfAvailable, onMyRoom: findMyRoom)
         case .rooms: RoomsTab(context: context, layout: layout, path: $roomsPath, openRoom: $openRoomID)
         case .scenes: ScenesView(scenes: services.scenes, runs: services.sceneRuns, context: context)
         case .voice: VoiceView(services: services)

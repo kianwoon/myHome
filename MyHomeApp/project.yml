@@ -98,6 +98,8 @@ targets:
       - package: MyHomeCore
         product: KeepOn
       - package: MyHomeCore
+        product: RoomFinder
+      - package: MyHomeCore
         product: HomeSync
     settings:
       base:

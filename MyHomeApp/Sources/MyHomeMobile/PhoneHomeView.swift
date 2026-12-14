@@ -11,6 +11,9 @@ struct PhoneHomeContent: View {
     let layout: HomeLayout
     let onAccounts: () -> Void
     let onNewScene: () -> Void
+    /// The My Room button's model; nil without a Bluetooth route (no button).
+    var myRoom: MyRoomModel?
+    var onMyRoom: () -> Void = {}
 
     private var screen: GlowTheme.Metrics.Screen { GlowTheme.metrics.screen }
     private var m: GlowTheme.Metrics.Phone { GlowTheme.metrics.phone }
@@ -19,6 +22,7 @@ struct PhoneHomeContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: m.sectionSpacing) {
             capsule
+            if let myRoom { MyRoomNotice(model: myRoom) }
             titleBlock
             OnNowSection(context: context, layout: layout, columns: tile.columns, titleSize: m.sectionTitleSize)
             PhoneScenesSection(scenes: scenes, runs: runs, onNewScene: onNewScene)
@@ -33,9 +37,11 @@ struct PhoneHomeContent: View {
 
     // MARK: Header
 
-    /// One glass capsule at the top right holding two plain buttons.
+    /// One glass capsule at the top right holding two plain buttons; the My Room button, its own
+    /// glass capsule, is at the top left.
     private var capsule: some View {
         HStack {
+            if let myRoom { MyRoomButton(model: myRoom, action: onMyRoom) }
             Spacer(minLength: 0)
             HStack(spacing: 0) {
                 capsuleButton(symbol: GlowTheme.metrics.scene.newIcon, label: "scenes.new", action: onNewScene)

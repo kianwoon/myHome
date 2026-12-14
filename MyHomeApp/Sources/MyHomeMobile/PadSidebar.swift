@@ -13,6 +13,9 @@ struct PadSidebar: View {
     let openRoomID: String?
     /// Opens the room with this id.
     let onRoom: (String) -> Void
+    /// The My Room row's model and what its tap does; nil model = no row.
+    var myRoom: MyRoomModel?
+    var onMyRoom: () -> Void = {}
 
     private var m: GlowTheme.Metrics.Pad.Sidebar { GlowTheme.metrics.pad.sidebar }
 
@@ -20,6 +23,7 @@ struct PadSidebar: View {
         VStack(alignment: .leading, spacing: m.spacing) {
             brand
             nav
+            if let myRoom { MyRoomSidebarRow(model: myRoom, action: onMyRoom) }
             roomsTitle
             ScrollView {
                 VStack(spacing: 0) {

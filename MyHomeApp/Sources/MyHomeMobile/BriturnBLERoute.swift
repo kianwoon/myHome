@@ -53,6 +53,9 @@ final class BriturnBLERoute {
     /// Set synchronously by start()/stop(); the radio state read below settles on the BLE queue.
     private var scanning = false
 
+    /// Whether the app has asked for scanning (it does while in front and signed in).
+    var isListening: Bool { scanning }
+
     func setCandidates(_ ids: [String]) {
         guard ids != candidates else { return }
         candidates = ids
@@ -88,6 +91,9 @@ final class BriturnBLERoute {
     }
 
     func isLive(_ rowID: String) -> Bool { liveKey(for: rowID) != nil }
+
+    /// Every BLE id whose advert name matched `rowID` (live or not): what "My Room" maps back to a room.
+    func bleIDs(for rowID: String) -> [String] { keysByRow[rowID] ?? [] }
 
     /// Heard lights that no row of the account claims by name: candidates for "Add...".
     var unclaimedLights: [BLELight] {

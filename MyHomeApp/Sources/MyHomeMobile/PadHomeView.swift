@@ -24,6 +24,9 @@ struct PadHomeContent: View {
     let onOpenVoice: () -> Void
     /// The shared voice model; nil without voice settings, which leaves the card out.
     var voice: VoiceModel?
+    /// The My Room button's model; nil without a Bluetooth route (no button).
+    var myRoom: MyRoomModel?
+    var onMyRoom: () -> Void = {}
     /// The width of the column this is in, measured; 0 until the first layout.
     @State private var width: Double = 0
 
@@ -69,10 +72,14 @@ struct PadHomeContent: View {
 
     /// The title block and the glass + that adds a scene.
     private var header: some View {
-        HStack(alignment: .top) {
-            HomeHeader(devicesOn: context.onCount, roomsOn: context.rooms.filter { context.isOn($0) }.count)
-            Spacer(minLength: 0)
-            GlowRoundButton(symbol: GlowTheme.metrics.scene.newIcon, label: "scenes.new", glass: true, action: onNewScene)
+        VStack(alignment: .leading, spacing: m.sectionSpacing) {
+            HStack(alignment: .top) {
+                HomeHeader(devicesOn: context.onCount, roomsOn: context.rooms.filter { context.isOn($0) }.count)
+                Spacer(minLength: 0)
+                if let myRoom { MyRoomButton(model: myRoom, action: onMyRoom) }
+                GlowRoundButton(symbol: GlowTheme.metrics.scene.newIcon, label: "scenes.new", glass: true, action: onNewScene)
+            }
+            if let myRoom { MyRoomNotice(model: myRoom) }
         }
     }
 

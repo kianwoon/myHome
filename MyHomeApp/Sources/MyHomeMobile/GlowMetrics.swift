@@ -16,6 +16,7 @@ extension GlowTheme {
         let wallpaperSheet: WallpaperSheet
         let glass: Glass
         let phone: Phone
+        let myRoom: MyRoom
         let typeColour: TypeColour
         let scene: Scene
         let sceneCard: SceneCard
@@ -162,6 +163,26 @@ extension GlowTheme {
             let textShadowOpacity: Double
             let textShadowBlur: Double
             let textShadowOffsetY: Double
+        }
+
+        /// "My Room": the Bluetooth listen window and the rule that turns what it heard into a room
+        /// (`RoomFinderRule`), and the button's look. `ceilingDbm`: a sample above it is not a reading.
+        struct MyRoom: Decodable {
+            let scanSeconds: Double
+            let marginDb: Double
+            let minimumDbm: Double
+            let ceilingDbm: Double
+            /// How often, and for how long, to wait for the radio to come up (the first run asks
+            /// for Bluetooth permission) before saying Bluetooth is not available.
+            let radioPollSeconds: Double
+            let radioWaitSeconds: Double
+            /// How long the "nothing heard" / "Bluetooth off" message stays.
+            let noticeSeconds: Double
+            let symbol: String
+            let glyphSize: Double
+            let textSize: Double
+            let buttonSpacing: Double
+            let horizontalPadding: Double
         }
 
         /// The iPhone Home screen (docs/ios27-option-a/HomeOptionA.dc.html), a 390 x 844 frame.

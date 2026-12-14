@@ -606,6 +606,33 @@
 			<real>17</real>
 		</dict>
 	</dict>
+	<key>myRoom</key>
+	<dict>
+		<key>buttonSpacing</key>
+		<real>6</real>
+		<key>ceilingDbm</key>
+		<real>0</real>
+		<key>glyphSize</key>
+		<real>17</real>
+		<key>horizontalPadding</key>
+		<real>14</real>
+		<key>marginDb</key>
+		<real>6</real>
+		<key>minimumDbm</key>
+		<real>-85</real>
+		<key>noticeSeconds</key>
+		<real>8</real>
+		<key>radioPollSeconds</key>
+		<real>0.25</real>
+		<key>radioWaitSeconds</key>
+		<real>3</real>
+		<key>scanSeconds</key>
+		<real>2</real>
+		<key>symbol</key>
+		<string>mappin.and.ellipse</string>
+		<key>textSize</key>
+		<real>15</real>
+	</dict>
 	<key>phone</key>
 	<dict>
 		<key>capsuleButton</key>

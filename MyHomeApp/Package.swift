@@ -49,6 +49,9 @@ let package = Package(
         // "Keep on" selection (Foundation only): which items a switch-off may touch and which stay on.
         // Shared with the iOS app; kept here so it can be unit tested.
         .library(name: "KeepOn", targets: ["KeepOn"]),
+        // "My Room": picks the room the phone is in from Bluetooth signal strengths (Foundation only,
+        // pure, so it can be unit tested). Shared with the iOS app.
+        .library(name: "RoomFinder", targets: ["RoomFinder"]),
         // Merge of the user's synced stores (favorites, Keep on, room assignments, scenes) kept in one
         // JSON file the iOS app shares between devices (Foundation only, so it can be unit tested).
         .library(name: "HomeSync", targets: ["HomeSync"])
@@ -138,6 +141,15 @@ let package = Package(
             name: "KeepOnTests",
             dependencies: ["KeepOn"],
             path: "Tests/KeepOnTests"
+        ),
+        .target(
+            name: "RoomFinder",
+            path: "Sources/RoomFinder"
+        ),
+        .testTarget(
+            name: "RoomFinderTests",
+            dependencies: ["RoomFinder"],
+            path: "Tests/RoomFinderTests"
         ),
         .target(
             name: "HomeSync",

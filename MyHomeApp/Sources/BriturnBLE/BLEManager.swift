@@ -210,6 +210,13 @@ public final class BLEManager: NSObject, ObservableObject {
     /// When the latest advert for `id` was heard this run (nil if never).
     public func lastAdvert(for id: String) -> Date? { core.lastAdvert(for: id) }
 
+    /// Starts keeping the signal strength of every advert heard, per light id (a light's `rssi`
+    /// above is fixed at first sight). Needs the scan to be running; connects to nothing.
+    public func beginRSSISampling() { core.beginRSSISampling() }
+
+    /// Stops the window and returns the strengths (dBm) heard per light id.
+    public func endRSSISampling() -> [String: [Int]] { core.endRSSISampling() }
+
     // MARK: - Internals
 
     /// Registers a discovered light under its peripheral-UUID id and decodes

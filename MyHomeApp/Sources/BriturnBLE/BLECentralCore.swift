@@ -97,6 +97,8 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
     private var sharedLiveIDs: Set<String> = []
     private var sharedDiagnostics = BLEDiagnostics()
     private var sharedLastAdvert: [String: Date] = [:]
+    /// Signal strengths heard per light while a sampling window is open (nil = closed, nothing kept).
+    private var sharedRSSISamples: [String: [Int]]?
 
     init(startCentral: Bool, summaryInterval: TimeInterval) {
         self.summaryInterval = summaryInterval
@@ -158,6 +160,18 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
     func advertInfo(for id: String) -> BLEAdvertInfo? { locked { sharedAdverts[id] } }
     var diagnostics: BLEDiagnostics { locked { sharedDiagnostics } }    /// Time the latest accepted advert (or notify frame) for `id` was heard this run.
     func lastAdvert(for id: String) -> Date? { locked { sharedLastAdvert[id] } }
+
+    /// Opens a sampling window: every advert heard from now keeps its signal strength, per light,
+    /// until `endRSSISampling`. Read-only: it only listens to the scan already running.
+    func beginRSSISampling() { locked { sharedRSSISamples = [:] } }
+
+    /// Closes the window and returns what it heard (empty when none was open).
+    func endRSSISampling() -> [String: [Int]] {
+        locked {
+            defer { sharedRSSISamples = nil }
+            return sharedRSSISamples ?? [:]
+        }
+    }
 
     private func updateDiagnostics(_ change: (inout BLEDiagnostics) -> Void) {
         locked { change(&sharedDiagnostics) }
@@ -524,6 +538,7 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
         locked {
             sharedLiveIDs.insert(id)
             sharedLastAdvert[id] = now
+            sharedRSSISamples?[id, default: []].append(rssi)
             sharedDiagnostics.liveCount = liveCount
             sharedDiagnostics.lastDiscovery = now
         }

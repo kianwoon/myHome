@@ -13,6 +13,9 @@ struct HomeView: View {
     var onOpenVoice: () -> Void = {}
     /// The voice model the iPad's voice card records through (shared with the Voice screen).
     var voice: VoiceModel?
+    /// The My Room button's model and what its tap does; nil model = no button.
+    var myRoom: MyRoomModel?
+    var onMyRoom: () -> Void = {}
     /// The scene just added from the "New scene" card, open in the editor sheet.
     @State private var newSceneID: UUID?
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -24,12 +27,15 @@ struct HomeView: View {
             ScrollView {
                 if compact {
                     PhoneHomeContent(context: context, scenes: scenes, runs: runs, layout: layout,
-                                     onAccounts: onAccounts, onNewScene: addScene)
+                                     onAccounts: onAccounts, onNewScene: addScene, myRoom: myRoom, onMyRoom: onMyRoom)
                 } else {
                     PadHomeContent(context: context, scenes: scenes, runs: runs, layout: layout,
-                                   onNewScene: addScene, onOpenVoice: onOpenVoice, voice: voice)
+                                   onNewScene: addScene, onOpenVoice: onOpenVoice, voice: voice,
+                                   myRoom: myRoom, onMyRoom: onMyRoom)
                 }
             }
+            // Leaving the Home screen stops a scan in progress.
+            .onDisappear { myRoom?.cancel() }
             // The iPhone's boards show the bare wallpaper; the iPad keeps the halo of the lit light.
             .background { AmbientHalo(colour: compact ? nil : context.haloColour, pad: !compact) }
             .refreshable { await context.refresh(userInitiated: true) }
