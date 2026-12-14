@@ -7,11 +7,70 @@ struct OnGlyph: Identifiable, Equatable {
     let tint: Color
 }
 
-/// What a room card says about the items it holds: a glyph for each item that is on, and whether
-/// anything in it can be switched at all (a room of curtains has no "All off").
+/// One device type a card holds: its icon, and whether something of that type is on (or open).
+/// `tint` is the colour of the glyph on the near-white circle; unused when nothing is lit.
+struct TypeGlyph: Identifiable, Equatable {
+    let id: String
+    let symbol: String
+    let lit: Bool
+    let tint: Color
+}
+
+/// What a room or type card says about the items it holds: a glyph for each item that is on, one
+/// glyph per type present, whether anything in it can be switched at all (a room of curtains has no
+/// "All off"), and the counts the type card's state line is made of.
 struct RoomStatus: Equatable {
     var on: [OnGlyph] = []
     var switchable = false
+    var types: [TypeGlyph] = []
+    /// Items with a position reading, by side of the configured closed threshold.
+    var open = 0
+    var closed = 0
+    /// Reachable items with a position dp but no reading yet: counted under neither open nor closed.
+    var positionUnread = 0
+    /// Reachable items with a power switch but no reading yet.
+    var powerUnread = 0
+    /// Reachable items with neither a power switch nor a position (their tile says "Controls").
+    var controlsOnly = 0
+    var offline = 0
+}
+
+/// The state line of a type card: the main words (nil when there is nothing to say) and how many
+/// items are offline, which the card draws apart, in red.
+struct StateLine: Equatable {
+    var text: String?
+    var offline: Int
+}
+
+extension RoomStatus {
+    /// What a type card says: "3 on" or "All off" for switchable items, "2 open, 2 closed" /
+    /// "All open" / "All closed" for positioned ones (an item with no reading is counted under
+    /// neither), joined with a comma; the offline count is left to the card to draw in red. A type
+    /// with nothing readable falls back to what its tiles say.
+    var stateLine: StateLine {
+        var parts: [String] = []
+        if switchable {
+            parts.append(on.isEmpty ? String(localized: "rooms.allOff") : String(localized: "rooms.status.on \(on.count)"))
+        }
+        if open + closed > 0 {
+            if closed == 0, positionUnread == 0 {
+                parts.append(String(localized: "rooms.status.allOpen"))
+            } else if open == 0, positionUnread == 0 {
+                parts.append(String(localized: "rooms.status.allClosed"))
+            } else {
+                if open > 0 { parts.append(String(localized: "rooms.status.open \(open)")) }
+                if closed > 0 { parts.append(String(localized: "rooms.status.closed \(closed)")) }
+            }
+        }
+        if parts.isEmpty {
+            if powerUnread > 0 { parts.append(String(localized: "tile.unknown")) }
+            else if controlsOnly > 0 { parts.append(String(localized: "tile.controls")) }
+        }
+        let text = parts.first.map { first in
+            parts.dropFirst().reduce(first) { String(localized: "rooms.status.join \($0) \($1)") }
+        }
+        return StateLine(text: text, offline: offline)
+    }
 }
 
 extension HomeContext {
@@ -27,18 +86,66 @@ extension HomeContext {
         }
     }
 
-    /// The items that are on and whether any item has an on/off reading. Counts items, as the tiles
-    /// are drawn: a light group is one.
+    /// Open (above the configured threshold) or closed, for a device with a position and no power
+    /// switch; nil for anything else, for a device that is unreachable, and while it has no reading
+    /// or `positionCodes` / `closedAtPercent` are not configured.
+    func isOpen(_ item: HomeItem, layout: HomeLayout) -> Bool? {
+        guard case .device(let row) = item, isReachable(row), let model = deviceModel(row), model.powerControl == nil,
+              let codes = layout.positionCodes, let closedAt = layout.closedAtPercent else { return nil }
+        return model.isOpen(codes: codes, closedAt: closedAt)
+    }
+
+    /// On, or open: what a card draws as lit.
+    private func isLit(_ item: HomeItem, layout: HomeLayout) -> Bool {
+        (isOn(item) == true && !isOffline(item)) || isOpen(item, layout: layout) == true
+    }
+
+    /// The items that are on, whether any item has an on/off reading, the counts behind a type card's
+    /// state line, and one glyph per type present. Counts items, as the tiles are drawn: a light
+    /// group is one.
     func roomStatus(_ items: [HomeItem], layout: HomeLayout) -> RoomStatus {
         var status = RoomStatus()
         for item in items {
-            guard let on = isOn(item) else { continue }
+            if isOffline(item) { status.offline += 1 }
+            guard let on = isOn(item) else { countUnread(item, layout: layout, into: &status); continue }
             status.switchable = true
             if on, !isOffline(item) {
                 status.on.append(OnGlyph(id: item.key, symbol: layout.icon(for: item), tint: iconColour(item, layout: layout)))
             }
         }
+        status.types = typeGlyphs(items, layout: layout)
         return status
+    }
+
+    /// A reachable device with no on/off reading: open, closed, or one of the "no reading" counts.
+    private func countUnread(_ item: HomeItem, layout: HomeLayout, into status: inout RoomStatus) {
+        guard case .device(let row) = item, isReachable(row), let model = deviceModel(row) else { return }
+        if model.powerControl != nil {
+            status.powerUnread += 1
+        } else if let codes = layout.positionCodes, model.hasPosition(codes: codes) {
+            switch isOpen(item, layout: layout) {
+            case .some(true): status.open += 1
+            case .some(false): status.closed += 1
+            case .none: status.positionUnread += 1
+            }
+        } else {
+            status.controlsOnly += 1
+        }
+    }
+
+    /// One glyph per type of `items`: types with something lit first, then the most numerous (as
+    /// `HomeContents` lists them). A lit type shows a lit item's icon and colour, else its first item's icon.
+    private func typeGlyphs(_ items: [HomeItem], layout: HomeLayout) -> [TypeGlyph] {
+        let groups = HomeTypeGroup.build(items, types: layout.categoryTypes ?? [:])
+        let ranked = groups.enumerated().map { index, group -> (rank: [Int], glyph: TypeGlyph) in
+            let litItem = group.items.first { isLit($0, layout: layout) }
+            let shown = litItem ?? group.items[0]
+            let glyph = TypeGlyph(id: String(describing: group.kind), symbol: layout.icon(for: shown), lit: litItem != nil,
+                                  tint: litItem.map { iconColour($0, layout: layout) } ?? .clear)
+            let count = group.items.reduce(0) { $0 + HomeContents.count(of: $1) }
+            return (rank: [litItem == nil ? 1 : 0, -count, index], glyph: glyph)
+        }
+        return ranked.sorted { $0.rank.lexicographicallyPrecedes($1.rank) }.map(\.glyph)
     }
 
     /// "4 on, 3 offline": the items on, then (only when there are any) the items offline; "All off"

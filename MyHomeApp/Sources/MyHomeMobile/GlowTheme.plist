@@ -593,10 +593,16 @@
 		<real>0.0</real>
 		<key>nameSize</key>
 		<real>17</real>
+		<key>offFillOpacity</key>
+		<real>0.12</real>
 		<key>spacing</key>
 		<real>10</real>
 		<key>summarySize</key>
 		<real>15</real>
+		<key>typeGlyphSize</key>
+		<real>20</real>
+		<key>typeIconSize</key>
+		<real>36</real>
 	</dict>
 	<key>scene</key>
 	<dict>

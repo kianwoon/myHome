@@ -72,14 +72,18 @@ extension HomeContext {
 }
 
 /// The look of a room or type card (docs/ios27-option-a/RoomsOptionA.dc.html): a glass card with a
-/// row of near-white circles, one per item that is on (its icon in the colour of a lit tile), the
-/// name, what the card holds ("6 plugs, 6 lights, 1 more") and "4 on" or a dimmed "All off". Only a
-/// label: the caller wraps it in a link.
+/// row of circles, one per device type it holds (near-white with the icon in the colour of a lit
+/// tile when something of that type is on, a faint circle when none is), the name, what the card
+/// holds ("6 plugs, 6 lights, 1 more") and "4 on" or a dimmed "All off". A type card shows its one
+/// type larger and always has a state line (`RoomStatus.stateLine`). Only a label: the caller wraps
+/// it in a link.
 struct RoomCardLook: View {
     let name: Text
     let status: RoomStatus
     /// What the card holds, by type; nil shows no line.
     var contents: String?
+    /// A card of the Types grid: one larger icon and the full state line.
+    var isTypeCard = false
 
     private var m: GlowTheme.Metrics.Rooms { GlowTheme.metrics.rooms }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: m.cardRadius) }
@@ -118,7 +122,9 @@ struct RoomCardLook: View {
 
     /// "4 on" in bold white; "All off" dimmed; nothing for a set with no switchable item.
     @ViewBuilder private var statusLine: some View {
-        if !status.on.isEmpty {
+        if isTypeCard {
+            typeStatusLine
+        } else if !status.on.isEmpty {
             Text("rooms.status.on \(status.on.count)")
                 .font(GlowTheme.font(m.summarySize, .bold))
                 .foregroundStyle(.primary)
@@ -129,16 +135,39 @@ struct RoomCardLook: View {
         }
     }
 
-    /// The circles of what is on, in one row: as many as fit the card's width.
+    /// A type card's line: "3 on", "All off", "2 open, 2 closed", then ", 1 offline" in red.
+    @ViewBuilder private var typeStatusLine: some View {
+        let line = status.stateLine
+        let lit = !status.on.isEmpty || status.open > 0
+        let words = line.text.map {
+            Text($0).font(GlowTheme.font(m.summarySize, lit ? .bold : .regular)).foregroundStyle(lit ? .primary : .secondary)
+        }
+        let offline = line.offline > 0
+            ? Text("rooms.status.offline \(line.offline)")
+                .font(GlowTheme.font(m.summarySize, .regular)).foregroundStyle(Color.glow(.dangerText))
+            : nil
+        switch (words, offline) {
+        case (let words?, let offline?):
+            words + Text("rooms.status.separator").font(GlowTheme.font(m.summarySize, .regular)).foregroundStyle(.secondary) + offline
+        case (let only?, nil): only
+        case (nil, let only?): only
+        case (nil, nil): EmptyView()
+        }
+    }
+
+    /// The circles of the types the card holds, in one row: as many as fit the card's width. A type
+    /// card shows only its own type, larger.
     private var glyphRow: some View {
-        SingleRowLayout(spacing: m.dotSpacing) {
-            ForEach(status.on) { glyph in
-                Circle().fill(paper.opacity(GlowTheme.metrics.tile.onFillOpacity))
-                    .frame(width: m.dotSize, height: m.dotSize)
+        let size = isTypeCard ? m.typeIconSize : m.dotSize
+        let glyphSize = isTypeCard ? m.typeGlyphSize : m.dotGlyphSize
+        return SingleRowLayout(spacing: m.dotSpacing) {
+            ForEach(isTypeCard ? Array(status.types.prefix(1)) : status.types) { glyph in
+                Circle().fill(glyph.lit ? paper.opacity(GlowTheme.metrics.tile.onFillOpacity) : Color.primary.opacity(m.offFillOpacity))
+                    .frame(width: size, height: size)
                     .overlay {
                         Image(systemName: glyph.symbol)
-                            .font(.system(size: m.dotGlyphSize, weight: .semibold))
-                            .foregroundStyle(glyph.tint)
+                            .font(.system(size: glyphSize, weight: .semibold))
+                            .foregroundStyle(glyph.lit ? AnyShapeStyle(glyph.tint) : AnyShapeStyle(.secondary))
                     }
             }
         }

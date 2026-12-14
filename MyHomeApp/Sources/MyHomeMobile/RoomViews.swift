@@ -127,7 +127,8 @@ struct RoomsTab: View {
             NavigationLink(value: TypeRoute(kind: group.kind)) {
                 RoomCardLook(name: Self.header(group.kind), status: context.roomStatus(group.items, layout: layout),
                              contents: context.contentsText(group.items, layout: layout,
-                                                            maxTypes: GlowTheme.metrics.rooms.contentsMaxTypes))
+                                                            maxTypes: GlowTheme.metrics.rooms.contentsMaxTypes),
+                             isTypeCard: true)
             }
             .buttonStyle(.plain)
         }

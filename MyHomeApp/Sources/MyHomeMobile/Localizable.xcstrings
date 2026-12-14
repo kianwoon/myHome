@@ -196,6 +196,15 @@
     "rooms.status.offline %lld" : { "localizations" : { "en" : { "variations" : { "plural" : {
       "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld offline" } },
       "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld offline" } } } } } } },
+    "rooms.status.allOpen" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "All open" } } } },
+    "rooms.status.allClosed" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "All closed" } } } },
+    "rooms.status.open %lld" : { "localizations" : { "en" : { "variations" : { "plural" : {
+      "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld open" } },
+      "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld open" } } } } } } },
+    "rooms.status.closed %lld" : { "localizations" : { "en" : { "variations" : { "plural" : {
+      "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld closed" } },
+      "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld closed" } } } } } } },
+    "rooms.status.separator" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : ", " } } } },
     "rooms.status.join %@ %@" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@, %2$@" } } } },
     "room.turnOff" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn Room Off" } } } },
     "room.turnOn" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn Room On" } } } },

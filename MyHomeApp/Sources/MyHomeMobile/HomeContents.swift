@@ -22,7 +22,7 @@ struct HomeContents: Equatable {
         .map(\.entry)
     }
 
-    private static func count(of item: HomeItem) -> Int {
+    static func count(of item: HomeItem) -> Int {
         if case .lights(let group) = item { return group.rows.count }
         return 1
     }

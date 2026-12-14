@@ -313,6 +313,11 @@ extension GlowTheme {
             let dotSize: Double
             let dotGlyphSize: Double
             let dotSpacing: Double
+            /// A type card's one icon: the circle and the glyph inside it.
+            let typeIconSize: Double
+            let typeGlyphSize: Double
+            /// The circle of a type with nothing on: the primary colour at this opacity.
+            let offFillOpacity: Double
             let nameSize: Double
             /// The "2 lights" line, and how many types it names before "N more".
             let contentsSize: Double

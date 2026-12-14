@@ -215,6 +215,17 @@
              speakerIcon above): a system colour name, as in typeColours. Absent = the theme's fallback. -->
         <key>speakerColour</key>
         <string>purple</string>
+        <!-- Optional. Open/closed for a device with a position and no power switch (a curtain): the
+             product-spec dp codes that carry the position (a Value dp, read against its own range),
+             tried in order, and the percent at or below which it reads closed (above it, open).
+             Both needed; absent = no open/closed counts on the Types cards. -->
+        <key>positionCodes</key>
+        <array>
+            <string>percent_state</string>
+            <string>percent_control</string>
+        </array>
+        <key>closedAtPercent</key>
+        <integer>0</integer>
         <!-- Optional. Battery level on device tiles: product-spec dp codes that
              carry it (a Value dp, read against its own range), tried in order;
              the percent at or below which it shows as low (red); and the SF

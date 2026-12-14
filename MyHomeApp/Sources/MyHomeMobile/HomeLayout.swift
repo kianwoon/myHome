@@ -76,6 +76,12 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     /// Product-spec dp codes that carry a device's battery level (a Value dp; its own range
     /// is 0 to full), tried in order. Optional: absent = no battery shown on tiles.
     let batteryCodes: [String]?
+    /// Product-spec dp codes that carry an open/close position (a Value dp, read against its own
+    /// range), tried in order. Optional: absent = no device reads open or closed.
+    let positionCodes: [String]?
+    /// Position percent at or below which a positioned device (a curtain) reads closed; above it, open.
+    /// Optional: absent = no device reads open or closed.
+    let closedAtPercent: Double?
     /// Battery percent at or below which a tile flags the battery as low. Optional: absent = never flagged.
     let batteryLowPercent: Int?
     /// SF Symbols beside a tile's battery level, normal and low. Optional: absent = the number alone.
@@ -134,6 +140,10 @@ struct HomeLayout: Decodable, Equatable, Sendable {
             throw AppConfig.Failure.invalid(CodingKeys.speakerColour.rawValue)
         }
         if batteryCodes?.contains(where: \.isEmpty) == true { throw AppConfig.Failure.invalid(CodingKeys.batteryCodes.rawValue) }
+        if positionCodes?.contains(where: \.isEmpty) == true { throw AppConfig.Failure.invalid(CodingKeys.positionCodes.rawValue) }
+        if let closed = closedAtPercent, !(0...100).contains(closed) {
+            throw AppConfig.Failure.invalid(CodingKeys.closedAtPercent.rawValue)
+        }
         if let low = batteryLowPercent, !(0...100).contains(low) {
             throw AppConfig.Failure.invalid(CodingKeys.batteryLowPercent.rawValue)
         }
@@ -150,6 +160,7 @@ struct HomeLayout: Decodable, Equatable, Sendable {
         case briturnSendDebounceSeconds, briturnHapticStepPercent, briturnBLEHeardSeconds
         case briturnBLEIdleSeconds, briturnBLEAckSeconds
         case genericDeviceIcon, lightGroupIcon, speakerIcon, roomIcon, categoryIcons, specCodeIcons, categoryTypes, categoryTypeSingular, typeColours, speakerColour
+        case positionCodes, closedAtPercent
         case batteryCodes, batteryLowPercent, batteryIcon, batteryLowIcon, offlineIcon, offIcon
         case primaryPowerRule
     }

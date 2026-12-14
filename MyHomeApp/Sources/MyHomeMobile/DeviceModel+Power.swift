@@ -20,4 +20,34 @@ extension DeviceModel {
         guard let current = isOn else { return }
         await setPower(!current)
     }
+
+    // MARK: Position (a curtain: open or closed instead of on or off)
+    // The position dp codes and the closed threshold come from the plist (`HomeLayout.positionCodes`,
+    // `closedAtPercent`); nothing is named here.
+
+    /// Position as a percent of the dp's own range (0...100): the first configured code the spec has
+    /// as a number with a usable range and a reading; nil for a device without one.
+    func positionPercent(codes: [String]) -> Double? {
+        for code in codes {
+            guard let datapoint = datapoints.first(where: { $0.code == code }),
+                  case .number(let range) = datapoint.kind, range.max > range.min,
+                  let raw = dpValues[datapoint.dpId]?.numberValue else { continue }
+            let fraction = (raw - Double(range.min)) / Double(range.max - range.min)
+            return min(max(fraction, 0), 1) * 100
+        }
+        return nil
+    }
+
+    /// Whether the spec has a position dp among `codes`.
+    func hasPosition(codes: [String]) -> Bool {
+        datapoints.contains { datapoint in
+            if case .number = datapoint.kind { return codes.contains(datapoint.code) }
+            return false
+        }
+    }
+
+    /// True when the position is above `closedAt` percent, false at or below it; nil when unknown.
+    func isOpen(codes: [String], closedAt: Double) -> Bool? {
+        positionPercent(codes: codes).map { $0 > closedAt }
+    }
 }
