@@ -76,15 +76,36 @@ struct BriturnUpdatingMark: View {
     }
 }
 
+/// A light's bulb at the leading edge of a row: the configured light symbol, in `tint` while the light
+/// is lit and in the primary colour otherwise.
+struct BriturnLightGlyph: View {
+    let symbol: String
+    let tint: Color?
+
+    var body: some View {
+        let m = GlowTheme.metrics.tile
+        Image(systemName: symbol)
+            .font(.system(size: m.glyphSize))
+            .foregroundStyle(tint ?? Color.primary)
+            .frame(width: m.iconSize, height: m.iconSize)
+            .accessibilityHidden(true)
+    }
+}
+
 struct BriturnRowView: View {
     @ObservedObject var model: BriturnModel
     let row: BriturnRow
     let group: BriturnGroup
+    /// The configured light symbol and its lit colour (nil while the light is off); without a symbol
+    /// the row has no bulb.
+    var symbol: String?
+    var tint: Color?
 
     @State private var showPage = false
 
     var body: some View {
         HStack {
+            if let symbol { BriturnLightGlyph(symbol: symbol, tint: tint) }
             VStack(alignment: .leading) {
                 Text(row.device.name)
                 if !suffix.isEmpty {

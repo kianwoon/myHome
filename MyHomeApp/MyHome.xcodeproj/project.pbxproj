@@ -94,6 +94,7 @@
 		78D3530DAEE9773CD5152399 /* CastPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E6905FE50563C73EE4214FF /* CastPage.swift */; };
 		7A5D77E6A587FD8B1839123D /* HotkeySettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2584D53CB844C49682F5ECA9 /* HotkeySettingsView.swift */; };
 		7B97DBA45E47F7F60CEF439F /* DeviceModel+Power.swift in Sources */ = {isa = PBXBuildFile; fileRef = C40063B8943F42F0FA62529C /* DeviceModel+Power.swift */; };
+		7C85D4E528DDFE54B8944D7D /* GlowForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6579F88A876CBB6A3EE2A010 /* GlowForm.swift */; };
 		7FE520BEB690F61E458356BD /* BriturnLightControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = B44849552C38E60D39981EE5 /* BriturnLightControls.swift */; };
 		80F79B33D5B2E651E015E8B1 /* SceneIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95C44944D2DADF168056C9EA /* SceneIntents.swift */; };
 		81650ECAD1C1D50F9808AC70 /* BriturnGrouping.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DAFEC5FCD721C107D082075 /* BriturnGrouping.swift */; };
@@ -244,6 +245,7 @@
 		61E3AF12D4C07AE1EE34FA31 /* JevSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JevSettingsView.swift; sourceTree = "<group>"; };
 		64277F237E4D210A95445AAB /* WakeWordSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeWordSettingsView.swift; sourceTree = "<group>"; };
 		64C3F8E8CCF8C9F524CECB36 /* AddCastSpeakerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddCastSpeakerView.swift; sourceTree = "<group>"; };
+		6579F88A876CBB6A3EE2A010 /* GlowForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlowForm.swift; sourceTree = "<group>"; };
 		696753BB67D8E4E45C9489BE /* AccountsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountsView.swift; sourceTree = "<group>"; };
 		6A354BB6D65DC3214F167516 /* DatapointControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatapointControl.swift; sourceTree = "<group>"; };
 		6B37D80248AADEAA20121152 /* ScheduleListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleListView.swift; sourceTree = "<group>"; };
@@ -446,6 +448,7 @@
 				E259991F3D81DD342BAE9B17 /* DeviceView.swift */,
 				B3958EAF19E877B860A6A21E /* EqualHeightGrid.swift */,
 				03B2E029EA2FED519352FC10 /* GlowControls.swift */,
+				6579F88A876CBB6A3EE2A010 /* GlowForm.swift */,
 				B6DC7732BE6EA8304BCF1E5E /* GlowMetrics.swift */,
 				ACADA0BA42AF47EC65084172 /* GlowPadMetrics.swift */,
 				3FDB77C41C53CBE7F2E7B61D /* GlowTheme.plist */,
@@ -813,6 +816,7 @@
 				37221394CD1A05EDABBE74B8 /* DeviceView.swift in Sources */,
 				CDA447C17883E396D6F9D8AE /* EqualHeightGrid.swift in Sources */,
 				05DA7A85A16942FD1297E2DB /* GlowControls.swift in Sources */,
+				7C85D4E528DDFE54B8944D7D /* GlowForm.swift in Sources */,
 				422677B6810D3CBC0FD5410E /* GlowMetrics.swift in Sources */,
 				94A2CA9182DCD2E3384CAB5A /* GlowPadMetrics.swift in Sources */,
 				4901107272C0CDD2958100CE /* GlowTheme.swift in Sources */,

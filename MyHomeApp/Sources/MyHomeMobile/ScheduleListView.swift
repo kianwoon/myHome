@@ -25,21 +25,24 @@ struct ScheduleListView: View {
     var body: some View {
         List {
             if let errorCode = model.errorCode {
-                Section { Text(errorCode).foregroundStyle(.red) }
+                GlowSection { Text(errorCode).foregroundStyle(Color.glow(.dangerText)) }
             }
             if model.items.isEmpty && !model.loading {
-                Section { Text("schedule.empty").foregroundStyle(.secondary) }
+                GlowSection { Text("schedule.empty").foregroundStyle(.secondary) }
             }
-            ForEach(model.items) { item in
-                ScheduleRow(item: item, spec: model.row.spec, busy: model.busyId != nil,
-                            onToggle: { enabled in Task { await model.setEnabled(item, enabled) } })
-                    .contentShape(Rectangle())
-                    .onTapGesture { sheet = .edit(item) }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button("schedule.delete", role: .destructive) { pendingDelete = item }
-                    }
+            GlowSection {
+                ForEach(model.items) { item in
+                    ScheduleRow(item: item, spec: model.row.spec, busy: model.busyId != nil,
+                                onToggle: { enabled in Task { await model.setEnabled(item, enabled) } })
+                        .contentShape(Rectangle())
+                        .onTapGesture { sheet = .edit(item) }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button("schedule.delete", role: .destructive) { pendingDelete = item }
+                        }
+                }
             }
         }
+        .glowForm()
         .navigationTitle("schedule.title")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

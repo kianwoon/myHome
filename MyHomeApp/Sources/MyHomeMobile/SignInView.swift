@@ -12,16 +12,16 @@ struct SignInView: View {
 
     var body: some View {
         Form {
-            Section {
+            GlowSection {
                 Text("tuya.signin.explain").foregroundStyle(.secondary)
             }
-            Section("tuya.signin.account") {
-                TextField("common.email", text: $email)
+            GlowSection("tuya.signin.account") {
+                GlassTextField("common.email", text: $email)
                     .textContentType(.username)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                TextField("tuya.signin.country", text: $country)
+                GlassTextField("tuya.signin.country", text: $country)
                     .keyboardType(.numberPad)
             }
             if session.codeSent {
@@ -30,9 +30,10 @@ struct SignInView: View {
                 passwordSection
             }
             if let errorCode = session.errorCode {
-                Section { Text(errorCode).foregroundStyle(.red) }
+                GlowSection { Text(errorCode).foregroundStyle(Color.glow(.dangerText)) }
             }
         }
+        .glowForm()
         .navigationTitle("tuya.signin.title")
         .navigationBarTitleDisplayMode(.inline)
         .disabled(session.busy)
@@ -55,8 +56,8 @@ struct SignInView: View {
     }
 
     private var passwordSection: some View {
-        Section {
-            SecureField("common.password", text: $password)
+        GlowSection {
+            GlassTextField("common.password", text: $password, secure: true)
                 .textContentType(.password)
             Button("common.signIn") {
                 Task { await session.signIn(email: email, password: password, country: country) }
@@ -70,8 +71,8 @@ struct SignInView: View {
     }
 
     private var codeSection: some View {
-        Section("tuya.signin.codeHeader") {
-            TextField("tuya.signin.code", text: $code)
+        GlowSection("tuya.signin.codeHeader") {
+            GlassTextField("tuya.signin.code", text: $code)
                 .keyboardType(.numberPad)
                 .textContentType(.oneTimeCode)
             Button("tuya.signin.verify") {

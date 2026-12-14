@@ -96,6 +96,7 @@ struct NearbyBluetoothView: View {
     var body: some View {
         NavigationStack {
             content
+                .glowForm()
                 .navigationTitle("nearby.title")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -167,11 +168,11 @@ struct NearbyBluetoothView: View {
         let devices = newDevices
         if !briturnNearby.lights.isEmpty {
             List {
-                Section("nearby.briturn.title") {
+                GlowSection("nearby.briturn.title") {
                     ForEach(briturnNearby.lights) { light in briturnRow(light) }
                 }
                 if !devices.isEmpty {
-                    Section { ForEach(devices) { device in row(device) } }
+                    GlowSection { ForEach(devices) { device in row(device) } }
                 }
             }
         } else if context.tuyaBLE == nil {
@@ -189,8 +190,8 @@ struct NearbyBluetoothView: View {
                 Text("nearby.empty")
             }
         } else {
-            List(devices) { device in
-                row(device)
+            List {
+                GlowSection { ForEach(devices) { device in row(device) } }
             }
         }
     }
@@ -322,9 +323,9 @@ struct NearbyBluetoothView: View {
     @ViewBuilder private func badge(_ device: TuyaBLENearbyDevice) -> some View {
         if let uuid = device.deviceUUID {
             if let name = knownNames[uuid] {
-                Label("nearby.inHome \(name)", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                Label("nearby.inHome \(name)", systemImage: "checkmark.circle.fill")
             } else {
-                Label("nearby.notAdded", systemImage: "plus.circle").foregroundStyle(.orange)
+                Label("nearby.notAdded", systemImage: "plus.circle").foregroundStyle(.secondary)
             }
         } else {
             Label("nearby.unknown", systemImage: "questionmark.circle").foregroundStyle(.secondary)

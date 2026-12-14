@@ -26,7 +26,7 @@ struct AddBriturnDeviceView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
+                GlowSection {
                     Text("addb.explain")
                     Text(model.light.name).font(.headline)
                 }
@@ -34,13 +34,14 @@ struct AddBriturnDeviceView: View {
                 wifiSection
                 bluetoothOnlySection
                 if model.isRunning {
-                    Section {
+                    GlowSection {
                         HStack { ProgressView(); Text("addb.running") }
                         Button("addb.abort", role: .destructive) { model.abort() }
                     }
                 }
                 resultSection
             }
+            .glowForm()
             .navigationTitle("addb.title")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -65,15 +66,15 @@ struct AddBriturnDeviceView: View {
     // MARK: - Step 1
 
     @ViewBuilder private var checkSection: some View {
-        Section("addb.step.check") {
+        GlowSection("addb.step.check") {
             Button("addb.check") { model.check() }
                 .disabled(model.isRunning || model.finished)
             if let report = model.report {
                 if !report.lightAnswered {
-                    Label("addb.check.unanswered", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    Label("addb.check.unanswered", systemImage: "exclamationmark.triangle").foregroundStyle(Color.glow(.dangerText))
                 }
                 if report.alreadyInHome {
-                    Label("addb.inHome", systemImage: "checkmark.circle").foregroundStyle(.green)
+                    Label("addb.inHome", systemImage: "checkmark.circle")
                 }
                 Text(AddBriturnCheckText.lines(report).joined(separator: "\n"))
                     .font(.caption.monospaced())
@@ -85,15 +86,15 @@ struct AddBriturnDeviceView: View {
     // MARK: - Step 2
 
     @ViewBuilder private var wifiSection: some View {
-        Section("addb.step.wifi") {
-            TextField("wifi.ssid", text: $ssid)
+        GlowSection("addb.step.wifi") {
+            GlassTextField("wifi.ssid", text: $ssid)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .onChange(of: ssid) { _, name in chosenBSSID = scanned(name)?.bssid }
-            SecureField("wifi.password", text: $password)
+            GlassTextField("wifi.password", text: $password, secure: true)
             if let network = scanned(ssid), signal(of: network) == .weak {
                 Label("wifi.hint.weak", systemImage: "exclamationmark.triangle")
-                    .font(.footnote).foregroundStyle(.orange)
+                    .font(.footnote).foregroundStyle(Color.glow(.dangerText))
             }
             Text("wifi.hint.24ghz").font(.footnote).foregroundStyle(.secondary)
             Button("wifi.scan") { model.scanWifi() }
@@ -113,7 +114,7 @@ struct AddBriturnDeviceView: View {
     @ViewBuilder private var scanView: some View {
         if let code = model.scanError {
             VStack(alignment: .leading, spacing: 4) {
-                Label("wifi.scan.failed", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                Label("wifi.scan.failed", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.glow(.dangerText))
                 Text(code).font(.footnote).foregroundStyle(.secondary)
             }
         } else if let networks = model.networks {
@@ -147,9 +148,9 @@ struct AddBriturnDeviceView: View {
 
     @ViewBuilder private func signalLabel(_ signal: WifiConnectSettings.Signal?) -> some View {
         switch signal {
-        case .strong: Label("wifi.signal.strong", systemImage: "wifi").foregroundStyle(.green)
+        case .strong: Label("wifi.signal.strong", systemImage: "wifi")
         case .ok: Label("wifi.signal.ok", systemImage: "wifi.exclamationmark").foregroundStyle(.secondary)
-        case .weak: Label("wifi.signal.weak", systemImage: "wifi.slash").foregroundStyle(.orange)
+        case .weak: Label("wifi.signal.weak", systemImage: "wifi.slash").foregroundStyle(Color.glow(.dangerText))
         case nil: Text("wifi.scan.signal.none").foregroundStyle(.secondary)
         }
     }
@@ -157,7 +158,7 @@ struct AddBriturnDeviceView: View {
     // MARK: - Step 3
 
     @ViewBuilder private var bluetoothOnlySection: some View {
-        Section {
+        GlowSection {
             Button("addb.ble.add") { model.addBluetoothOnly() }
                 .disabled(model.isRunning || !model.canAddBluetoothOnly)
             if model.report == nil {
@@ -179,17 +180,17 @@ struct AddBriturnDeviceView: View {
         case .none:
             EmptyView()
         case .added(let viaWifi):
-            Section { Label(viaWifi ? "addb.added.wifi" : "addb.added.ble", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+            GlowSection { Label(viaWifi ? "addb.added.wifi" : "addb.added.ble", systemImage: "checkmark.circle.fill") }
         case .aborted:
-            Section { Text("addb.aborted") }
+            GlowSection { Text("addb.aborted") }
         case .failed(_, let failure):
-            Section {
-                Label(failureTitle(failure), systemImage: "xmark.circle.fill").foregroundStyle(.orange)
+            GlowSection {
+                Label(failureTitle(failure), systemImage: "xmark.circle.fill").foregroundStyle(Color.glow(.dangerText))
                 if let detail = failureDetail(failure) {
                     Text(detail).font(.footnote).foregroundStyle(.secondary)
                 }
                 if model.onAccount {
-                    Label("addb.inHome", systemImage: "checkmark.circle").foregroundStyle(.green)
+                    Label("addb.inHome", systemImage: "checkmark.circle")
                 } else if model.wifiFailed {
                     Text(model.canAddBluetoothOnly ? "addb.fail.offerBle" : "addb.fail.offerCheck").font(.footnote)
                 }

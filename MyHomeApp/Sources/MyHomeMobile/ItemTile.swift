@@ -51,12 +51,12 @@ struct ItemTile: View {
                 }
             }
             .sheet(isPresented: $showLights) {
-                if case .lights(let group) = item { GroupLightsSheet(context: context, groupID: group.id) }
+                if case .lights(let group) = item { GroupLightsSheet(context: context, groupID: group.id, layout: layout) }
             }
             .sheet(isPresented: $showGroupEditor) {
                 // Offered only with `canGroupLights` and a non-empty group, which the editor's model needs.
                 if case .lights(let group) = item, context.briturn.canGroupLights, !group.rows.isEmpty {
-                    BriturnGroupEditorView(briturn: context.briturn, group: group)
+                    BriturnGroupEditorView(briturn: context.briturn, group: group, lightSymbol: layout.lightGroupIcon)
                 }
             }
             .sheet(isPresented: $showControls) {
@@ -260,6 +260,7 @@ struct ItemTile: View {
 struct GroupLightsSheet: View {
     @ObservedObject var context: HomeContext
     let groupID: String
+    let layout: HomeLayout
     @Environment(\.dismiss) private var dismiss
     @State private var showGroupPage = false
 
@@ -314,10 +315,13 @@ struct GroupLightsSheet: View {
     /// One light: white with black words while on (drawn in light appearance so its switch and
     /// words suit the white), glass while off or unknown, dimmed while offline.
     @ViewBuilder private func lightRow(_ row: BriturnRow, group: BriturnGroup) -> some View {
-        let content = BriturnRowView(model: context.briturn, row: row, group: group)
+        let lit = row.isOn == true && row.device.online
+        let content = BriturnRowView(model: context.briturn, row: row, group: group,
+                                     symbol: layout.lightGroupIcon,
+                                     tint: lit ? context.iconColour(.lights(group), layout: layout) : nil)
             .padding(rooms.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
-        if row.isOn == true && row.device.online {
+        if lit {
             content
                 .environment(\.colorScheme, .light)
                 .background {

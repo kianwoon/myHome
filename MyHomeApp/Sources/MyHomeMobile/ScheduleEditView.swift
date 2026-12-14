@@ -22,13 +22,13 @@ struct ScheduleEditView: View {
         NavigationStack {
             Form {
                 if let errorCode = model.errorCode {
-                    Section { Text(errorCode).foregroundStyle(.red) }
+                    GlowSection { Text(errorCode).foregroundStyle(Color.glow(.dangerText)) }
                 }
-                Section {
+                GlowSection {
                     DatePicker("schedule.time", selection: $time, displayedComponents: .hourAndMinute)
                 }
-                Section("schedule.repeat") { weekdayButtons }
-                Section("schedule.action") {
+                GlowSection("schedule.repeat") { weekdayButtons }
+                GlowSection("schedule.action") {
                     if actions.isEmpty {
                         Text("schedule.noactions").foregroundStyle(.secondary)
                     } else {
@@ -39,6 +39,7 @@ struct ScheduleEditView: View {
                     }
                 }
             }
+            .glowForm()
             .navigationTitle(item == nil ? Text("schedule.new.title") : Text("schedule.edit.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

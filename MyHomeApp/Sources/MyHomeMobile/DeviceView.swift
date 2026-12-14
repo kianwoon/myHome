@@ -10,28 +10,27 @@ struct DeviceView: View {
     var body: some View {
         List {
             if model.bleReachable {
-                Section {
+                GlowSection {
                     Label("device.ble.reachable", systemImage: "antenna.radiowaves.left.and.right")
-                        .foregroundStyle(.green)
                     if model.canConnectWifi {
                         Button("device.wifi.connect") { wifi = model.makeWifiModel() }
                     }
                 }
             }
             if let errorCode = model.errorCode {
-                Section { Text(errorCode).foregroundStyle(.red) }
+                GlowSection { Text(errorCode).foregroundStyle(Color.glow(.dangerText)) }
             }
             if model.datapoints.isEmpty {
-                Section { Text(model.emptyMessage).foregroundStyle(.secondary) }
+                GlowSection { Text(model.emptyMessage).foregroundStyle(.secondary) }
             }
             if !model.writableDatapoints.isEmpty {
-                Section("device.section.controls") {
+                GlowSection("device.section.controls") {
                     ForEach(model.writableDatapoints) { control in
                         DatapointRow(model: model, control: control)
                     }
                 }
             }
-            Section {
+            GlowSection {
                 Menu {
                     if let rooms = model.rooms {
                         ForEach(rooms) { room in
@@ -61,13 +60,14 @@ struct DeviceView: View {
                 }
             }
             if !model.statusDatapoints.isEmpty {
-                Section("device.section.status") {
+                GlowSection("device.section.status") {
                     ForEach(model.statusDatapoints) { control in
                         LabeledContent(control.label, value: model.displayText(for: control) ?? "")
                     }
                 }
             }
         }
+        .glowForm()
         .navigationTitle(model.deviceName)
         .refreshable { await model.load() }
         .task {

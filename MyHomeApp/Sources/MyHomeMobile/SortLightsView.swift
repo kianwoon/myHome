@@ -60,12 +60,13 @@ struct SortLightsSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
+                GlowSection {
                     ForEach(context.unassignedGroups) { group in row(group) }
                 } footer: {
                     Text("rooms.sort.footer")
                 }
             }
+            .glowForm()
             .navigationTitle("rooms.sort.title")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

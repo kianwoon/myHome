@@ -33,6 +33,7 @@ struct AddSpeakerView: View {
                 manualSection
                 savedSection
             }
+            .glowForm()
             .navigationTitle("speaker.add.title")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -47,8 +48,8 @@ struct AddSpeakerView: View {
     // MARK: Sections
 
     private var detailsSection: some View {
-        Section {
-            TextField("speaker.add.name", text: $name)
+        GlowSection {
+            GlassTextField("speaker.add.name", text: $name)
             Picker("speaker.add.room", selection: $room) {
                 Text("speaker.add.room.none").tag("")
                 ForEach(context.tuyaRoomNames, id: \.self) { Text($0).tag($0) }
@@ -57,7 +58,7 @@ struct AddSpeakerView: View {
     }
 
     private var discoverySection: some View {
-        Section("speaker.add.found") {
+        GlowSection("speaker.add.found") {
             if scanning {
                 HStack { ProgressView(); Text("speaker.add.looking") }
             }
@@ -106,22 +107,22 @@ struct AddSpeakerView: View {
     }
 
     private var manualSection: some View {
-        Section {
+        GlowSection {
             Toggle("speaker.add.manual", isOn: $manual)
             if manual {
-                TextField("speaker.add.address", text: $address)
+                GlassTextField("speaker.add.address", text: $address)
                     .keyboardType(.numbersAndPunctuation)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .onChange(of: address) { _, _ in identity = nil; message = nil }
                 if !address.isEmpty, !addressValid {
                     Label(KEFError.invalidAddress.message, systemImage: "exclamationmark.circle")
-                        .font(.footnote).foregroundStyle(.red)
+                        .font(.footnote).foregroundStyle(Color.glow(.dangerText))
                 }
                 Button("speaker.add.test") { Task { await test() } }.disabled(!addressValid || testing)
                 if let message {
                     Label(message, systemImage: failed ? "xmark.octagon" : "checkmark.circle")
-                        .font(.footnote).foregroundStyle(failed ? .red : .green)
+                        .font(.footnote).foregroundStyle(failed ? Color.glow(.dangerText) : Color.primary)
                 }
                 if let identity {
                     Button("speaker.add.button") { add(identity, address: address) }
@@ -134,7 +135,7 @@ struct AddSpeakerView: View {
         let saved = context.speakers.sortedRecords
         let savedCast = context.casts.sortedRecords
         if !saved.isEmpty || !savedCast.isEmpty {
-            Section("speaker.add.saved") {
+            GlowSection("speaker.add.saved") {
                 ForEach(saved) { record in
                     VStack(alignment: .leading) {
                         Text(record.name)

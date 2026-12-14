@@ -19,7 +19,7 @@ struct AddTuyaDeviceView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
+                GlowSection {
                     Text("add.explain")
                     if let name = model.device.localName, !name.isEmpty { Text(name).font(.headline) }
                     if let fc0 = model.current.frameControlByte0Text {
@@ -27,7 +27,7 @@ struct AddTuyaDeviceView: View {
                             .font(.caption.monospaced())
                     }
                 }
-                Section("add.stages") {
+                GlowSection("add.stages") {
                     stageButton(model.releaseRecommended ? "add.stage.releaseRecommended" : "add.stage.release", .release,
                                 enabled: !model.hasRecord)
                     stageButton("add.stage.check", .check, enabled: true)
@@ -42,12 +42,12 @@ struct AddTuyaDeviceView: View {
                     }
                 }
                 if !model.checkLines.isEmpty {
-                    Section("add.check") {
+                    GlowSection("add.check") {
                         Text(model.checkLines.joined(separator: "\n")).font(.caption.monospaced()).textSelection(.enabled)
                     }
                 }
                 if !model.steps.isEmpty {
-                    Section("add.steps") {
+                    GlowSection("add.steps") {
                         ForEach(model.steps, id: \.step) { row in
                             HStack {
                                 Text(row.step.rawValue)
@@ -58,7 +58,7 @@ struct AddTuyaDeviceView: View {
                     }
                 }
                 if let notice = model.releaseNotice {
-                    Section {
+                    GlowSection {
                         switch notice {
                         case .sent: Text("add.release.sent")
                         case .refused: Text("add.release.refused")
@@ -66,12 +66,13 @@ struct AddTuyaDeviceView: View {
                     }
                 }
                 if let message = model.message {
-                    Section { Text(message).font(.callout.monospaced()).textSelection(.enabled) }
+                    GlowSection { Text(message).font(.callout.monospaced()).textSelection(.enabled) }
                 }
                 if model.finished {
-                    Section { Label("add.done", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+                    GlowSection { Label("add.done", systemImage: "checkmark.circle.fill") }
                 }
             }
+            .glowForm()
             .navigationTitle("add.title")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -105,11 +106,11 @@ struct AddTuyaDeviceView: View {
     @ViewBuilder private func status(_ status: TuyaBLEActivationStatus) -> some View {
         switch status {
         case .started: ProgressView()
-        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        case .done: Image(systemName: "checkmark.circle.fill")
         case .failed(let reason):
             HStack {
-                Text(reason).font(.caption).foregroundStyle(.red).lineLimit(2)
-                Image(systemName: "xmark.octagon.fill").foregroundStyle(.red)
+                Text(reason).font(.caption).foregroundStyle(Color.glow(.dangerText)).lineLimit(2)
+                Image(systemName: "xmark.octagon.fill").foregroundStyle(Color.glow(.dangerText))
             }
         }
     }

@@ -5,10 +5,13 @@ import SwiftUI
 struct BriturnGroupEditorView: View {
     @ObservedObject var briturn: BriturnModel
     @StateObject private var model: BriturnGroupEditorModel
+    /// The configured light symbol, drawn at the leading edge of each light.
+    let lightSymbol: String
     @Environment(\.dismiss) private var dismiss
 
-    init(briturn: BriturnModel, group: BriturnGroup) {
+    init(briturn: BriturnModel, group: BriturnGroup, lightSymbol: String) {
         self.briturn = briturn
+        self.lightSymbol = lightSymbol
         _model = StateObject(wrappedValue: BriturnGroupEditorModel(briturn: briturn, group: group)!)
     }
 
@@ -16,21 +19,23 @@ struct BriturnGroupEditorView: View {
         NavigationStack {
             Form {
                 if model.mode == .create {
-                    Section {
-                        TextField("group.editor.name", text: $model.name)
+                    GlowSection {
+                        GlassTextField("group.editor.name", text: $model.name)
                             .disabled(model.saving)
                     }
                 }
-                Section {
+                GlowSection {
                     ForEach(model.candidates) { row in lightRow(row) }
                 }
                 if model.canUngroup {
-                    Section {
+                    GlowSection {
                         Button("group.editor.ungroup", role: .destructive) { model.confirmingUngroup = true }
+                            .foregroundStyle(Color.glow(.dangerText))
                             .disabled(model.saving)
                     }
                 }
             }
+            .glowForm()
             .navigationTitle("group.editor.title")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -72,7 +77,8 @@ struct BriturnGroupEditorView: View {
         return Button { model.toggle(row) } label: {
             HStack {
                 Image(systemName: model.isTicked(row) ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(model.isTicked(row) ? Color.accentColor : .secondary)
+                    .foregroundStyle(model.isTicked(row) ? Color.primary : Color.secondary)
+                BriturnLightGlyph(symbol: lightSymbol, tint: nil)
                 VStack(alignment: .leading) {
                     Text(row.device.name)
                     if let other {
@@ -82,13 +88,18 @@ struct BriturnGroupEditorView: View {
                     }
                 }
                 Spacer()
-                Image(systemName: row.device.online ? "circle.fill" : "circle")
-                    .foregroundStyle(row.device.online ? .green : .secondary)
-                    .accessibilityLabel(row.device.online ? "Online" : "Offline")
+                // Only a problem is marked: red "Offline" (online is the normal case).
+                if !row.device.online {
+                    Text("tile.offline")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.glow(.dangerText))
+                }
             }
         }
         .buttonStyle(.plain)
-        .disabled(other != nil || model.saving)
+        // A light in another group is dimmed but stays readable (a disabled button would grey its words).
+        .allowsHitTesting(other == nil && !model.saving)
+        .opacity(other == nil ? 1 : GlowTheme.metrics.glass.dimmedOpacity)
     }
 
     private func suffix(_ row: BriturnRow) -> String { row.idSuffix(length: briturn.idSuffixLength) }

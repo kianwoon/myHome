@@ -36,6 +36,7 @@ struct CastPage: View {
                     actionsSection
                 }
             }
+            .glowForm()
             .navigationTitle(model.record(id)?.name ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -68,16 +69,16 @@ struct CastPage: View {
     // MARK: Sections
 
     private var statusSection: some View {
-        Section {
+        GlowSection {
             LabeledContent("speaker.state", value: stateText)
             if let problem = model.problem(id) {
-                Label(problem, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(.red)
+                Label(problem, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Color.glow(.dangerText))
             }
         }
     }
 
     private var volumeSection: some View {
-        Section {
+        GlowSection {
             VStack(alignment: .leading) {
                 HStack {
                     Text("speaker.volume")
@@ -118,7 +119,7 @@ struct CastPage: View {
     }
 
     private var playbackSection: some View {
-        Section {
+        GlowSection {
             HStack {
                 Menu {
                     ForEach(model.presets) { preset in
@@ -144,7 +145,7 @@ struct CastPage: View {
     }
 
     private func infoSection(_ record: CastSpeakerRecord) -> some View {
-        Section {
+        GlowSection {
             if !record.model.isEmpty { LabeledContent("speaker.model", value: record.model) }
             if !record.room.isEmpty { LabeledContent("speaker.room", value: record.room) }
             if let last = model.readings[id]?.lastSuccess {
@@ -154,7 +155,7 @@ struct CastPage: View {
     }
 
     private var actionsSection: some View {
-        Section {
+        GlowSection {
             Button {
                 refreshing = true
                 Task {
@@ -168,6 +169,7 @@ struct CastPage: View {
                 renaming = true
             }
             Button("speaker.remove", role: .destructive) { confirmRemove = true }
+                .foregroundStyle(Color.glow(.dangerText))
         }
     }
 

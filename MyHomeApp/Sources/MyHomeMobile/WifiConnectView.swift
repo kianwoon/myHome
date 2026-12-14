@@ -13,26 +13,26 @@ struct WifiConnectView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("wifi.ssid", text: $ssid)
+                GlowSection {
+                    GlassTextField("wifi.ssid", text: $ssid)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .onChange(of: ssid) { _, name in chosenSignal = scannedSignal(of: name) }
-                    SecureField("wifi.password", text: $password)
+                    GlassTextField("wifi.password", text: $password, secure: true)
                     if chosenSignal == .weak {
                         Label("wifi.hint.weak", systemImage: "exclamationmark.triangle")
-                            .font(.footnote).foregroundStyle(.orange)
+                            .font(.footnote).foregroundStyle(Color.glow(.dangerText))
                     }
                 } footer: {
                     Text("wifi.hint.optional")
                 }
                 .disabled(model.isBusy)
-                Section {
+                GlowSection {
                     Button("wifi.scan") { model.scanNearby() }
                         .disabled(model.isBusy || model.isScanning)
                     scanView
                 }
-                Section {
+                GlowSection {
                     Button("wifi.send") {
                         let name = ssid
                         let secret = password
@@ -41,8 +41,9 @@ struct WifiConnectView: View {
                     }
                     .disabled(ssid.isEmpty || model.isBusy || model.isScanning || model.phase == .connected)
                 }
-                Section { resultView }
+                GlowSection { resultView }
             }
+            .glowForm()
             .navigationTitle("wifi.title")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -81,7 +82,7 @@ struct WifiConnectView: View {
             Text("wifi.scan.unsupported").foregroundStyle(.secondary)
         case .failed(let code):
             VStack(alignment: .leading, spacing: 4) {
-                Label("wifi.scan.failed", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                Label("wifi.scan.failed", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.glow(.dangerText))
                 Text(code).font(.footnote).foregroundStyle(.secondary)
             }
         }
@@ -97,9 +98,9 @@ struct WifiConnectView: View {
     /// Bars and a word instead of a dBm number.
     @ViewBuilder private func signalLabel(_ signal: WifiConnectSettings.Signal?) -> some View {
         switch signal {
-        case .strong: Label("wifi.signal.strong", systemImage: "wifi").foregroundStyle(.green)
+        case .strong: Label("wifi.signal.strong", systemImage: "wifi")
         case .ok: Label("wifi.signal.ok", systemImage: "wifi.exclamationmark").foregroundStyle(.secondary)
-        case .weak: Label("wifi.signal.weak", systemImage: "wifi.slash").foregroundStyle(.orange)
+        case .weak: Label("wifi.signal.weak", systemImage: "wifi.slash").foregroundStyle(Color.glow(.dangerText))
         case nil: Text("wifi.scan.signal.none").foregroundStyle(.secondary)
         }
     }
@@ -113,17 +114,17 @@ struct WifiConnectView: View {
         case .waiting:
             HStack { ProgressView(); Text("wifi.waiting") }
         case .connected:
-            Label("wifi.connected", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            Label("wifi.connected", systemImage: "checkmark.circle.fill")
         case .notConnected(let status):
             VStack(alignment: .leading, spacing: 4) {
-                Label("wifi.notConnected", systemImage: "xmark.circle.fill").foregroundStyle(.orange)
+                Label("wifi.notConnected", systemImage: "xmark.circle.fill").foregroundStyle(Color.glow(.dangerText))
                 Text("wifi.stillBluetooth").font(.footnote)
                 Text(chosenSignal == .weak ? "wifi.hint.weak" : "wifi.hint.24ghz").font(.footnote).foregroundStyle(.secondary)
                 Text(statusText(status)).font(.caption2).foregroundStyle(.tertiary)
             }
         case .failed(let code):
             VStack(alignment: .leading, spacing: 4) {
-                Label("wifi.failed", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                Label("wifi.failed", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.glow(.dangerText))
                 Text(code).font(.footnote).foregroundStyle(.secondary)
             }
         }

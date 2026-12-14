@@ -33,6 +33,7 @@ struct SpeakerPage: View {
                     actionsSection
                 }
             }
+            .glowForm()
             .navigationTitle(model.record(id)?.name ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -58,7 +59,7 @@ struct SpeakerPage: View {
     // MARK: Sections
 
     private var statusSection: some View {
-        Section {
+        GlowSection {
             Toggle(isOn: Binding(get: { active },
                                  set: { value in Task { await model.setPower(id, value) } })) {
                 HStack {
@@ -69,13 +70,13 @@ struct SpeakerPage: View {
             .disabled(!writable || pending.contains(.power))
             LabeledContent("speaker.state", value: stateText)
             if let problem = model.problem(id) {
-                Label(problem, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(.red)
+                Label(problem, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Color.glow(.dangerText))
             }
         }
     }
 
     private var controlsSection: some View {
-        Section {
+        GlowSection {
             Picker("speaker.input", selection: inputBinding) {
                 if state?.input == nil { Text("speaker.input.none").tag("") }
                 if let input = state?.input, !KEFInput.selectable.contains(input) {
@@ -124,7 +125,7 @@ struct SpeakerPage: View {
     }
 
     private func infoSection(_ record: KEFSpeakerRecord) -> some View {
-        Section {
+        GlowSection {
             LabeledContent("speaker.model", value: record.identity.model)
             if !record.identity.firmware.isEmpty { LabeledContent("speaker.firmware", value: record.identity.firmware) }
             LabeledContent("speaker.address", value: record.address)
@@ -136,7 +137,7 @@ struct SpeakerPage: View {
     }
 
     private var actionsSection: some View {
-        Section {
+        GlowSection {
             Button {
                 refreshing = true
                 Task {
@@ -150,6 +151,7 @@ struct SpeakerPage: View {
                 renaming = true
             }
             Button("speaker.remove", role: .destructive) { confirmRemove = true }
+                .foregroundStyle(Color.glow(.dangerText))
         }
     }
 

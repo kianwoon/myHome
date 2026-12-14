@@ -27,15 +27,16 @@ struct ModelSettingsView: View {
 
     private var content: some View {
         List {
-            Section {
+            GlowSection {
                 ForEach(store.providers) { provider in row(provider) }
             } footer: {
                 Text("model.settings.footer")
             }
-            Section {
+            GlowSection {
                 Button("model.add", systemImage: "plus") { editing = ProviderForm(provider: nil) }
             }
         }
+        .glowForm()
         .navigationTitle("model.settings.title")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editing) { form in ProviderFormView(store: store, editing: form.provider) }
@@ -53,7 +54,7 @@ struct ModelSettingsView: View {
                     Text(detail(provider)).font(.caption).foregroundStyle(status(provider))
                 }
                 Spacer()
-                if provider.id == store.selectedID { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                if provider.id == store.selectedID { Image(systemName: "checkmark").foregroundStyle(Color.primary) }
             }
         }
         .swipeActions {
@@ -77,8 +78,9 @@ struct ModelSettingsView: View {
 
     private func status(_ provider: ModelProvider) -> Color {
         switch provider.kind {
-        case .appleOnDevice: return store.appleUnavailable == nil ? .green : .orange
-        case .openAICompatible: return store.hasKey(provider) ? .secondary : .orange
+        // Only a problem is coloured (red); an available model is plain.
+        case .appleOnDevice: return store.appleUnavailable == nil ? .secondary : Color.glow(.dangerText)
+        case .openAICompatible: return store.hasKey(provider) ? .secondary : Color.glow(.dangerText)
         }
     }
 }

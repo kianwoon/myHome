@@ -21,26 +21,27 @@ struct ProviderFormView: View {
         NavigationStack {
             Form {
                 if editing == nil && !presets.isEmpty {
-                    Section("model.form.preset") {
+                    GlowSection("model.form.preset") {
                         ForEach(presets, id: \.displayName) { preset in
                             Button(preset.displayName) { prefill(preset) }
                         }
                     }
                 }
-                Section {
-                    TextField("model.form.name", text: $name)
-                    TextField("model.form.baseURL", text: $baseURL)
+                GlowSection {
+                    GlassTextField("model.form.name", text: $name)
+                    GlassTextField("model.form.baseURL", text: $baseURL)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField("model.form.modelID", text: $modelID)
+                    GlassTextField("model.form.modelID", text: $modelID)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    SecureField(keyPlaceholder, text: $apiKey)
+                    GlassTextField(keyPlaceholder, text: $apiKey, secure: true)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                 } footer: {
                     Text("model.form.keyFooter")
                 }
-                Section { Toggle("model.form.use", isOn: $useNow) }
-                if keyFailed { Section { Text("model.form.keyFailed").foregroundStyle(.red) } }
+                GlowSection { Toggle("model.form.use", isOn: $useNow) }
+                if keyFailed { GlowSection { Text("model.form.keyFailed").foregroundStyle(Color.glow(.dangerText)) } }
             }
+            .glowForm()
             .navigationTitle(editing == nil ? "model.add" : "model.edit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

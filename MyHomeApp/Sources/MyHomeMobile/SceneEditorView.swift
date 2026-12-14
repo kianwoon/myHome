@@ -13,16 +13,16 @@ struct SceneEditorView: View {
     var body: some View {
         if let scene = scenes.scene(id: sceneID) {
             Form {
-                Section {
-                    TextField("scene.name.placeholder", text: Binding(
+                GlowSection {
+                    GlassTextField("scene.name.placeholder", text: Binding(
                         get: { scene.name }, set: { name in edit { $0.name = name } }))
                 }
-                Section("scene.icon") {
+                GlowSection("scene.icon") {
                     SceneIconPicker(selection: scene.icon ?? GlowTheme.metrics.scene.defaultIcon) { symbol in
                         edit { $0.icon = symbol }
                     }
                 }
-                Section("scene.steps") {
+                GlowSection("scene.steps") {
                     ForEach(scene.steps) { step in
                         SceneStepRow(step: step, options: options) { changed in
                             edit { scene in
@@ -42,7 +42,7 @@ struct SceneEditorView: View {
                     }
                     .buttonStyle(.borderless)
                 }
-                Section {
+                GlowSection {
                     HStack {
                         if runs.runningId == scene.id {
                             Button("scenes.stop", role: .destructive) { runs.stop() }
@@ -57,6 +57,7 @@ struct SceneEditorView: View {
                     if let result = runs.result, runs.resultSceneId == scene.id { SceneResultText(result: result) }
                 }
             }
+            .glowForm()
             .navigationTitle(scene.displayName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { if !scene.steps.isEmpty { EditButton() } }

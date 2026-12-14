@@ -10,16 +10,16 @@ struct BriturnSignInView: View {
 
     var body: some View {
         Form {
-            Section {
+            GlowSection {
                 Text("briturn.signin.explain").foregroundStyle(.secondary)
             }
-            Section("briturn.signin.account") {
-                TextField("common.email", text: $email)
+            GlowSection("briturn.signin.account") {
+                GlassTextField("common.email", text: $email)
                     .textContentType(.username)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                SecureField("common.password", text: $password)
+                GlassTextField("common.password", text: $password, secure: true)
                     .textContentType(.password)
                 Picker("common.region", selection: regionBinding) {
                     ForEach(BriturnCloudRegion.allCases) { region in
@@ -27,14 +27,15 @@ struct BriturnSignInView: View {
                     }
                 }
             }
-            Section {
+            GlowSection {
                 Button("common.signIn") {
                     Task { await model.signIn(email: email, password: password, region: regionBinding.wrappedValue) }
                 }
                 .disabled(email.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty)
-                if let code = model.errorCode { Text(code).foregroundStyle(.red) }
+                if let code = model.errorCode { Text(code).foregroundStyle(Color.glow(.dangerText)) }
             }
         }
+        .glowForm()
         .navigationTitle("briturn.signin.title")
         .navigationBarTitleDisplayMode(.inline)
         .disabled(model.signingIn)

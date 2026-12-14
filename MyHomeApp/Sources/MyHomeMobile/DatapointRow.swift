@@ -119,6 +119,7 @@ struct ValueSetSheet: View {
                 Spacer()
             }
             .padding()
+            .glowForm()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

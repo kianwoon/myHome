@@ -112,13 +112,13 @@ struct SceneWaitingText: View {
     }
 }
 
-/// A run's per-step account; orange when something was not sent.
+/// A run's per-step account; red when something was not sent.
 struct SceneResultText: View {
     let result: SceneRunResult
 
     var body: some View {
         Text(result.detailText)
             .font(.callout)
-            .foregroundStyle(result.allSent ? Color.secondary : Color.orange)
+            .foregroundStyle(result.allSent ? Color.secondary : Color.glow(.dangerText))
     }
 }
