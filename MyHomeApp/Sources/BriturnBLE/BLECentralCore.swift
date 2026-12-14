@@ -51,6 +51,8 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
     /// Pre-filter advert accounting (every peripheral heard, accepted or not).
     private var advertUUIDsSeen: Set<UUID> = []
     private var advertUUIDsAccepted: Set<UUID> = []
+    /// Last logged state-decode outcome per light (log the raw bytes again only on change).
+    private var decodeLogged: [String: String] = [:]
     /// Last logged Tuya-style payload signature per peripheral (log again only on change).
     private var tuyaPayloadSeen: [UUID: String] = [:]
     // Identity is the PERIPHERAL UUID everywhere (ids, link state). Manufacturer
@@ -486,14 +488,22 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
     /// Only power is trusted here — colour offsets vary by firmware and painted
     /// garbage once already. r/g/b are decoded only when sub_mode is 0xF0
     /// (RGB active); otherwise the state is treated as non-colour.
-    private func decodeState(_ id: String, mfr: Data, hasServiceData: Bool) {        let b = [UInt8](mfr)
-        guard b.count >= 12 else { return }
+    private func decodeState(_ id: String, mfr: Data, hasServiceData: Bool) {
+        let b = [UInt8](mfr)
+        guard b.count >= 12 else { logDecode(id, b, hasServiceData: hasServiceData, outcome: "short"); return }
         let stateOffset = (hasServiceData && b[1] >= 7) ? 3 : 14
-        guard b.count >= stateOffset + 11 else { return }
+        guard b.count >= stateOffset + 11 else {
+            logDecode(id, b, hasServiceData: hasServiceData, outcome: "short@\(stateOffset)")
+            return
+        }
         let s = Array(b[stateOffset...])
         // Power is tri-state on the wire: 0x23 on, 0x24 off, anything else is
         // an unrecognised layout — leave the light unknown, never "off".
-        guard let on = Self.decodePower(s[0]) else { return }
+        guard let on = Self.decodePower(s[0]) else {
+            logDecode(id, b, hasServiceData: hasServiceData, outcome: String(format: "unknown@%d=%02x", stateOffset, s[0]))
+            return
+        }
+        logDecode(id, b, hasServiceData: hasServiceData, outcome: "\(on ? "on" : "off")@\(stateOffset)")
         let subMode = s[2]
         let r = Int(s[4]), g = Int(s[5]), bl = Int(s[6])
         let isWhite = subMode == 0x0F
@@ -507,6 +517,15 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
             b: (rgbActive && !isWhite) ? bl : 0,
             w: rgbActive ? 0 : Int(s[3])
         ))
+    }
+
+    /// Diagnostic: the raw manufacturer bytes behind each light's decode outcome, logged when
+    /// the outcome changes (adverts carry the light's state and MAC, never a key).
+    private func logDecode(_ id: String, _ bytes: [UInt8], hasServiceData: Bool, outcome: String) {
+        guard decodeLogged[id] != outcome else { return }
+        decodeLogged[id] = outcome
+        let hex = bytes.map { String(format: "%02x", $0) }.joined()
+        BLELog.ble.notice("MyHome: BLE state decode id=\(id, privacy: .public) outcome=\(outcome, privacy: .public) svcdata=\(hasServiceData, privacy: .public) len=\(bytes.count, privacy: .public) mfr=\(hex, privacy: .public)")
     }
 
     /// Registers a discovered light under its peripheral-UUID id and decodes
