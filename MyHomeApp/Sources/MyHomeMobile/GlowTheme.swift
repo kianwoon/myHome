@@ -53,6 +53,16 @@ enum GlowTheme {
         case panelBorder = "GlowPanelBorder"
         case rowOff = "GlowRowOff"
         case rowDot = "GlowRowDot"
+        /// The wallpaper behind every screen, top to bottom: the day colours in light appearance, the
+        /// night ones in dark. Where each stop sits is `Metrics.Wallpaper`.
+        case wallpaperTop = "GlowWallpaperTop"
+        case wallpaperMid = "GlowWallpaperMid"
+        case wallpaperLow = "GlowWallpaperLow"
+        case wallpaperBottom = "GlowWallpaperBottom"
+        /// The dark tint every glass shape carries so white text on it reads over the light wallpaper
+        /// (its strength is `Metrics.Glass.tintOpacity`), and the grey state line of an on tile.
+        case glassTint = "GlowGlassTint"
+        case tileSubtext = "GlowTileSubtext"
     }
 
     static let metricsResource = "GlowTheme"
@@ -155,11 +165,11 @@ private struct StateMotion<Value: Equatable>: ViewModifier {
 }
 
 extension View {
-    /// The Glow background behind a screen's scrolling content: put it on the root view inside a
+    /// The wallpaper behind a screen's scrolling content: put it on the root view inside a
     /// navigation stack, whose own opaque background would otherwise cover one set outside it.
     func glowScreen() -> some View {
         scrollContentBackground(.hidden)
-            .background { Color.glow(.background).ignoresSafeArea() }
+            .background { GlowWallpaper() }
     }
 
     /// Animates changes of `value` per the theme's state-animation setting.

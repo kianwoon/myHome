@@ -66,7 +66,7 @@ targets:
   MyHomeMobile:
     type: application
     platform: iOS
-    deploymentTarget: "17.0"
+    deploymentTarget: "26.0"
     sources:
       - path: Sources/MyHomeMobile
         # Localizable.xcstrings (user-visible strings) is picked up here as a resource.

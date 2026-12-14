@@ -64,8 +64,7 @@ struct PadHomeContent: View {
     }
 
     private var header: some View {
-        HomeHeader(devicesOn: context.onCount, roomsOn: context.rooms.filter { context.isOn($0) }.count,
-                   onAccounts: {}, regular: true)
+        HomeHeader(devicesOn: context.onCount, roomsOn: context.rooms.filter { context.isOn($0) }.count)
     }
 
     private var aside: some View {

@@ -13,6 +13,8 @@ struct ItemTile: View {
     let layout: HomeLayout
     /// How the item looks: a tile, or (the iPad's room cards) one slim row. Every action is the same.
     var face: Face = .tile
+    /// Home's "On now" tiles: a tap turns the item off, whatever kind it is (the menu keeps the rest).
+    var turnsOff = false
     @State private var showLights = false
     @State private var showGroupEditor = false
     @State private var showControls = false
@@ -80,8 +82,7 @@ struct ItemTile: View {
     private var tile: TileView {
         TileView(icon: layout.icon(for: item), title: item.title, state: stateText,
                  isOn: context.isOn(item) == true, busy: context.isBusy(item) || isUpdating, layout: layout,
-                 battery: batteryLevel, light: context.lightRGB(item), offline: isOffline,
-                 level: context.lightBrightness(item))
+                 tint: context.iconColour(item, layout: layout), battery: batteryLevel, offline: isOffline)
     }
 
     /// Unreachable, where the state text reads "Offline": a device offline in the cloud and out
@@ -109,6 +110,16 @@ struct ItemTile: View {
     }
 
     @ViewBuilder private var content: some View {
+        if turnsOff {
+            Button { Task { await context.setOn(item, false) } } label: { label }
+                .buttonStyle(.plain)
+                .disabled(context.isBusy(item))
+        } else {
+            tapContent
+        }
+    }
+
+    @ViewBuilder private var tapContent: some View {
         switch item {
         case .device(let row):
             if let model = context.deviceModel(row), model.powerControl == nil {

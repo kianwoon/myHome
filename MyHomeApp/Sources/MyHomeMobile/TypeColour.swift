@@ -1,0 +1,62 @@
+import BriturnCloud
+import SwiftUI
+
+extension GlowTheme {
+    /// SwiftUI's system colour for a colour name (the `typeColours` config values, the tab accent):
+    /// the one platform name table. Nil for a name it does not know.
+    static func systemColour(named name: String) -> Color? {
+        switch name {
+        case "red": return .red
+        case "orange": return .orange
+        case "yellow": return .yellow
+        case "green": return .green
+        case "mint": return .mint
+        case "teal": return .teal
+        case "cyan": return .cyan
+        case "blue": return .blue
+        case "indigo": return .indigo
+        case "purple": return .purple
+        case "pink": return .pink
+        case "brown": return .brown
+        case "gray": return .gray
+        default: return nil
+        }
+    }
+
+    /// The colour of a configured type, or the theme's fallback when the type has none (or an unknown name).
+    static func typeColour(_ name: String?, in colours: [String: String]?) -> Color {
+        let theme = metrics.typeColour
+        if let name, let configured = colours?[name], let colour = systemColour(named: configured) { return colour }
+        return systemColour(named: theme.fallbackName) ?? .gray
+    }
+
+    /// `colour` as it should be drawn on the white tile: itself when its contrast against the tile is
+    /// at least `minContrast`, else darkened toward black (hue kept) in `step` fractions until it is.
+    static func legible(_ colour: BriturnRGB, minContrast: Double, step: Double) -> BriturnRGB {
+        guard step > 0 else { return colour }
+        let black = BriturnRGB(red: 0, green: 0, blue: 0)
+        var darkened = colour
+        var fraction = 0.0
+        // `whiteContrast` is the ratio against pure white, the tile's paper fill.
+        while darkened.whiteContrast < minContrast && fraction < 1 {
+            fraction = min(1, fraction + step)
+            darkened = colour.mixed(with: black, fraction: fraction)
+        }
+        return darkened
+    }
+}
+
+extension HomeContext {
+    /// The icon colour of an item that is on (docs/ios27-option-a): a lit light's real colour, made
+    /// legible on the white tile; anything else the system colour its type is configured with.
+    func iconColour(_ item: HomeItem, layout: HomeLayout) -> Color {
+        let theme = GlowTheme.metrics.typeColour
+        if let rgb = lightRGB(item) {
+            return GlowTheme.legible(rgb, minContrast: theme.minContrast, step: theme.darkenStep).swiftUI
+        }
+        // Light groups, speakers and uncategorised devices have no type name to configure: fallback.
+        var type: String?
+        if case .named(let name) = HomeTypeGroup.kind(of: item, types: layout.categoryTypes ?? [:]) { type = name }
+        return GlowTheme.typeColour(type, in: layout.typeColours)
+    }
+}

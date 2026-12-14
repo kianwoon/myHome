@@ -29,18 +29,10 @@
     </dict>
     <key>header</key>
     <dict>
-        <key>eyebrowSize</key><real>13</real>
-        <key>eyebrowTracking</key><real>0.08</real>
-        <key>greetingSize</key><real>32</real>
-        <key>textSpacing</key><real>4</real>
-        <key>summarySize</key><real>15</real>
         <key>summarySpacing</key><real>8</real>
         <key>dotSize</key><real>8</real>
         <key>dotGlowBlur</key><real>10</real>
         <key>dotGlowOpacity</key><real>0.6</real>
-        <key>accountsSize</key><real>44</real>
-        <key>accountsGlyph</key><real>22</real>
-        <key>accountsBorder</key><real>1</real>
     </dict>
     <key>greeting</key>
     <dict>
@@ -48,60 +40,74 @@
         <key>afternoonStartHour</key><integer>12</integer>
         <key>eveningStartHour</key><integer>17</integer>
     </dict>
+    <!-- docs/ios27-option-a/HomeOptionA.dc.html: the "Turn All Off" glass capsule. -->
     <key>allOff</key>
     <dict>
-        <key>height</key><real>32</real>
+        <key>height</key><real>34</real>
         <key>horizontalPadding</key><real>14</real>
-        <key>textSize</key><real>14</real>
-        <key>glyphSize</key><real>14</real>
+        <key>textSize</key><real>15</real>
+        <key>glyphSize</key><real>15</real>
         <key>spacing</key><real>6</real>
         <key>disabledOpacity</key><real>0.4</real>
     </dict>
-    <key>empty</key>
-    <dict>
-        <key>height</key><real>52</real>
-        <key>radius</key><real>22</real>
-        <key>textSize</key><real>15</real>
-        <key>lineWidth</key><real>1</real>
-        <key>dash</key>
-        <array><real>4</real><real>3</real></array>
-    </dict>
-    <key>onNowList</key>
-    <dict>
-        <key>radius</key><real>22</real>
-        <key>borderWidth</key><real>1</real>
-        <key>horizontalPadding</key><real>14</real>
-        <key>topPadding</key><real>6</real>
-        <key>bottomPadding</key><real>4</real>
-        <key>groupSize</key><real>12</real>
-        <key>groupTracking</key><real>0.06</real>
-        <key>groupTopPadding</key><real>8</real>
-        <key>groupBottomPadding</key><real>2</real>
-        <key>row</key>
-        <dict>
-            <key>rowHeight</key><real>44</real>
-            <key>rowSpacing</key><real>12</real>
-            <key>icon</key><real>30</real>
-            <key>glyph</key><real>16</real>
-            <key>glowBlur</key><real>14</real>
-            <key>glowOpacity</key><real>0.53</real>
-            <key>nameSize</key><real>15</real>
-            <key>detailSize</key><real>12</real>
-            <key>switchWidth</key><real>48</real>
-            <key>switchHeight</key><real>28</real>
-            <key>knob</key><real>22</real>
-            <key>knobInset</key><real>3</real>
-        </dict>
-    </dict>
     <key>hint</key>
     <dict>
-        <key>radius</key><real>22</real>
+        <key>radius</key><real>20</real>
         <key>horizontalPadding</key><real>16</real>
         <key>verticalPadding</key><real>14</real>
         <key>spacing</key><real>12</real>
-        <key>iconSize</key><real>34</real>
-        <key>glyphSize</key><real>18</real>
-        <key>textSize</key><real>14</real>
+        <key>glyphSize</key><real>22</real>
+        <key>textSize</key><real>15</real>
+        <key>textOpacity</key><real>0.92</real>
+    </dict>
+    <!-- Wallpaper stops (0 top ... 1 bottom) for GlowWallpaperTop / Mid / Low / Bottom: the day board in light appearance, the night board in dark. -->
+    <key>wallpaper</key>
+    <dict>
+        <key>lightStops</key>
+        <array><real>0</real><real>0.34</real><real>0.68</real><real>1</real></array>
+        <key>darkStops</key>
+        <array><real>0</real><real>0.38</real><real>0.72</real><real>1</real></array>
+    </dict>
+    <!-- Real glass (iOS 26) tinted with GlowGlassTint so white text reads over the light day wallpaper. -->
+    <key>glass</key>
+    <dict>
+        <key>tintOpacity</key><real>0.52</real>
+        <key>dimmedOpacity</key><real>0.55</real>
+        <key>subtextOpacity</key><real>0.75</real>
+        <key>textShadowOpacity</key><real>0.25</real>
+        <key>textShadowBlur</key><real>8</real>
+        <key>textShadowOffsetY</key><real>1</real>
+    </dict>
+    <!-- docs/ios27-option-a/HomeOptionA.dc.html: the iPhone Home screen. -->
+    <key>phone</key>
+    <dict>
+        <key>titleSize</key><real>34</real>
+        <key>summarySize</key><real>15</real>
+        <key>summaryOpacity</key><real>0.88</real>
+        <key>summarySpacing</key><real>4</real>
+        <key>sectionTitleSize</key><real>20</real>
+        <key>roomLabelSize</key><real>17</real>
+        <key>roomLabelTopPadding</key><real>4</real>
+        <key>roomLabelLeadingPadding</key><real>2</real>
+        <key>sectionSpacing</key><real>18</real>
+        <key>contentSpacing</key><real>10</real>
+        <key>capsuleHeight</key><real>44</real>
+        <key>capsuleButton</key><real>40</real>
+        <key>capsulePadding</key><real>6</real>
+        <key>capsuleGlyph</key><real>20</real>
+        <key>capsuleTopPadding</key><real>4</real>
+        <key>titleOverlap</key><real>8</real>
+        <key>sceneCircle</key><real>32</real>
+        <key>sceneCircleOpacity</key><real>0.2</real>
+        <key>sceneGlyph</key><real>16</real>
+        <key>hintIcon</key><string>star.fill</string>
+    </dict>
+    <!-- Icon colour of an item that is on: its type's system colour (typeColours in TuyaCloud.plist), else this. A light colour whose contrast against the white tile is below minContrast is darkened by darkenStep until it meets it. -->
+    <key>typeColour</key>
+    <dict>
+        <key>fallbackName</key><string>gray</string>
+        <key>minContrast</key><real>3</real>
+        <key>darkenStep</key><real>0.05</real>
     </dict>
     <key>scene</key>
     <dict>
@@ -149,35 +155,21 @@
     <key>tile</key>
     <dict>
         <key>columns</key><integer>2</integer>
-        <key>spacing</key><real>12</real>
-        <key>height</key><real>116</real>
-        <key>radius</key><real>24</real>
-        <key>padding</key><real>14</real>
-        <key>borderWidth</key><real>1</real>
-        <key>iconSize</key><real>38</real>
-        <key>glyphSize</key><real>20</real>
-        <key>badgeSize</key><real>13</real>
+        <key>spacing</key><real>10</real>
+        <key>minHeight</key><real>64</real>
+        <key>radius</key><real>20</real>
+        <key>horizontalPadding</key><real>12</real>
+        <key>verticalPadding</key><real>10</real>
+        <key>contentSpacing</key><real>10</real>
+        <key>iconSize</key><real>32</real>
+        <key>glyphSize</key><real>26</real>
         <key>nameSize</key><real>15</real>
-        <key>stateSize</key><real>12</real>
-        <key>textSpacing</key><real>6</real>
-        <key>litSubtitleOpacity</key><real>0.78</real>
-        <key>litIconOpacity</key><real>0.4</real>
-        <key>onIconOpacity</key><real>0.08</real>
-        <key>trackOpacity</key><real>0.16</real>
-        <key>fillOpacity</key><real>0.42</real>
-        <key>barHeight</key><real>4</real>
-        <key>barRadius</key><real>2</real>
-        <key>glowOffsetY</key><real>14</real>
-        <key>glowBlur</key><real>32</real>
-        <key>glowSpread</key><real>-10</real>
-        <key>glowOpacity</key><real>0.6</real>
-        <key>gradientCenterX</key><real>0.15</real>
-        <key>gradientCenterY</key><real>0</real>
-        <key>gradientRadiusX</key><real>1.3</real>
-        <key>gradientRadiusY</key><real>1</real>
-        <key>gradientMiddle</key><real>0.55</real>
-        <key>lightMix</key><real>0.45</real>
-        <key>darkMix</key><real>0.22</real>
+        <key>nameLines</key><integer>2</integer>
+        <key>stateSize</key><real>13</real>
+        <key>onFillOpacity</key><real>0.94</real>
+        <key>onShadowOffsetY</key><real>2</real>
+        <key>onShadowBlur</key><real>12</real>
+        <key>onShadowOpacity</key><real>0.12</real>
         <key>pillHeight</key><real>26</real>
         <key>pillHorizontalPadding</key><real>9</real>
         <key>pillSize</key><real>12</real>
@@ -186,22 +178,7 @@
     </dict>
     <key>tabBar</key>
     <dict>
-        <key>sideMargin</key><real>20</real>
-        <key>bottomMargin</key><real>24</real>
-        <key>height</key><real>64</real>
-        <key>radius</key><real>32</real>
-        <key>padding</key><real>6</real>
-        <key>itemRadius</key><real>26</real>
-        <key>iconSize</key><real>22</real>
-        <key>labelSize</key><real>11</real>
-        <key>itemSpacing</key><real>2</real>
-        <key>fillOpacity</key><real>0.86</real>
-        <key>borderOpacity</key><real>0.08</real>
-        <key>borderWidth</key><real>1</real>
-        <key>selectedOpacity</key><real>0.14</real>
-        <key>shadowOffsetY</key><real>16</real>
-        <key>shadowBlur</key><real>40</real>
-        <key>shadowOpacity</key><real>0.5</real>
+        <key>accentName</key><string>orange</string>
     </dict>
     <key>colourNames</key>
     <dict>

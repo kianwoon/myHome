@@ -191,6 +191,25 @@
             <key>Air purifiers</key>
             <string>Air purifier</string>
         </dict>
+        <!-- Optional. Icon colour of a device that is on, per categoryTypes name: a
+             system colour name (red, orange, yellow, green, mint, teal, cyan, blue,
+             indigo, purple, pink, brown, gray). A type with no entry, light groups
+             (they show their own lit colour) and speakers take the theme's fallback. -->
+        <key>typeColours</key>
+        <dict>
+            <key>Lights</key>
+            <string>yellow</string>
+            <key>Fans</key>
+            <string>teal</string>
+            <key>Plugs</key>
+            <string>green</string>
+            <key>Switches</key>
+            <string>green</string>
+            <key>Curtains</key>
+            <string>indigo</string>
+            <key>Air purifiers</key>
+            <string>mint</string>
+        </dict>
         <!-- Optional. Battery level on device tiles: product-spec dp codes that
              carry it (a Value dp, read against its own range), tried in order;
              the percent at or below which it shows as low (red); and the SF

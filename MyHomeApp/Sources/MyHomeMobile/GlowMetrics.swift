@@ -10,9 +10,11 @@ extension GlowTheme {
         let header: Header
         let greeting: Greeting
         let allOff: AllOff
-        let empty: Empty
-        let onNowList: OnNowList
         let hint: Hint
+        let wallpaper: Wallpaper
+        let glass: Glass
+        let phone: Phone
+        let typeColour: TypeColour
         let scene: Scene
         let tile: Tile
         let tabBar: TabBar
@@ -40,19 +42,10 @@ extension GlowTheme {
         }
 
         struct Header: Decodable {
-            let eyebrowSize: Double
-            /// In em.
-            let eyebrowTracking: Double
-            let greetingSize: Double
-            let textSpacing: Double
-            let summarySize: Double
             let summarySpacing: Double
             let dotSize: Double
             let dotGlowBlur: Double
             let dotGlowOpacity: Double
-            let accountsSize: Double
-            let accountsGlyph: Double
-            let accountsBorder: Double
         }
 
         /// Hours (0...23) at which each part of the day starts; the evening runs until the morning.
@@ -72,15 +65,7 @@ extension GlowTheme {
             let disabledOpacity: Double
         }
 
-        struct Empty: Decodable {
-            let height: Double
-            let radius: Double
-            let textSize: Double
-            let lineWidth: Double
-            let dash: [Double]
-        }
-
-        /// One line of an "On now" list (icon, name, switch), shared by the iPhone list and the iPad card.
+        /// One line of the iPad's "On now" card (icon, name, switch).
         struct OnNowRow: Decodable {
             let rowHeight: Double
             let rowSpacing: Double
@@ -96,29 +81,77 @@ extension GlowTheme {
             let knobInset: Double
         }
 
-        /// The iPhone's "On now" card: every item that is on, grouped by room (Main.dc.html).
-        struct OnNowList: Decodable {
-            let radius: Double
-            let borderWidth: Double
-            let horizontalPadding: Double
-            let topPadding: Double
-            let bottomPadding: Double
-            let groupSize: Double
-            let groupTracking: Double
-            let groupTopPadding: Double
-            let groupBottomPadding: Double
-            let row: OnNowRow
-        }
-
-        /// The dashed card that stands in for Favorites until something is pinned (its dashes are `empty`'s).
+        /// The glass card that stands in for Favorites until something is pinned
+        /// (docs/ios27-option-a). Its text is white at `Glass.subtextOpacity`.
         struct Hint: Decodable {
             let radius: Double
             let horizontalPadding: Double
             let verticalPadding: Double
             let spacing: Double
-            let iconSize: Double
             let glyphSize: Double
             let textSize: Double
+            let textOpacity: Double
+        }
+
+        /// Where the four wallpaper colours sit along the gradient (0 top ... 1 bottom): the day board's
+        /// stops in light appearance, the night board's in dark. Four values each, top to bottom.
+        struct Wallpaper: Decodable {
+            let lightStops: [Double]
+            let darkStops: [Double]
+        }
+
+        /// Real iOS 26 glass over the wallpaper: the tint's strength and the opacities of white on it.
+        struct Glass: Decodable {
+            /// Opacity of `Token.glassTint` in the glass, so white text reads over the light wallpaper.
+            let tintOpacity: Double
+            /// An offline tile: how faint its glass and text are.
+            let dimmedOpacity: Double
+            /// Secondary white text and glyphs on glass or the wallpaper (a state line, a summary).
+            let subtextOpacity: Double
+            /// Text on the wallpaper itself (the screen title, section and room labels) is shadowed so
+            /// it reads over the lighter parts of the day gradient.
+            let textShadowOpacity: Double
+            let textShadowBlur: Double
+            let textShadowOffsetY: Double
+        }
+
+        /// The iPhone Home screen (docs/ios27-option-a/HomeOptionA.dc.html), a 390 x 844 frame.
+        struct Phone: Decodable {
+            let titleSize: Double
+            let summarySize: Double
+            let summaryOpacity: Double
+            let summarySpacing: Double
+            let sectionTitleSize: Double
+            let roomLabelSize: Double
+            /// Space above a room label inside "On now" (on top of the section's own spacing).
+            let roomLabelTopPadding: Double
+            let roomLabelLeadingPadding: Double
+            let sectionSpacing: Double
+            let contentSpacing: Double
+            /// The top-right glass capsule that holds "New scene" and "Accounts".
+            let capsuleHeight: Double
+            let capsuleButton: Double
+            let capsulePadding: Double
+            let capsuleGlyph: Double
+            let capsuleTopPadding: Double
+            /// How far the title block is pulled up under the capsule.
+            let titleOverlap: Double
+            /// A scene tile's translucent glyph circle.
+            let sceneCircle: Double
+            let sceneCircleOpacity: Double
+            let sceneGlyph: Double
+            /// SF Symbol of the Favorites hint card.
+            let hintIcon: String
+        }
+
+        /// Icon colours of an item that is on: configured type colours name a system colour; one
+        /// that is missing or unknown takes `fallbackName`. A light colour too pale for the white
+        /// tile is darkened (hue kept) in `darkenStep` fractions toward black until its contrast
+        /// against the tile reaches `minContrast`.
+        struct TypeColour: Decodable {
+            let fallbackName: String
+            let minContrast: Double
+            let darkenStep: Double
         }
 
         struct Scene: Decodable {
@@ -152,35 +185,23 @@ extension GlowTheme {
         struct Tile: Decodable {
             let columns: Int
             let spacing: Double
-            let height: Double
+            /// A tile is at least this tall and grows with its name (up to `nameLines` lines).
+            let minHeight: Double
             let radius: Double
-            let padding: Double
-            let borderWidth: Double
+            let horizontalPadding: Double
+            let verticalPadding: Double
+            /// Between the icon and the words.
+            let contentSpacing: Double
             let iconSize: Double
             let glyphSize: Double
-            let badgeSize: Double
             let nameSize: Double
+            let nameLines: Int
             let stateSize: Double
-            let textSpacing: Double
-            let litSubtitleOpacity: Double
-            let litIconOpacity: Double
-            let onIconOpacity: Double
-            let trackOpacity: Double
-            let fillOpacity: Double
-            let barHeight: Double
-            let barRadius: Double
-            let glowOffsetY: Double
-            let glowBlur: Double
-            /// Negative pulls the glow in under the tile, as the mockup's CSS spread does.
-            let glowSpread: Double
-            let glowOpacity: Double
-            let gradientCenterX: Double
-            let gradientCenterY: Double
-            let gradientRadiusX: Double
-            let gradientRadiusY: Double
-            let gradientMiddle: Double
-            let lightMix: Double
-            let darkMix: Double
+            /// An item that is on: the paper fill's opacity and its soft shadow.
+            let onFillOpacity: Double
+            let onShadowOffsetY: Double
+            let onShadowBlur: Double
+            let onShadowOpacity: Double
             let pillHeight: Double
             let pillHorizontalPadding: Double
             let pillSize: Double
@@ -188,23 +209,9 @@ extension GlowTheme {
             let pillSpacing: Double
         }
 
+        /// The system tab bar: only its selected-item colour (a system colour name, `GlowTheme.systemColour`).
         struct TabBar: Decodable {
-            let sideMargin: Double
-            let bottomMargin: Double
-            let height: Double
-            let radius: Double
-            let padding: Double
-            let itemRadius: Double
-            let iconSize: Double
-            let labelSize: Double
-            let itemSpacing: Double
-            let fillOpacity: Double
-            let borderOpacity: Double
-            let borderWidth: Double
-            let selectedOpacity: Double
-            let shadowOffsetY: Double
-            let shadowBlur: Double
-            let shadowOpacity: Double
+            let accentName: String
         }
 
         /// A bucket of a 0...N scale: the first whose `upTo` is above the value. `name` is a

@@ -40,11 +40,13 @@ extension HomeLayout {
     }
 }
 
-/// The look of one device / light-group tile (Glow, docs/glow-mockup): icon, name and state. It is
-/// only a label; the caller wraps it in a Button or NavigationLink.
+/// The look of one device / light-group tile (docs/ios27-option-a): icon on the left, the name
+/// (up to two lines, never cut to one) and a state line. It is only a label; the caller wraps it
+/// in a Button or NavigationLink.
 ///
-/// A lit light fills with a radial gradient of its own colour and glows; any other item that is on
-/// takes the neutral on look; an item that is off is a dark card.
+/// ON is a near-white card with black text and the icon in `tint` (the device type's colour, or a
+/// lit light's own); OFF is glass with white text; an item that cannot be reached is dimmed glass
+/// with a red state. Draw tiles inside a `GlassEffectContainer` so the glass of neighbours blends.
 struct TileView: View {
     let icon: String
     let title: String
@@ -52,168 +54,70 @@ struct TileView: View {
     let isOn: Bool
     let busy: Bool
     let layout: HomeLayout
+    /// The icon colour of an item that is on.
+    let tint: Color
     /// Battery level as a fraction of full; nil hides the battery reading.
     var battery: Double? = nil
-    /// The colour a light that is on really shows; nil takes the neutral on look.
-    var light: BriturnRGB? = nil
-    /// True when the item cannot be reached: its state shows as a red badge.
+    /// True when the item cannot be reached: its state shows in red on dimmed glass.
     var offline: Bool = false
-    /// How bright a lit light is, as a fraction of full; nil shows no level bar or percent.
-    var level: Double? = nil
 
     private var m: GlowTheme.Metrics.Tile { GlowTheme.metrics.tile }
-
-    /// How the tile looks; changes animate together (fill, glow, bar).
-    private enum Look: Equatable {
-        case lit(BriturnRGB)
-        case on
-        case off
-    }
-
-    private var look: Look {
-        guard isOn else { return .off }
-        return light.map(Look.lit) ?? .on
-    }
-
+    private var glass: GlowTheme.Metrics.Glass { GlowTheme.metrics.glass }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: m.radius) }
 
-    // MARK: Palette per look
+    /// A reachable item that is on takes the white card; everything else is glass.
+    private var lit: Bool { isOn && !offline }
 
-    private var foreground: Color {
-        switch look {
-        case .lit: return .glow(.litText)
-        case .on: return .glow(.onText)
-        case .off: return .glow(.text)
-        }
-    }
-
-    private var subtitle: Color {
-        switch look {
-        case .lit: return Color.glow(.litText).opacity(m.litSubtitleOpacity)
-        case .on: return .glow(.onSubtext)
-        case .off: return .glow(.textMuted)
-        }
-    }
-
-    private var iconFill: Color {
-        switch look {
-        case .lit: return Color.glow(.paper).opacity(m.litIconOpacity)
-        case .on: return Color.glow(.ink).opacity(m.onIconOpacity)
-        case .off: return .glow(.control)
-        }
-    }
-
-    private var iconInk: Color {
-        if case .off = look { return .glow(.textMuted) }
-        return foreground
-    }
-
-    // MARK: Body
+    private var nameInk: Color { lit ? .glow(.ink) : .glow(.paper) }
+    private var iconInk: Color { lit ? tint : .glow(.paper) }
+    private var stateInk: Color { lit ? .glow(.tileSubtext) : Color.glow(.paper).opacity(glass.subtextOpacity) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            topRow
-            Spacer(minLength: 0)
-            VStack(alignment: .leading, spacing: m.textSpacing) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(title)
-                        .font(GlowTheme.font(m.nameSize, .heavy))
-                        .lineLimit(1)
-                    stateLine
-                }
-                levelBar
-            }
-        }
-        .foregroundStyle(foreground)
-        .padding(m.padding)
-        .frame(maxWidth: .infinity, minHeight: m.height, maxHeight: m.height, alignment: .topLeading)
-        .background { fill.clipShape(shape) }
-        .background { glow }
-        .overlay { border }
-        .contentShape(shape)
-        .stateMotion(value: look)
-        .stateMotion(value: level)
-    }
-
-    private var topRow: some View {
-        HStack(alignment: .center, spacing: 0) {
+        HStack(spacing: m.contentSpacing) {
             Image(systemName: icon)
-                .font(.system(size: m.glyphSize, weight: .semibold))
+                .font(.system(size: m.glyphSize))
                 .foregroundStyle(iconInk)
                 .frame(width: m.iconSize, height: m.iconSize)
-                .background(iconFill, in: Circle())
+                .opacity(offline ? glass.dimmedOpacity : 1)
                 .accessibilityHidden(true)
-            Spacer(minLength: 0)
-            HStack(spacing: m.pillSpacing) {
-                if busy { ProgressView().tint(foreground) }
-                if let percent = levelPercent {
-                    Text(percent).font(GlowTheme.font(m.badgeSize, .heavy).monospacedDigit())
-                }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title)
+                    .font(GlowTheme.font(m.nameSize, .semibold))
+                    .foregroundStyle(nameInk)
+                    .lineLimit(m.nameLines)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .opacity(offline ? glass.dimmedOpacity : 1)
+                stateLine
                 if let battery { batteryLabel(battery) }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if busy { ProgressView().tint(nameInk) }
         }
+        .padding(.horizontal, m.horizontalPadding)
+        .padding(.vertical, m.verticalPadding)
+        .frame(maxWidth: .infinity, minHeight: m.minHeight, alignment: .leading)
+        .background { fill }
+        .contentShape(shape)
+        .stateMotion(value: lit)
     }
 
-    @ViewBuilder private var stateLine: some View {
-        if offline {
-            GlowPill(symbol: layout.offlineIcon, fill: .dangerFill, ink: .dangerText) { Text(state) }
-        } else {
-            Text(state)
-                .font(GlowTheme.font(m.stateSize, .semibold))
-                .foregroundStyle(subtitle)
-                .lineLimit(1)
-        }
+    /// The state words: grey on the white card, white on glass, red when the item is unreachable.
+    private var stateLine: some View {
+        Text(state)
+            .font(GlowTheme.font(m.stateSize, .regular))
+            .foregroundStyle(offline ? Color.glow(.dangerText) : stateInk)
+            .lineLimit(1)
     }
-
-    /// The brightness of a lit light, "70%".
-    private var levelPercent: String? {
-        guard case .lit = look, let level else { return nil }
-        return level.formatted(.percent.precision(.fractionLength(0)))
-    }
-
-    /// A thin bar at the bottom of a lit tile: the level in dark ink over a fainter track. Off and
-    /// neutral tiles keep the space so every tile has the same layout.
-    private var levelBar: some View {
-        let lit: Bool = { if case .lit = look { return true } else { return false } }()
-        return Capsule()
-            .fill(lit ? Color.glow(.ink).opacity(m.trackOpacity) : .clear)
-            .overlay(alignment: .leading) {
-                GeometryReader { bar in
-                    Capsule()
-                        .fill(lit ? Color.glow(.ink).opacity(m.fillOpacity) : .clear)
-                        .frame(width: bar.size.width * min(1, max(0, level ?? 0)))
-                }
-            }
-            .frame(height: m.barHeight)
-            .accessibilityHidden(true)
-    }
-
-    // MARK: Background layers
 
     @ViewBuilder private var fill: some View {
-        switch look {
-        case .lit(let rgb): LitGradient(rgb: rgb, metrics: m)
-        case .on: Color.glow(.onFill)
-        case .off: Color.glow(.surface)
-        }
-    }
-
-    /// The coloured glow under a lit tile. CSS `box-shadow` with a negative spread: the same shape
-    /// pulled in, blurred and moved down.
-    @ViewBuilder private var glow: some View {
-        if case .lit(let rgb) = look {
-            shape
-                .fill(rgb.swiftUI.opacity(m.glowOpacity))
-                .padding(-m.glowSpread)
-                .blur(radius: GlowTheme.radius(forBlur: m.glowBlur))
-                .offset(y: m.glowOffsetY)
-                .accessibilityHidden(true)
-        }
-    }
-
-    @ViewBuilder private var border: some View {
-        if case .off = look {
-            shape.strokeBorder(Color.glow(.border), lineWidth: m.borderWidth)
+        if lit {
+            shape.fill(Color.glow(.paper).opacity(m.onFillOpacity))
+                .shadow(color: Color.glow(.ink).opacity(m.onShadowOpacity),
+                        radius: GlowTheme.radius(forBlur: m.onShadowBlur), x: 0, y: m.onShadowOffsetY)
+        } else {
+            shape.fill(.clear)
+                .glowGlass(in: shape, interactive: true)
+                .opacity(offline ? glass.dimmedOpacity : 1)
         }
     }
 
@@ -233,36 +137,12 @@ struct TileView: View {
                     if let symbol { Image(systemName: symbol) }
                     text
                 }
-                .font(GlowTheme.font(m.stateSize, .semibold))
-                .foregroundStyle(subtitle)
+                .font(GlowTheme.font(m.stateSize, .regular))
+                .foregroundStyle(stateInk)
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("tile.battery \(text)"))
-    }
-}
-
-/// The radial fill of a lit tile: the light's colour blended toward white at the highlight, the
-/// colour itself in the middle, and blended toward black at the far edge. The gradient is an
-/// ellipse wider than the tile, centred near its top-left, as the mockup's CSS.
-private struct LitGradient: View {
-    let rgb: BriturnRGB
-    let metrics: GlowTheme.Metrics.Tile
-
-    var body: some View {
-        let paper = GlowTheme.rgb(.paper), ink = GlowTheme.rgb(.ink)
-        GeometryReader { tile in
-            EllipticalGradient(
-                stops: [
-                    .init(color: rgb.mixed(with: paper, fraction: metrics.lightMix).swiftUI, location: 0),
-                    .init(color: rgb.swiftUI, location: metrics.gradientMiddle),
-                    .init(color: rgb.mixed(with: ink, fraction: metrics.darkMix).swiftUI, location: 1)],
-                center: UnitPoint(x: metrics.gradientCenterX / metrics.gradientRadiusX,
-                                  y: metrics.gradientCenterY / metrics.gradientRadiusY),
-                startRadiusFraction: 0, endRadiusFraction: 1)
-                .frame(width: tile.size.width * metrics.gradientRadiusX,
-                       height: tile.size.height * metrics.gradientRadiusY)
-        }
     }
 }
 

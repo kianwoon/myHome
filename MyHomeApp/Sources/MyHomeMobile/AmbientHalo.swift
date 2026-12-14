@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The Home screen's backdrop: the Glow background colour and, at its top-left, a blurred ellipse
-/// in the colour of the brightest lit light. With no light lit (`colour` nil) there is no ellipse.
+/// The Home screen's backdrop: the wallpaper and, at its top-left, a blurred ellipse in the colour
+/// of the brightest lit light. With no light lit (`colour` nil) there is no ellipse; the iPhone
+/// passes none (its boards show the bare wallpaper).
 /// Fills whatever it is the background of, safe areas included.
 struct AmbientHalo: View {
     let colour: Color?
@@ -13,7 +14,7 @@ struct AmbientHalo: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Color.glow(.background)
+            GlowWallpaper()
             Ellipse()
                 .fill(colour ?? .clear)
                 .frame(width: m.width, height: m.height)

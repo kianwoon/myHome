@@ -74,28 +74,19 @@ struct MainTabView: View {
         }
     }
 
-    /// Compact width (iPhone, narrow iPad window): the floating tab bar. The `TabView` still holds
-    /// each section (so its navigation stack and state survive a tab change) but its own bar is hidden.
+    /// Compact width (iPhone, narrow iPad window): the system tab bar, which iOS draws in its own
+    /// glass. Each tab keeps its own navigation stack and state. The selected item takes the accent
+    /// colour; it is set on the `TabView` only, and each tab's content resets it, so a button or
+    /// switch inside a tab is not orange.
     private func tabLayout(_ layout: HomeLayout) -> some View {
         TabView(selection: $section) {
             ForEach(MainSection.allCases) { item in
-                content(item, layout)
-                    // Scroll content, and pages pushed from it, stop above the floating bar.
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        Color.clear.frame(height: FloatingTabBar.clearance)
-                    }
-                    // The hide request comes from each tab's content, which is where TabView reads it.
-                    .toolbar(.hidden, for: .tabBar)
-                    .tag(item)
+                Tab(item.title, systemImage: item.symbol, value: item) {
+                    content(item, layout).tint(.primary)
+                }
             }
         }
-        .overlay {
-            // Placed from the screen's bottom edge (as the mockup measures it), not the safe area.
-            FloatingTabBar(selection: $section)
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .ignoresSafeArea(edges: .bottom)
-        }
-        .tint(.primary)
+        .tint(GlowTheme.systemColour(named: GlowTheme.metrics.tabBar.accentName) ?? .primary)
     }
 
     /// Regular width (iPad): the sections in a sidebar, the chosen one in the detail column.
