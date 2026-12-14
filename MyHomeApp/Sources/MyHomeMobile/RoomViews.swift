@@ -380,7 +380,7 @@ private struct TileGridPage<Trailing: View>: View {
                 .font(GlowTheme.font(phone.titleSize, .bold))
                 .wallpaperText()
                 .accessibilityAddTraits(.isHeader)
-            Text(context.summaryText(items))
+            Text(context.summaryText(items, layout: layout))
                 .font(GlowTheme.font(phone.summarySize, .medium))
                 .wallpaperText(phone.summaryOpacity)
         }

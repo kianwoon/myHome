@@ -92,11 +92,19 @@ extension HomeContext {
     func isOpen(_ item: HomeItem, layout: HomeLayout) -> Bool? {
         guard case .device(let row) = item, isReachable(row), let model = deviceModel(row), model.powerControl == nil,
               let codes = layout.positionCodes, let closedAt = layout.closedAtPercent else { return nil }
-        return model.isOpen(codes: codes, closedAt: closedAt)
+        return model.isOpen(codes: codes, closedAt: closedAt, inverted: layout.positionInverted ?? false)
     }
 
-    /// On, or open: what a card draws as lit.
-    private func isLit(_ item: HomeItem, layout: HomeLayout) -> Bool {
+    /// How open a reachable device with a position and no power switch is (0...100, after
+    /// `positionInverted`); nil for anything else or while it has no reading.
+    func openPercent(_ item: HomeItem, layout: HomeLayout) -> Double? {
+        guard case .device(let row) = item, isReachable(row), let model = deviceModel(row), model.powerControl == nil,
+              let codes = layout.positionCodes else { return nil }
+        return model.openPercent(codes: codes, inverted: layout.positionInverted ?? false)
+    }
+
+    /// On, or open: what a card or tile draws as lit.
+    func isLit(_ item: HomeItem, layout: HomeLayout) -> Bool {
         (isOn(item) == true && !isOffline(item)) || isOpen(item, layout: layout) == true
     }
 
@@ -148,12 +156,14 @@ extension HomeContext {
         return ranked.sorted { $0.rank.lexicographicallyPrecedes($1.rank) }.map(\.glyph)
     }
 
-    /// "4 on, 3 offline": the items on, then (only when there are any) the items offline; "All off"
-    /// when nothing is on. Counts the same items the tiles show.
-    func summaryText(_ items: [HomeItem]) -> String {
-        let on = items.filter { isOn($0) == true && !isOffline($0) }.count
-        let offline = items.filter { isOffline($0) }.count
-        let first = on > 0 ? String(localized: "rooms.status.on \(on)") : String(localized: "rooms.allOff")
+    /// "4 on, 3 offline": the state line of `roomStatus` (on / "All off" for switchable items, open /
+    /// closed for curtains, both when mixed), then (only when there are any) the items offline. A page
+    /// with nothing switchable and no position reading keeps "All off". Counts the same items the tiles show.
+    func summaryText(_ items: [HomeItem], layout: HomeLayout) -> String {
+        let status = roomStatus(items, layout: layout)
+        let offline = status.offline
+        let first = status.switchable || status.open + status.closed > 0
+            ? (status.stateLine.text ?? String(localized: "rooms.allOff")) : String(localized: "rooms.allOff")
         guard offline > 0 else { return first }
         let second = String(localized: "rooms.status.offline \(offline)")
         return String(localized: "rooms.status.join \(first) \(second)")

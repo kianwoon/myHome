@@ -78,7 +78,7 @@ struct ItemTile: View {
 
     private var label: TileView {
         TileView(icon: layout.icon(for: item), title: item.title, state: stateText,
-                 isOn: context.isOn(item) == true, busy: context.isBusy(item) || isUpdating, layout: layout,
+                 isOn: context.isLit(item, layout: layout), busy: context.isBusy(item) || isUpdating, layout: layout,
                  tint: context.iconColour(item, layout: layout), battery: batteryLevel, offline: isOffline,
                  keptOn: context.isKeptOn(item) && context.canKeepOn(item))
     }
@@ -139,12 +139,20 @@ struct ItemTile: View {
         .disabled(!context.canToggle(item) || context.isBusy(item))
     }
 
+    /// "Closed", "Open" or "40% open" for a curtain with a reading; nil without one.
+    private var positionText: String? {
+        guard let open = context.openPercent(item, layout: layout), let isOpen = context.isOpen(item, layout: layout) else { return nil }
+        let percent = Int(open.rounded())
+        if !isOpen { return String(localized: "tile.position.closed") }
+        return percent >= 100 ? String(localized: "tile.position.open") : String(localized: "tile.position.percentOpen \(percent)")
+    }
+
     private var stateText: String {
         switch item {
         case .device(let row):
             if !context.isReachable(row) { return String(localized: "tile.offline") }
             guard let model = context.deviceModel(row), model.powerControl != nil else {
-                return String(localized: "tile.controls")
+                return positionText ?? String(localized: "tile.controls")
             }
             guard let on = model.isOn else { return String(localized: "tile.unknown") }
             return on ? String(localized: "tile.on") : String(localized: "tile.off")

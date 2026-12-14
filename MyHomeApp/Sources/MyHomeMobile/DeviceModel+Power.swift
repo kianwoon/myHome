@@ -46,8 +46,14 @@ extension DeviceModel {
         }
     }
 
-    /// True when the position is above `closedAt` percent, false at or below it; nil when unknown.
-    func isOpen(codes: [String], closedAt: Double) -> Bool? {
-        positionPercent(codes: codes).map { $0 > closedAt }
+    /// The one source of truth for how open the device is (0...100): the position itself, or 100 minus
+    /// it when the motor counts closed (`inverted`); nil when unknown.
+    func openPercent(codes: [String], inverted: Bool) -> Double? {
+        positionPercent(codes: codes).map { inverted ? 100 - $0 : $0 }
+    }
+
+    /// True when the open percent is above `closedAt`, false at or below it; nil when unknown.
+    func isOpen(codes: [String], closedAt: Double, inverted: Bool) -> Bool? {
+        openPercent(codes: codes, inverted: inverted).map { $0 > closedAt }
     }
 }

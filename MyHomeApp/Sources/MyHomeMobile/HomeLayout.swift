@@ -82,6 +82,8 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     /// Position percent at or below which a positioned device (a curtain) reads closed; above it, open.
     /// Optional: absent = no device reads open or closed.
     let closedAtPercent: Double?
+    /// True when the motor reports 100 for closed (the dp counts closed, not open). Optional: absent = false.
+    let positionInverted: Bool?
     /// Battery percent at or below which a tile flags the battery as low. Optional: absent = never flagged.
     let batteryLowPercent: Int?
     /// SF Symbols beside a tile's battery level, normal and low. Optional: absent = the number alone.
@@ -160,7 +162,7 @@ struct HomeLayout: Decodable, Equatable, Sendable {
         case briturnSendDebounceSeconds, briturnHapticStepPercent, briturnBLEHeardSeconds
         case briturnBLEIdleSeconds, briturnBLEAckSeconds
         case genericDeviceIcon, lightGroupIcon, speakerIcon, roomIcon, categoryIcons, specCodeIcons, categoryTypes, categoryTypeSingular, typeColours, speakerColour
-        case positionCodes, closedAtPercent
+        case positionCodes, closedAtPercent, positionInverted
         case batteryCodes, batteryLowPercent, batteryIcon, batteryLowIcon, offlineIcon, offIcon
         case primaryPowerRule
     }

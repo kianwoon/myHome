@@ -226,6 +226,11 @@
         </array>
         <key>closedAtPercent</key>
         <integer>0</integer>
+        <!-- Optional. Open percent is the reading itself, or 100 minus it when this is true: set it
+             true when the motor reports 100 for closed. closedAtPercent is then read on the open
+             percent. Absent = false. -->
+        <key>positionInverted</key>
+        <false/>
         <!-- Optional. Battery level on device tiles: product-spec dp codes that
              carry it (a Value dp, read against its own range), tried in order;
              the percent at or below which it shows as low (red); and the SF
