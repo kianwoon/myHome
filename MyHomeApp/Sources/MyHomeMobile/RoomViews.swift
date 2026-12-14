@@ -2,15 +2,17 @@ import SwiftUI
 
 /// Rooms tab, arranged like the desktop: Tuya rooms, then Briturn light
 /// groups, then devices in no room, each under its own header. A card opens
-/// the room; its switch drives the whole room. The search bar narrows the
-/// rooms by name and lists the devices and light groups whose name (or one
-/// of whose lights' names) matches, wherever they live.
+/// the room; its switch drives the whole room. A Rooms / Types picker switches
+/// to device tiles grouped by type instead (see `HomeTypeGroup`). The search
+/// bar narrows the rooms by name and lists the devices and light groups whose
+/// name (or one of whose lights' names) matches, wherever they live.
 struct RoomsTab: View {
     @ObservedObject var context: HomeContext
     let layout: HomeLayout
     @State private var query = ""
     @State private var showAddSpeaker = false
     @State private var showNearby = false
+    @AppStorage("roomsGrouping") private var grouping: RoomsGrouping = .rooms
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -19,7 +21,15 @@ struct RoomsTab: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: layout.gridSpacing) {
-                    if trimmedQuery.isEmpty { allRooms } else { searchResults(trimmedQuery) }
+                    if trimmedQuery.isEmpty {
+                        groupingPicker
+                        switch grouping {
+                        case .rooms: allRooms
+                        case .types: allTypes
+                        }
+                    } else {
+                        searchResults(trimmedQuery)
+                    }
                 }
                 .padding(layout.gridSpacing)
                 if context.rooms.isEmpty {
@@ -62,6 +72,24 @@ struct RoomsTab: View {
         }
     }
 
+    private var groupingPicker: some View {
+        Picker("rooms.groupBy", selection: $grouping) {
+            ForEach(RoomsGrouping.allCases, id: \.self) { option in
+                Text(Self.title(option)).tag(option)
+            }
+        }
+        .pickerStyle(.segmented)
+    }
+
+    /// Every device, light group and speaker as tiles, one section per type.
+    @ViewBuilder private var allTypes: some View {
+        ForEach(HomeTypeGroup.build(context.allItems, types: layout.categoryTypes ?? [:])) { group in
+            Label { Self.header(group.kind) } icon: { Image(systemName: icon(for: group)) }
+                .font(.title3.weight(.semibold))
+            tileGrid(group.items)
+        }
+    }
+
     @ViewBuilder private func searchResults(_ text: String) -> some View {
         let rooms = context.rooms.filter { $0.displayName.localizedStandardContains(text) }
         let items = context.allItems.filter { Self.matches($0, text) }
@@ -71,11 +99,7 @@ struct RoomsTab: View {
         }
         if !items.isEmpty {
             Text("rooms.search.devices").font(.title3.weight(.semibold))
-            LazyVGrid(columns: layout.tileColumns(sizeClass), spacing: layout.gridSpacing) {
-                ForEach(items) { item in
-                    ItemTile(context: context, item: item, layout: layout)
-                }
-            }
+            tileGrid(items)
         }
         if rooms.isEmpty && items.isEmpty {
             ContentUnavailableView.search(text: text)
@@ -88,6 +112,19 @@ struct RoomsTab: View {
                 RoomCard(context: context, room: room, layout: layout)
             }
         }
+    }
+
+    private func tileGrid(_ items: [HomeItem]) -> some View {
+        LazyVGrid(columns: layout.tileColumns(sizeClass), spacing: layout.gridSpacing) {
+            ForEach(items) { item in
+                ItemTile(context: context, item: item, layout: layout)
+            }
+        }
+    }
+
+    /// A type's header symbol: its first item's icon, else the generic device one.
+    private func icon(for group: HomeTypeGroup) -> String {
+        group.items.first.map(layout.icon(for:)) ?? layout.genericDeviceIcon
     }
 
     /// An item matches on its own title; a light group also on any light's name.
@@ -107,6 +144,23 @@ extension RoomsTab {
         case .lights: return "rooms.section.lights"
         case .speakers: return "rooms.section.speakers"
         case .unassigned: return "rooms.section.unassigned"
+        }
+    }
+
+    /// A configured type name is shown as written; the built-in kinds are localized.
+    static func header(_ kind: HomeTypeGroup.Kind) -> Text {
+        switch kind {
+        case .named(let name): return Text(verbatim: name)
+        case .lights: return Text("rooms.section.lights")
+        case .speakers: return Text("rooms.section.speakers")
+        case .other: return Text("rooms.types.other")
+        }
+    }
+
+    static func title(_ grouping: RoomsGrouping) -> LocalizedStringKey {
+        switch grouping {
+        case .rooms: return "rooms.groupBy.rooms"
+        case .types: return "rooms.groupBy.types"
         }
     }
 }

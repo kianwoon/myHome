@@ -59,6 +59,10 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     let categoryIcons: [String: String]
     /// Product-spec dp code -> SF Symbol, consulted when the category has none.
     let specCodeIcons: [String: String]
+    /// Tuya product category code -> device type name, for the Rooms tab's "Types" grouping.
+    /// Several codes may share a name. Optional so an older plist keeps decoding; a device
+    /// whose category has no entry is listed under "Other".
+    let categoryTypes: [String: String]?
     /// How a device with several boolean controls picks its power control.
     let primaryPowerRule: PrimaryPowerRule
 
@@ -95,6 +99,9 @@ struct HomeLayout: Decodable, Equatable, Sendable {
             (.genericDeviceIcon, genericDeviceIcon), (.lightGroupIcon, lightGroupIcon), (.roomIcon, roomIcon)]
         for (key, value) in symbols where value.isEmpty { throw AppConfig.Failure.invalid(key.rawValue) }
         if speakerIcon?.isEmpty == true { throw AppConfig.Failure.invalid(CodingKeys.speakerIcon.rawValue) }
+        if categoryTypes?.values.contains(where: \.isEmpty) == true {
+            throw AppConfig.Failure.invalid(CodingKeys.categoryTypes.rawValue)
+        }
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -103,7 +110,7 @@ struct HomeLayout: Decodable, Equatable, Sendable {
         case briturnBarWidth, briturnBarHeight, briturnBarCornerRadius
         case briturnSendDebounceSeconds, briturnHapticStepPercent, briturnBLEHeardSeconds
         case briturnBLEIdleSeconds, briturnBLEAckSeconds
-        case genericDeviceIcon, lightGroupIcon, speakerIcon, roomIcon, categoryIcons, specCodeIcons
+        case genericDeviceIcon, lightGroupIcon, speakerIcon, roomIcon, categoryIcons, specCodeIcons, categoryTypes
         case primaryPowerRule
     }
 }

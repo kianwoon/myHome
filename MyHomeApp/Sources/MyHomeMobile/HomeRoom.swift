@@ -117,3 +117,53 @@ struct HomeRoom: Identifiable {
         return named
     }
 }
+
+/// How the Rooms tab groups what it lists; the user's choice, kept across launches.
+enum RoomsGrouping: String, CaseIterable {
+    case rooms, types
+}
+
+/// One section of the Rooms tab's "Types" grouping: every item of one device type,
+/// wherever it lives. A Tuya device's type is its category's configured name; light
+/// groups and speakers are types of their own; anything else is "Other".
+struct HomeTypeGroup: Identifiable {
+    enum Kind: Hashable {
+        case named(String), lights, speakers, other
+    }
+
+    let kind: Kind
+    let items: [HomeItem]
+    var id: Kind { kind }
+
+    static func kind(of item: HomeItem, types: [String: String]) -> Kind {
+        switch item {
+        case .device(let row): return types[row.device.category].map(Kind.named) ?? .other
+        case .lights: return .lights
+        case .speaker, .cast: return .speakers
+        }
+    }
+
+    /// Named types alphabetically, then light groups, speakers and "Other";
+    /// items by title within each.
+    static func build(_ items: [HomeItem], types: [String: String]) -> [HomeTypeGroup] {
+        let buckets = Dictionary(grouping: items) { kind(of: $0, types: types) }
+        return buckets.map { kind, items in
+            HomeTypeGroup(kind: kind, items: items.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending })
+        }
+        .sorted { lhs, rhs in
+            switch (lhs.kind, rhs.kind) {
+            case (.named(let left), .named(let right)): return left.localizedStandardCompare(right) == .orderedAscending
+            default: return lhs.rank < rhs.rank
+            }
+        }
+    }
+
+    private var rank: Int {
+        switch kind {
+        case .named: return 0
+        case .lights: return 1
+        case .speakers: return 2
+        case .other: return 3
+        }
+    }
+}
