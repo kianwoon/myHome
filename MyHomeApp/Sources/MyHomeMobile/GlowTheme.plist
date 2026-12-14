@@ -594,8 +594,14 @@
 			<real>16</real>
 			<key>radius</key>
 			<real>24</real>
+			<key>replyLines</key>
+			<integer>3</integer>
+			<key>replySize</key>
+			<real>14</real>
 			<key>spacing</key>
 			<real>14</real>
+			<key>textSpacing</key>
+			<real>2</real>
 			<key>titleSize</key>
 			<real>17</real>
 		</dict>
@@ -749,6 +755,8 @@
 		<real>11</real>
 		<key>sectionSpacing</key>
 		<real>22</real>
+		<key>tabBarClearance</key>
+		<real>24</real>
 		<key>sectionTitleSize</key>
 		<real>18</real>
 		<key>sidePadding</key>
@@ -787,6 +795,12 @@
 		<real>11</real>
 		<key>keepOnSymbol</key>
 		<string>lock.fill</string>
+		<key>updatingGlyphSize</key>
+		<real>11</real>
+		<key>updatingOpacity</key>
+		<real>0.45</real>
+		<key>updatingSymbol</key>
+		<string>arrow.triangle.2.circlepath</string>
 		<key>minHeight</key>
 		<real>64</real>
 		<key>nameLines</key>

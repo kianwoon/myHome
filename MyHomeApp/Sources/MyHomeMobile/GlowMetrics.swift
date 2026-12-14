@@ -74,6 +74,8 @@ extension GlowTheme {
             let headerTopPadding: Double
             let stateAnimationSeconds: Double
             let sectionTitleSize: Double
+            /// Extra room at the end of a scrolling tab screen, so its last row rests clear of the floating tab bar.
+            let tabBarClearance: Double
         }
 
         struct Halo: Decodable {
@@ -252,6 +254,10 @@ extension GlowTheme {
             /// The glyph of a tile marked Keep on (an SF Symbol name), drawn beside its state words.
             let keepOnSymbol: String
             let keepOnGlyphSize: Double
+            /// The quiet mark of a tile whose reading is on its way (an SF Symbol, its size and opacity).
+            let updatingSymbol: String
+            let updatingGlyphSize: Double
+            let updatingOpacity: Double
             /// An item that is on: the paper fill's opacity and its soft shadow.
             let onFillOpacity: Double
             let onShadowOffsetY: Double

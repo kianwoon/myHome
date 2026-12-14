@@ -52,6 +52,7 @@ struct TileView: View {
     let title: String
     let state: String
     let isOn: Bool
+    /// A switch the user asked for is in flight: a real spinner.
     let busy: Bool
     let layout: HomeLayout
     /// The icon colour of an item that is on.
@@ -65,6 +66,8 @@ struct TileView: View {
     /// True when the state words report a problem (a light that cannot be reached): red, semibold,
     /// without dimming the tile.
     var problem: Bool = false
+    /// True while a reading is pending behind the last known state: a small static mark, no spinner.
+    var updating: Bool = false
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -111,7 +114,15 @@ struct TileView: View {
                 if let battery { batteryLabel(battery) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if busy { ProgressView().tint(nameInk) }
+            if busy {
+                ProgressView().tint(nameInk)
+            } else if updating {
+                Image(systemName: m.updatingSymbol)
+                    .font(GlowTheme.font(m.updatingGlyphSize, .semibold))
+                    .foregroundStyle(stateInk)
+                    .opacity(m.updatingOpacity)
+                    .accessibilityLabel(Text("briturn.updating"))
+            }
         }
         .padding(.horizontal, m.horizontalPadding)
         .padding(.vertical, m.verticalPadding)

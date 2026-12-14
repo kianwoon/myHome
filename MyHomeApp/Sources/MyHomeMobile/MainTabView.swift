@@ -88,7 +88,10 @@ struct MainTabView: View {
         TabView(selection: $section) {
             ForEach(MainSection.allCases) { item in
                 Tab(item.title, systemImage: item.symbol, value: item) {
+                    // The scroll content ends clear of the floating tab bar (the system already insets it
+                    // by the bar's safe area; this margin adds the plist's breathing room).
                     content(item, layout).tint(.primary)
+                        .contentMargins(.bottom, GlowTheme.metrics.screen.tabBarClearance, for: .scrollContent)
                 }
             }
         }
@@ -135,7 +138,7 @@ struct MainTabView: View {
         switch item {
         case .home:
             HomeView(context: context, scenes: services.scenes, runs: services.sceneRuns, layout: layout, onAccounts: onAccounts,
-                     onOpenVoice: { section = .voice })
+                     onOpenVoice: { section = .voice }, voice: services.voiceModel())
         case .rooms: RoomsTab(context: context, layout: layout, path: $roomsPath, openRoom: $openRoomID)
         case .scenes: ScenesView(scenes: services.scenes, runs: services.sceneRuns, context: context)
         case .voice: VoiceView(services: services)

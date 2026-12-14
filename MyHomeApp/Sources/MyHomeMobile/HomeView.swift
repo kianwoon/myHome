@@ -11,6 +11,8 @@ struct HomeView: View {
     let onAccounts: () -> Void
     /// Opens the Voice section (the iPad's voice card).
     var onOpenVoice: () -> Void = {}
+    /// The voice model the iPad's voice card records through (shared with the Voice screen).
+    var voice: VoiceModel?
     /// The scene just added from the "New scene" card, open in the editor sheet.
     @State private var newSceneID: UUID?
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -25,7 +27,7 @@ struct HomeView: View {
                                      onAccounts: onAccounts, onNewScene: addScene)
                 } else {
                     PadHomeContent(context: context, scenes: scenes, runs: runs, layout: layout,
-                                   onNewScene: addScene, onOpenVoice: onOpenVoice)
+                                   onNewScene: addScene, onOpenVoice: onOpenVoice, voice: voice)
                 }
             }
             // The iPhone's boards show the bare wallpaper; the iPad keeps the halo of the lit light.

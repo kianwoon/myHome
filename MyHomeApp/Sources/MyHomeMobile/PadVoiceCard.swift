@@ -1,34 +1,46 @@
 import SwiftUI
 
 /// The iPad Home's voice card (docs/ios27-option-a/iPadHomeOptionA.dc.html): a glass card with a
-/// near-white circle holding the mic and "Hold to talk". Tapping it opens the Voice section, where
-/// the microphone really is held.
+/// near-white circle holding the mic and "Hold to talk". Holding the mic records and sends the
+/// request right here, through the Voice screen's own model (`VoiceModel`, `VoiceMicButton`), and the
+/// reply's short spoken text shows under the title; a tap anywhere else on the card opens the Voice
+/// section for the whole conversation.
 struct PadVoiceCard: View {
+    @ObservedObject var model: VoiceModel
     let onOpen: () -> Void
 
     private var m: GlowTheme.Metrics.Pad.Voice { GlowTheme.metrics.pad.voice }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: m.radius) }
 
     var body: some View {
-        Button(action: onOpen) {
-            HStack(spacing: m.spacing) {
-                Image(systemName: "mic.fill")
-                    .font(GlowTheme.font(m.glyph))
-                    .foregroundStyle(Color.glow(.ink))
-                    .glowSquare(m.circle)
-                    .background(Color.glow(.paper).opacity(GlowTheme.metrics.tile.onFillOpacity), in: Circle())
-                    .accessibilityHidden(true)
+        HStack(spacing: m.spacing) {
+            VoiceMicButton(listener: model.listener, busy: model.busy,
+                           onPress: model.pressBegan, onRelease: model.pressEnded,
+                           size: m.circle, glyph: m.glyph)
+            VStack(alignment: .leading, spacing: m.textSpacing) {
                 Text("voice.mic")
                     .font(GlowTheme.font(m.titleSize, .semibold))
                     .foregroundStyle(.primary)
-                    .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
+                if let issue = model.issue {
+                    Text(issue.text)
+                        .font(GlowTheme.font(m.replySize, .semibold))
+                        .foregroundStyle(Color.glow(.dangerText))
+                } else if let reply = model.turns.last?.reply {
+                    Text(reply)
+                        .font(GlowTheme.font(m.replySize, .regular))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(m.replyLines)
+                }
             }
-            .padding(m.padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glowGlass(in: shape, interactive: true)
-            .contentShape(shape)
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
         }
-        .buttonStyle(.plain)
+        .padding(m.padding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glowGlass(in: shape, interactive: true)
+        .contentShape(shape)
+        // The mic's own press gesture wins over this tap; the rest of the card opens the Voice section.
+        .onTapGesture(perform: onOpen)
+        .accessibilityAction(named: Text("voice.open"), onOpen)
     }
 }

@@ -82,6 +82,10 @@ extension GlowTheme.Metrics {
             let circle: Double
             let glyph: Double
             let titleSize: Double
+            /// The spoken reply (or problem) under the title: its size, how many lines, the gap above it.
+            let replySize: Double
+            let replyLines: Int
+            let textSpacing: Double
         }
     }
 }

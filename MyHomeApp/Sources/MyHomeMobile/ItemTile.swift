@@ -46,9 +46,10 @@ struct ItemTile: View {
 
     private var label: TileView {
         TileView(icon: layout.icon(for: item), title: item.title, state: context.stateText(item, layout: layout),
-                 isOn: context.isLit(item, layout: layout), busy: context.isBusy(item) || isUpdating, layout: layout,
+                 isOn: context.isLit(item, layout: layout), busy: context.isBusy(item), layout: layout,
                  tint: context.iconColour(item, layout: layout), battery: batteryLevel, offline: isOffline,
-                 keptOn: context.isKeptOn(item) && context.canKeepOn(item), problem: hasLightProblem)
+                 keptOn: context.isKeptOn(item) && context.canKeepOn(item), problem: hasLightProblem,
+                 updating: isUpdating)
     }
 
     /// One touch owner for the tile: a short tap runs `action`, a held touch opens the card.
@@ -79,9 +80,10 @@ struct ItemTile: View {
         return context.deviceModel(row)?.batteryLevel
     }
 
-    /// A light group still showing its launch-cache readings.
+    /// A light group still showing its launch-cache readings (a last known state to mark as updating;
+    /// with none, the state line reads "Checking…" and shows no mark).
     private var isUpdating: Bool {
-        if case .lights(let group) = item { return group.isStale }
+        if case .lights(let group) = item { return group.isStale && group.knownCount > 0 }
         return false
     }
 

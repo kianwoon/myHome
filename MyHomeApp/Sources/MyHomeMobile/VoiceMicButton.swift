@@ -9,6 +9,9 @@ struct VoiceMicButton: View {
     let busy: Bool
     let onPress: () -> Void
     let onRelease: () -> Void
+    /// Overrides of the Voice tab's circle and glyph sizes (the iPad card's own mic); nil keeps them.
+    var size: Double? = nil
+    var glyph: Double? = nil
     @State private var holding = false
 
     private var m: GlowTheme.Metrics.Voice { GlowTheme.metrics.voice }
@@ -16,9 +19,9 @@ struct VoiceMicButton: View {
 
     var body: some View {
         Image(systemName: listening ? "waveform" : "mic.fill")
-            .font(GlowTheme.font(m.micGlyph))
+            .font(GlowTheme.font(glyph ?? m.micGlyph))
             .foregroundStyle(Color.glow(.ink))
-            .glowSquare(m.micSize)
+            .glowSquare(size ?? m.micSize)
             .background(Color.glow(.paper).opacity(GlowTheme.metrics.tile.onFillOpacity), in: Circle())
             .shadow(color: Color.glow(.ink).opacity(GlowTheme.metrics.tile.onShadowOpacity),
                     radius: GlowTheme.radius(forBlur: GlowTheme.metrics.tile.onShadowBlur), x: 0, y: GlowTheme.metrics.tile.onShadowOffsetY)

@@ -117,6 +117,15 @@ final class HomeServices {
 
     var voice: VoiceConfig? { session.settings?.voice }
 
+    private var sharedVoice: VoiceModel?
+
+    /// The one voice model (microphone, agent call, spoken reply, history), shared by the Voice
+    /// screen and the iPad Home's voice card; nil without voice settings.
+    func voiceModel() -> VoiceModel? {
+        if sharedVoice == nil, let voice { sharedVoice = VoiceModel(services: self, voice: voice) }
+        return sharedVoice
+    }
+
     /// A runner for the selected model with the home tools; throws what the
     /// factory throws (Apple unavailable, missing key, ...) or `AgentFailure`.
     func makeRunner(log: HomeActionLog? = nil) throws -> HomeAgentRunner {

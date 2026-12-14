@@ -341,7 +341,6 @@ private struct TileGridPage<Trailing: View>: View {
     let title: Text
     @ViewBuilder let trailing: () -> Trailing
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.dismiss) private var dismiss
 
     private var detail: GlowTheme.Metrics.Detail { GlowTheme.metrics.detail }
     private var phone: GlowTheme.Metrics.Phone { GlowTheme.metrics.phone }
@@ -351,7 +350,6 @@ private struct TileGridPage<Trailing: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: detail.spacing) {
                 HStack {
-                    GlowRoundButton(symbol: detail.backSymbol, label: "room.back", glass: true) { dismiss() }
                     Spacer(minLength: 0)
                     trailing()
                 }
@@ -369,7 +367,10 @@ private struct TileGridPage<Trailing: View>: View {
             .padding(.bottom, screen.sectionSpacing)
         }
         .glowScreen()
-        .toolbar(.hidden, for: .navigationBar)
+        // The system back button (Liquid Glass, swipe-back, and placed clear of iPadOS window
+        // controls by the system); the page draws its own title, so the bar shows no title or fill.
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
         .refreshable { await context.refresh(userInitiated: true) }
         .fontDesign(GlowTheme.fontDesign)
     }

@@ -8,8 +8,8 @@ struct VoiceView: View {
     let services: HomeServices
 
     var body: some View {
-        if let voice = services.voice, let models = services.models {
-            VoiceScreen(services: services, voice: voice, models: models)
+        if let model = services.voiceModel(), let models = services.models {
+            VoiceScreen(services: services, model: model, models: models)
         } else {
             ContentUnavailableView("voice.unavailable", systemImage: "mic.slash")
         }
@@ -17,7 +17,8 @@ struct VoiceView: View {
 }
 
 private struct VoiceScreen: View {
-    @StateObject private var model: VoiceModel
+    /// Shared with the iPad Home's voice card (`HomeServices.voiceModel()`).
+    @ObservedObject private var model: VoiceModel
     @ObservedObject var models: ModelSettingsStore
     @ObservedObject var context: HomeContext
     /// The look of a tile, from the signed-in settings; nil shows no tiles under replies.
@@ -29,8 +30,8 @@ private struct VoiceScreen: View {
     private var controls: GlowTheme.Metrics.Controls { GlowTheme.metrics.controls }
     private var m: GlowTheme.Metrics.Voice { GlowTheme.metrics.voice }
 
-    init(services: HomeServices, voice: VoiceConfig, models: ModelSettingsStore) {
-        _model = StateObject(wrappedValue: VoiceModel(services: services, voice: voice))
+    init(services: HomeServices, model: VoiceModel, models: ModelSettingsStore) {
+        self.model = model
         self.models = models
         context = services.context
         layout = services.session.settings?.home

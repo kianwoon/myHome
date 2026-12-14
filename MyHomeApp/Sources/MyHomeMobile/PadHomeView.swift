@@ -22,6 +22,8 @@ struct PadHomeContent: View {
     let layout: HomeLayout
     let onNewScene: () -> Void
     let onOpenVoice: () -> Void
+    /// The shared voice model; nil without voice settings, which leaves the card out.
+    var voice: VoiceModel?
     /// The width of the column this is in, measured; 0 until the first layout.
     @State private var width: Double = 0
 
@@ -77,7 +79,7 @@ struct PadHomeContent: View {
     /// The voice card over the scenes.
     private var aside: some View {
         VStack(alignment: .leading, spacing: m.sectionSpacing) {
-            PadVoiceCard(onOpen: onOpenVoice)
+            if let voice { PadVoiceCard(model: voice, onOpen: onOpenVoice) }
             scenesSection
         }
     }
