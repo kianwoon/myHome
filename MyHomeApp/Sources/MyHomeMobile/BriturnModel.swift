@@ -612,8 +612,9 @@ final class BriturnModel: ObservableObject {
     }
 
     /// Paints a Bluetooth advert state, but only where it cannot replace a
-    /// cloud reading: the row has no state, already shows a Bluetooth one, or
-    /// the cloud lists the light offline. Not within the readback hold-off of a
+    /// cloud reading: the row has no state, already shows a Bluetooth one, the
+    /// cloud lists the light offline, or the shown power was never read back
+    /// (`BriturnAdvertPaint`). Not within the readback hold-off of a
     /// command (an advert from before it can still be in flight).
     /// `cloudSilent`: the cloud just answered nothing for this light, so its
     /// older cloud reading is stale and the advert may replace it.
@@ -623,8 +624,9 @@ final class BriturnModel: ObservableObject {
         // An advert is a real reading from the light, whether or not it replaces the shown state.
         lastSeen[id] = Date()
         if let wrote = lastWriteAt[id], Date().timeIntervalSince(wrote) < readbackHoldOff { return }
-        guard cloudSilent || row.state == nil || row.stateViaBLE || !row.device.online else { return }
-        guard row.state != state || !row.stateViaBLE else { return }
+        guard BriturnAdvertPaint.shouldPaint(advert: state, shown: row.isOn, reading: row.state,
+                                             readingViaBLE: row.stateViaBLE, cloudOnline: row.device.online,
+                                             cloudSilent: cloudSilent) else { return }
         rows[index].state = state
         rows[index].stateViaBLE = true
         rows[index].isOn = state.on
@@ -682,9 +684,16 @@ final class BriturnModel: ObservableObject {
                                                      knownStates: cloudStates(cloudTargets.map(\.id)))
             logCloudControl(cloudTargets.map(\.id), since: started)
             for target in cloudTargets {
-                if let state = confirmed[target.id] { apply(state, to: target.id) } else { update(target.id, value) }
+                if let state = confirmed[target.id] { apply(state, to: target.id) }
             }
-            errorCode = nil
+            // control() returns only the lights that read back `value`. One left out still
+            // shows the other value, or was not reached: re-read it rather than assume it switched.
+            let unconfirmed = cloudTargets.filter { confirmed[$0.id] == nil }
+            if unconfirmed.isEmpty {
+                errorCode = nil
+            } else {
+                await confirm(unconfirmed, value, previous: previousByID, client: client, settings: settings)
+            }
         } catch BriturnCloudError.commandUnconfirmed {
             await confirm(cloudTargets, value, previous: previousByID, client: client, settings: settings)
         } catch {
