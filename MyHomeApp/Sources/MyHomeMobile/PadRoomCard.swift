@@ -14,20 +14,28 @@ struct PadRoomCard: View {
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: m.radius) }
 
     var body: some View {
-        let dots = context.deviceDots(room.items)
+        let dots = context.deviceDots(room.items, layout: layout)
         let lit = dots.on > 0
         VStack(alignment: .leading, spacing: m.contentSpacing) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: room.displayName)
-                    .font(GlowTheme.font(m.nameSize, .heavy))
-                    .foregroundStyle(Color.glow(.text))
-                    .lineLimit(1)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                if let summary = dots.summary {
-                    Text(summary)
-                        .font(GlowTheme.font(m.summarySize, .bold))
-                        .foregroundStyle(Color.glow(lit ? .onFill : .textDim))
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(verbatim: room.displayName)
+                        .font(GlowTheme.font(m.nameSize, .heavy))
+                        .foregroundStyle(Color.glow(.text))
+                        .lineLimit(1)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
+                    if let summary = dots.summary {
+                        Text(summary)
+                            .font(GlowTheme.font(m.summarySize, .bold))
+                            .foregroundStyle(Color.glow(lit ? .onFill : .textDim))
+                    }
+                }
+                if let contents = context.contentsText(room.items, layout: layout, maxTypes: m.contentsMaxTypes) {
+                    Text(contents)
+                        .font(GlowTheme.font(m.contentsSize, .semibold))
+                        .foregroundStyle(Color.glow(.textDim))
+                        .lineLimit(1)
                 }
             }
             VStack(spacing: m.rowSpacing) {

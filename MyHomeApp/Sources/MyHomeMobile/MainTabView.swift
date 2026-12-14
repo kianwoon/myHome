@@ -104,7 +104,7 @@ struct MainTabView: View {
         // system split view, whose sidebar chrome cannot be drawn to the mockup. Each section keeps
         // its own navigation stack.
         HStack(spacing: 0) {
-            PadSidebar(context: context, selection: $section, onAccounts: onAccounts)
+            PadSidebar(context: context, layout: layout, selection: $section, onAccounts: onAccounts)
             content(section, layout)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

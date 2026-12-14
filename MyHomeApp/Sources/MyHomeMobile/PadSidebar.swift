@@ -6,6 +6,7 @@ import SwiftUI
 /// system sidebar. A room row opens the Rooms section, as the mockup's rows do.
 struct PadSidebar: View {
     @ObservedObject var context: HomeContext
+    let layout: HomeLayout
     @Binding var selection: MainSection
     let onAccounts: () -> Void
 
@@ -91,7 +92,7 @@ struct PadSidebar: View {
     }
 
     private func roomRow(_ room: HomeRoom) -> some View {
-        let dots = context.deviceDots(room.items)
+        let dots = context.deviceDots(room.items, layout: layout)
         return Button { selection = .rooms } label: {
             HStack(spacing: m.rowSpacing) {
                 dot(dots)

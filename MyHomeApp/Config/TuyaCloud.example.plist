@@ -172,6 +172,23 @@
             <key>kj</key>
             <string>Air purifiers</string>
         </dict>
+        <!-- Optional. Singular of each categoryTypes name, for counts of one on room
+             cards ("1 fan · 2 plugs"). A type with no entry reads "Fans ×1". -->
+        <key>categoryTypeSingular</key>
+        <dict>
+            <key>Lights</key>
+            <string>Light</string>
+            <key>Fans</key>
+            <string>Fan</string>
+            <key>Plugs</key>
+            <string>Plug</string>
+            <key>Switches</key>
+            <string>Switch</string>
+            <key>Curtains</key>
+            <string>Curtain</string>
+            <key>Air purifiers</key>
+            <string>Air purifier</string>
+        </dict>
         <!-- Optional. Battery level on device tiles: product-spec dp codes that
              carry it (a Value dp, read against its own range), tried in order;
              the percent at or below which it shows as low (red); and the SF

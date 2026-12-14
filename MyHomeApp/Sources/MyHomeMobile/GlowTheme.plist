@@ -234,15 +234,19 @@
     <dict>
         <key>spacing</key><real>12</real>
         <key>gridTopSpacing</key><real>6</real>
-        <key>cardHeight</key><real>140</real>
+        <key>cardHeight</key><real>184</real>
         <key>cardRadius</key><real>24</real>
         <key>cardPadding</key><real>14</real>
         <key>borderWidth</key><real>1</real>
-        <key>dotSize</key><real>10</real>
+        <key>dotSize</key><real>24</real>
+        <key>dotGlyphSize</key><real>12</real>
+        <key>maxDotRows</key><integer>2</integer>
         <key>dotSpacing</key><real>6</real>
-        <key>dotsMaxWidth</key><real>110</real>
+        <key>dotsMaxWidth</key><real>126</real>
         <key>dotGlowBlur</key><real>8</real>
         <key>nameSize</key><real>17</real>
+        <key>contentsSize</key><real>12</real>
+        <key>contentsMaxTypes</key><integer>3</integer>
         <key>summarySize</key><real>13</real>
         <key>haloWidth</key><real>140</real>
         <key>haloHeight</key><real>120</real>
@@ -456,6 +460,8 @@
             <key>padding</key><real>16</real>
             <key>contentSpacing</key><real>12</real>
             <key>nameSize</key><real>18</real>
+            <key>contentsSize</key><real>12</real>
+            <key>contentsMaxTypes</key><integer>4</integer>
             <key>summarySize</key><real>13</real>
             <key>borderWidth</key><real>1</real>
             <key>haloWidth</key><real>170</real>

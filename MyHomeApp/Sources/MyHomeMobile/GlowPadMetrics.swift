@@ -88,6 +88,9 @@ extension GlowTheme.Metrics {
             let padding: Double
             let contentSpacing: Double
             let nameSize: Double
+            /// The "2 lights" line under the name, and how many types it names before "+N more".
+            let contentsSize: Double
+            let contentsMaxTypes: Int
             let summarySize: Double
             let borderWidth: Double
             let haloWidth: Double, haloHeight: Double

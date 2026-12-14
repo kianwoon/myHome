@@ -224,7 +224,7 @@ struct ItemTile: View {
             }
             Menu {
                 Picker("menu.room", selection: roomBinding(group)) {
-                    Text("menu.room.own").tag(String?.none)
+                    Text("rooms.section.unassigned").tag(String?.none)
                     ForEach(context.tuyaRoomNames, id: \.self) { name in
                         Text(name).tag(String?.some(name))
                     }
@@ -259,7 +259,8 @@ struct ItemTile: View {
     }
 
     private func roomBinding(_ group: BriturnGroup) -> Binding<String?> {
-        Binding(get: { context.assignments.room(for: group.id) },
+        // A stored room that no longer exists reads as none: the picker only offers rooms that exist.
+        Binding(get: { context.assignments.room(for: group.id).flatMap { context.tuyaRoomNames.contains($0) ? $0 : nil } },
                 set: { context.assignments.assign(groupID: group.id, room: $0) })
     }
 }

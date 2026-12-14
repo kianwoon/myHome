@@ -3,8 +3,9 @@ import SwiftUI
 /// Rooms tab (Glow, docs/glow-mockup/Rooms.dc.html): the title, a search field, a Rooms | Types
 /// control and a two-column grid of cards. A room card opens the room; a type card opens that
 /// type's tiles. The search narrows the rooms by name and lists the devices and light groups whose
-/// name (or one of whose lights' names) matches, wherever they live. Rooms are listed in the
-/// desktop's order: Tuya rooms, then Briturn light groups, then speakers, then devices in no room.
+/// name (or one of whose lights' names) matches, wherever they live. Rooms are listed Tuya rooms
+/// first, then speakers on their own, then devices in no room; light groups no room claims follow
+/// as tiles under "Unassigned lights", with an offer to sort them into rooms.
 struct RoomsTab: View {
     @ObservedObject var context: HomeContext
     let layout: HomeLayout
@@ -23,7 +24,7 @@ struct RoomsTab: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: controls.titleSpacing) {
-                    if compact { header }
+                    header
                     GlowSearchField(text: $query, prompt: "rooms.search")
                     if trimmedQuery.isEmpty {
                         GlowSegmented(options: RoomsGrouping.allCases, selection: $grouping,
@@ -31,23 +32,17 @@ struct RoomsTab: View {
                     }
                     VStack(alignment: .leading, spacing: screen.sectionSpacing) { content }
                         .padding(.top, GlowTheme.metrics.rooms.gridTopSpacing)
-                    if context.rooms.isEmpty { emptyState }
+                    if context.rooms.isEmpty && context.unassignedGroups.isEmpty { emptyState }
                     ErrorLines(context: context)
                 }
                 .padding(.horizontal, screen.sidePadding)
-                .padding(.top, compact ? screen.headerTopPadding : 0)
+                .padding(.top, screen.headerTopPadding)
                 .padding(.bottom, screen.sectionSpacing)
             }
             .glowScreen()
-            .navigationTitle(compact ? "" : "tab.rooms")
-            .toolbar(compact ? .hidden : .automatic, for: .navigationBar)
-            .toolbar {
-                if !compact {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        addMenu { Label("rooms.add", systemImage: "plus") }
-                    }
-                }
-            }
+            // The Glow header (title + add button) on every width, so the iPad title keeps the
+            // content's side padding instead of sitting against the sidebar.
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: String.self) { id in
                 RoomDetailView(context: context, roomID: id, layout: layout)
             }
@@ -96,7 +91,11 @@ struct RoomsTab: View {
             searchResults(trimmedQuery)
         } else {
             switch grouping {
-            case .rooms: roomGrid(HomeRoom.Section.allCases.flatMap { section in context.rooms.filter { $0.section == section } })
+            case .rooms:
+                SortLightsBanner(context: context)
+                roomGrid(HomeRoom.Section.allCases.flatMap { section in context.rooms.filter { $0.section == section } })
+                UnassignedLightsSection(context: context, layout: layout, titleSize: screen.sectionTitleSize,
+                                        spacing: GlowTheme.metrics.rooms.spacing)
             case .types: typeGrid
             }
         }
@@ -108,7 +107,9 @@ struct RoomsTab: View {
         return LazyVGrid(columns: cardColumns, spacing: GlowTheme.metrics.rooms.spacing) {
             ForEach(groups) { group in
                 NavigationLink(value: TypeRoute(kind: group.kind)) {
-                    RoomCardLook(name: Self.header(group.kind), dots: context.deviceDots(group.items))
+                    RoomCardLook(name: Self.header(group.kind), dots: context.deviceDots(group.items, layout: layout),
+                                 contents: context.contentsText(group.items, layout: layout,
+                                                                maxTypes: GlowTheme.metrics.rooms.contentsMaxTypes))
                 }
                 .buttonStyle(.plain)
             }
@@ -148,7 +149,7 @@ struct RoomsTab: View {
     private func roomGrid(_ rooms: [HomeRoom]) -> some View {
         LazyVGrid(columns: cardColumns, spacing: GlowTheme.metrics.rooms.spacing) {
             ForEach(rooms) { room in
-                RoomCard(context: context, room: room)
+                RoomCard(context: context, room: room, layout: layout)
             }
         }
     }
@@ -212,10 +213,13 @@ struct TypeRoute: Hashable {
 struct RoomCard: View {
     @ObservedObject var context: HomeContext
     let room: HomeRoom
+    let layout: HomeLayout
 
     var body: some View {
         NavigationLink(value: room.id) {
-            RoomCardLook(name: Text(verbatim: room.displayName), dots: context.deviceDots(room.items))
+            RoomCardLook(name: Text(verbatim: room.displayName), dots: context.deviceDots(room.items, layout: layout),
+                         contents: context.contentsText(room.items, layout: layout,
+                                                        maxTypes: GlowTheme.metrics.rooms.contentsMaxTypes))
         }
         .buttonStyle(.plain)
         .contextMenu { if context.canSwitch(room) { switchButton } }

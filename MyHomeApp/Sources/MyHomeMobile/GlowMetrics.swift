@@ -228,11 +228,17 @@ extension GlowTheme {
             let cardRadius: Double
             let cardPadding: Double
             let borderWidth: Double
+            /// Diameter of a device's glyph circle, the glyph inside it, and the most rows of them a card shows.
             let dotSize: Double
+            let dotGlyphSize: Double
+            let maxDotRows: Int
             let dotSpacing: Double
             let dotsMaxWidth: Double
             let dotGlowBlur: Double
             let nameSize: Double
+            /// The "2 lights" line, and how many types it names before "+N more".
+            let contentsSize: Double
+            let contentsMaxTypes: Int
             let summarySize: Double
             let haloWidth: Double, haloHeight: Double
             let haloOffsetX: Double, haloOffsetY: Double

@@ -126,10 +126,24 @@ final class HomeContext: ObservableObject {
         return []
     }
 
-    var rooms: [HomeRoom] {
+    private var roomList: HomeRoomList {
         HomeRoom.build(tuya: tuya?.groups ?? [], groups: briturnGroups, assignments: assignments.byGroup,
                        speakers: speakers.sortedRecords, casts: casts.sortedRecords)
     }
+
+    /// The real rooms: Tuya rooms, speakers on their own, and the bucket of devices in no room.
+    /// A light group no room claims is never one of them.
+    var rooms: [HomeRoom] { roomList.rooms }
+
+    /// Light groups with no assignment to a room that exists right now.
+    var unassignedGroups: [BriturnGroup] { roomList.unassignedGroups }
+
+    /// The unassigned groups as tiles, for the Rooms tab and the iPad Home.
+    var unassignedLightItems: [HomeItem] { unassignedGroups.map(HomeItem.lights) }
+
+    /// Whether the "sort into rooms" offer makes sense: there are groups to sort and rooms to put
+    /// them in (before Tuya loads there are none, and every group reads as unassigned).
+    var canSortLights: Bool { !unassignedGroups.isEmpty && !tuyaRoomNames.isEmpty }
 
     /// Looked up live, so a detail screen follows refreshes and reassignments.
     func room(id: String) -> HomeRoom? { rooms.first { $0.id == id } }

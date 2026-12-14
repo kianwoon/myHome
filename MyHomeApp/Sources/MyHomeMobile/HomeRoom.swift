@@ -32,9 +32,16 @@ enum HomeItem: Identifiable {
     }
 }
 
+/// What `HomeRoom.build` returns: the rooms, and the light groups no room claims. A group with no
+/// valid assignment is never a room of its own; it is listed apart so the screens can say so.
+struct HomeRoomList {
+    var rooms: [HomeRoom]
+    var unassignedGroups: [BriturnGroup]
+}
+
 /// One entry of the unified room list: a Tuya room (with any Briturn groups
-/// and speakers assigned to it), a Briturn group standing alone or a speaker
-/// standing alone.
+/// and speakers assigned to it), a speaker standing alone, or the bucket of
+/// devices no room claims.
 struct HomeRoom: Identifiable {
     let id: String
     /// Nil is the Tuya bucket of devices no room claims.
@@ -49,24 +56,23 @@ struct HomeRoom: Identifiable {
 
     var displayName: String { name ?? String(localized: "rooms.other") }
 
-    /// Where the Rooms tab lists it, as on the desktop: Tuya rooms first,
-    /// then Briturn light groups, then speakers, then devices no room claims.
-    enum Section: Int, CaseIterable { case rooms, lights, speakers, unassigned }
+    /// Where the Rooms tab lists it: Tuya rooms first, then speakers on their own,
+    /// then devices no room claims.
+    enum Section: Int, CaseIterable { case rooms, speakers, unassigned }
     var section: Section {
         if tuyaRoom != nil { return .rooms }
-        if name == nil { return .unassigned }
-        return groups.isEmpty && !(speakers.isEmpty && casts.isEmpty) ? .speakers : .lights
+        return name == nil ? .unassigned : .speakers
     }
     var items: [HomeItem] {
         devices.map(HomeItem.device) + groups.map(HomeItem.lights) + speakers.map(HomeItem.speaker)
             + casts.map(HomeItem.cast)
     }
 
-    /// Builds the one list of rooms. A group or speaker joins a Tuya room
-    /// only through a stored assignment naming a room that exists right now;
-    /// otherwise it is its own room. No names are compared.
+    /// Builds the one list of rooms. A group joins a Tuya room only through a stored assignment
+    /// naming a room that exists right now; otherwise it is unassigned (not a room). A speaker
+    /// joins a room by its own room name, otherwise it is its own entry. No names are compared.
     static func build(tuya: [RoomGroup], groups: [BriturnGroup], assignments: [String: String],
-                      speakers: [KEFSpeakerRecord], casts: [CastSpeakerRecord] = []) -> [HomeRoom] {
+                      speakers: [KEFSpeakerRecord], casts: [CastSpeakerRecord] = []) -> HomeRoomList {
         let tuyaNames = Set(tuya.compactMap(\.room))
         var joined: [String: [BriturnGroup]] = [:]
         var alone: [BriturnGroup] = []
@@ -104,9 +110,6 @@ struct HomeRoom: Identifiable {
         named += aloneCasts.map {
             HomeRoom(id: "cast:" + $0.id, name: $0.name, tuyaRoom: nil, devices: [], groups: [], speakers: [], casts: [$0])
         }
-        named += alone.map {
-            HomeRoom(id: "briturn:" + $0.id, name: $0.title, tuyaRoom: nil, devices: [], groups: [$0], speakers: [])
-        }
         named += aloneSpeakers.map {
             HomeRoom(id: "speaker:" + $0.id, name: $0.name, tuyaRoom: nil, devices: [], groups: [], speakers: [$0])
         }
@@ -114,7 +117,9 @@ struct HomeRoom: Identifiable {
         if let rest = tuya.first(where: { $0.room == nil }) {
             named.append(HomeRoom(id: "tuya:", name: nil, tuyaRoom: nil, devices: rest.rows, groups: [], speakers: []))
         }
-        return named
+        return HomeRoomList(rooms: named, unassignedGroups: alone.sorted {
+            $0.title.localizedStandardCompare($1.title) == .orderedAscending
+        })
     }
 }
 

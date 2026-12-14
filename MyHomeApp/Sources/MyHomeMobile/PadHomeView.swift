@@ -1,8 +1,8 @@
 import SwiftUI
 
 extension HomeContext {
-    /// The rooms in the Rooms tab's order: Tuya rooms, then Briturn light groups, then speakers, then
-    /// devices in no room.
+    /// The rooms in the Rooms tab's order: Tuya rooms, then speakers on their own, then devices in no
+    /// room. Light groups no room claims are not rooms (see `unassignedGroups`).
     var orderedRooms: [HomeRoom] {
         let all = rooms
         return HomeRoom.Section.allCases.flatMap { section in all.filter { $0.section == section } }
@@ -98,11 +98,11 @@ struct PadHomeContent: View {
         let rows = stride(from: 0, to: rooms.count, by: pad.columns).map { Array(rooms[$0..<min($0 + pad.columns, rooms.count)]) }
         VStack(alignment: .leading, spacing: m.contentSpacing) {
             title("rooms.title")
-            if rooms.isEmpty {
+            if rooms.isEmpty && context.unassignedGroups.isEmpty {
                 Text("rooms.none")
                     .font(GlowTheme.font(GlowTheme.metrics.tile.stateSize, .regular))
                     .foregroundStyle(Color.glow(.textMuted))
-            } else {
+            } else if !rooms.isEmpty {
                 Grid(horizontalSpacing: pad.spacing, verticalSpacing: pad.spacing) {
                     ForEach(rows.indices, id: \.self) { index in
                         GridRow {
@@ -117,6 +117,8 @@ struct PadHomeContent: View {
                     }
                 }
             }
+            UnassignedLightsSection(context: context, layout: layout, titleSize: m.sectionTitleSize,
+                                    spacing: m.contentSpacing)
         }
     }
 
