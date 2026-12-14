@@ -24,10 +24,6 @@ struct PhoneHomeContent: View {
         let items: [HomeItem]
     }
 
-    private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: tile.spacing), count: tile.columns)
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: m.sectionSpacing) {
             capsule
@@ -113,10 +109,8 @@ struct PhoneHomeContent: View {
                                 .padding(.top, m.roomLabelTopPadding)
                                 .padding(.leading, m.roomLabelLeadingPadding)
                                 .accessibilityAddTraits(.isHeader)
-                            LazyVGrid(columns: columns, spacing: tile.spacing) {
-                                ForEach(group.items) { item in
-                                    ItemTile(context: context, item: item, layout: layout, turnsOff: true)
-                                }
+                            EqualHeightGrid(items: group.items, columns: tile.columns, spacing: tile.spacing) { item in
+                                ItemTile(context: context, item: item, layout: layout, turnsOff: true)
                             }
                         }
                     }
@@ -176,10 +170,8 @@ struct PhoneHomeContent: View {
                 favoritesHint
             } else {
                 GlassEffectContainer {
-                    LazyVGrid(columns: columns, spacing: tile.spacing) {
-                        ForEach(context.favoriteItems) { item in
-                            ItemTile(context: context, item: item, layout: layout)
-                        }
+                    EqualHeightGrid(items: context.favoriteItems, columns: tile.columns, spacing: tile.spacing) { item in
+                        ItemTile(context: context, item: item, layout: layout)
                     }
                 }
             }

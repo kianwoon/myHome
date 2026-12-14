@@ -74,8 +74,9 @@ struct ItemTile: View {
         switch face {
         case .tile: tile
         case .row:
-            PadDeviceRow(title: item.title, state: stateText, isOn: context.isOn(item) == true,
-                         busy: context.isBusy(item) || isUpdating, light: context.lightRGB(item))
+            PadDeviceRow(icon: layout.icon(for: item), title: item.title, state: stateText, isOn: context.isOn(item) == true,
+                         busy: context.isBusy(item) || isUpdating, tint: context.iconColour(item, layout: layout),
+                         offline: isOffline)
         }
     }
 
@@ -85,17 +86,8 @@ struct ItemTile: View {
                  tint: context.iconColour(item, layout: layout), battery: batteryLevel, offline: isOffline)
     }
 
-    /// Unreachable, where the state text reads "Offline": a device offline in the cloud and out
-    /// of Bluetooth range, or a speaker that failed to answer. A light group's summary counts
-    /// its offline lights itself.
-    private var isOffline: Bool {
-        switch item {
-        case .device(let row): return !context.isReachable(row)
-        case .lights: return false
-        case .speaker(let record): return context.speakers.isOn(record.id) == nil && context.speakers.hasFailed(record.id)
-        case .cast(let record): return !context.casts.isReachable(record.id) && context.casts.hasFailed(record.id)
-        }
-    }
+    /// Unreachable, where the state text reads "Offline" (`HomeContext.isOffline`).
+    private var isOffline: Bool { context.isOffline(item) }
 
     /// A device's last battery reading, kept while it reads offline (battery devices sleep).
     private var batteryLevel: Double? {

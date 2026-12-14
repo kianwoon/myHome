@@ -55,7 +55,7 @@ struct VoiceOrb: View {
     private var caption: some View {
         Text(listening ? "voice.listening" : speaking ? "voice.speaking" : "voice.mic")
             .font(GlowTheme.font(m.labelSize, .heavy))
-            .foregroundStyle(Color.glow(.text))
+            .wallpaperText()
             .accessibilityHidden(true)
     }
 

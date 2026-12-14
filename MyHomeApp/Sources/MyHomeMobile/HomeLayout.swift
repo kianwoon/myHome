@@ -70,6 +70,9 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     /// purple, blue, mint, cyan, orange, pink, brown, gray, red) for the icon of an item of that
     /// type that is on. Optional: absent, or a type with no entry, takes the theme's fallback colour.
     let typeColours: [String: String]?
+    /// A system colour name for the icon of a KEF or Google Cast speaker that is on (speakers have no
+    /// `categoryTypes` name to key `typeColours` by). Optional: absent takes the theme's fallback colour.
+    let speakerColour: String?
     /// Product-spec dp codes that carry a device's battery level (a Value dp; its own range
     /// is 0 to full), tried in order. Optional: absent = no battery shown on tiles.
     let batteryCodes: [String]?
@@ -127,6 +130,9 @@ struct HomeLayout: Decodable, Equatable, Sendable {
         if typeColours?.contains(where: { $0.key.isEmpty || GlowTheme.systemColour(named: $0.value) == nil }) == true {
             throw AppConfig.Failure.invalid(CodingKeys.typeColours.rawValue)
         }
+        if let name = speakerColour, GlowTheme.systemColour(named: name) == nil {
+            throw AppConfig.Failure.invalid(CodingKeys.speakerColour.rawValue)
+        }
         if batteryCodes?.contains(where: \.isEmpty) == true { throw AppConfig.Failure.invalid(CodingKeys.batteryCodes.rawValue) }
         if let low = batteryLowPercent, !(0...100).contains(low) {
             throw AppConfig.Failure.invalid(CodingKeys.batteryLowPercent.rawValue)
@@ -143,7 +149,7 @@ struct HomeLayout: Decodable, Equatable, Sendable {
         case briturnBarWidth, briturnBarHeight, briturnBarCornerRadius
         case briturnSendDebounceSeconds, briturnHapticStepPercent, briturnBLEHeardSeconds
         case briturnBLEIdleSeconds, briturnBLEAckSeconds
-        case genericDeviceIcon, lightGroupIcon, speakerIcon, roomIcon, categoryIcons, specCodeIcons, categoryTypes, categoryTypeSingular, typeColours
+        case genericDeviceIcon, lightGroupIcon, speakerIcon, roomIcon, categoryIcons, specCodeIcons, categoryTypes, categoryTypeSingular, typeColours, speakerColour
         case batteryCodes, batteryLowPercent, batteryIcon, batteryLowIcon, offlineIcon, offIcon
         case primaryPowerRule
     }

@@ -12,8 +12,8 @@ struct MyHomeMobileApp: App {
                 // Navigation and selection carry no colour: colour is kept for what devices are doing.
                 .tint(.primary)
                 .toggleStyle(NeutralSwitchStyle())
-                // The look follows the system appearance (day or night wallpaper), in the rounded system font.
-                .fontDesign(.rounded)
+                // The look follows the system appearance (day or night wallpaper), in the configured font design.
+                .fontDesign(GlowTheme.fontDesign)
         }
     }
 }

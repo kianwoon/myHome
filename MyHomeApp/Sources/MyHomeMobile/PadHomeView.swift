@@ -86,7 +86,7 @@ struct PadHomeContent: View {
     private func title(_ key: LocalizedStringKey) -> some View {
         Text(key)
             .font(GlowTheme.font(m.sectionTitleSize, .heavy))
-            .foregroundStyle(Color.glow(.text))
+            .wallpaperText()
             .accessibilityAddTraits(.isHeader)
     }
 
@@ -100,7 +100,7 @@ struct PadHomeContent: View {
             if rooms.isEmpty && context.unassignedGroups.isEmpty {
                 Text("rooms.none")
                     .font(GlowTheme.font(GlowTheme.metrics.tile.stateSize, .regular))
-                    .foregroundStyle(Color.glow(.textMuted))
+                    .wallpaperText(GlowTheme.metrics.glass.subtextOpacity)
             } else if !rooms.isEmpty {
                 Grid(horizontalSpacing: pad.spacing, verticalSpacing: pad.spacing) {
                     ForEach(rows.indices, id: \.self) { index in

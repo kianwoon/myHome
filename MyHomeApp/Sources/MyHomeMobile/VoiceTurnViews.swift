@@ -51,14 +51,14 @@ struct VoiceTurnView: View {
                         DisclosureGroup {
                             Text(detail)
                                 .font(.system(size: m.detailSize, design: .monospaced))
-                                .foregroundStyle(Color.glow(.textMuted))
+                                .wallpaperText(GlowTheme.metrics.glass.subtextOpacity)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         } label: {
                             Text("voice.details")
                                 .font(GlowTheme.font(m.detailSize, .bold))
-                                .foregroundStyle(Color.glow(.textSecondary))
+                                .wallpaperText(GlowTheme.metrics.glass.subtextOpacity)
                         }
-                        .tint(Color.glow(.textSecondary))
+                        .tint(Color.glow(.paper))
                         .padding(.horizontal, m.bubbleHorizontalPadding)
                     }
                 }

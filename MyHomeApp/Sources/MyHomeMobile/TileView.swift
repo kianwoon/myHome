@@ -61,6 +61,8 @@ struct TileView: View {
     /// True when the item cannot be reached: its state shows in red on dimmed glass.
     var offline: Bool = false
 
+    @Environment(\.colorScheme) private var colorScheme
+
     private var m: GlowTheme.Metrics.Tile { GlowTheme.metrics.tile }
     private var glass: GlowTheme.Metrics.Glass { GlowTheme.metrics.glass }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: m.radius) }
@@ -73,12 +75,24 @@ struct TileView: View {
     private var stateInk: Color { lit ? .glow(.tileSubtext) : Color.glow(.paper).opacity(glass.subtextOpacity) }
 
     var body: some View {
+        // The glass is the face's own (not a background): inside a `GlassEffectContainer` a glass
+        // background is drawn over the tile's words.
+        if lit {
+            face.background { litFill }.contentShape(shape).stateMotion(value: lit)
+        } else {
+            face.glowGlass(in: shape, interactive: true)
+                .contentShape(shape)
+                .opacity(offline ? glass.dimmedOpacity : 1)
+                .stateMotion(value: lit)
+        }
+    }
+
+    private var face: some View {
         HStack(spacing: m.contentSpacing) {
             Image(systemName: icon)
                 .font(.system(size: m.glyphSize))
                 .foregroundStyle(iconInk)
                 .frame(width: m.iconSize, height: m.iconSize)
-                .opacity(offline ? glass.dimmedOpacity : 1)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
@@ -86,7 +100,6 @@ struct TileView: View {
                     .foregroundStyle(nameInk)
                     .lineLimit(m.nameLines)
                     .fixedSize(horizontal: false, vertical: true)
-                    .opacity(offline ? glass.dimmedOpacity : 1)
                 stateLine
                 if let battery { batteryLabel(battery) }
             }
@@ -95,10 +108,8 @@ struct TileView: View {
         }
         .padding(.horizontal, m.horizontalPadding)
         .padding(.vertical, m.verticalPadding)
-        .frame(maxWidth: .infinity, minHeight: m.minHeight, alignment: .leading)
-        .background { fill }
-        .contentShape(shape)
-        .stateMotion(value: lit)
+        // Grows to the row's height, so the tiles of a row match the tallest (`EqualHeightGrid`).
+        .frame(maxWidth: .infinity, minHeight: m.minHeight, maxHeight: .infinity, alignment: .leading)
     }
 
     /// The state words: grey on the white card, white on glass, red when the item is unreachable.
@@ -109,16 +120,10 @@ struct TileView: View {
             .lineLimit(1)
     }
 
-    @ViewBuilder private var fill: some View {
-        if lit {
-            shape.fill(Color.glow(.paper).opacity(m.onFillOpacity))
-                .shadow(color: Color.glow(.ink).opacity(m.onShadowOpacity),
-                        radius: GlowTheme.radius(forBlur: m.onShadowBlur), x: 0, y: m.onShadowOffsetY)
-        } else {
-            shape.fill(.clear)
-                .glowGlass(in: shape, interactive: true)
-                .opacity(offline ? glass.dimmedOpacity : 1)
-        }
+    private var litFill: some View {
+        shape.fill(Color.glow(.paper).opacity(m.onFillOpacity))
+            .shadow(color: Color.glow(.ink).opacity(m.onShadowOpacity),
+                    radius: GlowTheme.radius(forBlur: m.onShadowBlur), x: 0, y: m.onShadowOffsetY)
     }
 
     // MARK: Battery

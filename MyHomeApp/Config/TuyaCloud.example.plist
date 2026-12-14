@@ -193,8 +193,9 @@
         </dict>
         <!-- Optional. Icon colour of a device that is on, per categoryTypes name: a
              system colour name (red, orange, yellow, green, mint, teal, cyan, blue,
-             indigo, purple, pink, brown, gray). A type with no entry, light groups
-             (they show their own lit colour) and speakers take the theme's fallback. -->
+             indigo, purple, pink, brown, gray). A type with no entry and light groups
+             (they show their own lit colour) take the theme's fallback; speakers have
+             their own key, speakerColour, below. -->
         <key>typeColours</key>
         <dict>
             <key>Lights</key>
@@ -210,6 +211,10 @@
             <key>Air purifiers</key>
             <string>mint</string>
         </dict>
+        <!-- Optional. Icon colour of a KEF or Google Cast speaker that is on (the icon itself is
+             speakerIcon above): a system colour name, as in typeColours. Absent = the theme's fallback. -->
+        <key>speakerColour</key>
+        <string>purple</string>
         <!-- Optional. Battery level on device tiles: product-spec dp codes that
              carry it (a Value dp, read against its own range), tried in order;
              the percent at or below which it shows as low (red); and the SF

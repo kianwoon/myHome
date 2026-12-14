@@ -13,7 +13,7 @@ struct AccountsView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(spacing: GlowTheme.metrics.accounts.spacing) {
                     header
                     tuyaCard
                     briturnCard
@@ -21,22 +21,25 @@ struct AccountsView: View {
                         NavigationLink {
                             ModelSettingsView(store: models, standalone: false)
                         } label: {
-                            Label("accounts.model", systemImage: "cpu").frame(maxWidth: .infinity, alignment: .leading)
+                            modelRow
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.plain)
                     }
                     Text("accounts.privacy")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .font(GlowTheme.font(GlowTheme.metrics.rooms.contentsSize, .regular))
+                        .wallpaperText(GlowTheme.metrics.glass.subtextOpacity)
                         .multilineTextAlignment(.center)
-                        .padding(.top, 4)
                 }
-                .padding()
+                .padding(.horizontal, GlowTheme.metrics.screen.sidePadding)
+                .padding(.vertical, GlowTheme.metrics.screen.sectionSpacing)
                 // On iPad the cards would stretch edge to edge: cap and centre them.
                 .frame(maxWidth: session.settings?.home.formMaxWidth.map { CGFloat($0) } ?? .infinity)
                 .frame(maxWidth: .infinity)
             }
+            .glowScreen()
             .navigationTitle("accounts.nav.title")
+            // The bar sits on the wallpaper: white in both appearances.
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(onDone == nil ? .hidden : .automatic, for: .navigationBar)
             .toolbar {
@@ -50,20 +53,43 @@ struct AccountsView: View {
     }
 
     private var header: some View {
-        VStack(spacing: 6) {
-            Text("accounts.title").font(.largeTitle.bold())
+        VStack(alignment: .leading, spacing: GlowTheme.metrics.phone.summarySpacing) {
+            Text("accounts.title")
+                .font(GlowTheme.font(GlowTheme.metrics.phone.titleSize, .bold))
+                .wallpaperText()
+                .accessibilityAddTraits(.isHeader)
             Text("accounts.purpose")
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+                .font(GlowTheme.font(GlowTheme.metrics.phone.summarySize, .medium))
+                .wallpaperText(GlowTheme.metrics.phone.summaryOpacity)
         }
-        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, GlowTheme.metrics.accounts.titleTopPadding)
+    }
+
+    /// The "Assistant model" row: a glass row with a chevron.
+    private var modelRow: some View {
+        let rooms = GlowTheme.metrics.rooms
+        return HStack {
+            Label("accounts.model", systemImage: "cpu")
+                .font(GlowTheme.font(rooms.nameSize, .semibold))
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(GlowTheme.font(rooms.contentsSize, .semibold))
+        }
+        .foregroundStyle(Color.glow(.paper))
+        .padding(rooms.cardPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glowGlass(in: RoundedRectangle(cornerRadius: rooms.cardRadius), interactive: true)
+    }
+
+    /// A service's icon colour: the `typeColours` entry the theme names for it.
+    private func colour(_ type: String) -> Color {
+        GlowTheme.onPaper(GlowTheme.typeColour(type, in: session.settings?.home.typeColours))
     }
 
     private var tuyaCard: some View {
         let connected = isTuyaConnected
         return AccountCard(
-            symbol: "fan.fill", name: "accounts.tuya.name", controls: "accounts.tuya.controls",
+            symbol: "fan.fill", tint: colour(GlowTheme.metrics.accounts.tuyaColourType), name: "accounts.tuya.name", controls: "accounts.tuya.controls",
             status: connected ? .account(EmailMask.masked(session.knownEmail)) : .notConnected,
             onSignOut: connected ? { session.signOut() } : nil
         ) {
@@ -84,7 +110,7 @@ struct AccountsView: View {
             status = .notConnected
         }
         return AccountCard(
-            symbol: "lightbulb.fill", name: "accounts.briturn.name", controls: "accounts.briturn.controls",
+            symbol: "lightbulb.fill", tint: colour(GlowTheme.metrics.accounts.briturnColourType), name: "accounts.briturn.name", controls: "accounts.briturn.controls",
             status: status, onSignOut: onSignOut
         ) {
             BriturnSignInView(model: briturn)

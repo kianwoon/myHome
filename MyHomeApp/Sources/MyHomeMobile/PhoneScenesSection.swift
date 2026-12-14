@@ -9,13 +9,12 @@ struct PhoneScenesSection: View {
     @ObservedObject var runs: SceneRunModel
     let onNewScene: () -> Void
 
+    /// The one cell of the grid while there are no scenes: the "New scene" tile.
+    private struct NewSceneSlot: Identifiable { let id = 0 }
+
     private var phone: GlowTheme.Metrics.Phone { GlowTheme.metrics.phone }
     private var tile: GlowTheme.Metrics.Tile { GlowTheme.metrics.tile }
     private var scene: GlowTheme.Metrics.Scene { GlowTheme.metrics.scene }
-
-    private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: tile.spacing), count: tile.columns)
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: phone.contentSpacing) {
@@ -24,11 +23,13 @@ struct PhoneScenesSection: View {
                 .wallpaperText()
                 .accessibilityAddTraits(.isHeader)
             GlassEffectContainer {
-                LazyVGrid(columns: columns, spacing: tile.spacing) {
-                    if scenes.scenes.isEmpty {
+                if scenes.scenes.isEmpty {
+                    EqualHeightGrid(items: [NewSceneSlot()], columns: tile.columns, spacing: tile.spacing) { _ in
                         newSceneTile
-                    } else {
-                        ForEach(scenes.scenes) { item in sceneTile(item) }
+                    }
+                } else {
+                    EqualHeightGrid(items: scenes.scenes, columns: tile.columns, spacing: tile.spacing) { item in
+                        sceneTile(item)
                     }
                 }
             }
@@ -91,7 +92,7 @@ struct PhoneScenesSection: View {
         }
         .padding(.horizontal, tile.horizontalPadding)
         .padding(.vertical, tile.verticalPadding)
-        .frame(maxWidth: .infinity, minHeight: tile.minHeight, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: tile.minHeight, maxHeight: .infinity, alignment: .leading)
         .glowGlass(in: shape, interactive: true)
         .contentShape(shape)
     }

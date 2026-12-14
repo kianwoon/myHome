@@ -1,7 +1,7 @@
 import BriturnCloud
 import SwiftUI
 
-/// A room on the iPad Home (docs/glow-mockup/iPadHome.dc.html): the room's name and "N of M on",
+/// A room on the iPad Home (docs/ios27-option-a): a glass card with the room's name and "N of M on",
 /// and one slim row per device or light group. A lit light's colour glows in from the card's
 /// top-right corner. The rows are real `ItemTile`s, so tapping, long-pressing and every sheet
 /// behave exactly as on a tile.
@@ -12,29 +12,31 @@ struct PadRoomCard: View {
 
     private var m: GlowTheme.Metrics.Pad.Rooms { GlowTheme.metrics.pad.rooms }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: m.radius) }
+    private var paper: Color { Color.glow(.paper) }
 
     var body: some View {
         let dots = context.deviceDots(room.items, layout: layout)
         let lit = dots.on > 0
+        let subtext = GlowTheme.metrics.glass.subtextOpacity
         VStack(alignment: .leading, spacing: m.contentSpacing) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(verbatim: room.displayName)
                         .font(GlowTheme.font(m.nameSize, .heavy))
-                        .foregroundStyle(Color.glow(.text))
+                        .foregroundStyle(paper)
                         .lineLimit(1)
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 0)
                     if let summary = dots.summary {
                         Text(summary)
                             .font(GlowTheme.font(m.summarySize, .bold))
-                            .foregroundStyle(Color.glow(lit ? .onFill : .textDim))
+                            .foregroundStyle(lit ? paper : paper.opacity(GlowTheme.metrics.rooms.idleOpacity))
                     }
                 }
                 if let contents = context.contentsText(room.items, layout: layout, maxTypes: m.contentsMaxTypes) {
                     Text(contents)
                         .font(GlowTheme.font(m.contentsSize, .semibold))
-                        .foregroundStyle(Color.glow(.textDim))
+                        .foregroundStyle(paper.opacity(subtext))
                         .lineLimit(1)
                 }
             }
@@ -46,14 +48,13 @@ struct PadRoomCard: View {
         }
         .padding(m.padding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // Glass as a background (no `GlassEffectContainer`), so the rows keep their own colours.
         .background {
             ZStack(alignment: .topTrailing) {
-                Color.glow(lit ? .cardOn : .panel)
-                halo(dots.halo)
+                shape.fill(.clear).glowGlass(in: shape)
+                halo(dots.halo).clipShape(shape)
             }
-            .clipShape(shape)
         }
-        .overlay(shape.strokeBorder(Color.glow(lit ? .cardOnBorder : .panelBorder), lineWidth: m.borderWidth))
         .stateMotion(value: dots)
     }
 
@@ -70,80 +71,59 @@ struct PadRoomCard: View {
     }
 }
 
-/// One device or light group inside a room card: a dot, its name and its state. A lit light is its
-/// own colour, any other item that is on takes the neutral on look, an item that is off is dark.
+/// One device or light group inside a room card, with the same rules as `TileView`: ON is a
+/// near-white row with black text and the icon in `tint`; OFF is plain on the glass; an item that
+/// cannot be reached is dimmed with a red state.
 struct PadDeviceRow: View {
+    let icon: String
     let title: String
     let state: String
     let isOn: Bool
     let busy: Bool
-    /// The colour a light that is on really shows; nil takes the neutral on look.
-    let light: BriturnRGB?
+    /// The icon colour of an item that is on (`HomeContext.iconColour`).
+    let tint: Color
+    var offline = false
 
     private var m: GlowTheme.Metrics.Pad.Rooms { GlowTheme.metrics.pad.rooms }
+    private var glass: GlowTheme.Metrics.Glass { GlowTheme.metrics.glass }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: m.rowRadius) }
 
-    private enum Look: Equatable {
-        case lit(BriturnRGB)
-        case on
-        case off
-    }
-
-    private var look: Look {
-        guard isOn else { return .off }
-        return light.map(Look.lit) ?? .on
-    }
-
-    private var ink: Color {
-        switch look {
-        case .lit: return .glow(.litText)
-        case .on: return .glow(.onText)
-        case .off: return .glow(.controlGlyph)
-        }
-    }
-
-    private var dot: Color {
-        if case .off = look { return .glow(.rowDot) }
-        return Color.glow(.ink).opacity(m.rowDotOpacity)
+    private var lit: Bool { isOn && !offline }
+    private var nameInk: Color { lit ? .glow(.ink) : .glow(.paper) }
+    private var stateInk: Color {
+        if offline { return .glow(.dangerText) }
+        return lit ? .glow(.tileSubtext) : Color.glow(.paper).opacity(glass.subtextOpacity)
     }
 
     var body: some View {
         HStack(spacing: m.rowContentSpacing) {
-            Circle()
-                .fill(dot)
-                .frame(width: m.rowDot, height: m.rowDot)
+            Image(systemName: icon)
+                .font(.system(size: m.rowGlyph))
+                .foregroundStyle(lit ? tint : Color.glow(.paper))
+                .frame(width: m.rowGlyph)
                 .accessibilityHidden(true)
             Text(title)
                 .font(GlowTheme.font(m.rowNameSize, .bold))
+                .foregroundStyle(nameInk)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if busy { ProgressView().controlSize(.mini).tint(ink) }
+            if busy { ProgressView().controlSize(.mini).tint(nameInk) }
             Text(state)
                 .font(GlowTheme.font(m.rowStateSize, .heavy))
-                .opacity(m.rowStateOpacity)
+                .foregroundStyle(stateInk)
                 .lineLimit(1)
         }
-        .foregroundStyle(ink)
         .padding(.horizontal, m.rowHorizontalPadding)
         .frame(maxWidth: .infinity)
         .frame(height: m.rowHeight)
-        .background { fill.clipShape(shape) }
+        .background { if lit { litFill } }
         .contentShape(shape)
-        .stateMotion(value: look)
+        .opacity(offline ? glass.dimmedOpacity : 1)
+        .stateMotion(value: lit)
     }
 
-    @ViewBuilder private var fill: some View {
-        switch look {
-        case .lit(let rgb):
-            ZStack {
-                rgb.swiftUI
-                CSSLinearGradient(angle: m.litAngle, stops: [
-                    .init(color: Color.glow(.paper).opacity(m.litHighlightOpacity), location: 0),
-                    .init(color: Color.glow(.paper).opacity(0), location: m.litStop)])
-            }
-        case .on: Color.glow(.onFill)
-        case .off: Color.glow(.rowOff)
-        }
+    private var litFill: some View {
+        shape.fill(Color.glow(.paper).opacity(GlowTheme.metrics.tile.onFillOpacity))
     }
 }
 

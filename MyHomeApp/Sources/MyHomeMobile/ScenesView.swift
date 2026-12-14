@@ -30,9 +30,13 @@ struct ScenesView: View {
                     } description: {
                         Text("scenes.empty.hint")
                     }
+                    // Drawn straight on the wallpaper: light text in both appearances.
+                    .environment(\.colorScheme, .dark)
                 }
             }
             .navigationTitle("tab.scenes")
+            // The bar's title and buttons sit on the wallpaper too: white in both appearances.
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .navigationDestination(for: UUID.self) { id in
                 SceneEditorView(sceneID: id, scenes: scenes, runs: runs, context: context)
             }

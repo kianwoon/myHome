@@ -63,7 +63,7 @@ extension HomeContext {
         return result
     }
 
-    /// The contents line of a card: "2 lights", "3 lights · Fans ×1", with at most the configured
+    /// The contents line of a card: "6 plugs, 6 lights, 1 more", with at most the configured
     /// number of types; nil for a set with nothing in it.
     func contentsText(_ items: [HomeItem], layout: HomeLayout, maxTypes: Int) -> String? {
         HomeContents(items, types: layout.categoryTypes ?? [:])
@@ -71,109 +71,100 @@ extension HomeContext {
     }
 }
 
-/// The look of a room or type card (docs/glow-mockup/Rooms.dc.html): a wrapped set of glyphs, one
-/// per device in its own icon (a lit light in its own colour with a glow), the name, what the card
-/// holds ("2 lights") and "N of M on". With something on, the card is a little lighter and the first
-/// lit light's colour glows in from its top-right corner. Only a label: the caller wraps it in a link.
+/// The look of a room or type card (docs/ios27-option-a/RoomsOptionA.dc.html): a glass card with a
+/// row of near-white circles, one per item that is on (its icon in the colour of a lit tile), the
+/// name, what the card holds ("6 plugs, 6 lights, 1 more") and "4 on" or a dimmed "All off". Only a
+/// label: the caller wraps it in a link.
 struct RoomCardLook: View {
     let name: Text
-    let dots: DeviceDots
+    let status: RoomStatus
     /// What the card holds, by type; nil shows no line.
     var contents: String?
 
     private var m: GlowTheme.Metrics.Rooms { GlowTheme.metrics.rooms }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: m.cardRadius) }
-    private var lit: Bool { dots.on > 0 }
+    private var paper: Color { Color.glow(.paper) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            dotRows
+        VStack(alignment: .leading, spacing: m.cardSpacing) {
+            glyphRow
             Spacer(minLength: 0)
             VStack(alignment: .leading, spacing: 0) {
                 name
-                    .font(GlowTheme.font(m.nameSize, .heavy))
-                    .foregroundStyle(Color.glow(.text))
+                    .font(GlowTheme.font(m.nameSize, .bold))
+                    .foregroundStyle(paper)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 if let contents {
                     Text(contents)
-                        .font(GlowTheme.font(m.contentsSize, .semibold))
-                        .foregroundStyle(Color.glow(.textSecondary))
-                        .lineLimit(2)
+                        .font(GlowTheme.font(m.contentsSize, .regular))
+                        .foregroundStyle(paper.opacity(m.contentsOpacity))
+                        .lineLimit(3)
                         .multilineTextAlignment(.leading)
+                        .padding(.top, m.contentsTopPadding)
                 }
-                if let summary = dots.summary {
-                    Text(summary)
-                        .font(GlowTheme.font(m.summarySize, .semibold))
-                        .foregroundStyle(Color.glow(lit ? .onFill : .textMuted))
-                }
+                statusLine
             }
         }
         .padding(m.cardPadding)
-        .frame(maxWidth: .infinity, minHeight: m.cardHeight, maxHeight: m.cardHeight, alignment: .topLeading)
-        .background {
-            ZStack(alignment: .topTrailing) {
-                Color.glow(lit ? .cardOn : .surface)
-                halo
-            }
-            .clipShape(shape)
-        }
-        .overlay(shape.strokeBorder(Color.glow(lit ? .cardOnBorder : .border), lineWidth: m.borderWidth))
+        // Grows to the row's height, so the cards of a row match the tallest (`EqualHeightGrid`).
+        .frame(maxWidth: .infinity, minHeight: m.cardHeight, maxHeight: .infinity, alignment: .topLeading)
+        // Glass as a background (no `GlassEffectContainer`), so the circles keep their own colours
+        // instead of taking the glass's vibrant foreground.
+        .background { shape.fill(.clear).glowGlass(in: shape, interactive: true) }
         .contentShape(shape)
-        .stateMotion(value: dots)
+        .stateMotion(value: status)
     }
 
-    /// The glow: a blurred ellipse that starts above and outside the card's top-right corner.
-    private var halo: some View {
-        Ellipse()
-            .fill(dots.halo?.swiftUI ?? .clear)
-            .frame(width: m.haloWidth, height: m.haloHeight)
-            .blur(radius: m.haloBlur)
-            .opacity(dots.halo == nil ? 0 : m.haloOpacity)
-            .offset(x: m.haloOffsetX, y: m.haloOffsetY)
-            .accessibilityHidden(true)
+    /// "4 on" in bold white; "All off" dimmed; nothing for a set with no switchable item.
+    @ViewBuilder private var statusLine: some View {
+        if !status.on.isEmpty {
+            Text("rooms.status.on \(status.on.count)")
+                .font(GlowTheme.font(m.summarySize, .bold))
+                .foregroundStyle(paper)
+        } else if status.switchable {
+            Text("rooms.allOff")
+                .font(GlowTheme.font(m.summarySize, .regular))
+                .foregroundStyle(paper.opacity(m.idleOpacity))
+        }
     }
 
-    /// The glyphs, wrapped at the configured width and held to the configured number of rows (the
-    /// contents line and the counts still tell the whole story).
-    private var dotRows: some View {
-        let perRow = max(1, Int((m.dotsMaxWidth + m.dotSpacing) / (m.dotSize + m.dotSpacing)))
-        let shown = Array(dots.dots.prefix(perRow * max(1, m.maxDotRows)))
-        let rows = stride(from: 0, to: shown.count, by: perRow).map { Array(shown[$0..<min($0 + perRow, shown.count)]) }
-        return VStack(alignment: .leading, spacing: m.dotSpacing) {
-            ForEach(rows.indices, id: \.self) { row in
-                HStack(spacing: m.dotSpacing) {
-                    ForEach(rows[row].indices, id: \.self) { dot in
-                        dotView(rows[row][dot])
+    /// The circles of what is on, in one row: as many as fit the card's width.
+    private var glyphRow: some View {
+        SingleRowLayout(spacing: m.dotSpacing) {
+            ForEach(status.on) { glyph in
+                Circle().fill(paper.opacity(GlowTheme.metrics.tile.onFillOpacity))
+                    .frame(width: m.dotSize, height: m.dotSize)
+                    .overlay {
+                        Image(systemName: glyph.symbol)
+                            .font(.system(size: m.dotGlyphSize, weight: .semibold))
+                            .foregroundStyle(glyph.tint)
                     }
-                }
             }
         }
+        .clipped()
         .accessibilityHidden(true)
     }
+}
 
-    /// A circle holding the device's own glyph: a lit light fills with its colour and glows, other
-    /// things that are on take the neutral on look, anything off is dark.
-    private func dotView(_ dot: DeviceDots.Dot) -> some View {
-        let fill: Color, ink: Color
-        switch dot.look {
-        case .light(let colour): (fill, ink) = (colour.swiftUI, .glow(.litText))
-        case .on: (fill, ink) = (.glow(.onFill), .glow(.onText))
-        case .off: (fill, ink) = (.glow(.segmentOff), .glow(.controlGlyph))
-        case .unknown: (fill, ink) = (.glow(.segmentOff), .glow(.textDim))
-        }
-        return Circle().fill(fill)
-            .frame(width: m.dotSize, height: m.dotSize)
-            .overlay {
-                Image(systemName: dot.symbol)
-                    .font(.system(size: m.dotGlyphSize, weight: .semibold))
-                    .foregroundStyle(ink)
-            }
-            .shadow(color: lightColour(dot.look) ?? .clear, radius: GlowTheme.radius(forBlur: m.dotGlowBlur))
+/// Lays its children out left to right in one row and leaves out (off to the right, so a clip hides
+/// them) the ones that do not fit the width it is given.
+private struct SingleRowLayout: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let total = sizes.reduce(0) { $0 + $1.width } + spacing * CGFloat(max(0, sizes.count - 1))
+        return CGSize(width: min(total, proposal.width ?? total), height: sizes.map(\.height).max() ?? 0)
     }
 
-    private func lightColour(_ look: DeviceDots.Dot.Look) -> Color? {
-        if case .light(let colour) = look { return colour.swiftUI }
-        return nil
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            let fits = x + size.width <= bounds.maxX + 0.5
+            subview.place(at: CGPoint(x: fits ? x : bounds.maxX + bounds.width, y: bounds.minY), proposal: .unspecified)
+            if fits { x += size.width + spacing }
+        }
     }
 }

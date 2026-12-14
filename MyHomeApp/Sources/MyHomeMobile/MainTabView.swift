@@ -99,7 +99,9 @@ struct MainTabView: View {
             content(section, layout)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background { Color.glow(.background).ignoresSafeArea() }
+        // The wallpaper behind the whole window, the sidebar's glass included. It only changes down
+        // the screen, so each section's own wallpaper (`glowScreen`) meets it without a seam.
+        .background { GlowWallpaper() }
         .tint(.primary)
     }
 

@@ -18,7 +18,7 @@ struct PadOnNowPanel: View {
             HStack {
                 Text("home.onNow")
                     .font(GlowTheme.font(GlowTheme.metrics.pad.home.sectionTitleSize, .heavy))
-                    .foregroundStyle(Color.glow(.text))
+                    .foregroundStyle(Color.glow(.paper))
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 allOffPill(disabled: items.isEmpty || items.allSatisfy { context.isBusy($0) })
@@ -27,7 +27,7 @@ struct PadOnNowPanel: View {
             if items.isEmpty {
                 Text("home.onNow.empty")
                     .font(GlowTheme.font(m.detailSize, .regular))
-                    .foregroundStyle(Color.glow(.textMuted))
+                    .foregroundStyle(Color.glow(.paper).opacity(GlowTheme.metrics.glass.subtextOpacity))
                     .frame(maxWidth: .infinity, minHeight: m.rowHeight, alignment: .leading)
             }
             ForEach(items) { item in
@@ -36,8 +36,8 @@ struct PadOnNowPanel: View {
         }
         .padding(m.padding)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(Color.glow(.panel), in: shape)
-        .overlay(shape.strokeBorder(Color.glow(.panelBorder), lineWidth: GlowTheme.metrics.pad.rooms.borderWidth))
+        // Glass as a background, so the rows keep their own colours instead of the glass's vibrant foreground.
+        .background { shape.fill(.clear).glowGlass(in: shape) }
         .confirmationDialog("home.allOff.confirm", isPresented: $confirmAllOff, titleVisibility: .visible) {
             Button("home.allOff", role: .destructive) {
                 let items = context.onNowItems
@@ -93,14 +93,13 @@ struct PadVoiceCard: View {
                 orb
                 Text("voice.mic")
                     .font(GlowTheme.font(m.titleSize, .heavy))
-                    .foregroundStyle(Color.glow(.text))
+                    .foregroundStyle(Color.glow(.paper))
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
             .padding(m.padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.glow(.panel), in: shape)
-            .overlay(shape.strokeBorder(Color.glow(.panelBorder), lineWidth: GlowTheme.metrics.pad.rooms.borderWidth))
+            .background { shape.fill(.clear).glowGlass(in: shape, interactive: true) }
             .contentShape(shape)
         }
         .buttonStyle(.plain)

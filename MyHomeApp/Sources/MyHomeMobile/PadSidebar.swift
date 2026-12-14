@@ -31,11 +31,11 @@ struct PadSidebar: View {
         .padding(.bottom, m.bottomPadding)
         .frame(width: m.width)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background { Color.glow(.sidebar).ignoresSafeArea() }
-        .overlay(alignment: .trailing) {
-            Color.glow(.sidebarBorder).frame(width: m.borderWidth).ignoresSafeArea()
-        }
+        // Glass over the window's wallpaper, edge to edge.
+        .background { Rectangle().fill(.clear).glowGlass(in: Rectangle()).ignoresSafeArea() }
     }
+
+    private var subtext: Color { Color.glow(.paper).opacity(GlowTheme.metrics.glass.subtextOpacity) }
 
     private var brand: some View {
         HStack(spacing: m.brandSpacing) {
@@ -47,7 +47,7 @@ struct PadSidebar: View {
                 .accessibilityHidden(true)
             Text(verbatim: HomeHeader.appName)
                 .font(GlowTheme.font(m.brandSize, .heavy))
-                .foregroundStyle(Color.glow(.text))
+                .foregroundStyle(Color.glow(.paper))
         }
         .padding(.horizontal, m.brandHorizontalPadding)
         .padding(.bottom, m.brandBottomPadding)
@@ -66,7 +66,7 @@ struct PadSidebar: View {
                             .font(GlowTheme.font(m.rowSize, chosen ? .heavy : .bold))
                         Spacer(minLength: 0)
                     }
-                    .foregroundStyle(Color.glow(chosen ? .paper : .textSecondary))
+                    .foregroundStyle(chosen ? Color.glow(.paper) : subtext)
                     .padding(.horizontal, m.rowHorizontalPadding)
                     .frame(height: m.rowHeight)
                     .background(Color.glow(.paper).opacity(chosen ? m.selectedOpacity : 0),
@@ -84,7 +84,7 @@ struct PadSidebar: View {
             .font(GlowTheme.font(m.roomsTitleSize, .heavy))
             .tracking(m.roomsTitleSize * m.roomsTitleTracking)
             .textCase(.uppercase)
-            .foregroundStyle(Color.glow(.textDim))
+            .foregroundStyle(subtext)
             .padding(.top, m.roomsTopSpacing)
             .padding(.horizontal, m.roomsHorizontalPadding)
             .padding(.bottom, m.roomsBottomSpacing)
@@ -98,13 +98,13 @@ struct PadSidebar: View {
                 dot(dots)
                 Text(verbatim: room.displayName)
                     .font(GlowTheme.font(m.roomNameSize, .semibold))
-                    .foregroundStyle(Color.glow(.controlGlyph))
+                    .foregroundStyle(Color.glow(.paper))
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if dots.on > 0 {
                     Text("\(dots.on)")
                         .font(GlowTheme.font(m.roomCountSize, .regular))
-                        .foregroundStyle(Color.glow(.textDim))
+                        .foregroundStyle(subtext)
                 }
             }
             .padding(.horizontal, m.rowHorizontalPadding)
@@ -120,7 +120,7 @@ struct PadSidebar: View {
             if let colour = dots.halo?.swiftUI {
                 Circle().fill(colour).shadow(color: colour, radius: GlowTheme.radius(forBlur: m.roomDotGlowBlur))
             } else {
-                Circle().fill(Color.glow(dots.on > 0 ? .onFill : .segmentOff))
+                Circle().fill(Color.glow(.paper).opacity(dots.on > 0 ? GlowTheme.metrics.tile.onFillOpacity : m.idleDotOpacity))
             }
         }
         .frame(width: m.roomDot, height: m.roomDot)
@@ -132,18 +132,18 @@ struct PadSidebar: View {
             HStack(spacing: m.accountsSpacing) {
                 Image(systemName: "person")
                     .font(.system(size: m.accountsGlyph, weight: .semibold))
-                    .foregroundStyle(Color.glow(.controlGlyph))
+                    .foregroundStyle(Color.glow(.paper))
                     .frame(width: m.accountsAvatar, height: m.accountsAvatar)
-                    .background(Color.glow(.control), in: Circle())
+                    .background(Color.glow(.paper).opacity(m.selectedOpacity), in: Circle())
                     .accessibilityHidden(true)
                 Text("home.accounts")
                     .font(GlowTheme.font(m.accountsSize, .bold))
-                    .foregroundStyle(Color.glow(.text))
+                    .foregroundStyle(Color.glow(.paper))
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, m.accountsPadding)
             .frame(height: m.accountsHeight)
-            .background(Color.glow(.panel), in: RoundedRectangle(cornerRadius: m.accountsRadius))
+            .glowGlass(in: RoundedRectangle(cornerRadius: m.accountsRadius), interactive: true)
             .contentShape(RoundedRectangle(cornerRadius: m.accountsRadius))
         }
         .buttonStyle(.plain)

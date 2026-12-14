@@ -15,7 +15,7 @@ struct SortLightsBanner: View {
             HStack(spacing: m.cardPadding) {
                 Text("rooms.sort.banner \(context.unassignedGroups.count)")
                     .font(GlowTheme.font(m.summarySize, .heavy))
-                    .foregroundStyle(Color.glow(.text))
+                    .foregroundStyle(Color.glow(.paper))
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button { showSheet = true } label: {
@@ -29,8 +29,7 @@ struct SortLightsBanner: View {
                 .buttonStyle(.plain)
             }
             .padding(m.cardPadding)
-            .background(Color.glow(.surface), in: shape)
-            .overlay(shape.strokeBorder(Color.glow(.border), lineWidth: m.borderWidth))
+            .glowGlass(in: shape)
             .sheet(isPresented: $showSheet) { SortLightsSheet(context: context) }
         }
     }
@@ -128,11 +127,11 @@ struct UnassignedLightsSection: View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: spacing) {
                 Text("rooms.unassigned.title")
-                    .font(GlowTheme.font(titleSize, .heavy))
-                    .foregroundStyle(Color.glow(.text))
+                    .font(GlowTheme.font(titleSize, .bold))
+                    .wallpaperText()
                     .accessibilityAddTraits(.isHeader)
-                LazyVGrid(columns: layout.glowTileColumns(sizeClass), spacing: GlowTheme.metrics.tile.spacing) {
-                    ForEach(items) { item in
+                GlassEffectContainer {
+                    EqualHeightGrid(items: items, layout: layout, sizeClass: sizeClass) { item in
                         ItemTile(context: context, item: item, layout: layout)
                     }
                 }

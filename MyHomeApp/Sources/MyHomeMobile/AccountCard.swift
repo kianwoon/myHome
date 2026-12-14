@@ -20,57 +20,79 @@ struct AccountCard<Destination: View>: View {
     }
 
     let symbol: String
+    /// The icon's colour (the service's `typeColours` colour), on a near-white circle.
+    let tint: Color
     let name: LocalizedStringKey
     let controls: LocalizedStringKey
     let status: Status
     let onSignOut: (() -> Void)?
     @ViewBuilder let destination: () -> Destination
 
+    private var m: GlowTheme.Metrics.Accounts { GlowTheme.metrics.accounts }
+    private var rooms: GlowTheme.Metrics.Rooms { GlowTheme.metrics.rooms }
+    private var paper: Color { Color.glow(.paper) }
+    private var subtext: Color { paper.opacity(GlowTheme.metrics.glass.subtextOpacity) }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: m.cardSpacing) {
+            HStack(spacing: m.cardSpacing) {
                 Image(systemName: symbol)
-                    .font(.title2)
-                    .foregroundStyle(.tint)
-                    .frame(width: 36)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(name).font(.headline)
-                    Text(controls).font(.subheadline).foregroundStyle(.secondary)
+                    .font(.system(size: m.glyphSize, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .frame(width: m.iconSize, height: m.iconSize)
+                    .background(paper.opacity(GlowTheme.metrics.tile.onFillOpacity), in: Circle())
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(name).font(GlowTheme.font(rooms.nameSize, .bold)).foregroundStyle(paper)
+                    Text(controls).font(GlowTheme.font(rooms.contentsSize, .regular)).foregroundStyle(subtext)
                 }
-                Spacer()
+                Spacer(minLength: 0)
             }
             statusLine
             action
         }
-        .padding()
+        .padding(rooms.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
+        .glowGlass(in: RoundedRectangle(cornerRadius: rooms.cardRadius))
     }
 
     @ViewBuilder private var statusLine: some View {
+        let font = GlowTheme.font(rooms.contentsSize, .regular)
         switch status {
         case .notConnected:
-            Text("accounts.status.notConnected").font(.footnote).foregroundStyle(.secondary)
+            Text("accounts.status.notConnected").font(font).foregroundStyle(subtext)
         case .unavailable:
-            Text("accounts.status.unavailable").font(.footnote).foregroundStyle(.red)
+            Text("accounts.status.unavailable").font(font).foregroundStyle(Color.glow(.dangerText))
         case .account(let masked):
             Label { Text(verbatim: masked) } icon: { Image(systemName: "checkmark.circle.fill") }
-                .font(.footnote)
-                .foregroundStyle(.green)
+                .font(font)
+                .foregroundStyle(paper)
         }
     }
 
     @ViewBuilder private var action: some View {
         if let onSignOut = onSignOut {
-            Button("accounts.signOut", role: .destructive, action: onSignOut)
-                .buttonStyle(.bordered)
+            Button(action: onSignOut) { capsule("accounts.signOut", lit: false) }
+                .buttonStyle(.plain)
         } else if case .unavailable = status {
             EmptyView()
         } else {
-            NavigationLink(destination: destination) {
-                Text("accounts.connect").foregroundStyle(OnLook.foreground).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
+            NavigationLink(destination: destination) { capsule("accounts.connect", lit: true) }
+                .buttonStyle(.plain)
+        }
+    }
+
+    /// A full-width capsule: near-white with black text for the main action (as a lit tile), glass
+    /// with white text otherwise.
+    @ViewBuilder private func capsule(_ title: LocalizedStringKey, lit: Bool) -> some View {
+        let label = Text(title)
+            .font(GlowTheme.font(m.buttonTextSize, .semibold))
+            .foregroundStyle(lit ? Color.glow(.ink) : paper)
+            .frame(maxWidth: .infinity, minHeight: m.buttonHeight)
+        if lit {
+            label.background(paper.opacity(GlowTheme.metrics.tile.onFillOpacity), in: Capsule()).contentShape(Capsule())
+        } else {
+            label.glowGlass(in: Capsule(), interactive: true).contentShape(Capsule())
         }
     }
 }

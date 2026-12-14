@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Rooms tab (Glow, docs/glow-mockup/Rooms.dc.html): the title, a search field, a Rooms | Types
-/// control and a two-column grid of cards. A room card opens the room; a type card opens that
-/// type's tiles. The search narrows the rooms by name and lists the devices and light groups whose
+/// Rooms tab (docs/ios27-option-a/RoomsOptionA.dc.html) on the wallpaper: a glass add button, the
+/// title, a glass search field, a Rooms | Types glass control and a two-column grid of glass cards.
+/// A room card opens the room; a type card opens that type's tiles. The search narrows the rooms by name and lists the devices and light groups whose
 /// name (or one of whose lights' names) matches, wherever they live. Rooms are listed Tuya rooms
 /// first, then speakers on their own, then devices in no room; light groups no room claims follow
 /// as tiles under "Unassigned lights", with an offer to sort them into rooms.
@@ -28,7 +28,7 @@ struct RoomsTab: View {
                     GlowSearchField(text: $query, prompt: "rooms.search")
                     if trimmedQuery.isEmpty {
                         GlowSegmented(options: RoomsGrouping.allCases, selection: $grouping,
-                                      title: Self.title, label: "rooms.groupBy")
+                                      title: Self.title, label: "rooms.groupBy", glass: true)
                     }
                     VStack(alignment: .leading, spacing: screen.sectionSpacing) { content }
                         .padding(.top, GlowTheme.metrics.rooms.gridTopSpacing)
@@ -36,7 +36,7 @@ struct RoomsTab: View {
                     ErrorLines(context: context)
                 }
                 .padding(.horizontal, screen.sidePadding)
-                .padding(.top, screen.headerTopPadding)
+                .padding(.top, compact ? GlowTheme.metrics.phone.capsuleTopPadding : screen.headerTopPadding)
                 .padding(.bottom, screen.sectionSpacing)
             }
             .glowScreen()
@@ -53,16 +53,26 @@ struct RoomsTab: View {
             .sheet(isPresented: $showAddSpeaker) { AddSpeakerView(context: context, layout: layout) }
             .sheet(isPresented: $showNearby) { NearbyBluetoothView(context: context) }
         }
-        .fontDesign(.rounded)
+        .fontDesign(GlowTheme.fontDesign)
     }
 
-    /// The title and, where the navigation bar's button would be, the add menu.
-    private var header: some View {
-        HStack {
-            GlowTitle(key: "tab.rooms")
-            Spacer(minLength: 0)
-            addMenu {
-                GlowRoundLabel(symbol: "plus").accessibilityLabel(Text("rooms.add"))
+    /// The add menu and the title: on the iPhone the button sits above the title at the right (the
+    /// board); on the iPad both share a line.
+    @ViewBuilder private var header: some View {
+        let add = addMenu {
+            GlowRoundLabel(symbol: "plus", glass: true).accessibilityLabel(Text("rooms.add"))
+        }
+        if compact {
+            HStack {
+                Spacer(minLength: 0)
+                add
+            }
+            GlowTitle(key: "tab.rooms").padding(.top, -controls.titleOverlap)
+        } else {
+            HStack {
+                GlowTitle(key: "tab.rooms")
+                Spacer(minLength: 0)
+                add
             }
         }
     }
@@ -78,11 +88,11 @@ struct RoomsTab: View {
 
     @ViewBuilder private var emptyState: some View {
         if context.tuya?.loading == true || context.briturn.loading {
-            ProgressView().tint(Color.glow(.textMuted)).frame(maxWidth: .infinity)
+            ProgressView().tint(Color.glow(.paper)).frame(maxWidth: .infinity)
         } else {
             Text("rooms.none")
                 .font(GlowTheme.font(GlowTheme.metrics.tile.stateSize, .regular))
-                .foregroundStyle(Color.glow(.textMuted))
+                .wallpaperText(GlowTheme.metrics.glass.subtextOpacity)
         }
     }
 
@@ -104,15 +114,13 @@ struct RoomsTab: View {
     /// One card per type; a card opens that type's tiles.
     private var typeGrid: some View {
         let groups = HomeTypeGroup.build(context.allItems, types: layout.categoryTypes ?? [:])
-        return LazyVGrid(columns: cardColumns, spacing: GlowTheme.metrics.rooms.spacing) {
-            ForEach(groups) { group in
-                NavigationLink(value: TypeRoute(kind: group.kind)) {
-                    RoomCardLook(name: Self.header(group.kind), dots: context.deviceDots(group.items, layout: layout),
-                                 contents: context.contentsText(group.items, layout: layout,
-                                                                maxTypes: GlowTheme.metrics.rooms.contentsMaxTypes))
-                }
-                .buttonStyle(.plain)
+        return cardGrid(groups) { group in
+            NavigationLink(value: TypeRoute(kind: group.kind)) {
+                RoomCardLook(name: Self.header(group.kind), status: context.roomStatus(group.items, layout: layout),
+                             contents: context.contentsText(group.items, layout: layout,
+                                                            maxTypes: GlowTheme.metrics.rooms.contentsMaxTypes))
             }
+            .buttonStyle(.plain)
         }
     }
 
@@ -128,35 +136,32 @@ struct RoomsTab: View {
             tileGrid(items)
         }
         if rooms.isEmpty && items.isEmpty {
-            ContentUnavailableView.search(text: text)
+            // A system placeholder drawn on the wallpaper: dark scheme, so its text is light in both appearances.
+            ContentUnavailableView.search(text: text).environment(\.colorScheme, .dark)
         }
     }
 
     private func sectionTitle(_ key: LocalizedStringKey) -> some View {
         Text(key)
-            .font(GlowTheme.font(screen.sectionTitleSize, .heavy))
-            .foregroundStyle(Color.glow(.text))
+            .font(GlowTheme.font(screen.sectionTitleSize, .bold))
+            .wallpaperText()
             .accessibilityAddTraits(.isHeader)
     }
 
-    /// Two flexible columns on the iPhone; the layout's adaptive columns on the iPad.
-    private var cardColumns: [GridItem] {
-        let spacing = GlowTheme.metrics.rooms.spacing
-        if compact { return Array(repeating: GridItem(.flexible(), spacing: spacing), count: layout.roomGridColumns) }
-        return layout.roomColumns(sizeClass)
+    /// Equal-height cards in `layout.roomGridColumns` columns on the iPhone; the layout's adaptive
+    /// columns on the iPad.
+    private func cardGrid<Item: Identifiable, Card: View>(_ items: [Item], @ViewBuilder card: @escaping (Item) -> Card) -> some View {
+        EqualHeightGrid(items: items, columns: layout.roomGridColumns, spacing: GlowTheme.metrics.rooms.spacing,
+                        adaptive: compact ? nil : layout.roomColumns(sizeClass), cell: card)
     }
 
     private func roomGrid(_ rooms: [HomeRoom]) -> some View {
-        LazyVGrid(columns: cardColumns, spacing: GlowTheme.metrics.rooms.spacing) {
-            ForEach(rooms) { room in
-                RoomCard(context: context, room: room, layout: layout)
-            }
-        }
+        cardGrid(rooms) { room in RoomCard(context: context, room: room, layout: layout) }
     }
 
     private func tileGrid(_ items: [HomeItem]) -> some View {
-        LazyVGrid(columns: layout.glowTileColumns(sizeClass), spacing: GlowTheme.metrics.tile.spacing) {
-            ForEach(items) { item in
+        GlassEffectContainer {
+            EqualHeightGrid(items: items, layout: layout, sizeClass: sizeClass) { item in
                 ItemTile(context: context, item: item, layout: layout)
             }
         }
@@ -217,7 +222,7 @@ struct RoomCard: View {
 
     var body: some View {
         NavigationLink(value: room.id) {
-            RoomCardLook(name: Text(verbatim: room.displayName), dots: context.deviceDots(room.items, layout: layout),
+            RoomCardLook(name: Text(verbatim: room.displayName), status: context.roomStatus(room.items, layout: layout),
                          contents: context.contentsText(room.items, layout: layout,
                                                         maxTypes: GlowTheme.metrics.rooms.contentsMaxTypes))
         }
@@ -236,14 +241,11 @@ struct RoomCard: View {
 
     private var switchTitle: LocalizedStringKey { context.isOn(room) ? "rooms.turnOff" : "rooms.turnOn" }
 
-    private func toggle() {
-        guard context.canSwitch(room), !context.isBusy(room) else { return }
-        let value = !context.isOn(room)
-        Task { await context.setRoom(room, to: value) }
-    }
+    private func toggle() { context.switchRoom(room) }
 }
 
-/// Room detail: the room's devices and light groups as tiles.
+/// Room screen (docs/ios27-option-a/StudyRoomOptionA.dc.html): a glass back button, a glass "Turn
+/// Room Off" capsule when the room can be switched, the name, "4 on, 3 offline" and the tiles.
 struct RoomDetailView: View {
     @ObservedObject var context: HomeContext
     let roomID: String
@@ -251,10 +253,38 @@ struct RoomDetailView: View {
 
     var body: some View {
         if let room = context.room(id: roomID) {
-            TileGridPage(context: context, items: room.items, layout: layout) { Text(verbatim: room.displayName) }
+            TileGridPage(context: context, items: room.items, layout: layout, title: Text(verbatim: room.displayName)) {
+                if context.canSwitch(room) { switchCapsule(room) }
+            }
         } else {
-            ContentUnavailableView("rooms.gone", systemImage: layout.roomIcon).glowScreen()
+            // The system bar stays here (no custom back button); its items are white on the wallpaper.
+            ContentUnavailableView("rooms.gone", systemImage: layout.roomIcon)
+                .environment(\.colorScheme, .dark)
+                .glowScreen()
+                .toolbarColorScheme(.dark, for: .navigationBar)
         }
+    }
+
+    /// The glass capsule that turns everything in the room off (on, when nothing is).
+    private func switchCapsule(_ room: HomeRoom) -> some View {
+        let detail = GlowTheme.metrics.detail
+        let busy = context.isBusy(room)
+        let title: LocalizedStringKey = context.isOn(room) ? "room.turnOff" : "room.turnOn"
+        return Button { context.switchRoom(room) } label: {
+            HStack(spacing: detail.capsuleSpacing) {
+                if let icon = layout.offIcon {
+                    Image(systemName: icon).font(.system(size: detail.capsuleGlyphSize, weight: .semibold))
+                }
+                Text(title).font(GlowTheme.font(detail.capsuleTextSize, .semibold))
+            }
+            .foregroundStyle(Color.glow(.paper))
+            .padding(.horizontal, detail.capsuleHorizontalPadding)
+            .frame(height: detail.capsuleHeight)
+            .glowGlass(in: Capsule(), interactive: true)
+            .opacity(busy ? GlowTheme.metrics.controls.disabledOpacity : 1)
+        }
+        .buttonStyle(.plain)
+        .disabled(busy)
     }
 }
 
@@ -266,41 +296,64 @@ struct TypeDetailView: View {
 
     var body: some View {
         let group = HomeTypeGroup.build(context.allItems, types: layout.categoryTypes ?? [:]).first { $0.kind == kind }
-        TileGridPage(context: context, items: group?.items ?? [], layout: layout) { RoomsTab.header(kind) }
+        TileGridPage(context: context, items: group?.items ?? [], layout: layout, title: RoomsTab.header(kind)) { EmptyView() }
     }
 }
 
-/// A pushed page of device tiles under a navigation title, on the Glow background.
-private struct TileGridPage: View {
+/// A pushed screen of device tiles on the wallpaper (a room, a type): a glass back button instead of
+/// the system bar (the edge swipe still goes back, `NavigationSwipeBack`), an optional trailing
+/// control, the large title with its summary line, and the tiles.
+private struct TileGridPage<Trailing: View>: View {
     @ObservedObject var context: HomeContext
     let items: [HomeItem]
     let layout: HomeLayout
-    let title: () -> Text
+    let title: Text
+    @ViewBuilder let trailing: () -> Trailing
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dismiss) private var dismiss
 
-    init(context: HomeContext, items: [HomeItem], layout: HomeLayout, title: @escaping () -> Text) {
-        self.context = context
-        self.items = items
-        self.layout = layout
-        self.title = title
-    }
+    private var detail: GlowTheme.Metrics.Detail { GlowTheme.metrics.detail }
+    private var phone: GlowTheme.Metrics.Phone { GlowTheme.metrics.phone }
+    private var screen: GlowTheme.Metrics.Screen { GlowTheme.metrics.screen }
 
     var body: some View {
         ScrollView {
-            LazyVGrid(columns: layout.glowTileColumns(sizeClass), spacing: GlowTheme.metrics.tile.spacing) {
-                ForEach(items) { item in
-                    ItemTile(context: context, item: item, layout: layout)
+            VStack(alignment: .leading, spacing: detail.spacing) {
+                HStack {
+                    GlowRoundButton(symbol: detail.backSymbol, label: "room.back", glass: true) { dismiss() }
+                    Spacer(minLength: 0)
+                    trailing()
                 }
+                titleBlock
+                GlassEffectContainer {
+                    EqualHeightGrid(items: items, layout: layout, sizeClass: sizeClass) { item in
+                        ItemTile(context: context, item: item, layout: layout)
+                    }
+                }
+                ErrorLines(context: context)
             }
-            .padding(.horizontal, GlowTheme.metrics.screen.sidePadding)
-            .padding(.vertical, GlowTheme.metrics.screen.contentSpacing)
-            ErrorLines(context: context).padding(.horizontal, GlowTheme.metrics.screen.sidePadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, screen.sidePadding)
+            .padding(.top, phone.capsuleTopPadding)
+            .padding(.bottom, screen.sectionSpacing)
         }
         .glowScreen()
-        .navigationTitle(title())
-        .toolbar(.visible, for: .navigationBar)
+        .toolbar(.hidden, for: .navigationBar)
         .refreshable { await context.refresh(userInitiated: true) }
-        .fontDesign(.rounded)
+        .fontDesign(GlowTheme.fontDesign)
+    }
+
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: phone.summarySpacing) {
+            title
+                .font(GlowTheme.font(phone.titleSize, .bold))
+                .wallpaperText()
+                .accessibilityAddTraits(.isHeader)
+            Text(context.summaryText(items))
+                .font(GlowTheme.font(phone.summarySize, .medium))
+                .wallpaperText(phone.summaryOpacity)
+        }
+        .padding(.top, -detail.titleOverlap)
     }
 }
 

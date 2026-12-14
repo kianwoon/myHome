@@ -19,7 +19,8 @@ extension GlowTheme.Metrics {
             let horizontalPadding: Double
             let bottomPadding: Double
             let spacing: Double
-            let borderWidth: Double
+            /// Opacity of the white dot of a room with nothing on, on the sidebar's glass.
+            let idleDotOpacity: Double
             let brandSpacing: Double
             let brandHorizontalPadding: Double
             let brandBottomPadding: Double
@@ -103,6 +104,8 @@ extension GlowTheme.Metrics {
             let rowHorizontalPadding: Double
             let rowContentSpacing: Double
             let rowDot: Double
+            /// The type-coloured icon at the start of a device row, and the width it is laid out in.
+            let rowGlyph: Double
             let rowNameSize: Double
             let rowStateSize: Double
             let rowStateOpacity: Double

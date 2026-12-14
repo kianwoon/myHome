@@ -5,37 +5,43 @@ import UIKit
 /// the large title, the 44-point round button, the search field, the two-way segmented control and
 /// the horizontal slider. Sizes come from `GlowTheme.metrics.controls` / `.light`, colours from tokens.
 
-/// A screen's large title, standing in for the navigation bar's.
+/// A screen's large title on the wallpaper, standing in for the navigation bar's: white, bold, shadowed.
 struct GlowTitle: View {
     let key: LocalizedStringKey
 
     var body: some View {
         Text(key)
-            .font(GlowTheme.font(GlowTheme.metrics.controls.titleSize, .heavy))
-            .foregroundStyle(Color.glow(.text))
+            .font(GlowTheme.font(GlowTheme.metrics.controls.titleSize, .bold))
+            .wallpaperText()
             .accessibilityAddTraits(.isHeader)
     }
 }
 
-/// The look of a round button: a symbol on a raised disc with a thin outline. Also the label of a
-/// `Menu` that must look the same.
+/// The look of a round button: a symbol on a raised disc with a thin outline, or (`glass`, for a
+/// screen on the wallpaper) a white symbol on a glass circle. Also the label of a `Menu` that must look the same.
 struct GlowRoundLabel: View {
     let symbol: String
     var glyph: GlowTheme.Token = .textSecondary
     /// Overrides the controls' glyph size.
     var glyphSize: Double?
     var fillOpacity: Double = 1
+    var glass = false
 
     private var m: GlowTheme.Metrics.Controls { GlowTheme.metrics.controls }
 
     var body: some View {
-        Image(systemName: symbol)
+        let face = Image(systemName: symbol)
             .font(.system(size: glyphSize ?? m.roundGlyph, weight: .semibold))
-            .foregroundStyle(Color.glow(glyph))
+            .foregroundStyle(Color.glow(glass ? .paper : glyph))
             .frame(width: m.roundSize, height: m.roundSize)
-            .background(Color.glow(.raised).opacity(fillOpacity), in: Circle())
-            .overlay(Circle().strokeBorder(Color.glow(.raisedBorder), lineWidth: m.roundBorder))
-            .contentShape(Circle())
+        if glass {
+            face.glowGlass(in: Circle(), interactive: true).contentShape(Circle())
+        } else {
+            face
+                .background(Color.glow(.raised).opacity(fillOpacity), in: Circle())
+                .overlay(Circle().strokeBorder(Color.glow(.raisedBorder), lineWidth: m.roundBorder))
+                .contentShape(Circle())
+        }
     }
 }
 
@@ -46,78 +52,104 @@ struct GlowRoundButton: View {
     var glyph: GlowTheme.Token = .textSecondary
     var glyphSize: Double?
     var fillOpacity: Double = 1
+    var glass = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            GlowRoundLabel(symbol: symbol, glyph: glyph, glyphSize: glyphSize, fillOpacity: fillOpacity)
+            GlowRoundLabel(symbol: symbol, glyph: glyph, glyphSize: glyphSize, fillOpacity: fillOpacity, glass: glass)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(label))
     }
 }
 
-/// A search field: a magnifier and the text over a surface with a thin outline.
+/// A search field on the wallpaper: a magnifier and the text on glass, in white.
 struct GlowSearchField: View {
     @Binding var text: String
     let prompt: LocalizedStringKey
 
     private var m: GlowTheme.Metrics.Controls { GlowTheme.metrics.controls }
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: m.searchRadius) }
+    private var subtext: Color { Color.glow(.paper).opacity(GlowTheme.metrics.glass.subtextOpacity) }
 
     var body: some View {
         HStack(spacing: m.searchSpacing) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: m.searchGlyph, weight: .semibold))
-                .foregroundStyle(Color.glow(.textMuted))
+                .foregroundStyle(subtext)
                 .accessibilityHidden(true)
-            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Color.glow(.textMuted)))
+            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(subtext))
                 .font(GlowTheme.font(m.searchTextSize, .regular))
-                .foregroundStyle(Color.glow(.text))
+                .foregroundStyle(Color.glow(.paper))
                 .submitLabel(.search)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
         }
         .padding(.horizontal, m.searchPadding)
         .frame(height: m.searchHeight)
-        .background(Color.glow(.surface), in: shape)
-        .overlay(shape.strokeBorder(Color.glow(.border), lineWidth: m.borderWidth))
+        .glowGlass(in: RoundedRectangle(cornerRadius: m.searchRadius))
     }
 }
 
-/// A segmented control in the Glow look: the chosen option sits in a light pill.
+/// A segmented control in the Glow look: the chosen option sits in a light pill. On the wallpaper
+/// (`glass`) it is a glass capsule whose chosen segment is near-white with black text, as a lit tile.
 struct GlowSegmented<Option: Hashable>: View {
     let options: [Option]
     @Binding var selection: Option
     let title: (Option) -> LocalizedStringKey
     let label: LocalizedStringKey
+    var glass = false
 
     private var m: GlowTheme.Metrics.Controls { GlowTheme.metrics.controls }
 
     var body: some View {
-        HStack(spacing: 0) {
+        let row = HStack(spacing: 0) {
             ForEach(options, id: \.self) { option in
                 let selected = option == selection
                 Button { selection = option } label: {
-                    Text(title(option))
-                        .font(GlowTheme.font(m.segmentTextSize, .heavy))
-                        .foregroundStyle(Color.glow(selected ? .paper : .textMuted))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(selected ? Color.glow(.paper).opacity(m.segmentSelectedOpacity) : .clear,
-                                    in: RoundedRectangle(cornerRadius: m.segmentItemRadius))
-                        .contentShape(RoundedRectangle(cornerRadius: m.segmentItemRadius))
+                    segment(title(option), selected: selected)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .padding(m.segmentPadding)
-        .frame(height: m.segmentHeight)
-        .background(Color.glow(.surface), in: RoundedRectangle(cornerRadius: m.segmentRadius))
-        .overlay(RoundedRectangle(cornerRadius: m.segmentRadius).strokeBorder(Color.glow(.border), lineWidth: m.borderWidth))
-        .stateMotion(value: selection)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(label))
+        if glass {
+            row
+                .padding(m.glassSegmentPadding)
+                .frame(height: m.segmentHeight)
+                .glowGlass(in: Capsule())
+                .stateMotion(value: selection)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(Text(label))
+        } else {
+            row
+                .padding(m.segmentPadding)
+                .frame(height: m.segmentHeight)
+                .background(Color.glow(.surface), in: RoundedRectangle(cornerRadius: m.segmentRadius))
+                .overlay(RoundedRectangle(cornerRadius: m.segmentRadius).strokeBorder(Color.glow(.border), lineWidth: m.borderWidth))
+                .stateMotion(value: selection)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(Text(label))
+        }
+    }
+
+    @ViewBuilder private func segment(_ text: LocalizedStringKey, selected: Bool) -> some View {
+        if glass {
+            Text(text)
+                .font(GlowTheme.font(m.glassSegmentTextSize, .semibold))
+                .foregroundStyle(Color.glow(selected ? .ink : .paper))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(selected ? Color.glow(.paper).opacity(GlowTheme.metrics.tile.onFillOpacity) : .clear, in: Capsule())
+                .contentShape(Capsule())
+        } else {
+            Text(text)
+                .font(GlowTheme.font(m.segmentTextSize, .heavy))
+                .foregroundStyle(Color.glow(selected ? .paper : .textMuted))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(selected ? Color.glow(.paper).opacity(m.segmentSelectedOpacity) : .clear,
+                            in: RoundedRectangle(cornerRadius: m.segmentItemRadius))
+                .contentShape(RoundedRectangle(cornerRadius: m.segmentItemRadius))
+        }
     }
 }
 

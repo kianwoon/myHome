@@ -13,26 +13,28 @@ struct OnNowRow: View {
 
     private var m: GlowTheme.Metrics.OnNowRow { metrics }
     private var light: Color? { context.lightColour(item) }
-    private var tint: Color { light ?? Color.glow(.onFill) }
+    /// The type colour (a lit lamp's own) made legible on the near-white circle; also the switch's track.
+    private var tint: Color { context.iconColour(item, layout: layout) }
+    private var paper: Color { Color.glow(.paper) }
 
     var body: some View {
         HStack(spacing: m.rowSpacing) {
             Image(systemName: layout.icon(for: item))
                 .font(.system(size: m.glyph, weight: .bold))
-                .foregroundStyle(Color.glow(.onText))
+                .foregroundStyle(tint)
                 .frame(width: m.icon, height: m.icon)
-                .background(tint, in: Circle())
+                .background(paper.opacity(GlowTheme.metrics.tile.onFillOpacity), in: Circle())
                 .shadow(color: (light ?? .clear).opacity(m.glowOpacity), radius: GlowTheme.radius(forBlur: m.glowBlur))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.title)
                     .font(GlowTheme.font(m.nameSize, .bold))
-                    .foregroundStyle(Color.glow(.text))
+                    .foregroundStyle(paper)
                     .lineLimit(1)
                 if let detail {
                     Text(detail)
                         .font(GlowTheme.font(m.detailSize, .regular))
-                        .foregroundStyle(Color.glow(.textMuted))
+                        .foregroundStyle(paper.opacity(GlowTheme.metrics.glass.subtextOpacity))
                         .lineLimit(1)
                 }
             }
@@ -50,9 +52,9 @@ struct OnNowRow: View {
                 .frame(width: m.switchWidth, height: m.switchHeight)
                 .overlay(alignment: .trailing) {
                     Circle()
-                        .fill(Color.glow(.onText))
+                        .fill(paper)
                         .frame(width: m.knob, height: m.knob)
-                        .overlay { if context.isBusy(item) { ProgressView().controlSize(.mini).tint(Color.glow(.onFill)) } }
+                        .overlay { if context.isBusy(item) { ProgressView().controlSize(.mini).tint(tint) } }
                         .padding(.trailing, m.knobInset)
                 }
         }

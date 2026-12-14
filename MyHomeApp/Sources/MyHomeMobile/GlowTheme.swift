@@ -81,9 +81,19 @@ enum GlowTheme {
 
     static func color(_ token: Token) -> Color { Color(token.rawValue) }
 
-    /// The look's rounded system font at a configured point size.
+    /// The look's font design (`fontDesign` in the plist): what `.fontDesign(_:)` takes on a screen's root.
+    static var fontDesign: Font.Design {
+        switch metrics.fontDesign {
+        case .default: return .default
+        case .rounded: return .rounded
+        case .serif: return .serif
+        case .monospaced: return .monospaced
+        }
+    }
+
+    /// The look's system font at a configured point size, in the configured design.
     static func font(_ size: Double, _ weight: Font.Weight) -> Font {
-        .system(size: CGFloat(size), weight: weight, design: .rounded)
+        .system(size: CGFloat(size), weight: weight, design: fontDesign)
     }
 
     /// A token as the colour maths' type, for mixing a light's colour toward white or black.

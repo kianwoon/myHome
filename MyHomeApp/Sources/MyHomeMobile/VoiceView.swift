@@ -45,7 +45,7 @@ private struct VoiceScreen: View {
         .padding(.horizontal, screen.sidePadding)
         .padding(.top, screen.headerTopPadding)
         .padding(.bottom, screen.contentSpacing)
-        .fontDesign(.rounded)
+        .fontDesign(GlowTheme.fontDesign)
         .sheet(isPresented: $showSettings) { ModelSettingsView(store: models, standalone: true) }
     }
 
@@ -54,10 +54,10 @@ private struct VoiceScreen: View {
             GlowTitle(key: "voice.title")
             Spacer(minLength: 0)
             HStack(spacing: controls.buttonSpacing) {
-                GlowRoundButton(symbol: "trash", label: "voice.clear") { model.clear() }
+                GlowRoundButton(symbol: "trash", label: "voice.clear", glass: true) { model.clear() }
                     .disabled(model.turns.isEmpty)
                     .opacity(model.turns.isEmpty ? controls.disabledOpacity : 1)
-                GlowRoundButton(symbol: "slider.horizontal.3", label: "voice.settings") { showSettings = true }
+                GlowRoundButton(symbol: "slider.horizontal.3", label: "voice.settings", glass: true) { showSettings = true }
             }
         }
     }
@@ -69,14 +69,14 @@ private struct VoiceScreen: View {
                     if model.turns.isEmpty {
                         Text("voice.hint")
                             .font(GlowTheme.font(m.hintSize, .regular))
-                            .foregroundStyle(Color.glow(.textMuted))
+                            .wallpaperText(GlowTheme.metrics.glass.subtextOpacity)
                             .frame(maxWidth: .infinity)
                             .multilineTextAlignment(.center)
                             .padding(.top, m.hintTopPadding)
                     }
                     ForEach(model.turns) { VoiceTurnView(turn: $0).id($0.id) }
                     LiveTranscript(listener: model.listener)
-                    if model.busy { ProgressView().tint(Color.glow(.textMuted)).frame(maxWidth: .infinity) }
+                    if model.busy { ProgressView().tint(Color.glow(.paper)).frame(maxWidth: .infinity) }
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -91,24 +91,24 @@ private struct VoiceScreen: View {
     private var composer: some View {
         HStack(alignment: .bottom, spacing: m.composerSpacing) {
             TextField("voice.placeholder", text: $typed,
-                      prompt: Text("voice.placeholder").foregroundStyle(Color.glow(.textMuted)), axis: .vertical)
+                      prompt: Text("voice.placeholder").foregroundStyle(Color.glow(.paper).opacity(GlowTheme.metrics.glass.subtextOpacity)),
+                      axis: .vertical)
                 .lineLimit(1...m.composerMaxLines)
                 .font(GlowTheme.font(controls.searchTextSize, .regular))
-                .foregroundStyle(Color.glow(.text))
+                .foregroundStyle(Color.glow(.paper))
+                .tint(Color.glow(.paper))
                 .submitLabel(.send)
                 .onSubmit(sendTyped)
                 .padding(.horizontal, m.composerPadding)
                 .padding(.vertical, m.composerVerticalPadding)
                 .frame(minHeight: m.composerHeight)
-                .background(Color.glow(.surface), in: RoundedRectangle(cornerRadius: m.composerRadius))
-                .overlay(RoundedRectangle(cornerRadius: m.composerRadius)
-                    .strokeBorder(Color.glow(.border), lineWidth: controls.borderWidth))
+                .glowGlass(in: RoundedRectangle(cornerRadius: m.composerRadius))
             Button(action: sendTyped) {
                 Image(systemName: "arrow.up")
                     .font(.system(size: m.sendGlyph, weight: .bold))
-                    .foregroundStyle(Color.glow(.text))
+                    .foregroundStyle(Color.glow(.paper))
                     .frame(width: m.composerHeight, height: m.composerHeight)
-                    .background(Color.glow(.bubble), in: Circle())
+                    .glowGlass(in: Circle(), interactive: true)
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)

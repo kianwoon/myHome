@@ -30,6 +30,26 @@ extension GlowTheme {
         return systemColour(named: theme.fallbackName) ?? .gray
     }
 
+    /// The colour of a speaker that is on: its configured system colour, else the theme's fallback.
+    static func speakerColour(_ name: String?) -> Color {
+        if let name, let colour = systemColour(named: name) { return colour }
+        return systemColour(named: metrics.typeColour.fallbackName) ?? .gray
+    }
+
+    /// A colour for an icon, switch track or dot drawn on the near-white fill (an on tile, a room card's
+    /// on-circle, an account's circle). That fill is near-white in both appearances, so the colour is
+    /// resolved in LIGHT appearance (a system colour is otherwise its pale dark variant), fixed as plain
+    /// RGB, and made legible against the fill. Use it at every such site.
+    static func onPaper(_ colour: Color) -> Color {
+        var light = EnvironmentValues()
+        light.colorScheme = .light
+        let resolved = colour.resolve(in: light)
+        let rgb = BriturnRGB(red: Double(resolved.red), green: Double(resolved.green), blue: Double(resolved.blue))
+        let theme = metrics.typeColour
+        let legible = legible(rgb, minContrast: theme.minContrast, step: theme.darkenStep)
+        return Color(.sRGB, red: legible.red, green: legible.green, blue: legible.blue, opacity: Double(resolved.opacity))
+    }
+
     /// `colour` as it should be drawn on the white tile: itself when its contrast against the tile is
     /// at least `minContrast`, else darkened toward black (hue kept) in `step` fractions until it is.
     static func legible(_ colour: BriturnRGB, minContrast: Double, step: Double) -> BriturnRGB {
@@ -54,9 +74,15 @@ extension HomeContext {
         if let rgb = lightRGB(item) {
             return GlowTheme.legible(rgb, minContrast: theme.minContrast, step: theme.darkenStep).swiftUI
         }
-        // Light groups, speakers and uncategorised devices have no type name to configure: fallback.
+        // A speaker has no type name: its own `speakerColour`, else the fallback.
+        switch item {
+        case .speaker, .cast:
+            return GlowTheme.onPaper(GlowTheme.speakerColour(layout.speakerColour))
+        default: break
+        }
+        // Light groups and uncategorised devices have no type name to configure: fallback.
         var type: String?
         if case .named(let name) = HomeTypeGroup.kind(of: item, types: layout.categoryTypes ?? [:]) { type = name }
-        return GlowTheme.typeColour(type, in: layout.typeColours)
+        return GlowTheme.onPaper(GlowTheme.typeColour(type, in: layout.typeColours))
     }
 }

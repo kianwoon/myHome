@@ -5,6 +5,8 @@ extension GlowTheme {
     /// from the bundled `GlowTheme.plist` (the mockup's numbers). Foundation only, so a scratch
     /// script can decode the real file.
     struct Metrics: Decodable {
+        /// The font design of every text: the boards use plain San Francisco (`default`).
+        let fontDesign: FontDesign
         let screen: Screen
         let halo: Halo
         let header: Header
@@ -24,6 +26,28 @@ extension GlowTheme {
         let light: Light
         let voice: Voice
         let pad: Pad
+        let detail: Detail
+        let accounts: Accounts
+
+        /// The accounts / welcome screen on the wallpaper: a glass card per service, its icon in a
+        /// near-white circle in the colour of a `typeColours` type (`*ColourType` names that type; a
+        /// type with no colour takes the theme's fallback).
+        struct Accounts: Decodable {
+            let spacing: Double
+            let cardSpacing: Double
+            let iconSize: Double
+            let glyphSize: Double
+            let buttonHeight: Double
+            let buttonTextSize: Double
+            let titleTopPadding: Double
+            let tuyaColourType: String
+            let briturnColourType: String
+        }
+
+        /// A system font design by name; any other value fails the decode, naming the key.
+        enum FontDesign: String, Decodable {
+            case `default`, rounded, serif, monospaced
+        }
 
         struct Screen: Decodable {
             let sidePadding: Double
@@ -251,32 +275,50 @@ extension GlowTheme {
             let segmentItemRadius: Double
             let segmentTextSize: Double
             let segmentSelectedOpacity: Double
+            /// The glass segmented control: its inset and type size (the chosen segment is near-white, as a lit tile).
+            let glassSegmentPadding: Double
+            let glassSegmentTextSize: Double
+            /// Space above the Rooms title, pulled up under the add button.
+            let titleOverlap: Double
         }
 
-        /// The Rooms tab's cards. `halo*` place the blurred light-colour ellipse inside a card.
+        /// The Rooms tab's glass cards (docs/ios27-option-a/RoomsOptionA.dc.html).
         struct Rooms: Decodable {
             let spacing: Double
             let gridTopSpacing: Double
+            /// A card is at least this tall and grows with its text.
             let cardHeight: Double
             let cardRadius: Double
             let cardPadding: Double
-            let borderWidth: Double
-            /// Diameter of a device's glyph circle, the glyph inside it, and the most rows of them a card shows.
+            /// Space between the glyph row and the words.
+            let cardSpacing: Double
+            /// Diameter of an on device's glyph circle and the glyph inside it, and the gap between circles (one row).
             let dotSize: Double
             let dotGlyphSize: Double
-            let maxDotRows: Int
             let dotSpacing: Double
-            let dotsMaxWidth: Double
-            let dotGlowBlur: Double
             let nameSize: Double
-            /// The "2 lights" line, and how many types it names before "+N more".
+            /// The "2 lights" line (white at `contentsOpacity`), and how many types it names before "N more".
             let contentsSize: Double
+            let contentsOpacity: Double
             let contentsMaxTypes: Int
             let summarySize: Double
-            let haloWidth: Double, haloHeight: Double
-            let haloOffsetX: Double, haloOffsetY: Double
-            let haloBlur: Double
-            let haloOpacity: Double
+            /// "All off" is white at this opacity; "N on" is plain white.
+            let idleOpacity: Double
+            let contentsTopPadding: Double
+        }
+
+        /// A pushed screen with a glass back button, a large title and a summary (a room, a type):
+        /// docs/ios27-option-a/StudyRoomOptionA.dc.html.
+        struct Detail: Decodable {
+            let spacing: Double
+            /// How far the title block is pulled up under the button row.
+            let titleOverlap: Double
+            let capsuleHeight: Double
+            let capsuleHorizontalPadding: Double
+            let capsuleTextSize: Double
+            let capsuleGlyphSize: Double
+            let capsuleSpacing: Double
+            let backSymbol: String
         }
 
         /// A light colour swatch: hue as a turn (0..<1, the colour wheel's) and saturation 0...1.

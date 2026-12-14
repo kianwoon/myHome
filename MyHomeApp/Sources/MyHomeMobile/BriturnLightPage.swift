@@ -62,7 +62,10 @@ struct BriturnLightPage: View {
         .background(alignment: .top) { halo }
         .background { Color.glow(.background).ignoresSafeArea() }
         .presentationBackground(Color.glow(.background))
-        .fontDesign(.rounded)
+        // A fixed dark page (the lamp is lit against it): dark scheme in both appearances, so the
+        // system controls on it (sliders, links) never turn dark-on-dark.
+        .environment(\.colorScheme, .dark)
+        .fontDesign(GlowTheme.fontDesign)
         .onAppear(perform: seed)
         .onChange(of: subject?.state) { _, _ in
             if !touching && pending == nil && Date() >= holdUntil { seed() }

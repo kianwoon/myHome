@@ -22,7 +22,7 @@ struct SceneStrip: View {
         VStack(alignment: .leading, spacing: grid ? pad.home.contentSpacing : screen.contentSpacing) {
             Text("scenes.title")
                 .font(GlowTheme.font(grid ? pad.home.sectionTitleSize : screen.sectionTitleSize, .heavy))
-                .foregroundStyle(Color.glow(.text))
+                .wallpaperText()
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, sideMargin)
             if grid {
@@ -39,7 +39,7 @@ struct SceneStrip: View {
                 if let result = runs.result {
                     Text(result.spokenText)
                         .font(.caption)
-                        .foregroundStyle(result.allSent ? Color.glow(.textMuted) : Color.glow(.warnText))
+                        .foregroundStyle(result.allSent ? Color.glow(.paper).opacity(GlowTheme.metrics.glass.subtextOpacity) : Color.glow(.warnText))
                 }
             }
             .padding(.horizontal, sideMargin)
@@ -62,10 +62,10 @@ struct SceneStrip: View {
                 if running {
                     Text("scenes.running \(runs.runningStep ?? 1) \(scene.steps.count)")
                         .font(GlowTheme.font(m.pillSize, .heavy))
-                        .foregroundStyle(Color.glow(.onText))
+                        .foregroundStyle(Color.glow(.ink))
                         .padding(.horizontal, m.pillHorizontalPadding)
                         .padding(.vertical, m.pillVerticalPadding)
-                        .background(Color.glow(.text), in: RoundedRectangle(cornerRadius: m.pillRadius))
+                        .background(Color.glow(.paper), in: RoundedRectangle(cornerRadius: m.pillRadius))
                 }
             } strip: {
                 SceneColourStrip(scene: scene)
@@ -105,7 +105,7 @@ private struct SceneCardFace<Badge: View, Strip: View>: View {
             HStack {
                 Image(systemName: icon)
                     .font(.system(size: m.iconSize, weight: .semibold))
-                    .foregroundStyle(Color.glow(.controlGlyph))
+                    .foregroundStyle(Color.glow(.paper))
                     .accessibilityHidden(true)
                 Spacer(minLength: 0)
                 badge()
@@ -114,7 +114,7 @@ private struct SceneCardFace<Badge: View, Strip: View>: View {
             VStack(alignment: .leading, spacing: m.stripTopSpacing) {
                 Text(name)
                     .font(GlowTheme.font(m.nameSize, .heavy))
-                    .foregroundStyle(Color.glow(.text))
+                    .foregroundStyle(Color.glow(.paper))
                     .lineLimit(1)
                 strip()
             }
@@ -123,10 +123,12 @@ private struct SceneCardFace<Badge: View, Strip: View>: View {
         .padding(.vertical, m.verticalPadding)
         .frame(width: grid ? nil : m.width, height: grid ? GlowTheme.metrics.pad.scenes.height : m.height, alignment: .topLeading)
         .frame(maxWidth: grid ? .infinity : nil, alignment: .topLeading)
-        .background(Color.glow(.surface), in: RoundedRectangle(cornerRadius: m.radius))
-        .overlay(
-            RoundedRectangle(cornerRadius: m.radius)
-                .strokeBorder(Color.glow(running ? .text : .border), lineWidth: running ? m.runningBorderWidth : m.borderWidth))
+        .background { RoundedRectangle(cornerRadius: m.radius).fill(.clear).glowGlass(in: RoundedRectangle(cornerRadius: m.radius), interactive: true) }
+        .overlay {
+            if running {
+                RoundedRectangle(cornerRadius: m.radius).strokeBorder(Color.glow(.paper), lineWidth: m.runningBorderWidth)
+            }
+        }
         .contentShape(RoundedRectangle(cornerRadius: m.radius))
     }
 }

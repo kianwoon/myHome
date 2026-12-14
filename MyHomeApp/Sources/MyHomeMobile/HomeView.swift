@@ -48,7 +48,7 @@ struct HomeView: View {
                 }
             }
         }
-        .fontDesign(.rounded)
+        .fontDesign(GlowTheme.fontDesign)
     }
 
     /// The "New scene" card: adds an empty scene and opens it in the editor.

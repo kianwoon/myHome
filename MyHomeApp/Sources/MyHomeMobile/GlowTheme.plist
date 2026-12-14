@@ -9,6 +9,8 @@
 -->
 <plist version="1.0">
 <dict>
+    <!-- Font design of every text: default (plain San Francisco, as the boards), rounded, serif or monospaced. -->
+    <key>fontDesign</key><string>default</string>
     <key>screen</key>
     <dict>
         <key>sidePadding</key><real>20</real>
@@ -72,7 +74,7 @@
     <key>glass</key>
     <dict>
         <key>tintOpacity</key><real>0.52</real>
-        <key>dimmedOpacity</key><real>0.55</real>
+        <key>dimmedOpacity</key><real>0.78</real>
         <key>subtextOpacity</key><real>0.75</real>
         <key>textShadowOpacity</key><real>0.25</real>
         <key>textShadowBlur</key><real>8</real>
@@ -210,8 +212,8 @@
         <key>roundBorder</key><real>1</real>
         <key>buttonSpacing</key><real>8</real>
         <key>disabledOpacity</key><real>0.4</real>
-        <key>titleSize</key><real>32</real>
-        <key>titleSpacing</key><real>14</real>
+        <key>titleSize</key><real>34</real>
+        <key>titleSpacing</key><real>16</real>
         <key>searchHeight</key><real>44</real>
         <key>searchRadius</key><real>14</real>
         <key>searchPadding</key><real>14</real>
@@ -225,32 +227,54 @@
         <key>segmentItemRadius</key><real>16</real>
         <key>segmentTextSize</key><real>14</real>
         <key>segmentSelectedOpacity</key><real>0.14</real>
+        <key>glassSegmentPadding</key><real>3</real>
+        <key>glassSegmentTextSize</key><real>15</real>
+        <key>titleOverlap</key><real>8</real>
     </dict>
-    <!-- Rooms.dc.html. Halo: top -50 / right -40 of the card, so x +40 and y -50 from its top-right. -->
+    <!-- docs/ios27-option-a/RoomsOptionA.dc.html: glass room cards, a row of near-white circles for what is on. -->
     <key>rooms</key>
     <dict>
-        <key>spacing</key><real>12</real>
-        <key>gridTopSpacing</key><real>6</real>
-        <key>cardHeight</key><real>184</real>
-        <key>cardRadius</key><real>24</real>
+        <key>spacing</key><real>10</real>
+        <key>gridTopSpacing</key><real>0</real>
+        <key>cardHeight</key><real>132</real>
+        <key>cardRadius</key><real>22</real>
         <key>cardPadding</key><real>14</real>
-        <key>borderWidth</key><real>1</real>
-        <key>dotSize</key><real>24</real>
-        <key>dotGlyphSize</key><real>12</real>
-        <key>maxDotRows</key><integer>2</integer>
+        <key>cardSpacing</key><real>10</real>
+        <key>dotSize</key><real>26</real>
+        <key>dotGlyphSize</key><real>15</real>
         <key>dotSpacing</key><real>6</real>
-        <key>dotsMaxWidth</key><real>126</real>
-        <key>dotGlowBlur</key><real>8</real>
         <key>nameSize</key><real>17</real>
-        <key>contentsSize</key><real>12</real>
+        <key>contentsSize</key><real>13</real>
+        <key>contentsOpacity</key><real>0.8</real>
         <key>contentsMaxTypes</key><integer>3</integer>
-        <key>summarySize</key><real>13</real>
-        <key>haloWidth</key><real>140</real>
-        <key>haloHeight</key><real>120</real>
-        <key>haloOffsetX</key><real>40</real>
-        <key>haloOffsetY</key><real>-50</real>
-        <key>haloBlur</key><real>30</real>
-        <key>haloOpacity</key><real>0.35</real>
+        <key>summarySize</key><real>15</real>
+        <key>idleOpacity</key><real>0.72</real>
+        <key>contentsTopPadding</key><real>2</real>
+    </dict>
+    <!-- The accounts / welcome screen: glass service cards. tuyaColourType / briturnColourType name the typeColours entry each service's icon takes. -->
+    <key>accounts</key>
+    <dict>
+        <key>spacing</key><real>16</real>
+        <key>cardSpacing</key><real>12</real>
+        <key>iconSize</key><real>40</real>
+        <key>glyphSize</key><real>20</real>
+        <key>buttonHeight</key><real>44</real>
+        <key>buttonTextSize</key><real>16</real>
+        <key>titleTopPadding</key><real>24</real>
+        <key>tuyaColourType</key><string>Plugs</string>
+        <key>briturnColourType</key><string>Lights</string>
+    </dict>
+    <!-- docs/ios27-option-a/StudyRoomOptionA.dc.html: a pushed screen (a room) with a glass back button and capsule. -->
+    <key>detail</key>
+    <dict>
+        <key>spacing</key><real>16</real>
+        <key>titleOverlap</key><real>4</real>
+        <key>capsuleHeight</key><real>44</real>
+        <key>capsuleHorizontalPadding</key><real>16</real>
+        <key>capsuleTextSize</key><real>15</real>
+        <key>capsuleGlyphSize</key><real>15</real>
+        <key>capsuleSpacing</key><real>6</real>
+        <key>backSymbol</key><string>chevron.left</string>
     </dict>
     <!-- Light.dc.html. Swatch colours are a hue (turn) and saturation, sent through the same maths as the wheel. -->
     <key>light</key>
@@ -383,7 +407,7 @@
             <key>horizontalPadding</key><real>16</real>
             <key>bottomPadding</key><real>24</real>
             <key>spacing</key><real>6</real>
-            <key>borderWidth</key><real>1</real>
+            <key>idleDotOpacity</key><real>0.3</real>
             <key>brandSpacing</key><real>10</real>
             <key>brandHorizontalPadding</key><real>10</real>
             <key>brandBottomPadding</key><real>18</real>
@@ -473,6 +497,7 @@
             <key>rowHorizontalPadding</key><real>12</real>
             <key>rowContentSpacing</key><real>10</real>
             <key>rowDot</key><real>10</real>
+            <key>rowGlyph</key><real>15</real>
             <key>rowNameSize</key><real>14</real>
             <key>rowStateSize</key><real>12</real>
             <key>rowStateOpacity</key><real>0.75</real>
