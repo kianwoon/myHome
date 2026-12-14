@@ -117,7 +117,8 @@ struct TileView: View {
     /// The state words: grey on the white card, white on glass, red when the item is unreachable.
     private var stateLine: some View {
         Text(state)
-            .font(GlowTheme.font(m.stateSize, .regular))
+            // Semibold when offline: thin red strokes wash out on the dimmed glass.
+            .font(GlowTheme.font(m.stateSize, offline ? .semibold : .regular))
             .foregroundStyle(offline ? Color.glow(.dangerText) : stateInk)
             .lineLimit(1)
     }

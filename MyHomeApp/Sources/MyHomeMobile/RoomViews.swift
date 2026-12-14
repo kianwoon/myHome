@@ -48,8 +48,10 @@ struct RoomsTab: View {
             // content's side padding instead of sitting against the sidebar.
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: String.self) { id in
+                // `task(id:)`, not `onAppear`: when the sidebar swaps one room for another, SwiftUI
+                // keeps the same destination view, so `onAppear` would not run again.
                 RoomDetailView(context: context, roomID: id, layout: layout)
-                    .onAppear { openRoom = id }
+                    .task(id: id) { openRoom = id }
             }
             // Back on the list: no room is open. A device page pushed over a room keeps its room.
             .onChange(of: path.count) { if path.isEmpty { openRoom = nil } }

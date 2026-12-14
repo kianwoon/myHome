@@ -106,6 +106,7 @@ struct MainTabView: View {
                        onRoom: { id in
                            // The room's screen inside the Rooms section, replacing whatever was open there.
                            roomsPath = NavigationPath([id])
+                           openRoomID = id
                            section = .rooms
                        })
             content(section, layout)
