@@ -14,6 +14,8 @@ struct HomeLevelSlider: View {
     let range: ClosedRange<Double>
     var step: Double?
     var width: CGFloat = 150
+    /// False for a light / fan that is off: its slider reads neutral grey, not accent.
+    var active = true
     let label: String
     let text: (Double) -> String
     let commit: (Double) -> Void
@@ -23,6 +25,7 @@ struct HomeLevelSlider: View {
     var body: some View {
         HStack(spacing: 8) {
             slider
+                .tint(active ? nil : Color.gray)
                 .controlSize(.small)
                 .frame(width: width)
                 .accessibilityLabel(label)
@@ -68,24 +71,26 @@ struct HomeRowSwitch: View {
 
 func homePercent(_ value: Double) -> String { "\(Int(value.rounded()))%" }
 
-/// Open / Stop / Close, the curtain's own action dp (same call as the old card).
+/// Open / Close / Stop, the curtain's own action dp (same call as the old card).
+/// Momentary buttons: a curtain has no on/off, so nothing is ever shown selected.
 struct HomeCurtainControl: View {
     @EnvironmentObject private var store: DeviceStore
     let device: Device
     let state: DeviceState
 
+    /// Open, Close, Stop in the order the buttons read.
+    private static let order: [CoverAction] = [.open, .close, .stop]
+
     var body: some View {
         if let key = state.curtainActionKey {
-            Picker(store.displayTitle(for: device), selection: Binding(
-                get: { state.curtainAction ?? "" },
-                set: { value in Task { await store.dashboardCoverButton(device, key: key, value: value) } }
-            )) {
-                ForEach(CoverAction.allCases, id: \.self) { action in
-                    Text(action.rawValue.capitalized).tag(action.rawValue)
+            ControlGroup {
+                ForEach(Self.order, id: \.self) { action in
+                    Button(action.rawValue.capitalized) {
+                        Task { await store.dashboardCoverButton(device, key: key, value: action.rawValue) }
+                    }
+                    .accessibilityLabel("\(store.displayTitle(for: device)) \(action.rawValue)")
                 }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
             .controlSize(.small)
             .fixedSize()
         }
@@ -107,6 +112,7 @@ struct HomeFanControl: View {
         HStack(spacing: 12) {
             if let key = state.fanSpeedKey {
                 HomeLevelSlider(value: Double(state.fanSpeed), range: 1...Double(state.fanSpeedMax), step: 1,
+                                active: store.isOn(device),
                                 label: "\(store.displayTitle(for: device)) speed",
                                 text: { "\(Int($0.rounded()))" }) { value in
                     let level = Int(value.rounded())

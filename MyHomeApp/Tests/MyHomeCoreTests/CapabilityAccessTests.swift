@@ -31,6 +31,15 @@ final class CapabilityAccessTests: XCTestCase {
                        "ro value/boolean dps drop out; rw and unstated access stay")
     }
 
+    func testMeasurementsAreDpsThatDeclareAUnit() throws {
+        let byId = Dictionary(uniqueKeysWithValues: try capabilities().map { ($0.dpId, $0) })
+        XCTAssertEqual(byId["20"]?.isMeasurement, true, "read-only with a unit")
+        XCTAssertEqual(byId["17"]?.isMeasurement, true, "a writable number with a unit is read, not slid")
+        XCTAssertEqual(byId["22"]?.isMeasurement, false, "read-only without a unit (calibration)")
+        XCTAssertEqual(byId["40"]?.isMeasurement, false, "read-only flag without a unit")
+        XCTAssertEqual(byId["50"]?.isMeasurement, false, "a unitless writable number stays a setting")
+    }
+
     func testAccessModeDecodesAndDefaultsToWritable() throws {
         let byId = Dictionary(uniqueKeysWithValues: try capabilities().map { ($0.dpId, $0) })
         XCTAssertEqual(byId["20"]?.access, "ro")

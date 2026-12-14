@@ -100,7 +100,11 @@ struct HomeWindow: View {
         }
         // A page switch renders the cached state at once; the store then re-reads
         // only the visible devices whose last read is stale, in the background.
-        .onChange(of: page) { _ in noteSwitch() }
+        // The selection is cleared too: the inspector must not keep showing a device from another page.
+        .onChange(of: page) { _, _ in
+            selectedID = nil
+            noteSwitch()
+        }
         .onAppear {
             store.startPolling()
             Task { if store.roster.isEmpty { await store.refresh() } }

@@ -110,6 +110,15 @@ public struct Capability: Identifiable, Hashable {
         }
     }
 
+    /// A real measurement: the dp declares a unit and is either read-only or a
+    /// number (a writable number with a unit, e.g. accumulated kWh, is a value to
+    /// read, not a slider). Read-only dps with no unit (calibration, test bits,
+    /// faults) are not measurements.
+    public var isMeasurement: Bool {
+        guard let unit, !unit.isEmpty else { return false }
+        return !isWritable || kind == .integer
+    }
+
     public var displayName: String {
         guard !code.isEmpty else { return "DP \(dpId)" }
         let spaced = code.replacingOccurrences(of: "_", with: " ")

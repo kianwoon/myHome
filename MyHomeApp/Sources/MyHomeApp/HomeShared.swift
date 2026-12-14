@@ -51,7 +51,7 @@ extension HomeSection {
 extension DeviceStore {
     /// One rule for on / unavailable, shared by every page and the sort order.
     func isOn(_ device: Device) -> Bool {
-        if isCast(device) { return false }
+        if isCast(device) || device.kind == .curtain { return false }  // curtains have no on/off
         if isKEF(device) { return kefPower(for: device) == true }
         if isOn[device.id] == true { return true }
         return briturnStatus[device.id]?.on == true
@@ -133,6 +133,62 @@ struct HomeRowLabel: View {
                     .foregroundStyle(state == .unavailable ? AnyShapeStyle(Color.red) : AnyShapeStyle(.secondary))
                     .lineLimit(1)
             }
+        }
+    }
+}
+
+/// A page body that fills the detail column: a scrolling stack with side padding.
+/// (`Form.formStyle(.grouped)` caps its width, so pages draw their own boxes.)
+struct HomePageScroll<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 22) { content }
+                .padding(.horizontal, 28)
+                .padding(.vertical, 20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// The grouped-box look at full width: a header above a rounded box whose rows
+/// are separated by inset dividers. A row may mark itself selected.
+struct HomeGroupBox<Content: View>: View {
+    let title: String
+    var detail: String?
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HomeSectionHeader(title: title, detail: detail)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 12)
+            VStack(spacing: 0) { content }
+                .frame(maxWidth: .infinity)
+                .background(Color(nsColor: .controlBackgroundColor))
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
+        }
+    }
+}
+
+/// One row inside a HomeGroupBox: padding, an inset divider above it (unless
+/// first) and the accent-tinted background of a selected native list row.
+struct HomeBoxRow<Content: View>: View {
+    var first = false
+    var selected = false
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if !first { Divider().padding(.leading, 50) }
+            content
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(selected ? Color.accentColor.opacity(0.22) : Color.clear)
         }
     }
 }

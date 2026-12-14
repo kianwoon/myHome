@@ -1,5 +1,5 @@
-// The pages of the native Mac window. Every page is a grouped Form of
-// HomeRowView rows; the sidebar counts, the page contents and the summaries all
+// The pages of the native Mac window. Every page is a full-width scroll of
+// grouped boxes (HomeGroupBox) of HomeRowView rows; the sidebar counts, the page contents and the summaries all
 // come from HomeContent, so they cannot disagree. Rows keep HomeLayout's name
 // order (no on-first reordering).
 import SwiftUI
@@ -94,18 +94,17 @@ struct HomeRowsSection: View {
     var onSelect: () -> Void = {}
 
     var body: some View {
-        Section {
+        HomeGroupBox(title: title, detail: detail) {
             ForEach(entries) { entry in
-                HomeRowView(entry: entry)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        selectedID = entry.id
-                        onSelect()
-                    }
-                    .listRowBackground(selectedID == entry.id ? Color.accentColor.opacity(0.22) : nil)
+                HomeBoxRow(first: entry.id == entries.first?.id, selected: selectedID == entry.id) {
+                    HomeRowView(entry: entry)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            selectedID = entry.id
+                            onSelect()
+                        }
+                }
             }
-        } header: {
-            HomeSectionHeader(title: title, detail: detail)
         }
     }
 }
@@ -140,7 +139,7 @@ struct HomePageView: View {
             if entries.isEmpty {
                 ContentUnavailableView("No devices in \(room)", systemImage: RoomIcon.icon(for: room))
             } else {
-                Form { sections(entries) }.formStyle(.grouped)
+                HomePageScroll { sections(entries) }
             }
         case .type(let kind):
             typePage(kind)
@@ -151,20 +150,14 @@ struct HomePageView: View {
 
     private var overview: some View {
         let on = entries.filter { store.isOn($0) }
-        return Form {
+        return HomePageScroll {
             // The strip, then (only when present) the "Save as scene…" offer and the last scheduled run's record.
-            Section {
-                VStack(alignment: .leading, spacing: 8) {
-                    SceneStrip()
-                    SceneButtonsView(layout: .window)
-                }
+            VStack(alignment: .leading, spacing: 8) {
+                SceneStrip()
+                SceneButtonsView(layout: .window)
             }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
             if !habits.suggestions.isEmpty {
-                Section { HabitSuggestionsView(layout: .window) }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
+                HabitSuggestionsView(layout: .window)
             }
             if !on.isEmpty {
                 let power = HomeContent.watts(of: on, store: store)
@@ -172,11 +165,8 @@ struct HomePageView: View {
                 HomeRowsSection(title: "On now", detail: power.map { count + " · " + $0 } ?? count,
                                 entries: on, selectedID: $selectedID, onSelect: onSelect)
             }
-            Section { RoomCardsGrid { selectPage(.room($0)) } }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
+            RoomCardsGrid { selectPage(.room($0)) }
         }
-        .formStyle(.grouped)
     }
 
     // MARK: Room and type pages
@@ -198,19 +188,17 @@ struct HomePageView: View {
         if entries.isEmpty {
             ContentUnavailableView("No devices in \(kind.title)", systemImage: kind.icon)
         } else {
-            Form {
+            HomePageScroll {
                 if !unassigned.isEmpty {
-                    Section {
-                        Label("These light groups have no room on this Mac yet. Pick a room once in the details panel and they join that room’s page and Overview.",
-                              systemImage: "info.circle")
-                            .foregroundStyle(.secondary)
-                    }
+                    Label("These light groups have no room on this Mac yet. Pick a room once in the details panel and they join that room’s page and Overview.",
+                          systemImage: "info.circle")
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 12)
                     HomeRowsSection(title: "No room yet", detail: "\(unassigned.count) group\(unassigned.count == 1 ? "" : "s")",
                                     entries: unassigned, selectedID: $selectedID, onSelect: onSelect)
                 }
                 sections(rest)
             }
-            .formStyle(.grouped)
         }
     }
 }

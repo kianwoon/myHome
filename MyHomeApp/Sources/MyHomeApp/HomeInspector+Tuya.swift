@@ -1,7 +1,8 @@
 // Tuya part of the inspector. Sections follow one data rule: every reported dp
-// is either a Setting (declared writable control: enum -> Picker, bool ->
-// Toggle, number -> Slider) or a Reading (everything else, read-only). Labels
-// are the device's own declared dp codes; nothing is renamed or hand-listed.
+// is a Setting (declared writable control: enum -> Picker, bool -> Toggle,
+// unitless number -> Slider), a Reading (a measurement: the dp declares a unit)
+// or hidden (read-only without a unit). Labels are the device's own declared dp
+// codes; nothing is renamed or hand-listed.
 import SwiftUI
 import MyHomeCore
 
@@ -12,16 +13,15 @@ struct InspectorTuyaSections: View {
     private var state: DeviceState { store.state(for: device) }
 
     /// dp 1 is the header's power switch, so it is neither a reading nor a setting.
-    private var settings: [Capability] { state.controlCapabilities }
+    /// A number that declares a unit is a reading, not a slider.
+    private var settings: [Capability] { state.controlCapabilities.filter { !$0.isMeasurement } }
 
+    /// Reported dps whose declaration marks them as measurements (unit declared).
     private var readings: [(key: String, label: String, value: String)] {
-        let controls = Set(settings.map(\.dpId))
-        let declared = Dictionary(device.capabilities.map { ($0.dpId, $0) }, uniquingKeysWith: { first, _ in first })
-        return state.entries(for: device.kind).compactMap { entry in
-            guard entry.key != "1", !controls.contains(entry.key) else { return nil }
-            let capability = declared[entry.key]
-            let value = capability.flatMap { cap in state.dps[entry.key].map(cap.formatted) } ?? entry.value
-            return (entry.key, capability?.displayName ?? entry.label, value)
+        device.capabilities.compactMap { capability in
+            guard capability.dpId != "1", capability.isMeasurement,
+                  let value = state.dps[capability.dpId] else { return nil }
+            return (capability.dpId, capability.displayName, capability.formatted(value))
         }
     }
 

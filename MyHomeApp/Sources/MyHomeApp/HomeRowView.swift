@@ -1,5 +1,4 @@
-// One device row of the native window, made to sit in a
-// `Form { Section { ... } }.formStyle(.grouped)`: HomeRowLabel on the left, the
+// One device row of the native window, made to sit in a HomeGroupBox: HomeRowLabel on the left, the
 // device's control on the right. A light group is a collapsed DisclosureGroup
 // whose members are indented sub-rows. All writes go through the DeviceStore
 // calls the old cards use (DashboardWrites.swift); system colours only.
@@ -154,6 +153,7 @@ struct HomeRowView: View {
         HStack(spacing: 12) {
             if isBriturn || state?.brightness != nil {
                 HomeLevelSlider(value: brightnessValue, range: isBriturn ? 0...100 : DeviceState.brightnessRange,
+                                active: store.isOn(entry),
                                 label: "\(title) brightness",
                                 text: { homePercent(isBriturn ? $0 : $0 / 10) }, commit: commitBrightness)
             }
@@ -214,7 +214,7 @@ struct HomeLightMemberRow: View {
                          subtitle: unavailable ? "Not responding" : "\(String(device.id.suffix(4))) · \(transport)")
             Spacer(minLength: 12)
             HStack(spacing: 12) {
-                HomeLevelSlider(value: store.briturnDisplayBrightness(device.id), range: 0...100, width: 110,
+                HomeLevelSlider(value: store.briturnDisplayBrightness(device.id), range: 0...100, width: 110, active: store.isOn(device),
                                 label: "Light \(number) brightness", text: homePercent) { value in
                     Task { await store.dashboardBrightness(device, Int(value.rounded())) }
                 }
