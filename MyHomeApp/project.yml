@@ -95,6 +95,8 @@ targets:
         product: KEFControl
       - package: MyHomeCore
         product: CastControl
+      - package: MyHomeCore
+        product: KeepOn
     settings:
       base:
         PRODUCT_NAME: MyHomeMobile

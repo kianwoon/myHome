@@ -60,6 +60,8 @@ struct TileView: View {
     var battery: Double? = nil
     /// True when the item cannot be reached: its state shows in red on dimmed glass.
     var offline: Bool = false
+    /// True when the user marked the item Keep on: a small lock sits beside the state words.
+    var keptOn: Bool = false
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -116,11 +118,20 @@ struct TileView: View {
 
     /// The state words: grey on the white card, white on glass, red when the item is unreachable.
     private var stateLine: some View {
-        Text(state)
-            // Semibold when offline: thin red strokes wash out on the dimmed glass.
-            .font(GlowTheme.font(m.stateSize, offline ? .semibold : .regular))
-            .foregroundStyle(offline ? Color.glow(.dangerText) : stateInk)
-            .lineLimit(1)
+        HStack(spacing: m.pillSpacing) {
+            Text(state)
+                // Semibold when offline: thin red strokes wash out on the dimmed glass.
+                .font(GlowTheme.font(m.stateSize, offline ? .semibold : .regular))
+                .foregroundStyle(offline ? Color.glow(.dangerText) : stateInk)
+                .lineLimit(1)
+            if keptOn {
+                // The state ink: grey on the white card, the system's secondary on glass.
+                Image(systemName: m.keepOnSymbol)
+                    .font(.system(size: m.keepOnGlyphSize, weight: .semibold))
+                    .foregroundStyle(stateInk)
+                    .accessibilityLabel(Text("tile.keepOn"))
+            }
+        }
     }
 
     private var litFill: some View {

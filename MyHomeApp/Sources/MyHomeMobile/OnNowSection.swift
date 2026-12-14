@@ -30,7 +30,9 @@ struct OnNowSection: View {
                     .wallpaperText()
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                if !items.isEmpty { allOffButton(disabled: items.allSatisfy { context.isBusy($0) }) }
+                // Keep-on items are never switched here, so with only those on there is nothing to turn off.
+                let switchable = context.offSelection(items).toSwitch
+                if !switchable.isEmpty { allOffButton(disabled: switchable.allSatisfy { context.isBusy($0) }) }
             }
             if items.isEmpty {
                 Text("home.summary.allOff")
@@ -58,9 +60,12 @@ struct OnNowSection: View {
         }
         .confirmationDialog("home.allOff.confirm", isPresented: $confirmAllOff, titleVisibility: .visible) {
             Button("home.allOff", role: .destructive) {
-                let items = context.onNowItems
+                // Chosen when confirmed, from the items on now; Keep-on ones are left out.
+                let items = context.offSelection(context.onNowItems).toSwitch
                 Task { for item in items { await context.setOn(item, false) } }
             }
+        } message: {
+            if let staying = context.stayingOnText(items) { Text(staying) }
         }
     }
 

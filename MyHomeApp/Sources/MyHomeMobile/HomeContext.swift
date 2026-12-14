@@ -13,6 +13,7 @@ final class HomeContext: ObservableObject {
     let speakers: SpeakerModel
     let casts: CastModel
     let favorites: FavoritesStore
+    let keepOn: KeepOnStore
     let assignments: RoomAssignments
     /// Bluetooth route for Tuya devices; nil when the plist has no `tuyaBLE` section.
     let tuyaBLE: TuyaBLERoute?
@@ -21,19 +22,21 @@ final class HomeContext: ObservableObject {
     private var tuyaForward: AnyCancellable?
 
     init(session: SessionModel, briturn: BriturnModel, speakers: SpeakerModel, casts: CastModel,
-         favorites: FavoritesStore, assignments: RoomAssignments, tuyaBLE: TuyaBLERoute? = nil) {
+         favorites: FavoritesStore, keepOn: KeepOnStore, assignments: RoomAssignments, tuyaBLE: TuyaBLERoute? = nil) {
         self.tuyaBLE = tuyaBLE
         self.session = session
         self.briturn = briturn
         self.speakers = speakers
         self.casts = casts
         self.favorites = favorites
+        self.keepOn = keepOn
         self.assignments = assignments
         // Views observe only this object, so any upstream change republishes.
         upstream = ([briturn.objectWillChange.eraseToAnyPublisher(),
                     speakers.objectWillChange.eraseToAnyPublisher(),
                     casts.objectWillChange.eraseToAnyPublisher(),
                     favorites.objectWillChange.eraseToAnyPublisher(),
+                    keepOn.objectWillChange.eraseToAnyPublisher(),
                     assignments.objectWillChange.eraseToAnyPublisher()]
             + [tuyaBLE?.objectWillChange.eraseToAnyPublisher()].compactMap { $0 }).map { publisher in
             publisher.sink { [weak self] _ in self?.objectWillChange.send() }
@@ -215,13 +218,19 @@ final class HomeContext: ObservableObject {
 
     // MARK: - Actions
 
-    func setOn(_ item: HomeItem, _ value: Bool) async {
+    /// The one place a power write starts. It fails closed: turning a Keep-on item off is refused
+    /// (returns false, nothing sent) unless the caller is the user's own confirmation
+    /// (`overridingKeepOn`). Turning on is never blocked.
+    @discardableResult
+    func setOn(_ item: HomeItem, _ value: Bool, overridingKeepOn: Bool = false) async -> Bool {
+        if !value, !overridingKeepOn, isKeptOn(item) { return false }
         switch item {
         case .device(let row): await deviceModel(row)?.setPower(value)
         case .lights(let group): await briturn.set(group, to: value)
         case .speaker(let record): await speakers.setPower(record.id, value)
         case .cast: break   // no power state to set
         }
+        return true
     }
 
     /// Moves a Cast speaker to a Tuya room (nil: its own entry in the Rooms tab).
@@ -237,17 +246,29 @@ final class HomeContext: ObservableObject {
     /// One switch for a whole room: every switchable Tuya device and speaker
     /// that is not already there, and each controllable group. Briturn ignores
     /// overlapping sends, so groups go one after another while Tuya and the
-    /// speakers run alongside.
-    func setRoom(_ room: HomeRoom, to value: Bool) async {
-        let devices = (room.devices.map(HomeItem.device) + room.speakers.map(HomeItem.speaker))
+    /// speakers run alongside. Turning off skips the Keep-on items; the ones that
+    /// stay on are returned so the caller can report them.
+    @discardableResult
+    func setRoom(_ room: HomeRoom, to value: Bool) async -> [HomeItem] {
+        var devices = (room.devices.map(HomeItem.device) + room.speakers.map(HomeItem.speaker))
             .filter { isOn($0) == !value }
+        var groups = room.groups.filter { !$0.controllable.isEmpty }
+        var kept: [HomeItem] = []
+        if !value {
+            let deviceSelection = offSelection(devices)
+            let groupSelection = offSelection(groups.map(HomeItem.lights))
+            devices = deviceSelection.toSwitch
+            groups = groupSelection.toSwitch.compactMap { if case .lights(let group) = $0 { return group } else { return nil } }
+            kept = deviceSelection.kept + groupSelection.kept
+        }
         async let tuyaDone: Void = withTaskGroup(of: Void.self) { group in
             for item in devices { group.addTask { await self.setOn(item, value) } }
         }
-        for group in room.groups where !group.controllable.isEmpty {
+        for group in groups {
             await briturn.set(briturn.groups.first { $0.id == group.id } ?? group, to: value)
         }
         await tuyaDone
+        return kept
     }
 
     func isOn(_ room: HomeRoom) -> Bool { counts(room.items).on > 0 }

@@ -34,6 +34,11 @@ struct SetPowerIntent: AppIntent {
                                                    : LocalizedStringResource("intent.power.off \(name)")))
         case .partial(let count, let total):
             return .result(dialog: IntentDialog(LocalizedStringResource("intent.power.partial \(name) \(count) \(total)")))
+        case .refusedKeepOn:
+            return .result(dialog: IntentDialog(LocalizedStringResource("intent.power.keptOn \(name)")))
+        case .doneKeeping(let names):
+            let kept = ListFormatter.localizedString(byJoining: names)
+            return .result(dialog: IntentDialog(LocalizedStringResource("intent.power.keptSome \(name) \(kept)")))
         case .failed(let reason):
             return .result(dialog: IntentDialog(Self.failure(reason, name: name)))
         }

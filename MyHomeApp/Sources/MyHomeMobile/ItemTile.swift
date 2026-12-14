@@ -23,10 +23,20 @@ struct ItemTile: View {
     @State private var resetTarget: String?
     /// The Tuya device "Remove…" was chosen for.
     @State private var removeTarget: String?
+    /// A tap would turn off a Keep-on item: asking first.
+    @State private var confirmKeptOff = false
 
     var body: some View {
         content
             .contextMenu { menu }
+            .confirmationDialog("keepOn.confirm.title \(item.title)", isPresented: $confirmKeptOff, titleVisibility: .visible) {
+                Button("keepOn.confirm.action", role: .destructive) {
+                    Task { await context.setOn(item, false, overridingKeepOn: true) }
+                }
+                Button("common.cancel", role: .cancel) {}
+            } message: {
+                Text("keepOn.confirm.message")
+            }
             .confirmationDialog("menu.removeDevice.confirm", isPresented: removeConfirming, titleVisibility: .visible) {
                 Button("menu.removeDevice.action", role: .destructive) { remove(wipe: false) }
                 Button("menu.removeDevice.wipe", role: .destructive) { remove(wipe: true) }
@@ -69,7 +79,14 @@ struct ItemTile: View {
     private var label: TileView {
         TileView(icon: layout.icon(for: item), title: item.title, state: stateText,
                  isOn: context.isOn(item) == true, busy: context.isBusy(item) || isUpdating, layout: layout,
-                 tint: context.iconColour(item, layout: layout), battery: batteryLevel, offline: isOffline)
+                 tint: context.iconColour(item, layout: layout), battery: batteryLevel, offline: isOffline,
+                 keptOn: context.isKeptOn(item) && context.canKeepOn(item))
+    }
+
+    /// A tap that turns `item` off asks first when it is Keep on; turning on never asks.
+    private func tapSwitch(to value: Bool) {
+        if !value, context.isKeptOn(item) { confirmKeptOff = true; return }
+        Task { await context.setOn(item, value) }
     }
 
     /// Unreachable, where the state text reads "Offline" (`HomeContext.isOffline`).
@@ -89,7 +106,7 @@ struct ItemTile: View {
 
     @ViewBuilder private var content: some View {
         if turnsOff {
-            Button { Task { await context.setOn(item, false) } } label: { label }
+            Button { tapSwitch(to: false) } label: { label }
                 .buttonStyle(.plain)
                 .disabled(context.isBusy(item))
         } else {
@@ -116,7 +133,7 @@ struct ItemTile: View {
 
     private var toggleButton: some View {
         Button {
-            Task { await context.setOn(item, !(context.isOn(item) ?? false)) }
+            tapSwitch(to: !(context.isOn(item) ?? false))
         } label: { label }
         .buttonStyle(.plain)
         .disabled(!context.canToggle(item) || context.isBusy(item))
@@ -157,6 +174,12 @@ struct ItemTile: View {
                 Label("menu.unfavorite", systemImage: "star.slash")
             } else {
                 Label("menu.favorite", systemImage: "star")
+            }
+        }
+        if context.canKeepOn(item) {
+            let kept = context.isKeptOn(item)
+            Button { context.keepOn.toggle(item.key) } label: {
+                Label("menu.keepOn", systemImage: kept ? "checkmark" : GlowTheme.metrics.tile.keepOnSymbol)
             }
         }
         if case .device(let row) = item, context.deviceModel(row) != nil {

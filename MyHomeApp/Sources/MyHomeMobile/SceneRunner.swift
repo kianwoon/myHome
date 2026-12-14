@@ -85,6 +85,9 @@ struct SceneRunner {
         case .done: return .done
         // Some of a room moved: sent, not confirmed.
         case .partial: return .unconfirmed
+        // Reported, never silent: the Keep-on names show in the run's spoken and detail text.
+        case .refusedKeepOn: return .keptOn(names: [target.name], sent: false)
+        case .doneKeeping(let names): return .keptOn(names: names, sent: true)
         case .failed(let reason):
             switch reason {
             case "offline": return .failed(.offline)
@@ -116,6 +119,7 @@ struct SceneRunner {
               Self.fits(value, control) else { return .failed(.cannotDo) }
         switch await toolbox.writeDatapoint(model, dpId: dpId, value: value) {
         case .busy: return .failed(.busy)
+        case .keptOn: return .keptOn(names: [target.name], sent: false)
         case .confirmed: return .done
         case .unconfirmed(let code):
             return code == nil || code == DeviceModel.notConfirmedCode ? .unconfirmed : .failed(.noResponse)

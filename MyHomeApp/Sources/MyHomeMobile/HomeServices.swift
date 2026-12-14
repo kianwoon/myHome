@@ -44,7 +44,7 @@ final class HomeServices {
         // Only the user's sign-out wipes the stored Bluetooth keys; a relaunch or an expired session keeps them.
         session.onSignOut = { tuyaBLE?.forgetStoredSecKeys() }
         context = HomeContext(session: session, briturn: briturn, speakers: speakers, casts: casts,
-                              favorites: FavoritesStore(), assignments: RoomAssignments(), tuyaBLE: tuyaBLE)
+                              favorites: FavoritesStore(), keepOn: KeepOnStore(), assignments: RoomAssignments(), tuyaBLE: tuyaBLE)
         scenes = SceneStore()
         // Siri learns the scene names as phrase values.
         scenes.onNamesChanged = { MyHomeShortcuts.updateAppShortcutParameters() }

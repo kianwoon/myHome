@@ -46,11 +46,18 @@ struct HomeToolbox {
 
     // MARK: - Power
 
+    /// The fact a `kept_on` result carries so the model words the refusal itself.
+    static let keepOnHint = "The user set this to Keep on. It can be turned off from its tile in the app."
+
     /// How a power request ended; `failed` carries a status token for the model.
     enum PowerOutcome: Equatable {
         case done
         case partial(on: Int, of: Int)
         case failed(String)
+        /// An explicit switch-off of one item the user set to Keep on: refused, nothing sent.
+        case refusedKeepOn
+        /// A room switched off except these Keep-on items (names), which stay on.
+        case doneKeeping([String])
     }
 
     /// Switches one target and reports what really happened (state read back),
@@ -63,11 +70,12 @@ struct HomeToolbox {
     }
 
     private func setPower(_ item: HomeItem, on value: Bool) async -> PowerOutcome {
+        if !value, context.isKeptOn(item) { return .refusedKeepOn }
         if case .device(let row) = item, row.online == false { return .failed("offline") }
         if case .speaker(let record) = item, context.speakers.hasFailed(record.id) { return .failed("offline") }
         guard context.isOn(item) != nil else { return .failed("no_power_control") }
         guard !context.isBusy(item) else { return .failed("busy") }
-        await context.setOn(item, value)
+        guard await context.setOn(item, value) else { return .refusedKeepOn }
         // Re-read the freshest item (the group's rows change as state arrives).
         let now = context.item(key: item.key).flatMap { context.isOn($0) }
         return now == value ? .done : .failed("not_confirmed")
@@ -75,10 +83,12 @@ struct HomeToolbox {
 
     private func setPower(_ room: HomeRoom, on value: Bool) async -> PowerOutcome {
         guard context.canSwitch(room) else { return .failed("no_power_control") }
-        await context.setRoom(room, to: value)
-        let counts = context.counts(context.room(id: room.id)?.items ?? room.items)
+        let kept = await context.setRoom(room, to: value)
+        // Turning off, the Keep-on items stay on by design: judge the room by the rest.
+        let after = (context.room(id: room.id)?.items ?? room.items).filter { value || !context.isKeptOn($0) }
+        let counts = context.counts(after)
         let reached = value ? counts.on == counts.total : counts.on == 0
-        if reached { return .done }
+        if reached { return kept.isEmpty ? .done : .doneKeeping(kept.map(\.title)) }
         let moved = value ? counts.on > 0 : counts.on < counts.total
         return moved ? .partial(on: counts.on, of: counts.total) : .failed("not_confirmed")
     }
@@ -100,6 +110,13 @@ struct HomeToolbox {
             fields["devicesOn"] = .number(Double(on))
             fields["of"] = .number(Double(total))
         case .failed(let reason): fields["status"] = .string(reason)
+        case .refusedKeepOn:
+            // Nothing was switched. The model words the refusal from these facts.
+            fields["status"] = .string("kept_on")
+            fields["hint"] = .string(Self.keepOnHint)
+        case .doneKeeping(let names):
+            fields["status"] = .string("done")
+            fields["keptOn"] = .array(names.map(JSONValue.string))
         }
         return JSONValue.object(fields).jsonText
     }

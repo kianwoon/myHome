@@ -138,6 +138,10 @@ extension HomeToolbox {
         }
         let outcome = await writeDatapoint(model, dpId: datapoint.dpId, value: sent)
         if outcome == .busy { return Self.status("busy") }
+        if outcome == .keptOn {
+            return Self.status("kept_on", ["target": .string(row.device.name),
+                                           "hint": .string(Self.keepOnHint)])
+        }
         log?.note(resolved)
         var fields: [String: JSONValue] = ["target": .string(row.device.name), "control": .string(datapoint.label)]
         if let shown = Self.shownValue(sent, for: datapoint) { fields["value"] = shown }

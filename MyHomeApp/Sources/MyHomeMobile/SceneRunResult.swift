@@ -35,12 +35,22 @@ enum SceneStepStatus: Equatable {
     case failed(SceneFailure)
     /// A wait cut short because the run was stopped. Not a failure of any target.
     case stopped
+    /// The step would have switched Keep-on items off and left them on (`names`). `sent` is whether
+    /// anything else in the step went out: a room step switches the rest; a step naming one Keep-on
+    /// device sends nothing. Not a failure, and it never blocks the target's later steps.
+    case keptOn(names: [String], sent: Bool)
 
     var wasSent: Bool {
         switch self {
         case .failed, .stopped: return false
         case .done, .unconfirmed: return true
+        case .keptOn(_, let sent): return sent
         }
+    }
+
+    var keptNames: [String] {
+        if case .keptOn(let names, _) = self { return names }
+        return []
     }
 }
 
@@ -64,7 +74,20 @@ struct SceneRunResult: Equatable {
     var wasStopped = false
 
     var sentCount: Int { outcomes.filter { $0.status.wasSent }.count }
-    var allSent: Bool { !outcomes.isEmpty && sentCount == outcomes.count }
+    /// Every step went out, or was held back only because its target is Keep on (not a problem).
+    var allSent: Bool { !outcomes.isEmpty && handledCount == outcomes.count }
+    private var handledCount: Int { outcomes.filter { $0.status.wasSent || !$0.status.keptNames.isEmpty }.count }
+
+    /// Keep-on devices a step left on, once each, in step order.
+    var keptNames: [String] {
+        var seen = Set<String>()
+        return outcomes.flatMap { $0.status.keptNames }.filter { seen.insert($0).inserted }
+    }
+
+    /// " Kept on: Internet." after the outcome; empty when nothing was kept.
+    private var keptSuffix: String {
+        keptNames.isEmpty ? "" : " " + String(localized: "scene.spoken.kept \(ListFormatter.localizedString(byJoining: keptNames))")
+    }
 
     /// Targets with a failed step, once each, in step order, with the first failure.
     private var failures: [(name: String, failure: SceneFailure)] {
@@ -83,14 +106,14 @@ struct SceneRunResult: Equatable {
     var spokenText: String {
         if outcomes.isEmpty { return String(localized: "scene.spoken.noSteps \(sceneName)") }
         if wasStopped { return String(localized: "scene.spoken.stopped \(sceneName)") }
-        if allSent { return String(localized: "scene.spoken.done \(sceneName)") }
+        if allSent { return String(localized: "scene.spoken.done \(sceneName)") + keptSuffix }
         // Several missing targets share one name: say each problem once.
         var said = Set<String>()
         let problems = ListFormatter.localizedString(byJoining: failures.map {
             String(localized: "scene.problem \($0.name) \($0.failure.phrase)")
         }.filter { said.insert($0).inserted })
-        return sentCount > 0 ? String(localized: "scene.spoken.partial \(sceneName) \(problems)")
-                             : String(localized: "scene.spoken.failed \(sceneName) \(problems)")
+        return (sentCount > 0 ? String(localized: "scene.spoken.partial \(sceneName) \(problems)")
+                              : String(localized: "scene.spoken.failed \(sceneName) \(problems)")) + keptSuffix
     }
 
     /// The full per-step account for the screen.
@@ -105,6 +128,8 @@ struct SceneRunResult: Equatable {
             case .unconfirmed: state = String(localized: "scene.status.unconfirmed")
             case .failed(let failure): state = failure.phrase
             case .stopped: state = String(localized: "scene.status.stopped")
+            case .keptOn(let names, _):
+                state = String(localized: "scene.status.keptOn \(ListFormatter.localizedString(byJoining: names))")
             }
             lines.append(outcome.isWait
                 ? String(localized: "scene.detail.wait \(outcome.summary) \(state)")

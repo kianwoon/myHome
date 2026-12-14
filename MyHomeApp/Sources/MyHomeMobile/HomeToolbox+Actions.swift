@@ -15,10 +15,15 @@ extension HomeToolbox {
         case confirmed
         /// Sent, but not confirmed; `code` is the model's error code, if it set one.
         case unconfirmed(code: String?)
+        /// Switching the device's power off was refused: the user set it to Keep on. Nothing was sent.
+        case keptOn
     }
 
-    /// Writes `value` to `dpId` and reports what the read-back showed.
+    /// Writes `value` to `dpId` and reports what the read-back showed. A power-off of a Keep-on
+    /// device is refused here too, so a datapoint write cannot get around the power gate.
     func writeDatapoint(_ model: DeviceModel, dpId: String, value: TuyaJSON) async -> DatapointOutcome {
+        if dpId == model.powerControl?.dpId, value.boolValue == false,
+           context.isKeptOn(.device(model.row)) { return .keptOn }
         guard model.busyDp == nil else { return .busy }
         await model.set(dpId: dpId, value: value)
         if model.errorCode == nil, model.dpValues[dpId]?.sameValue(as: value) == true { return .confirmed }
@@ -45,6 +50,8 @@ extension HomeToolbox {
             guard let change = request.adjustment(currentBrightness: group.representativeState?.brightnessPercent),
                   !group.controllable.isEmpty, group.controllable.contains(where: { change.isSupported(by: $0) }) else { continue }
             supported += 1
+            // Brightness 0 can switch a light off; a Keep-on group is left as it is.
+            if request.brightness == 0, context.isKeptOn(.lights(group)) { continue }
             guard briturn.busyID == nil else { continue }
             if await briturn.adjust(group, change) { applied += 1 }
         }

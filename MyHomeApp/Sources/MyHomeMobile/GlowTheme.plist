@@ -691,6 +691,10 @@
 		<real>12</real>
 		<key>iconSize</key>
 		<real>32</real>
+		<key>keepOnGlyphSize</key>
+		<real>11</real>
+		<key>keepOnSymbol</key>
+		<string>lock.fill</string>
 		<key>minHeight</key>
 		<real>64</real>
 		<key>nameLines</key>

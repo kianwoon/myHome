@@ -45,7 +45,10 @@ let package = Package(
         .library(name: "TuyaOpenAPI", targets: ["TuyaOpenAPI"]),
         // Tuya Bluetooth LE control (protocol 3): pure protocol, session over an injected
         // transport, and a CoreBluetooth transport. Foundation + CryptoKit + CommonCrypto only.
-        .library(name: "TuyaBLE", targets: ["TuyaBLE"])
+        .library(name: "TuyaBLE", targets: ["TuyaBLE"]),
+        // "Keep on" selection (Foundation only): which items a switch-off may touch and which stay on.
+        // Shared with the iOS app; kept here so it can be unit tested.
+        .library(name: "KeepOn", targets: ["KeepOn"])
     ],
     dependencies: [
         // Offline speech-to-text, the same engine stack the Pop app ships:
@@ -123,6 +126,15 @@ let package = Package(
         .target(
             name: "TuyaBLE",
             path: "Sources/TuyaBLE"
+        ),
+        .target(
+            name: "KeepOn",
+            path: "Sources/KeepOn"
+        ),
+        .testTarget(
+            name: "KeepOnTests",
+            dependencies: ["KeepOn"],
+            path: "Tests/KeepOnTests"
         ),
         .testTarget(
             name: "TuyaBLETests",

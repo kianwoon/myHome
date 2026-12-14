@@ -228,6 +228,7 @@ struct RoomCard: View {
     @ObservedObject var context: HomeContext
     let room: HomeRoom
     let layout: HomeLayout
+    @State private var confirmOff = false
 
     var body: some View {
         NavigationLink(value: room.id) {
@@ -237,6 +238,7 @@ struct RoomCard: View {
         }
         .buttonStyle(.plain)
         .contextMenu { if context.canSwitch(room) { switchButton } }
+        .roomOffDialog(context: context, room: room, isPresented: $confirmOff)
         .accessibilityElement(children: .combine)
         .accessibilityAction(named: Text(switchTitle)) { toggle() }
     }
@@ -248,9 +250,25 @@ struct RoomCard: View {
         .disabled(context.isBusy(room))
     }
 
-    private var switchTitle: LocalizedStringKey { context.isOn(room) ? "rooms.turnOff" : "rooms.turnOn" }
+    private var switchTitle: LocalizedStringKey { context.offersOff(room) ? "rooms.turnOff" : "rooms.turnOn" }
 
-    private func toggle() { context.switchRoom(room) }
+    /// Turning off asks first; turning on goes straight through.
+    private func toggle() {
+        if context.offersOff(room) { confirmOff = true } else { context.switchRoom(room) }
+    }
+}
+
+extension View {
+    /// "Turn off everything in <room>?", with the Keep-on devices that stay on named in the message.
+    /// Confirming only ever turns off, so a state change behind the dialog cannot flip it to "on".
+    func roomOffDialog(context: HomeContext, room: HomeRoom, isPresented: Binding<Bool>) -> some View {
+        confirmationDialog("room.turnOff.confirm \(room.displayName)", isPresented: isPresented, titleVisibility: .visible) {
+            Button("room.turnOff", role: .destructive) { context.turnRoomOff(room) }
+            Button("common.cancel", role: .cancel) {}
+        } message: {
+            if let staying = context.stayingOnText(room.items) { Text(staying) }
+        }
+    }
 }
 
 /// Room screen (docs/ios27-option-a/StudyRoomOptionA.dc.html): a glass back button, a glass "Turn
@@ -259,6 +277,7 @@ struct RoomDetailView: View {
     @ObservedObject var context: HomeContext
     let roomID: String
     let layout: HomeLayout
+    @State private var confirmOff = false
 
     var body: some View {
         if let room = context.room(id: roomID) {
@@ -278,8 +297,9 @@ struct RoomDetailView: View {
     private func switchCapsule(_ room: HomeRoom) -> some View {
         let detail = GlowTheme.metrics.detail
         let busy = context.isBusy(room)
-        let title: LocalizedStringKey = context.isOn(room) ? "room.turnOff" : "room.turnOn"
-        return Button { context.switchRoom(room) } label: {
+        let offersOff = context.offersOff(room)
+        let title: LocalizedStringKey = offersOff ? "room.turnOff" : "room.turnOn"
+        return Button { if offersOff { confirmOff = true } else { context.switchRoom(room) } } label: {
             HStack(spacing: detail.capsuleSpacing) {
                 if let icon = layout.offIcon {
                     Image(systemName: icon).font(.system(size: detail.capsuleGlyphSize, weight: .semibold))
@@ -294,6 +314,7 @@ struct RoomDetailView: View {
         }
         .buttonStyle(.plain)
         .disabled(busy)
+        .roomOffDialog(context: context, room: room, isPresented: $confirmOff)
     }
 }
 

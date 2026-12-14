@@ -54,9 +54,17 @@ extension HomeContext {
 
     /// Turns a room's switchable things all on, or all off when any is on. Does nothing while it is
     /// busy or has nothing to switch.
+    /// Off when something that is not Keep on is on (`offersOff`), else on. Callers ask first before
+    /// an off (`roomOffDialog`); turning on needs no confirmation.
     func switchRoom(_ room: HomeRoom) {
         guard canSwitch(room), !isBusy(room) else { return }
-        let value = !isOn(room)
+        let value = !offersOff(room)
         Task { await setRoom(room, to: value) }
+    }
+
+    /// Turns a room off and never on: what the confirmation dialog runs. Keep-on items stay on.
+    func turnRoomOff(_ room: HomeRoom) {
+        guard canSwitch(room), !isBusy(room) else { return }
+        Task { await setRoom(room, to: false) }
     }
 }

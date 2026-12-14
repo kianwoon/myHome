@@ -232,6 +232,9 @@ extension GlowTheme {
             let nameSize: Double
             let nameLines: Int
             let stateSize: Double
+            /// The glyph of a tile marked Keep on (an SF Symbol name), drawn beside its state words.
+            let keepOnSymbol: String
+            let keepOnGlyphSize: Double
             /// An item that is on: the paper fill's opacity and its soft shadow.
             let onFillOpacity: Double
             let onShadowOffsetY: Double
