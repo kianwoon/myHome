@@ -94,9 +94,12 @@ struct BriturnRowView: View {
                 }
             }
             Spacer()
-            Image(systemName: row.device.online ? "circle.fill" : "circle")
-                .foregroundStyle(row.device.online ? .green : .secondary)
-                .accessibilityLabel(row.device.online ? "Online" : "Offline")
+            // Only a problem is shown: red "Offline" (online is the normal case and needs no mark).
+            if !row.device.online {
+                Text("tile.offline")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.glow(.dangerText))
+            }
             if row.supportsBrightness {
                 Button { showPage = true } label: {
                     Image(systemName: "slider.horizontal.3")

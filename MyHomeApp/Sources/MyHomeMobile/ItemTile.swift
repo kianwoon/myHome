@@ -254,29 +254,36 @@ struct ItemTile: View {
     }
 }
 
-/// The lights of one group with their own switches, opened from its menu.
+/// The lights of one group with their own switches, opened from its menu. On the wallpaper like
+/// Accounts: a glass row for the group's brightness and colour, then a row per light, white while
+/// the light is on and glass while it is off (the tile rules).
 struct GroupLightsSheet: View {
     @ObservedObject var context: HomeContext
     let groupID: String
     @Environment(\.dismiss) private var dismiss
     @State private var showGroupPage = false
 
+    private var rooms: GlowTheme.Metrics.Rooms { GlowTheme.metrics.rooms }
+    private var tile: GlowTheme.Metrics.Tile { GlowTheme.metrics.tile }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: rooms.cardRadius) }
+
     var body: some View {
         NavigationStack {
-            List {
-                if let group = context.briturn.groups.first(where: { $0.id == groupID }) {
-                    if group.supportsBrightness {
-                        Button { showGroupPage = true } label: {
-                            Label("briturn.control.group", systemImage: "slider.horizontal.3")
-                        }
-                    }
-                    ForEach(group.rows) { row in
-                        BriturnRowView(model: context.briturn, row: row, group: group)
+            ScrollView {
+                VStack(spacing: GlowTheme.metrics.screen.contentSpacing) {
+                    if let group = context.briturn.groups.first(where: { $0.id == groupID }) {
+                        if group.supportsBrightness { groupRow }
+                        ForEach(group.rows) { row in lightRow(row, group: group) }
                     }
                 }
+                .padding(.horizontal, GlowTheme.metrics.screen.sidePadding)
+                .padding(.vertical, GlowTheme.metrics.screen.sectionSpacing)
             }
+            .glowScreen()
             .navigationTitle(context.briturn.groups.first { $0.id == groupID }?.title ?? "")
             .navigationBarTitleDisplayMode(.inline)
+            // The bar sits on the wallpaper: white in both appearances.
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("accounts.done") { dismiss() }
@@ -285,6 +292,43 @@ struct GroupLightsSheet: View {
             .sheet(isPresented: $showGroupPage) {
                 BriturnLightPage(model: context.briturn, target: .group(groupID))
             }
+        }
+    }
+
+    /// "Group brightness and colour": a glass row with a chevron, like the rows on Accounts.
+    private var groupRow: some View {
+        Button { showGroupPage = true } label: {
+            HStack {
+                Label("briturn.control.group", systemImage: "slider.horizontal.3")
+                    .font(GlowTheme.font(rooms.nameSize, .semibold))
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(GlowTheme.font(rooms.contentsSize, .semibold))
+            }
+            .padding(rooms.cardPadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glowGlass(in: shape, interactive: true)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// One light: white with black words while on (drawn in light appearance so its switch and
+    /// words suit the white), glass while off or unknown, dimmed while offline.
+    @ViewBuilder private func lightRow(_ row: BriturnRow, group: BriturnGroup) -> some View {
+        let content = BriturnRowView(model: context.briturn, row: row, group: group)
+            .padding(rooms.cardPadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        if row.isOn == true && row.device.online {
+            content
+                .environment(\.colorScheme, .light)
+                .background {
+                    shape.fill(Color.glow(.paper).opacity(tile.onFillOpacity))
+                        .shadow(color: Color.glow(.ink).opacity(tile.onShadowOpacity),
+                                radius: GlowTheme.radius(forBlur: tile.onShadowBlur), x: 0, y: tile.onShadowOffsetY)
+                }
+        } else {
+            content
+                .glowGlass(in: shape)
+                .opacity(row.device.online ? 1 : GlowTheme.metrics.glass.dimmedOpacity)
         }
     }
 }
