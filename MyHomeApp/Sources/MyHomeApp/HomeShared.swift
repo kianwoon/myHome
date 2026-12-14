@@ -1,0 +1,152 @@
+// Shared pieces of the native Mac window: page selection, row state, the icon
+// badge, the row label and section header. Every page, row and the inspector
+// draw through these so the window has one look.
+import SwiftUI
+import MyHomeCore
+import KEFControl
+import CastControl
+
+/// What the sidebar selects.
+enum HomePage: Hashable {
+    case overview
+    case scenes
+    case room(String)
+    case type(DeviceGroup)
+}
+
+/// How a row reads at a glance.
+enum HomeRowState: Equatable {
+    case lit(Color)    // a light that is on, in its own colour
+    case on
+    case off
+    case unavailable   // not responding: shown in red text, controls disabled
+}
+
+extension HomeLayout {
+    /// The app's layout: Briturn lights form groups, KEF and Cast are speakers.
+    static let app = HomeLayout(
+        groupedLightCategories: [DeviceGroup.briturnCategory],
+        speakerCategories: [KEFProtocol.category, CastProtocol.category]
+    )
+}
+
+extension DeviceGroup {
+    /// The roster category the Briturn group claims (same source as `contains`).
+    static let briturnCategory = "briturn"
+}
+
+extension HomeSection {
+    var title: String {
+        switch self {
+        case .lights: return "Lights"
+        case .power: return "Power"
+        case .fanAndCurtain: return "Fan and curtain"
+        case .climate: return "Climate"
+        case .speakers: return "Speakers"
+        case .other: return "Other"
+        }
+    }
+}
+
+extension DeviceStore {
+    /// One rule for on / unavailable, shared by every page and the sort order.
+    func isOn(_ device: Device) -> Bool {
+        if isCast(device) { return false }
+        if isKEF(device) { return kefPower(for: device) == true }
+        if isOn[device.id] == true { return true }
+        return briturnStatus[device.id]?.on == true
+    }
+
+    func isUnavailable(_ device: Device) -> Bool {
+        if isCast(device) || isKEF(device) { return reachability(for: device) == .offline }
+        let isBriturnLight = device.category.lowercased() == DeviceGroup.briturnCategory
+        let cloudRed = cloudOnline[device.id] == false
+            && !(isBriturnLight && reachability(for: device) == .bluetooth)
+            && !answeredOnLAN(device)
+        return !isControllable(for: device) || cloudRed
+    }
+
+    func isOn(_ entry: HomeEntry) -> Bool { entry.members.contains { isOn($0) } }
+
+    func isUnavailable(_ entry: HomeEntry) -> Bool { entry.members.allSatisfy { isUnavailable($0) } }
+
+    /// Row title: a group's name, or the device's display title.
+    func title(for entry: HomeEntry) -> String {
+        switch entry {
+        case .lightGroup(let name, _): return name
+        case .device(let device): return displayTitle(for: device)
+        }
+    }
+
+    /// Number of devices in a room (lights counted one by one), for sidebar counts.
+    func deviceCount(inRoom room: String) -> Int {
+        HomeLayout.app.entries(devices).filter { $0.room == room }.reduce(0) { $0 + $1.members.count }
+    }
+}
+
+/// Round icon badge: filled in the light's colour when lit, accent when on, grey when off.
+struct HomeIconBadge: View {
+    let systemName: String
+    let state: HomeRowState
+    var diameter: CGFloat = 28
+
+    var body: some View {
+        Image(systemName: systemName)
+            .font(.system(size: diameter * 0.5, weight: .semibold))
+            .foregroundStyle(foreground)
+            .frame(width: diameter, height: diameter)
+            .background(Circle().fill(fill))
+            .accessibilityHidden(true)
+    }
+
+    private var fill: AnyShapeStyle {
+        switch state {
+        case .lit(let colour): return AnyShapeStyle(colour)
+        case .on: return AnyShapeStyle(Color.accentColor)
+        case .off, .unavailable: return AnyShapeStyle(.quaternary)
+        }
+    }
+
+    private var foreground: AnyShapeStyle {
+        switch state {
+        case .lit: return AnyShapeStyle(Color.black.opacity(0.75))
+        case .on: return AnyShapeStyle(Color.white)
+        case .off, .unavailable: return AnyShapeStyle(.secondary)
+        }
+    }
+}
+
+/// Icon, name and one state line. Rows add their control after this.
+struct HomeRowLabel: View {
+    let systemName: String
+    let state: HomeRowState
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            HomeIconBadge(systemName: systemName, state: state)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).lineLimit(1)
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(state == .unavailable ? AnyShapeStyle(Color.red) : AnyShapeStyle(.secondary))
+                    .lineLimit(1)
+            }
+        }
+    }
+}
+
+/// Section header with an optional right-aligned summary ("1 of 3 on").
+struct HomeSectionHeader: View {
+    let title: String
+    var detail: String?
+
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            if let detail { Text(detail).foregroundStyle(.secondary).fontWeight(.regular) }
+        }
+    }
+}
