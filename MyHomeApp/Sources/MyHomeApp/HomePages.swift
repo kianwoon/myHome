@@ -166,6 +166,7 @@ struct HomePageView: View {
                                 entries: on, selectedID: $selectedID, onSelect: onSelect)
             }
             RoomCardsGrid { selectPage(.room($0)) }
+            SortLightsOffer()
         }
     }
 
@@ -190,10 +191,7 @@ struct HomePageView: View {
         } else {
             HomePageScroll {
                 if !unassigned.isEmpty {
-                    Label("These light groups have no room on this Mac yet. Pick a room once in the details panel and they join that room’s page and Overview.",
-                          systemImage: "info.circle")
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 12)
+                    SortLightsOffer()
                     HomeRowsSection(title: "No room yet", detail: "\(unassigned.count) group\(unassigned.count == 1 ? "" : "s")",
                                     entries: unassigned, selectedID: $selectedID, onSelect: onSelect)
                 }

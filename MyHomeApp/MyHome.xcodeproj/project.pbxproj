@@ -121,6 +121,7 @@
 		8575703E126702FDA08B94A5 /* LightAliasStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ECA118449F132E1ACAD94F7 /* LightAliasStore.swift */; };
 		8607BF78D94F34A4A041E99E /* GlowLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02C14FE8B7DE62FCB138A836 /* GlowLook.swift */; };
 		864FAE246C8ACE1D7223C81F /* AddBriturnDeviceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED1FF91FE97769ABB6EEC066 /* AddBriturnDeviceView.swift */; };
+		868A563DBC6A8F330069107E /* HomeSortLights.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6C0E302864894D2E6ED355A /* HomeSortLights.swift */; };
 		895DF27569863456E44701E4 /* SceneCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 449D63D20D9D84107BA39437 /* SceneCard.swift */; };
 		89C8436AF723C1331578536F /* KeepOn in Frameworks */ = {isa = PBXBuildFile; productRef = BC1D2BCAB3F7DDCF223FCA0B /* KeepOn */; };
 		8A2A55A4ADEBE3A158E7F69B /* SpeakerManageSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF052F0D202539B6AB8E13C5 /* SpeakerManageSection.swift */; };
@@ -386,6 +387,7 @@
 		D4CBFE1B2DB83C23647DBA9F /* OnNowSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnNowSection.swift; sourceTree = "<group>"; };
 		D61292C8B42A871ACA6692FC /* PadHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadHomeView.swift; sourceTree = "<group>"; };
 		D6A9C58893DDDFA75CD61AC9 /* RoomCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomCardView.swift; sourceTree = "<group>"; };
+		D6C0E302864894D2E6ED355A /* HomeSortLights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeSortLights.swift; sourceTree = "<group>"; };
 		D81C297BE7E44FE55552EB27 /* MyHome.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MyHome.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D81E52A4F1713C9E3DA1F9EC /* SpeechListener.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechListener.swift; sourceTree = "<group>"; };
 		DA80551A19F9E76710DF1C1D /* ScheduleEditView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleEditView.swift; sourceTree = "<group>"; };
@@ -653,6 +655,7 @@
 				8DEEB4D982255F6FBE26ABCA /* HomeRowControls.swift */,
 				F4CEB88AFCCFB7BB28D78CB0 /* HomeRowView.swift */,
 				0A4A6FE2540DD68A8D0A053A /* HomeShared.swift */,
+				D6C0E302864894D2E6ED355A /* HomeSortLights.swift */,
 				E00BE95106CDECC55C14BBA2 /* HomeWindow.swift */,
 				D48416B1996D9F389EFCD501 /* HotkeyHUD.swift */,
 				2584D53CB844C49682F5ECA9 /* HotkeySettingsView.swift */,
@@ -861,6 +864,7 @@
 				63A8F8723C974DB76892494F /* HomeRowControls.swift in Sources */,
 				F5A94AE30EA53F5A8A09F495 /* HomeRowView.swift in Sources */,
 				42A5CD50111F4EE9E2DF33CC /* HomeShared.swift in Sources */,
+				868A563DBC6A8F330069107E /* HomeSortLights.swift in Sources */,
 				5CAED609B24B7EA10160F50E /* HomeWindow.swift in Sources */,
 				730898B9CD47FB4BEC807FB0 /* HotkeyHUD.swift in Sources */,
 				7A5D77E6A587FD8B1839123D /* HotkeySettingsView.swift in Sources */,

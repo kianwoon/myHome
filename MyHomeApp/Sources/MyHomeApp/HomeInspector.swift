@@ -140,9 +140,9 @@ struct HomeInspector: View {
 
     /// Rooms in use anywhere (Tuya devices and light groups), plus this row's own.
     private var roomOptions: [String] {
-        var names = Set(store.roomNames).union(HomeLayout.app.rooms(store.devices))
-        if let own = entry.room { names.insert(own) }
-        return names.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        let names = store.roomOptions
+        guard let own = entry.room, !names.contains(own) else { return names }
+        return (names + [own]).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
 
     private var roomBinding: Binding<String?> {
