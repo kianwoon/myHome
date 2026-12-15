@@ -106,11 +106,6 @@ struct InspectorWindowGrowth: ViewModifier {
                 // Closed in full screen: the window comes back at its grown size; put it back now.
                 if !isPresented, openedFromWidth != nil { finishClose(window, at: closedFrame(window)) }
             }
-            // TEMP motion log (remove before shipping).
-            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResizeNotification)) { note in
-                guard let window, note.object as? NSWindow === window else { return }
-                AppLog.store.notice("panel-resize t=\(Date().timeIntervalSince1970, privacy: .public) open=\(isPresented, privacy: .public) winW=\(Int(window.frame.width), privacy: .public)")
-            }
             // Quitting or closing with the panel open: put the window back first, so the saved frame
             // (and the next launch, which opens without the panel) is the window's own size.
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
