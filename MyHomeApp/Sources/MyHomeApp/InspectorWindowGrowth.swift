@@ -25,6 +25,14 @@ struct InspectorWindowGrowth: ViewModifier {
                 if open { keptWidth = pageWidth } else { restore(window) }
             }
             .onChange(of: pageWidth) { _, width in grow(toKeep: width) }
+            // Quitting or closing with the panel open: put the window back first, so the saved frame
+            // (and the next launch, which opens without the panel) is the window's own size.
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+                if let window { restore(window) }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { note in
+                if let window, note.object as? NSWindow === window { restore(window) }
+            }
     }
 
     /// While the panel is open, widen the window by whatever the page lost, so the panel's opening

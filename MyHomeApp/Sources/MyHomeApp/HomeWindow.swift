@@ -19,6 +19,9 @@ struct HomeWindow: View {
     @State private var addingCastSpeaker = false
     /// The page's width beside the inspector, for InspectorWindowGrowth.
     @State private var pageWidth: CGFloat = 0
+    /// The details panel's last width (it can be dragged), for the strip kept free in full screen.
+    @State private var panelWidth: CGFloat = 0
+    @State private var isFullScreen = false
     @State private var searchText = ""
     /// A search result waiting for its page to appear: a page switch clears the selection, then this fills it.
     @State private var pendingID: String?
@@ -71,6 +74,8 @@ struct HomeWindow: View {
             HomePageView(page: currentPage, selectedID: $selectedID,
                          onSelect: { showInspector = true },
                          selectPage: { page = $0 })
+                // Full screen cannot grow: the panel's strip stays free, so opening it never moves a tile.
+                .padding(.trailing, isFullScreen && !showInspector ? (panelWidth > 0 ? panelWidth : inspectorWidth.ideal) : 0)
                 .background(GeometryReader { geometry in
                     Color.clear
                         .onAppear { pageWidth = geometry.size.width }
@@ -100,12 +105,20 @@ struct HomeWindow: View {
                             HomeInspector(entry: entry).id(entry.id)
                         }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(GeometryReader { geometry in
+                        Color.clear.onChange(of: geometry.size.width, initial: true) { _, width in
+                            if width > 0 { panelWidth = width }
+                        }
+                    })
                     .inspectorColumnWidth(min: inspectorWidth.min, ideal: inspectorWidth.ideal, max: inspectorWidth.max)
                 }
         }
         .modifier(InspectorWindowGrowth(isPresented: showInspector, pageWidth: pageWidth))
         .homeWallpaperWindow(clock.phase)
         .onChange(of: selectedID) { _, id in if id == nil { showInspector = false } }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in isFullScreen = true }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in isFullScreen = false }
         // Voice / text command bar (CommandBarView.swift); shares the store.
         .safeAreaInset(edge: .bottom, spacing: 0) { CommandBarView(services: AppServices.shared) }
         .task {
