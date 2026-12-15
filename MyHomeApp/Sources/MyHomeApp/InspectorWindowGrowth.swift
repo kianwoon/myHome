@@ -163,6 +163,7 @@ struct InspectorWindowGrowth: ViewModifier {
         let began = Date()
         let timeout = MacTheme.look?.macPanel.closeTimeout ?? 0
         var lastSet = start
+        var collapseStarted = false
         follower = FrameTicker(view: view) {
             let frame = window.frame
             let userMoved = abs(frame.minX - lastSet.minX) >= 1 || abs(frame.minY - lastSet.minY) >= 1
@@ -174,6 +175,10 @@ struct InspectorWindowGrowth: ViewModifier {
                 }
                 return finishClose(window, at: end)
             }
+            // AppKit raises the minimum when its collapse animation starts; the frames before that
+            // still report the open panel's low minimum and must not snap the window shut.
+            if minimum > end.width + 1 { collapseStarted = true }
+            guard collapseStarted else { return }
             // Only ever narrows: when AppKit has already shrunk the window itself, never widen it back.
             let width = min(max(minimum, end.width), frame.width)
             guard abs(frame.width - width) >= 1 else { return }
