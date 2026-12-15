@@ -30,6 +30,27 @@ struct InspectorWindowGrowth: ViewModifier {
     /// The panel is AppKit's inspector split item. Told to resize the split view (and so the window)
     /// while its siblings keep their width, AppKit slides the panel and moves the window's edge as one
     /// animation, the way a native Mac inspector opens. `grow`/`restore` stay as the fallback.
+    // TEMP probe: ~1 s of per-frame samples after a toggle (window, inspector item, page).
+    private static func probe(_ window: NSWindow, open: Bool) {
+        let start = Date()
+        func items(_ view: NSView?) -> [NSSplitViewItem] {
+            guard let view else { return [] }
+            var found: [NSSplitViewItem] = []
+            if let split = view as? NSSplitView, let controller = split.delegate as? NSSplitViewController {
+                found += controller.splitViewItems.filter { $0.behavior == .inspector }
+            }
+            return found + view.subviews.flatMap(items)
+        }
+        Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { timer in
+            let elapsed = Date().timeIntervalSince(start)
+            for item in items(window.contentView) {
+                let sibling = item.viewController.view.superview?.subviews.first
+                AppLog.store.notice("panel-probe dt=\(String(format: "%.3f", elapsed), privacy: .public) open=\(open, privacy: .public) winW=\(Int(window.frame.width), privacy: .public) insp=\(Int(item.viewController.view.frame.width), privacy: .public) collapsed=\(item.isCollapsed, privacy: .public) behavior=\(item.collapseBehavior.rawValue, privacy: .public) page=\(Int(sibling?.frame.width ?? -1), privacy: .public)")
+            }
+            if elapsed > 1 { timer.invalidate() }
+        }
+    }
+
     private static func growWindowNatively(in view: NSView?) {
         guard let view else { return }
         if let split = view as? NSSplitView, let controller = split.delegate as? NSSplitViewController {
@@ -50,6 +71,7 @@ struct InspectorWindowGrowth: ViewModifier {
                 }
             })
             .onChange(of: isPresented) { _, open in
+                if let window { Self.probe(window, open: open) }
                 guard MacTheme.inspectorGrowsWindow, let window, !isFullScreen(window) else { return }
                 if open { keptWidth = pageWidth } else { restore(window) }
             }
