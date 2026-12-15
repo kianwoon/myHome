@@ -33,23 +33,48 @@ struct InspectorWindowGrowth: ViewModifier {
     // TEMP probe: ~1 s of per-frame samples after a toggle (window, inspector item, page).
     private static func probe(_ window: NSWindow, open: Bool) {
         let start = Date()
-        func items(_ view: NSView?) -> [NSSplitViewItem] {
+        func controllers(_ view: NSView?) -> [NSSplitViewController] {
             guard let view else { return [] }
-            var found: [NSSplitViewItem] = []
-            if let split = view as? NSSplitView, let controller = split.delegate as? NSSplitViewController {
-                found += controller.splitViewItems.filter { $0.behavior == .inspector }
+            var found: [NSSplitViewController] = []
+            if let split = view as? NSSplitView, let controller = split.delegate as? NSSplitViewController,
+               controller.splitViewItems.contains(where: { $0.behavior == .inspector }) {
+                found.append(controller)
             }
-            return found + view.subviews.flatMap(items)
+            return found + view.subviews.flatMap(controllers)
+        }
+        if open { probeOpens += 1 }
+        if !open {
+            AppLog.store.notice("panel-probe close minSize=\(Int(window.minSize.width), privacy: .public) contentMin=\(Int(window.contentMinSize.width), privacy: .public) fitting=\(Int(window.contentView?.fittingSize.width ?? -1), privacy: .public) winW=\(Int(window.frame.width), privacy: .public)")
+        }
+        func sample(_ label: String, _ elapsed: Double) {
+            for controller in controllers(window.contentView) {
+                guard let item = controller.splitViewItems.first(where: { $0.behavior == .inspector }),
+                      let page = controller.splitViewItems.first(where: { $0.behavior != .inspector }) else { continue }
+                let view = item.viewController.view
+                let left = view.convert(view.bounds, to: nil).minX
+                AppLog.store.notice("panel-probe \(label, privacy: .public) dt=\(String(format: "%.3f", elapsed), privacy: .public) winW=\(Int(window.frame.width), privacy: .public) page=\(Int(page.viewController.view.frame.width), privacy: .public) inspLeft=\(Int(left), privacy: .public) insp=\(Int(view.frame.width), privacy: .public) collapsed=\(item.isCollapsed, privacy: .public) minSize=\(Int(window.minSize.width), privacy: .public)")
+            }
         }
         Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { timer in
             let elapsed = Date().timeIntervalSince(start)
-            for item in items(window.contentView) {
-                let sibling = item.viewController.view.superview?.subviews.first
-                AppLog.store.notice("panel-probe dt=\(String(format: "%.3f", elapsed), privacy: .public) open=\(open, privacy: .public) winW=\(Int(window.frame.width), privacy: .public) insp=\(Int(item.viewController.view.frame.width), privacy: .public) collapsed=\(item.isCollapsed, privacy: .public) behavior=\(item.collapseBehavior.rawValue, privacy: .public) page=\(Int(sibling?.frame.width ?? -1), privacy: .public)")
-            }
+            sample(open ? "open" : "close", elapsed)
             if elapsed > 1 { timer.invalidate() }
         }
+        // Direct AppKit collapse on the second open, bypassing the SwiftUI binding.
+        guard open, probeOpens == 2 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            guard let item = controllers(window.contentView).first?.splitViewItems.first(where: { $0.behavior == .inspector })
+            else { return }
+            let collapseStart = Date()
+            item.animator().isCollapsed = true
+            Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { timer in
+                let elapsed = Date().timeIntervalSince(collapseStart)
+                sample("direct", elapsed)
+                if elapsed > 1 { timer.invalidate() }
+            }
+        }
     }
+    private static var probeOpens = 0
 
     private static func growWindowNatively(in view: NSView?) {
         guard let view else { return }
