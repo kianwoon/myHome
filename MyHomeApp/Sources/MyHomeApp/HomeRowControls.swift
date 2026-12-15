@@ -23,14 +23,23 @@ struct HomeLevelSlider: View {
     let commit: (Double) -> Void
     @State private var level: Double = 0
     @State private var dragging = false
+    /// Set by a tile: draw the design board's slider in its colours instead of the native one.
+    @Environment(\.homeSliderLook) private var tileLook
 
     var body: some View {
         HStack(spacing: 8) {
-            slider
-                .tint(active ? nil : Color.gray)
-                .controlSize(.small)
-                .frame(width: width)
-                .accessibilityLabel(label)
+            Group {
+                if let tileLook {
+                    HomeTileSlider(level: $level, range: range, step: step, colours: tileLook,
+                                   label: label, editing: editing)
+                } else {
+                    slider
+                        .tint(active ? nil : Color.gray)
+                        .controlSize(.small)
+                        .accessibilityLabel(label)
+                }
+            }
+            .frame(width: width)
             Text(text(level))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)

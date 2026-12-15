@@ -96,6 +96,7 @@ struct HomeTileView: View {
             stateLine.padding(.top, TileMetrics.stateTop)
             Spacer(minLength: 0)
             control.disabled(unavailable)
+                .environment(\.homeSliderLook, sliderLook)
         }
         .padding(.horizontal, TileMetrics.horizontalPadding)
         .padding(.vertical, TileMetrics.verticalPadding)
@@ -153,6 +154,16 @@ struct HomeTileView: View {
         if case .lit(let colour) = state, let rgb = colour.rgb { return GlowLook.color(look.legible(rgb)) }
         let kind = entry.isLight ? DeviceKind.light : (device?.kind ?? .light)
         return look.colourName(forKind: kind.rawValue).color.legible(on: look)
+    }
+
+    /// The inline slider's colours (board): on a lit tile, filled in the item's own colour (a lit
+    /// light's colour, else its type's); on glass, the phase's translucent track.
+    private var sliderLook: HomeSliderLook? {
+        guard let look else { return nil }
+        guard lit else { return .glass(look, phase: clock.phase) }
+        if case .lit(let colour) = state, let rgb = colour.rgb { return .lit(look, fill: GlowLook.color(rgb)) }
+        let kind = entry.isLight ? DeviceKind.light : (device?.kind ?? .light)
+        return .lit(look, fill: look.colourName(forKind: kind.rawValue).color)
     }
 
     @ViewBuilder

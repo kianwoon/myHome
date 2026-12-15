@@ -71,6 +71,47 @@
 			<key>settleTolerance</key>
 			<integer>1</integer>
 		</dict>
+		<key>macSlider</key>
+		<dict>
+			<key>offFillDayOpacity</key>
+			<real>0.34999999999999998</real>
+			<key>offFillNightOpacity</key>
+			<real>0.40000000000000002</real>
+			<key>offTrackOpacity</key>
+			<real>0.17999999999999999</real>
+			<key>onTrack</key>
+			<dict>
+				<key>b</key>
+				<real>0.84699999999999998</real>
+				<key>g</key>
+				<real>0.80800000000000005</real>
+				<key>r</key>
+				<real>0.78800000000000003</real>
+			</dict>
+			<key>thumbShadowBlur</key>
+			<integer>3</integer>
+			<key>thumbShadowOffsetY</key>
+			<integer>1</integer>
+			<key>thumbShadowOpacity</key>
+			<real>0.34999999999999998</real>
+			<key>thumbSize</key>
+			<integer>14</integer>
+			<key>tick</key>
+			<dict>
+				<key>b</key>
+				<real>0.498</real>
+				<key>g</key>
+				<real>0.498</real>
+				<key>r</key>
+				<real>0.498</real>
+			</dict>
+			<key>tickOpacity</key>
+			<real>0.59999999999999998</real>
+			<key>tickWidth</key>
+			<integer>1</integer>
+			<key>trackHeight</key>
+			<integer>4</integer>
+		</dict>
 		<key>macTile</key>
 		<dict>
 			<key>glyphSize</key>

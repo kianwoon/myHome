@@ -115,6 +115,24 @@ public struct MacGlowLook: Decodable, Sendable {
         public let settleTolerance: Double
     }
     public let macPanel: MacPanel
+    /// The tile's inline slider (design board "Device tiles"): a thin track and a paper thumb. On an
+    /// off (glass) tile the track and fill are paper at Night and ink by Day at these opacities; on
+    /// a lit tile the track is `onTrack` and the fill the item's own colour.
+    public struct MacSlider: Decodable, Sendable {
+        public let trackHeight: Double
+        public let thumbSize: Double
+        public let thumbShadowOpacity: Double
+        public let thumbShadowBlur: Double
+        public let thumbShadowOffsetY: Double
+        public let offTrackOpacity: Double
+        public let offFillNightOpacity: Double
+        public let offFillDayOpacity: Double
+        public let onTrack: Channels
+        public let tick: Channels
+        public let tickOpacity: Double
+        public let tickWidth: Double
+    }
+    public let macSlider: MacSlider
     public let typeColour: TypeColour
     public let typeColours: [String: String]
 

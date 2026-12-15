@@ -157,13 +157,14 @@ private struct ScheduleRow: View {
                         timeAndSource
                     }
                     .fixedSize()
+                    // The last choice is drawn even when it does not fit: it truncates, never stacks.
                     HStack(spacing: 4) {
                         Text(schedule.daysText)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                         timeAndSource
                     }
-                    .fixedSize()
+                    .lineLimit(1)
                 }
             }
             .layoutPriority(1)
@@ -178,6 +179,7 @@ private struct ScheduleRow: View {
                 .background(Capsule().fill(
                     actionColor.opacity(0.12)
                 ))
+                .fixedSize()
 
             Toggle("", isOn: enabledBinding)
                 .labelsHidden()
