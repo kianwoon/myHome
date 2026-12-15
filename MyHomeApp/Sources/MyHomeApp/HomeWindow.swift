@@ -19,6 +19,10 @@ struct HomeWindow: View {
     @State private var addingCastSpeaker = false
     /// The page's width beside the inspector, for InspectorWindowGrowth.
     @State private var pageWidth: CGFloat = 0
+    @State private var searchText = ""
+    /// A search result waiting for its page to appear: a page switch clears the selection, then this fills it.
+    @State private var pendingID: String?
+    @State private var confirmingRoomOff = false
 
     /// Inspector width range in points; the system divider resizes it.
     private let inspectorWidth: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (300, 360, 560)
@@ -75,6 +79,18 @@ struct HomeWindow: View {
                 .navigationTitle(HomeContent.title(of: currentPage))
                 .navigationSubtitle(currentPage == .scenes ? "" : HomeContent.summary(of: currentPage, entries: pageEntries, store: store))
                 .toolbar { toolbarItems }
+                .searchable(text: $searchText, prompt: "Search") {
+                    ForEach(searchMatches) { entry in
+                        Label(store.title(for: entry), systemImage: searchIcon(entry))
+                            .searchCompletion(store.title(for: entry))
+                    }
+                }
+                .onSubmit(of: .search) { if let first = searchMatches.first { reveal(first) } }
+                .onChange(of: searchText) { _, text in
+                    // Choosing a suggestion fills the field with its title: that exact title opens the item.
+                    let exact = searchMatches.filter { store.title(for: $0).localizedCaseInsensitiveCompare(text.trimmingCharacters(in: .whitespaces)) == .orderedSame }
+                    if let hit = exact.first { reveal(hit) }
+                }
                 .sheet(isPresented: $addingSpeaker) { AddKEFSpeakerView().environmentObject(store) }
                 .sheet(isPresented: $addingCastSpeaker) { AddCastSpeakerView().environmentObject(store) }
                 .inspector(isPresented: $showInspector) {
@@ -111,7 +127,9 @@ struct HomeWindow: View {
         // only the visible devices whose last read is stale, in the background.
         // The selection is cleared too: the inspector must not keep showing a device from another page.
         .onChange(of: page) { _, _ in
-            selectedID = nil
+            selectedID = pendingID
+            if pendingID != nil { showInspector = true }
+            pendingID = nil
             noteSwitch()
         }
         .onAppear {
@@ -122,6 +140,38 @@ struct HomeWindow: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await store.cloudSyncOnActivate() }
         }
+    }
+
+    // MARK: Search and room power
+
+    private var searchMatches: [HomeEntry] {
+        HomeEntryQueries.matches(HomeLayout.app.entries(store.devices), query: searchText) { store.title(for: $0) }
+    }
+
+    private func searchIcon(_ entry: HomeEntry) -> String {
+        entry.isLight ? DeviceKind.light.iconName : (entry.device?.kind.iconName ?? DeviceKind.unknown.iconName)
+    }
+
+    /// Opens an item: its room page, or its device-type page when it has no room, with the details panel.
+    private func reveal(_ entry: HomeEntry) {
+        searchText = ""
+        let target: HomePage = entry.room.map { .room($0) } ?? entry.group.map { .type($0) } ?? .overview
+        if target == currentPage {
+            selectedID = entry.id
+            showInspector = true
+        } else {
+            pendingID = entry.id
+            page = target
+        }
+    }
+
+    private var roomPageName: String? {
+        if case .room(let name) = currentPage { return name }
+        return nil
+    }
+
+    private var roomOffTargets: [HomeEntry] {
+        HomeEntryQueries.entriesToTurnOff(in: pageEntries) { store.isOn($0) }
     }
 
     private func noteSwitch() {
@@ -172,6 +222,20 @@ struct HomeWindow: View {
                     Button("Add Google Home…") { addingCastSpeaker = true }
                     Button("Add KEF Speaker…") { addingSpeaker = true }
                 } label: { Label("Add Speaker", systemImage: "plus") }
+            }
+        }
+        if let room = roomPageName {
+            ToolbarItem {
+                let targets = roomOffTargets
+                Button { confirmingRoomOff = true } label: { Label("Turn Room Off", systemImage: "power") }
+                    .disabled(targets.isEmpty)
+                    .help("Turn everything that is on in \(room) off")
+                    .confirmationDialog("Turn off \(room)?", isPresented: $confirmingRoomOff) {
+                        Button("Turn Off", role: .destructive) { targets.forEach { store.setPower($0, false) } }
+                    } message: {
+                        let count = HomeEntryQueries.deviceCount(of: targets)
+                        Text("\(count) device\(count == 1 ? "" : "s") in \(room) will be switched off.")
+                    }
             }
         }
         ToolbarItem {
