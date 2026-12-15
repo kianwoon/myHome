@@ -214,28 +214,24 @@ struct SettingsSliderRow: View {
         }
     }
 
-    // A Slider given end-label closures reserves room for them even when they are empty, which
-    // shrank every unlabelled slider below the configured column; only labelled ones use that form.
-    @ViewBuilder private var slider: some View {
-        if minLabel == nil && maxLabel == nil {
-            if let step {
-                Slider(value: $value, in: range, step: step, onEditingChanged: onEditingChanged)
-                    .labelsHidden()
-                    .accessibilityLabel(title)
-            } else {
-                Slider(value: $value, in: range, onEditingChanged: onEditingChanged)
-                    .labelsHidden()
-                    .accessibilityLabel(title)
-            }
-        } else if let step {
-            Slider(value: $value, in: range, step: step, label: { EmptyView() },
-                   minimumValueLabel: { endLabel(minLabel) }, maximumValueLabel: { endLabel(maxLabel) },
-                   onEditingChanged: onEditingChanged)
+    // A Slider given end-label closures keeps its own narrow width instead of filling the column,
+    // so the end labels sit beside a plain slider and the whole group takes the column's width.
+    private var slider: some View {
+        HStack(spacing: SettingsSpacing.caption) {
+            endLabel(minLabel)
+            plainSlider
+            endLabel(maxLabel)
+        }
+    }
+
+    @ViewBuilder private var plainSlider: some View {
+        if let step {
+            Slider(value: $value, in: range, step: step, onEditingChanged: onEditingChanged)
+                .labelsHidden()
                 .accessibilityLabel(title)
         } else {
-            Slider(value: $value, in: range, label: { EmptyView() },
-                   minimumValueLabel: { endLabel(minLabel) }, maximumValueLabel: { endLabel(maxLabel) },
-                   onEditingChanged: onEditingChanged)
+            Slider(value: $value, in: range, onEditingChanged: onEditingChanged)
+                .labelsHidden()
                 .accessibilityLabel(title)
         }
     }
