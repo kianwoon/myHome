@@ -191,8 +191,11 @@ struct InspectorWindowGrowth: ViewModifier {
     }
 
     /// Quit or close with the panel open (or mid-close): back to the window's own size at once.
+    /// The panel stops resizing the window first: tearing the window down collapses it, and AppKit
+    /// would otherwise take its width off a second time, saving a window too narrow by the panel.
     private func restoreNow(_ window: NSWindow) {
         guard isPresented || follower != nil else { return }
+        for item in Self.inspectorItems(in: window.contentView) { item.collapseBehavior = .default }
         finishClose(window, at: closedFrame(window))
     }
 }
