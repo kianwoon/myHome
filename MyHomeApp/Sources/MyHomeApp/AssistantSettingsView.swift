@@ -19,13 +19,11 @@ struct VoiceSettingsView: View {
         Form {
             Section {
                 Toggle("Speak replies", isOn: $spokenReplies)
-                TextField("Voice language (e.g. en-GB; empty = system)", text: $voiceLocale)
+                TextField("Voice language", text: $voiceLocale, prompt: Text("System default"))
             } header: {
                 Text("Voice")
             } footer: {
-                Text(voiceNote)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SettingsFootnote("Voice language is a locale code such as en-GB; leave it empty to follow the system. " + voiceNote)
             }
 
             SpeechListeningSettingsSection()
@@ -107,12 +105,11 @@ struct CloudPlannerFields: View {
         TextField("Base URL", text: baseURL, prompt: Text(defaultBaseURL))
         TextField("Model", text: model, prompt: Text(modelPlaceholder))
         SecretKeyEntryView(model: keyEntry, placeholder: keyEntry.hasStoredKey ? "Saved in Keychain (paste to replace)" : "Paste key")
-        Stepper(String(format: "Request timeout %.0fs", plannerTimeout), value: $plannerTimeout, in: AppSettings.plannerTimeoutRange, step: 1)
-        Stepper("Max tokens \(maxTokens)", value: $maxTokens, in: AppSettings.plannerMaxTokensRange, step: 1024)
-        Stepper("Catalogue budget \(catalogueBudget) chars", value: $catalogueBudget, in: AppSettings.cloudCatalogueBudgetRange, step: 5000)
-        Stepper("Max devices \(cloudMaxDevices)", value: $cloudMaxDevices, in: AppSettings.cloudMaxDevicesRange, step: 10)
-        Text("0 context worries: the model has a large window; these only bound cost and latency.")
-            .font(.caption).foregroundStyle(.secondary)
+        SettingsValueStepper("Request timeout", valueText: String(format: "%.0fs", plannerTimeout), value: $plannerTimeout, range: AppSettings.plannerTimeoutRange, step: 1)
+        SettingsValueStepper("Max tokens", valueText: "\(maxTokens)", value: $maxTokens, range: AppSettings.plannerMaxTokensRange, step: 1024)
+        SettingsValueStepper("Catalogue budget", valueText: "\(catalogueBudget) chars", value: $catalogueBudget, range: AppSettings.cloudCatalogueBudgetRange, step: 5000)
+        SettingsValueStepper("Max devices", valueText: "\(cloudMaxDevices)", value: $cloudMaxDevices, range: AppSettings.cloudMaxDevicesRange, step: 10)
+        SettingsFootnote("0 context worries: the model has a large window; these only bound cost and latency.")
         VStack(alignment: .leading, spacing: 4) {
             Text("Housekeeper instructions")
             TextEditor(text: $housekeeperInstructions)
@@ -128,8 +125,7 @@ struct CloudPlannerFields: View {
                     }
                 }
             HStack {
-                Text(housekeeperInstructions.isEmpty ? "Using the default housekeeper." : "Custom instructions in use.")
-                    .font(.caption).foregroundStyle(.secondary)
+                SettingsFootnote(housekeeperInstructions.isEmpty ? "Using the default housekeeper." : "Custom instructions in use.")
                 Spacer()
                 Button("Reset to default") { housekeeperInstructions = "" }
                     .disabled(housekeeperInstructions.isEmpty)
@@ -170,19 +166,17 @@ struct AssistantSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Stepper("Ask before changing \(confirmCount) or more devices", value: $confirmCount, in: AppSettings.confirmDeviceCountRange)
-                Stepper(String(format: "Wait %.1fs for a device to confirm a change", verifyTimeout),
-                        value: $verifyTimeout, in: AppSettings.commandVerifyTimeoutRange, step: 0.5)
-                Stepper("Retry a device that did not answer \(retryMax) time\(retryMax == 1 ? "" : "s")",
-                        value: $retryMax, in: AppSettings.controlRetryMaxRange)
-                Stepper("Change up to \(parallelDevices) device\(parallelDevices == 1 ? "" : "s") at once",
-                        value: $parallelDevices, in: AppSettings.controlParallelDevicesRange)
+                SettingsValueStepper("Ask before changing", valueText: "\(confirmCount) or more devices", value: $confirmCount, range: AppSettings.confirmDeviceCountRange)
+                SettingsValueStepper("Wait for a device to confirm a change", valueText: String(format: "%.1fs", verifyTimeout),
+                                     value: $verifyTimeout, range: AppSettings.commandVerifyTimeoutRange, step: 0.5)
+                SettingsValueStepper("Retry a device that did not answer", valueText: "\(retryMax) time\(retryMax == 1 ? "" : "s")",
+                                     value: $retryMax, range: AppSettings.controlRetryMaxRange)
+                SettingsValueStepper("Change devices at once", valueText: "up to \(parallelDevices)",
+                                     value: $parallelDevices, range: AppSettings.controlParallelDevicesRange)
             } header: {
                 Text("Safety")
             } footer: {
-                Text("Housekeeper requests follow the housekeeper's own confirmation policy (Settings → AI Models). Changes apply to the next command; the controller re-reads these settings when a command starts.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SettingsFootnote("Housekeeper requests follow the housekeeper's own confirmation policy (Settings → AI Models). Changes apply to the next command; the controller re-reads these settings when a command starts.")
             }
         }
         .formStyle(.grouped)

@@ -133,6 +133,13 @@ public struct MacGlowLook: Decodable, Sendable {
         public let tickWidth: Double
     }
     public let macSlider: MacSlider
+    /// The Settings window's slider rows: the slider column and the value column to its right share
+    /// one width on every tab, so every slider starts at the same x (points).
+    public struct Settings: Decodable, Sendable {
+        public let sliderWidth: Double
+        public let valueWidth: Double
+    }
+    public let settings: Settings
     /// The tile's row of action buttons (curtain Open, Close, Stop; board `.seg`): one full-width
     /// bar of equal cells. Lit tile: `onFill` under ink words; off tile: paper at these opacities,
     /// ink words by Day, paper words at Night. A pressed cell takes the words' colour at `pressedOpacity`.
@@ -191,6 +198,7 @@ public struct MacGlowLook: Decodable, Sendable {
             && wallpaper.light.count >= 2 && wallpaper.dark.count >= 2
             && (wallpaper.lightStops + wallpaper.darkStops).allSatisfy { (0...1).contains($0) }
             && unit.allSatisfy { (0...1).contains($0) }
+            && settings.sliderWidth > 0 && settings.valueWidth > 0
             && tile.radius >= 0 && sceneCard.capsuleHeight > 0 && sceneCard.nameSize > 0 && typeColour.minContrast >= 1 && typeColour.darkenStep >= 0
     }
 }

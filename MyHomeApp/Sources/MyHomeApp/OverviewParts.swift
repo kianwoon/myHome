@@ -68,11 +68,7 @@ struct SceneStrip: View {
         }
     }
 
-    private func name(_ scene: HomeScene) -> String {
-        let text = scene.displayName
-        guard let first = text.first else { return text }
-        return first.uppercased() + text.dropFirst()
-    }
+    private func name(_ scene: HomeScene) -> String { scene.shownTitle }
 
     private func card(_ scene: HomeScene, tint: Color) -> some View {
         let count = scene.deviceSteps.count
@@ -169,5 +165,14 @@ struct RoomCardsGrid: View {
         let watts = onDevices.filter { $0.kind == .plug }.compactMap { store.state(for: $0).watts }.reduce(0, +)
         let count = "\(onDevices.count) on"
         return watts > 0 ? "\(count) · \(Int(watts.rounded())) W" : count
+    }
+}
+
+extension HomeScene {
+    /// The scene's title as the window and Settings show it: its name with the first letter upper-cased.
+    var shownTitle: String {
+        let text = displayName
+        guard let first = text.first else { return text }
+        return first.uppercased() + text.dropFirst()
     }
 }

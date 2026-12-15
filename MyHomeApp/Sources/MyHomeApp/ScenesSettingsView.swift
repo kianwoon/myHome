@@ -103,7 +103,7 @@ struct ScenesSettingsView: View {
             VStack(spacing: 0) {
                 List(selection: $selection) {
                     ForEach(scenes.scenes) { scene in
-                        Text(scene.displayName).tag(scene.id)
+                        Text(scene.shownTitle).tag(scene.id)
                     }
                 }
                 Divider()
@@ -166,9 +166,7 @@ struct ScenesSettingsView: View {
                 phrasesEditor(scene.phrases)
                 Divider()
                 Text("Steps").font(.headline)
-                Text("Steps on the same device run in this order; different devices run together. A wait holds the steps after it back.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SettingsFootnote("Steps on the same device run in this order; different devices run together. A wait holds the steps after it back.")
                 ForEach(scene.steps) { $step in
                     if step.isWait {
                         waitRow($step, scene: scene)
@@ -184,10 +182,7 @@ struct ScenesSettingsView: View {
                     runControls(scene.wrappedValue, id: id)
                 }
                 if let result = runModel.result, runModel.runningId == nil {
-                    Text(result.detailText)
-                        .font(.caption)
-                        .foregroundStyle(result.allSent ? Color.secondary : Color.orange)
-                        .textSelection(.enabled)
+                    SettingsResultMessage(result.allSent ? .info(result.detailText) : .warning(result.detailText))
                 }
                 Divider()
                 SceneTriggersEditor(triggers: scene.triggers)
@@ -198,7 +193,7 @@ struct ScenesSettingsView: View {
 
     private func phrasesEditor(_ phrases: Binding<[String]>) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Also run when I say").font(.caption).foregroundStyle(.secondary)
+            SettingsFootnote("Also run when I say")
             // Bounds-checked: a row can outlive its element for one render pass after a removal.
             ForEach(Array(phrases.wrappedValue.indices), id: \.self) { index in
                 HStack {

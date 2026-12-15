@@ -22,12 +22,10 @@ struct JevSettingsFields: View {
         TextField("Decisions endpoint", text: $endpoint, prompt: Text(AppSettings.defaultJevEndpoint))
         TextField("Model", text: $model, prompt: Text(AppSettings.jevModelPlaceholder))
         SecretKeyEntryView(model: keyEntry, placeholder: keyPrompt)
-        HStack {
-            Text("Accept at")
-            Slider(value: $threshold, in: AppSettings.jevThresholdRange, step: AppSettings.jevThresholdStep)
-            Text("\(Int((threshold * 100).rounded()))%").font(.caption).monospacedDigit().foregroundStyle(.secondary)
-        }
-        Stepper(String(format: "Request timeout %.0fs (per attempt)", timeout), value: $timeout, in: AppSettings.jevTimeoutRange, step: 1)
+        SettingsSliderRow(title: "Accept at", value: $threshold, range: AppSettings.jevThresholdRange,
+                          step: AppSettings.jevThresholdStep, valueText: "\(Int((threshold * 100).rounded()))%")
+        SettingsValueStepper("Request timeout (per attempt)", valueText: String(format: "%.0fs", timeout),
+                             value: $timeout, range: AppSettings.jevTimeoutRange, step: 1)
         SecretKeyTestRow(model: keyEntry) { [services] in await JevCommandDecider(secrets: services.secrets).testConnection() }
             .onAppear { keyEntry.onStoredKeyChange = { [services] in services.reloadPlanner() } }
     }

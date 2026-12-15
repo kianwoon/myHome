@@ -39,14 +39,14 @@ struct SecretKeyEntryView: View {
             }
         }
         if let typed = model.typedFingerprint {
-            Text("Typed (not saved): ending \(typed)").font(.caption).foregroundStyle(.orange)
+            SettingsResultMessage(.warning("Typed (not saved): ending \(typed)"))
         }
         Text(model.savedLine()).font(.caption).foregroundStyle(.secondary)
         if let audit = model.auditLine() {
             Text(audit).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
         }
         if !model.warning.isEmpty {
-            Label(model.warning, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+            SettingsResultMessage(.warning(model.warning))
         }
         HStack {
             Button("Save key") { model.save() }.disabled(model.fieldText.isEmpty || model.phase == .saving)

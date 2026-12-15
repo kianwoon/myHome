@@ -19,9 +19,7 @@ struct SceneTriggersEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Run automatically").font(.headline)
-            Text("Runs by itself at these times while MyHome is open in the menu bar, and stays quiet unless you turn on speaking below.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            SettingsFootnote("Runs by itself at these times while MyHome is open in the menu bar, and stays quiet unless you turn on speaking below.")
             ForEach($triggers) { $trigger in
                 row($trigger)
                 Divider()
@@ -62,7 +60,7 @@ struct SceneTriggersEditor: View {
             HStack(spacing: 4) {
                 ForEach(1...Self.chipLetters.count, id: \.self) { day in chip(day, trigger) }
                 if trigger.wrappedValue.weekdays.isEmpty {
-                    Text("Pick at least one day").font(.caption).foregroundStyle(.orange)
+                    SettingsResultMessage(.warning("Pick at least one day"))
                 }
             }
         }

@@ -15,8 +15,8 @@ struct BriturnCloudSettingsView: View {
     var body: some View {
         Section {
             if let account {
-                Label("Signed in as \(account.maskedEmail)", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                SettingsAccountStatus(state: .signedIn(account.maskedEmail), actionTitle: "Sign Out",
+                                      actionDisabled: isWorking || isRestoring) { signOut() }
                 LabeledContent("Server", value: account.region.title)
                 HStack {
                     Button(store.briturnCloudSyncing ? "Syncing…" : "Sync Devices") {
@@ -28,11 +28,8 @@ struct BriturnCloudSettingsView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if let message = store.briturnCloudError {
-                    Label(message, systemImage: "exclamationmark.circle")
-                        .font(.caption).foregroundStyle(.red)
+                    SettingsResultMessage(.failure(message))
                 }
-                Button("Sign Out") { signOut() }
-                    .disabled(isWorking || isRestoring)
             } else {
                 TextField("Email", text: $email, prompt: Text("Briturn account email"))
                     .textFieldStyle(.roundedBorder)
@@ -58,19 +55,14 @@ struct BriturnCloudSettingsView: View {
                 }
             }
             if let errorMessage {
-                Label(errorMessage, systemImage: "exclamationmark.circle")
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .textSelection(.enabled)
+                SettingsResultMessage(.failure(errorMessage))
             }
         } header: {
-            Text("Briturn Cloud")
+            Text("Briturn Account")
         } footer: {
-            Text(account == nil
+            SettingsFootnote(account == nil
                  ? "Use your Briturn app account and its server region. Your session is saved in macOS Keychain; your password is not saved."
                  : "Cloud devices sync automatically and appear in Briturn. Cloud control is available alongside local WiFi and Bluetooth. Sign out removes this Mac’s saved session.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
         .task {
             defer { isRestoring = false }

@@ -77,27 +77,10 @@ private struct CloudSettingsView: View {
             BriturnCloudSettingsView()
 
             Section {
-                HStack(spacing: 8) {
-                    Circle()
-                        .fill(accountSignedIn ? Color.green : Color.secondary.opacity(0.45))
-                        .frame(width: 8, height: 8)
-                    Text(accountSignedIn ? "Signed in as \(displayMaskedEmail)" : "Not signed in")
-                        .font(.callout)
-                    Spacer()
-                    if accountSignedIn {
-                        Button("Re-link…") {
-                            forceSignInForm = true
-                            accountMessage = .idle
-                        }
-                        .buttonStyle(.link)
-                    }
-                }
-
-                if reLinkRequired {
-                    Label("Re-link required — sign in again to refresh the app API session.",
-                          systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
+                SettingsAccountStatus(state: accountState,
+                                      actionTitle: accountSignedIn ? "Re-link…" : nil) {
+                    forceSignInForm = true
+                    accountMessage = .idle
                 }
 
                 if signInFormVisible {
@@ -112,9 +95,6 @@ private struct CloudSettingsView: View {
                             sendCode()
                         }
                         .disabled(!canSendCode)
-                        if phase == .sending {
-                            ProgressView().controlSize(.small)
-                        }
                         accountStatusText
                     }
                 }
@@ -130,23 +110,17 @@ private struct CloudSettingsView: View {
                             ProgressView().controlSize(.small)
                         }
                         Button("Cancel") { cancelSignIn() }
-                            .buttonStyle(.link)
                             .disabled(phase == .verifying)
                     }
                 }
 
                 if case .verified(let count) = phase {
-                    Label("Signed in — \(count) devices synced",
-                          systemImage: "checkmark.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.green)
+                    SettingsResultMessage(.success("Signed in — \(count) devices synced"))
                 }
             } header: {
                 Text("Tuya Account")
             } footer: {
-                Text("Sign in with the email used by the Smart Life app. The app API has no usage quota; the session is remembered and only needs renewing when it expires.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SettingsFootnote("Sign in with the email used by the Smart Life app. The app API has no usage quota; the session is remembered and only needs renewing when it expires.")
             }
 
             Section {
@@ -170,16 +144,11 @@ private struct CloudSettingsView: View {
                     HStack(spacing: 10) {
                         Button("Test & Save") { testAndSave() }
                             .disabled(status == .working)
-                        if status == .working {
-                            ProgressView().controlSize(.small)
-                        }
                         statusText
                     }
                 }
             } footer: {
-                Text("Used automatically as the primary cloud transport when available. The app API sign-in above has no usage quota.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SettingsFootnote("Used automatically as the primary cloud transport when available. The app API sign-in above has no usage quota.")
             }
         }
         .formStyle(.grouped)
@@ -216,41 +185,25 @@ private struct CloudSettingsView: View {
         return maskEmail(trimmedEmail)
     }
 
+    private var accountState: SettingsAccountState {
+        if accountSignedIn { return .signedIn(displayMaskedEmail) }
+        return reLinkRequired ? .reLinkRequired : .signedOut
+    }
+
     @ViewBuilder private var accountStatusText: some View {
-        switch accountMessage {
-        case .idle:
-            EmptyView()
-        case .working:
-            Text("Contacting Tuya…")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        case .success(let message):
-            Label(message, systemImage: "checkmark.circle.fill")
-                .font(.caption)
-                .foregroundStyle(.green)
-        case .failure(let message):
-            Label(message, systemImage: "xmark.octagon.fill")
-                .font(.caption)
-                .foregroundStyle(.red)
-        }
+        resultMessage(accountMessage, working: "Contacting Tuya…")
     }
 
     @ViewBuilder private var statusText: some View {
-        switch status {
-        case .idle:
-            EmptyView()
-        case .working:
-            Text("Testing against Tuya Cloud…")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        case .success(let message):
-            Label(message, systemImage: "checkmark.circle.fill")
-                .font(.caption)
-                .foregroundStyle(.green)
-        case .failure(let message):
-            Label(message, systemImage: "xmark.octagon.fill")
-                .font(.caption)
-                .foregroundStyle(.red)
+        resultMessage(status, working: "Testing against Tuya Cloud…")
+    }
+
+    @ViewBuilder private func resultMessage(_ state: Status, working: String) -> some View {
+        switch state {
+        case .idle: EmptyView()
+        case .working: SettingsResultMessage(.working(working))
+        case .success(let message): SettingsResultMessage(.success(message))
+        case .failure(let message): SettingsResultMessage(.failure(message))
         }
     }
 
@@ -416,16 +369,15 @@ private struct ControlSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Stepper("Poll interval: \(pollInterval)s", value: $pollInterval, in: AppSettings.pollIntervalRange)
-                Stepper("Scan window: \(scanWindow)s", value: $scanWindow, in: AppSettings.scanWindowRange)
-                Stepper(autoScanMinutes == 0 ? "Auto-scan for new lights: off" : "Auto-scan for new lights: every \(autoScanMinutes) min",
-                        value: $autoScanMinutes, in: AppSettings.autoScanMinutesRange)
+                SettingsValueStepper("Poll interval", valueText: "\(pollInterval)s", value: $pollInterval, range: AppSettings.pollIntervalRange)
+                SettingsValueStepper("Scan window", valueText: "\(scanWindow)s", value: $scanWindow, range: AppSettings.scanWindowRange)
+                SettingsValueStepper("Auto-scan for new lights",
+                                     valueText: autoScanMinutes == 0 ? "Off" : "Every \(autoScanMinutes) min",
+                                     value: $autoScanMinutes, range: AppSettings.autoScanMinutesRange)
             } header: {
                 Text("Polling")
             } footer: {
-                Text("Poll interval applies the next time polling starts. Scan window applies to the next Rescan. Auto-scan looks for new Briturn lights in the background (0 = off).")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SettingsFootnote("Poll interval applies the next time polling starts. Scan window applies to the next Rescan. Auto-scan looks for new Briturn lights in the background.")
             }
 
             Section("Data folder") {
@@ -455,24 +407,18 @@ private struct GeneralSettingsView: View {
                     set: { setLaunchAtLogin($0) }
                 ))
                 if let launchError {
-                    Text(launchError)
-                        .font(.caption)
-                        .foregroundStyle(.red)
+                    SettingsResultMessage(.failure(launchError))
                 }
             } footer: {
                 if launchError == nil {
-                    Text("MyHome starts in the menu bar when you log in.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    SettingsFootnote("MyHome starts in the menu bar when you log in.")
                 }
             }
 
             Section {
                 Toggle("Notifications on device offline (beta)", isOn: $notifyOffline)
             } footer: {
-                Text("Stores the preference now; notification delivery ships in a later update.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SettingsFootnote("Stores the preference now; notification delivery ships in a later update.")
             }
         }
         .formStyle(.grouped)

@@ -27,20 +27,18 @@ struct HotkeySettingsSection: View {
                     .disabled(hotkey.binding == AppSettings.defaultHotkeyBinding)
             }
             if let rejection {
-                Label(rejection, systemImage: "xmark.octagon").font(.caption).foregroundStyle(.red)
+                SettingsResultMessage(.failure(rejection))
             } else if let warning = hotkey.binding?.validate().message {
-                Label(warning, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                SettingsResultMessage(.warning(warning))
             }
             if let error = hotkey.registrationError {
-                Label(error, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.red)
+                SettingsResultMessage(.failure(error))
             }
         } header: {
             Text("Hold-to-talk shortcut")
         } footer: {
-            Text(recording ? "Press the new shortcut, or Esc to cancel."
-                           : "Hold to talk, release to run. Works from any app. It only starts listening; confirmations and safety checks are unchanged. Not set by default.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            SettingsFootnote(recording ? "Press the new shortcut, or Esc to cancel."
+                                       : "Hold to talk, release to run. Works from any app. It only starts listening; confirmations and safety checks are unchanged. Not set by default.")
         }
         .onDisappear { if recording { hotkey.resume() } }
     }

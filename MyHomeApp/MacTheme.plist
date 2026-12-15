@@ -203,6 +203,13 @@
 			<key>progressSpacing</key>
 			<real>4</real>
 		</dict>
+		<key>settings</key>
+		<dict>
+			<key>sliderWidth</key>
+			<integer>220</integer>
+			<key>valueWidth</key>
+			<integer>64</integer>
+		</dict>
 		<key>sidebarTint</key>
 		<dict>
 			<key>b</key>

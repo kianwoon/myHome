@@ -48,13 +48,11 @@ struct SpeechEngineSettingsSection: View {
         } header: {
             Text("Speech engine")
         } footer: {
-            Text("Speech runs on this Mac with offline models (sherpa-onnx), the same ones the Pop app uses. "
+            SettingsFootnote("Speech runs on this Mac with offline models (sherpa-onnx), the same ones the Pop app uses. "
                  + "The GPU (MLX) backend runs the larger Qwen3-ASR 1.7B on the Apple GPU; without its model it quietly uses the CPU backend. Qwen3-ASR is tried first; SenseVoice takes over if it is missing or stops responding. "
                  + "Name biasing applies to Qwen3-ASR and is off by default: a long device list can make the engine echo the list back instead of what you said. "
                  + "Pinning the language stops short accented clips being heard as another language; turn it off if you speak several. "
                  + "Fuzzy helps with accents: if no device matches a name you spoke, close-sounding names are offered for you to confirm, never acted on directly.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
         .onAppear { speech.refreshSupport() }
         .onChange(of: preferred) { _ in speech.refreshSupport() }
@@ -102,19 +100,11 @@ struct SpeechListeningSettingsSection: View {
         } header: {
             Text("Listening")
         } footer: {
-            Text("Voice activity detection (Silero) ends a command automatically. Applies to the next command.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            SettingsFootnote("Voice activity detection (Silero) ends a command automatically. Applies to the next command.")
         }
     }
 
     private func slider(_ title: String, value: Binding<Double>, range: ClosedRange<Double>, format: String) -> some View {
-        HStack {
-            Text(title)
-            Slider(value: value, in: range)
-            Text(String(format: format, value.wrappedValue))
-                .monospacedDigit()
-                .frame(minWidth: 44, alignment: .trailing)
-        }
+        SettingsSliderRow(title: title, value: value, range: range, valueText: String(format: format, value.wrappedValue))
     }
 }

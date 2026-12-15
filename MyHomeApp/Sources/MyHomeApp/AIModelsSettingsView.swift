@@ -21,9 +21,7 @@ struct AIModelsSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Text(Self.routingNote)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SettingsFootnote(Self.routingNote)
             } header: {
                 Text("How requests are handled")
             }
@@ -34,9 +32,7 @@ struct AIModelsSettingsView: View {
             } header: {
                 Text("Jev router & matcher")
             } footer: {
-                Text(jevEnabled ? JevSettingsFields.privacyNote : Self.jevOffNote)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SettingsFootnote(jevEnabled ? JevSettingsFields.privacyNote : Self.jevOffNote)
             }
 
             Section {
@@ -51,9 +47,7 @@ struct AIModelsSettingsView: View {
             } header: {
                 Text("Cloud LLM")
             } footer: {
-                Text(plannerNote)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SettingsFootnote(plannerNote)
             }
 
             if provider.isCloud { HousekeeperSettingsSection(services: services) }

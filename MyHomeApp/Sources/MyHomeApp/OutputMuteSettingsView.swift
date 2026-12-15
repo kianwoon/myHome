@@ -16,26 +16,22 @@ struct OutputMuteSettingsSection: View {
                 Text("Duck (lower volume)").tag(AppSettings.ListenOutputMode.duck)
             }
             if mode == .duck {
-                HStack {
-                    Slider(value: $duckLevel, in: AppSettings.listenDuckLevelRange, step: AppSettings.listenDuckLevelStep)
-                    Text("\(Int((duckLevel * 100).rounded()))% of current volume")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
+                SettingsSliderRow(title: "Lower volume to", value: $duckLevel, range: AppSettings.listenDuckLevelRange,
+                                  step: AppSettings.listenDuckLevelStep, valueText: "\(Int((duckLevel * 100).rounded()))%")
             }
             if mode != .off {
                 HStack {
                     Button("Check this output") { capability = gate.probe() }
-                    if let capability { Text(description(of: capability)).font(.caption).foregroundStyle(.secondary) }
+                    if let capability { SettingsResultMessage(.info(description(of: capability))) }
                 }
             }
             if case .unsupported(let message) = gate.lastEngagement {
-                Label(message, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                SettingsResultMessage(.warning(message))
             }
         } header: {
             Text("While listening")
         } footer: {
-            Text("Silences music or video while the microphone is open and restores the exact previous volume afterwards (an output you had already muted stays muted). Bluetooth, AirPlay and HDMI outputs may have no mute control; MyHome then uses the volume, or tells you it cannot.")
-                .font(.caption).foregroundStyle(.secondary)
+            SettingsFootnote("Silences music or video while the microphone is open and restores the exact previous volume afterwards (an output you had already muted stays muted). Bluetooth, AirPlay and HDMI outputs may have no mute control; MyHome then uses the volume, or tells you it cannot.")
         }
     }
 

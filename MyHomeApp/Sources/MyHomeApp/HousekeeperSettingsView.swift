@@ -36,9 +36,7 @@ struct HousekeeperSettingsSection: View {
         } header: {
             Text("Housekeeper agent")
         } footer: {
-            Text(Self.footerNote)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            SettingsFootnote(Self.footerNote)
         }
         .onChange(of: enabled) { value in
             UserDefaults.standard.set(value, forKey: AppSettings.housekeeperEnabledKey)
@@ -67,17 +65,16 @@ struct HousekeeperSettingsSection: View {
             Text("Native function calling").tag(AppSettings.ToolCallMode.native)
             Text("Text protocol").tag(AppSettings.ToolCallMode.text)
         }
-        Stepper("Max model steps per request: \(maxIterations)", value: $maxIterations, in: AppSettings.housekeeperMaxIterationsRange)
-        Stepper("Max tool calls per request: \(maxToolCalls)", value: $maxToolCalls, in: AppSettings.housekeeperMaxToolCallsRange)
-        Stepper(String(format: "Request time limit %.0fs", turnTimeout), value: $turnTimeout, in: AppSettings.housekeeperTurnTimeoutRange, step: 10)
-        Stepper(String(format: "Model call time limit %.0fs", requestTimeout), value: $requestTimeout, in: AppSettings.housekeeperRequestTimeoutRange, step: 5)
-        Stepper("Remember \(memoryTurns) turns", value: $memoryTurns, in: AppSettings.housekeeperMemoryTurnsRange)
-        Stepper(String(format: "Forget the conversation after %.0f min", memoryIdle / 60), value: $memoryIdle, in: AppSettings.housekeeperMemoryIdleRange, step: 60)
-        Stepper("Ask before touching more than \(confirmMaxDevices) devices across rooms", value: $confirmMaxDevices, in: AppSettings.housekeeperConfirmMaxDevicesRange)
-        Stepper("Rooms one request may span without asking: \(confirmMaxRooms)", value: $confirmMaxRooms, in: AppSettings.housekeeperConfirmMaxRoomsRange)
+        SettingsValueStepper("Max model steps per request", valueText: "\(maxIterations)", value: $maxIterations, range: AppSettings.housekeeperMaxIterationsRange)
+        SettingsValueStepper("Max tool calls per request", valueText: "\(maxToolCalls)", value: $maxToolCalls, range: AppSettings.housekeeperMaxToolCallsRange)
+        SettingsValueStepper("Request time limit", valueText: String(format: "%.0fs", turnTimeout), value: $turnTimeout, range: AppSettings.housekeeperTurnTimeoutRange, step: 10)
+        SettingsValueStepper("Model call time limit", valueText: String(format: "%.0fs", requestTimeout), value: $requestTimeout, range: AppSettings.housekeeperRequestTimeoutRange, step: 5)
+        SettingsValueStepper("Remember", valueText: "\(memoryTurns) turns", value: $memoryTurns, range: AppSettings.housekeeperMemoryTurnsRange)
+        SettingsValueStepper("Forget the conversation after", valueText: String(format: "%.0f min", memoryIdle / 60), value: $memoryIdle, range: AppSettings.housekeeperMemoryIdleRange, step: 60)
+        SettingsValueStepper("Ask before touching more devices than", valueText: "\(confirmMaxDevices) across rooms", value: $confirmMaxDevices, range: AppSettings.housekeeperConfirmMaxDevicesRange)
+        SettingsValueStepper("Rooms one request may span without asking", valueText: "\(confirmMaxRooms)", value: $confirmMaxRooms, range: AppSettings.housekeeperConfirmMaxRoomsRange)
         Toggle("Allow myhome://say and --say commands (diagnostics)", isOn: $sayURLEnabled)
-        Text("Off by default: any local process can open the scheme. Text sent this way can never confirm a pending action (\u{201C}yes\u{201D}). For a one-off diagnostic run, launch with MYHOME_DIAGNOSTICS=1 instead.")
-            .font(.caption).foregroundStyle(.secondary)
+        SettingsFootnote("Off by default: any local process can open the scheme. Text sent this way can never confirm a pending action (\u{201C}yes\u{201D}). For a one-off diagnostic run, launch with MYHOME_DIAGNOSTICS=1 instead.")
     }
 
     @ViewBuilder private var notesEditor: some View {
@@ -91,8 +88,7 @@ struct HousekeeperSettingsSection: View {
             }
         }
         if notes.notes.isEmpty {
-            Text("No notes yet. Say \u{201C}remember \u{2026}\u{201D} to the assistant or add one here.")
-                .font(.caption).foregroundStyle(.secondary)
+            SettingsFootnote("No notes yet. Say \u{201C}remember \u{2026}\u{201D} to the assistant or add one here.")
         }
         HStack {
             TextField("New note, e.g. the desk lamp is the one by the window", text: $newNote)
@@ -101,7 +97,7 @@ struct HousekeeperSettingsSection: View {
                 .disabled(newNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         if let problem = notes.problem {
-            Text(problem).font(.caption).foregroundStyle(.red)
+            SettingsResultMessage(.failure(problem))
         }
     }
 
@@ -144,9 +140,8 @@ private struct HousekeeperTestRow: View {
                 .disabled(running)
                 if running { ProgressView().controlSize(.small) }
             }
-            if let result { Text(result).font(.caption).textSelection(.enabled) }
-            Text("Runs one read-only get_state round trip through the configured Cloud LLM and reports whether tool calls travel natively or via the text protocol.")
-                .font(.caption).foregroundStyle(.secondary)
+            if let result { SettingsResultMessage(.info(result)) }
+            SettingsFootnote("Runs one read-only get_state round trip through the configured Cloud LLM and reports whether tool calls travel natively or via the text protocol.")
         }
     }
 }
