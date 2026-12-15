@@ -36,8 +36,26 @@ struct HomeWindow: View {
 
     /// The detail column's width changed: report it for window growth, and release the pin once
     /// the panel is closed and the column is back to the pinned width (plus the strip in full screen).
+    /// Widths as measured, taken into state once per run-loop turn (`measure`).
+    @State private var measured = MeasuredWidths()
+
+    /// Records a measured width and takes the latest ones into state on the next run-loop turn.
+    /// While the panel slides, AppKit narrows the page column and restores it within the same layout
+    /// pass, every frame: written straight into state, each such blip redrew the whole window and
+    /// held up the next frame of the slide. Taken a turn later, only a width that stays changes state.
+    private func measure(page: CGFloat? = nil, panel: CGFloat? = nil) {
+        if let page { measured.page = page }
+        if let panel { measured.panel = panel }
+        guard !measured.scheduled else { return }
+        measured.scheduled = true
+        DispatchQueue.main.async {
+            measured.scheduled = false
+            if measured.panel > 0, measured.panel != panelWidth { panelWidth = measured.panel }
+            if measured.page != pageWidth { columnWidth(measured.page) }
+        }
+    }
+
     private func columnWidth(_ width: CGFloat) {
-        AppLog.store.notice("panel-probe pageW=\(Int(width), privacy: .public) t=\(Date().timeIntervalSince1970, privacy: .public)")
         pageWidth = width
         // Evidence for "no tile re-wraps": a column width measured while the panel is open and the
         // content is not pinned would let the grid re-flow.
@@ -132,7 +150,7 @@ struct HomeWindow: View {
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                 .clipped()
                 .background(GeometryReader { geometry in
-                    Color.clear.onChange(of: geometry.size.width, initial: true) { _, width in columnWidth(width) }
+                    Color.clear.onChange(of: geometry.size.width, initial: true) { _, width in measure(page: width) }
                 })
                 .navigationTitle(HomeContent.title(of: currentPage))
                 .navigationSubtitle(currentPage == .scenes ? "" : HomeContent.summary(of: currentPage, entries: pageEntries, store: store))
@@ -161,8 +179,7 @@ struct HomeWindow: View {
                     .homeWallpaperSidebar(clock.phase)
                     .background(GeometryReader { geometry in
                         Color.clear.onChange(of: geometry.size.width, initial: true) { _, width in
-                            AppLog.store.notice("panel-probe panelW=\(Int(width), privacy: .public) t=\(Date().timeIntervalSince1970, privacy: .public)")
-                            if width > 0 { panelWidth = width }
+                            measure(panel: width)
                         }
                     })
                     .modifier(PanelColumnWidth(panel: panel))
@@ -347,4 +364,12 @@ struct HomeWindow: View {
             if includesLights { await store.briturnScan() }
         }
     }
+}
+
+/// The latest measured page and panel widths, held outside SwiftUI state: writing them redraws
+/// nothing. `scheduled` is true while a hand-over to state is pending.
+final class MeasuredWidths {
+    var page: CGFloat = 0
+    var panel: CGFloat = 0
+    var scheduled = false
 }
