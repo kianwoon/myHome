@@ -234,6 +234,13 @@ struct InspectorWindowGrowth: ViewModifier {
         let timeout = MacTheme.look?.macPanel.closeTimeout ?? 0
         let tolerance = CGFloat(MacTheme.look?.macPanel.settleTolerance ?? 0)
         opener = FrameTicker(view: view) {
+            // AppKit grows the window rightward even past the screen's edge: keep the right edge on
+            // the screen, frame by frame, so the window moves left as it grows (undone on close).
+            if let screen = window.screen?.visibleFrame, window.frame.maxX > screen.maxX + tolerance {
+                var frame = window.frame
+                frame.origin.x = max(screen.minX, screen.maxX - frame.width)
+                window.setFrame(frame, display: true, animate: false)
+            }
             let target = from + panelWidth(window)
             let grown = abs(window.frame.width - target) < tolerance
             if grown || Date().timeIntervalSince(began) > timeout {
