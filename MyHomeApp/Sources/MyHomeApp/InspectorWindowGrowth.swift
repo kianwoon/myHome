@@ -18,15 +18,8 @@ struct InspectorWindowGrowth: ViewModifier {
     /// The screen stopped the window short of the room the panel needs: the page must re-wrap
     /// rather than keep its width, or tiles would sit hidden under the panel.
     var onCannotGrow: () -> Void = {}
-    /// The width the panel will take as it opens (its last width, else its ideal one).
-    var panelWidth: CGFloat = 0
-    /// Seconds the panel slides for (HomeWindow animates the panel on the same timing); nil = no slide.
-    var slideDuration: Double?
 
     @State private var window: NSWindow?
-    /// The window's edge is moving with the panel: page-width changes meanwhile are the slide's own.
-    @State private var sliding = false
-    @State private var latestPageWidth: CGFloat = 0
     /// The page width to keep while the panel opens; nil once it is restored.
     @State private var keptWidth: CGFloat?
     @State private var grownBy: CGFloat = 0
@@ -34,23 +27,33 @@ struct InspectorWindowGrowth: ViewModifier {
 
     private func isFullScreen(_ window: NSWindow) -> Bool { window.styleMask.contains(.fullScreen) }
 
+    /// The panel is AppKit's inspector split item. Told to resize the split view (and so the window)
+    /// while its siblings keep their width, AppKit slides the panel and moves the window's edge as one
+    /// animation, the way a native Mac inspector opens. `grow`/`restore` stay as the fallback.
+    private static func growWindowNatively(in view: NSView?) {
+        guard let view else { return }
+        if let split = view as? NSSplitView, let controller = split.delegate as? NSSplitViewController {
+            for item in controller.splitViewItems where item.behavior == .inspector {
+                item.collapseBehavior = .preferResizingSplitViewWithFixedSiblings
+            }
+        }
+        view.subviews.forEach(growWindowNatively)
+    }
+
     func body(content: Content) -> some View {
         content
             .background(WindowReader { found in
                 window = found
-                if let found { onFullScreen(isFullScreen(found)) }
+                if let found {
+                    onFullScreen(isFullScreen(found))
+                    if MacTheme.inspectorGrowsWindow { Self.growWindowNatively(in: found.contentView) }
+                }
             })
             .onChange(of: isPresented) { _, open in
                 guard MacTheme.inspectorGrowsWindow, let window, !isFullScreen(window) else { return }
-                if open {
-                    keptWidth = pageWidth
-                    slideOpen(window)
-                } else {
-                    restore(window, animated: true)
-                }
+                if open { keptWidth = pageWidth } else { restore(window) }
             }
             .onChange(of: pageWidth) { _, width in
-                latestPageWidth = width
                 // TEMP motion trace (remove after the slide-in fix).
                 if let window {
                     AppLog.store.notice("panel-trace t=\(Date().timeIntervalSince1970, privacy: .public) open=\(isPresented, privacy: .public) page=\(Int(width), privacy: .public) winX=\(Int(window.frame.minX), privacy: .public) winW=\(Int(window.frame.width), privacy: .public)")
@@ -80,7 +83,7 @@ struct InspectorWindowGrowth: ViewModifier {
     /// steps and a dragged divider never narrow the page. A resize the user makes by dragging the
     /// window's edge is theirs: the page width it leaves becomes the one to keep.
     private func grow(toKeep width: CGFloat) {
-        guard isPresented, !sliding, keptWidth != nil, let window, !isFullScreen(window) else { return }
+        guard isPresented, keptWidth != nil, let window, !isFullScreen(window) else { return }
         if window.inLiveResize {
             keptWidth = width
             onKeptWidth(width)
@@ -92,68 +95,25 @@ struct InspectorWindowGrowth: ViewModifier {
         resize(window, by: missing)
     }
 
-    /// Opening: move the window's right edge out by the panel's width on the panel's own timing, so
-    /// the panel rides the edge and the page neither narrows nor jumps. Any shortfall left when the
-    /// slide ends (a panel wider than expected) is topped up by `grow`.
-    // TEMP probe: is the panel an NSSplitViewItem whose collapse behaviour we can set?
-    private func probeSplit(_ view: NSView?) {
-        guard let view else { return }
-        if let split = view as? NSSplitView {
-            let controller = split.delegate as? NSSplitViewController
-            AppLog.store.notice("panel-probe split=\(String(describing: type(of: split)), privacy: .public) subviews=\(split.arrangedSubviews.count, privacy: .public) controller=\(controller.map { String(describing: type(of: $0)) } ?? "nil", privacy: .public)")
-            controller?.splitViewItems.enumerated().forEach { index, item in
-                AppLog.store.notice("panel-probe item=\(index, privacy: .public) behavior=\(item.behavior.rawValue, privacy: .public) collapse=\(item.collapseBehavior.rawValue, privacy: .public) collapsed=\(item.isCollapsed, privacy: .public) width=\(Int(item.viewController.view.frame.width), privacy: .public)")
-            }
-        }
-        view.subviews.forEach(probeSplit)
-    }
-
-    private func slideOpen(_ window: NSWindow) {
-        probeSplit(window.contentView)
-        guard let slideDuration, panelWidth > 0 else { return }
-        sliding = true
-        resize(window, by: panelWidth, over: slideDuration) {
-            sliding = false
-            grow(toKeep: latestPageWidth)
-        }
-    }
-
-    private func resize(_ window: NSWindow, by amount: CGFloat, over duration: Double? = nil,
-                        completion: @escaping () -> Void = {}) {
-        guard amount > 0, let screen = window.screen?.visibleFrame else { return completion() }
+    private func resize(_ window: NSWindow, by amount: CGFloat) {
+        guard amount > 0, let screen = window.screen?.visibleFrame else { return }
         guard let target = WindowGrowth.grown(window.frame, by: amount, within: screen) else {
             onCannotGrow()
-            return completion()
+            return
         }
         if target.width - window.frame.width < amount { onCannotGrow() }
         grownBy += target.width - window.frame.width
         shiftedBy += window.frame.minX - target.minX
-        setFrame(window, target, over: duration, completion: completion)
+        window.setFrame(target, display: true, animate: false)
     }
 
-    private func restore(_ window: NSWindow, animated: Bool = false) {
+    private func restore(_ window: NSWindow) {
         keptWidth = nil
         guard grownBy > 0 else { return }
-        let target = WindowGrowth.shrunk(window.frame, grownBy: grownBy, shiftedBy: shiftedBy)
+        window.setFrame(WindowGrowth.shrunk(window.frame, grownBy: grownBy, shiftedBy: shiftedBy),
+                        display: true, animate: false)
         grownBy = 0
         shiftedBy = 0
-        setFrame(window, target, over: animated ? slideDuration : nil)
-    }
-
-    /// One eased move of the window's frame (the same curve as the panel's slide), or an instant one.
-    private func setFrame(_ window: NSWindow, _ target: CGRect, over duration: Double?,
-                          completion: @escaping () -> Void = {}) {
-        guard let duration else {
-            window.setFrame(target, display: true, animate: false)
-            return completion()
-        }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = duration
-            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            window.animator().setFrame(target, display: true)
-        } completionHandler: {
-            completion()
-        }
     }
 }
 

@@ -70,8 +70,6 @@
 			<integer>300</integer>
 			<key>settleTolerance</key>
 			<integer>1</integer>
-			<key>slideDuration</key>
-			<real>2</real>
 		</dict>
 		<key>macSegment</key>
 		<dict>

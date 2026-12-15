@@ -113,8 +113,6 @@ public struct MacGlowLook: Decodable, Sendable {
         public let idealWidth: Double
         public let maxWidth: Double
         public let settleTolerance: Double
-        /// Seconds for the panel to slide in or out; the window's edge moves on the same timing.
-        public let slideDuration: Double
     }
     public let macPanel: MacPanel
     /// The tile's inline slider (design board "Device tiles"): a thin track and a paper thumb. On an
@@ -206,7 +204,6 @@ public struct MacGlowLook: Decodable, Sendable {
             && unit.allSatisfy { (0...1).contains($0) }
             && settings.sliderWidth > 0 && settings.valueWidth > 0
             && settings.rowSpacing >= 0 && settings.captionSpacing >= 0
-            && macPanel.slideDuration > 0
             && tile.radius >= 0 && sceneCard.capsuleHeight > 0 && sceneCard.nameSize > 0 && typeColour.minContrast >= 1 && typeColour.darkenStep >= 0
     }
 }
