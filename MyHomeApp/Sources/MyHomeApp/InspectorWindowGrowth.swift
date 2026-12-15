@@ -29,6 +29,10 @@ struct InspectorWindowGrowth: ViewModifier {
     @State private var keptWidth: CGFloat?
     /// The window's left edge before the panel opened (AppKit may move it left at the screen edge).
     @State private var openedFromX: CGFloat?
+    /// The window's width before the panel opened: closing returns to exactly this.
+    @State private var openedFromWidth: CGFloat?
+    /// The user resized the window while the panel was open: close takes off the panel's width instead.
+    @State private var resizedWhileOpen = false
     /// Extra width added by the fallback (`grow`), on top of AppKit's own growth.
     @State private var fallbackGrowth: CGFloat = 0
     @State private var follower: Timer?
@@ -75,12 +79,18 @@ struct InspectorWindowGrowth: ViewModifier {
                     // Opened again mid-close: stop shrinking; the window's left edge stays the one from before.
                     stopFollowing()
                     keptWidth = pageWidth
-                    if openedFromX == nil { openedFromX = window.frame.minX }
+                    if openedFromX == nil {
+                        openedFromX = window.frame.minX
+                        openedFromWidth = window.frame.width
+                    }
                 } else {
                     followClose(window)
                 }
             }
             .onChange(of: pageWidth) { _, width in grow(toKeep: width) }
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndLiveResizeNotification)) { note in
+                if let window, note.object as? NSWindow === window, isPresented { resizedWhileOpen = true }
+            }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { note in
                 if let window, note.object as? NSWindow === window { onFullScreen(true) }
             }
@@ -123,7 +133,8 @@ struct InspectorWindowGrowth: ViewModifier {
     /// The window's own frame once the panel's width is taken back off.
     private func closedFrame(_ window: NSWindow) -> CGRect {
         let frame = window.frame
-        let width = max(frame.width - panelWidth(window), 0)
+        let width = resizedWhileOpen ? max(frame.width - panelWidth(window), 0)
+            : (openedFromWidth ?? max(frame.width - panelWidth(window), 0))
         // Only AppKit's own move at the screen edge is undone, never a move the user made.
         let shift = openedFromX.map { $0 - frame.minX } ?? 0
         let x = frame.minX + (shift > 0 && shift <= frame.width - width ? shift : 0)
@@ -165,6 +176,8 @@ struct InspectorWindowGrowth: ViewModifier {
         if let frame { window.setFrame(frame, display: true, animate: false) }
         keptWidth = nil
         openedFromX = nil
+        openedFromWidth = nil
+        resizedWhileOpen = false
         fallbackGrowth = 0
         onClosed()
     }
