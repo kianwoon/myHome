@@ -1,22 +1,36 @@
 // baseline-guard:allow new source file, no prior baseline
 // Parts of the native window's Overview page: the Scenes row and the Rooms grid.
-// Plain system cards (no glass, no wallpaper). Scene data and the run action come
+// Glass cards on the wallpaper, as the iPad's; plain system cards when no look is configured. Scene data and the run action come
 // from the same store and SceneRunModel the scene buttons use.
 import SwiftUI
 import MyHomeCore
 
 /// Card chrome shared by both parts.
 private struct OverviewCard: ViewModifier {
+    /// How the card wears the glass, as its iPad counterpart does.
+    enum Glass {
+        /// On the face, for cards inside a `GlassEffectContainer` (scene cards).
+        case face
+        /// Behind the card, answering the pointer, with no container, so coloured badges keep
+        /// their own colours (room cards).
+        case background
+    }
+
+    let glass: Glass
     @ObservedObject private var clock = DayPhaseClock.shared
 
     func body(content: Content) -> some View {
         if let look = MacTheme.look {
             // On the wallpaper: the off tile's glass, light by day and dark by night (iPad cards).
             let shape = RoundedRectangle(cornerRadius: look.tile.radius, style: .continuous)
-            content
-                .padding(14)
-                .background { HomeGlass(shape: shape) }
-                .environment(\.colorScheme, clock.phase == .day ? .light : .dark)
+            let padded = content.padding(14)
+            Group {
+                switch glass {
+                case .face: padded.homeGlass(in: shape)
+                case .background: padded.background { shape.fill(.clear).homeGlass(in: shape, interactive: true) }
+                }
+            }
+            .environment(\.colorScheme, clock.phase == .day ? .light : .dark)
         } else {
             content
                 .padding(14)
@@ -27,7 +41,7 @@ private struct OverviewCard: ViewModifier {
 }
 
 private extension View {
-    func overviewCard() -> some View { modifier(OverviewCard()) }
+    func overviewCard(_ glass: OverviewCard.Glass) -> some View { modifier(OverviewCard(glass: glass)) }
 }
 
 /// The Scenes row: one card per scene with an icon square, name, action count and a Run button.
@@ -51,10 +65,13 @@ struct SceneStrip: View {
         if !scenes.scenes.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Scenes").font(.headline)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 12, alignment: .top)],
-                          alignment: .leading, spacing: 12) {
-                    ForEach(Array(scenes.scenes.enumerated()), id: \.element.id) { index, scene in
-                        card(scene, tint: Self.tints[index % Self.tints.count])
+                // One container for the strip, as the iPad's scene list.
+                GlassEffectContainer {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 12, alignment: .top)],
+                              alignment: .leading, spacing: 12) {
+                        ForEach(Array(scenes.scenes.enumerated()), id: \.element.id) { index, scene in
+                            card(scene, tint: Self.tints[index % Self.tints.count])
+                        }
                     }
                 }
                 if let result = model.result {
@@ -104,7 +121,7 @@ struct SceneStrip: View {
                     .disabled(blocked)
             }
         }
-        .overviewCard()
+        .overviewCard(.face)
         .help(count == 0 ? "This scene has no steps yet." : "Run \(scene.displayName)")
     }
 }
@@ -155,7 +172,7 @@ struct RoomCardsGrid: View {
                 .padding(.top, 6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overviewCard()
+        .overviewCard(.background)
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 

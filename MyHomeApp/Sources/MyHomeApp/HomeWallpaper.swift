@@ -71,21 +71,31 @@ struct HomeWallpaper: View {
     }
 }
 
-/// The glass of an off tile or a card on the wallpaper: Liquid Glass where the system has it, else
-/// the regular material.
-struct HomeGlass<S: Shape>: View {
+/// A tile's face, as the iPad `TileView`: a lit tile on its white card; any other tile is glass on the
+/// face itself, answering the pointer, so it blends with its neighbours in a `GlassEffectContainer`.
+struct TileSurface<S: Shape, Fill: View>: ViewModifier {
+    let lit: Bool
     let shape: S
+    @ViewBuilder let litFill: () -> Fill
 
-    var body: some View {
-        if #available(macOS 26, *) {
-            Color.clear.glassEffect(.regular, in: shape)
+    func body(content: Content) -> some View {
+        if lit {
+            content.background { litFill() }
         } else {
-            shape.fill(.regularMaterial)
+            content.homeGlass(in: shape, interactive: true)
         }
     }
 }
 
 extension View {
+    /// The system's Liquid Glass in `shape`, as the iPad draws it (`glowGlass`): no tint of ours, so the
+    /// user's Liquid Glass and Reduce Transparency settings decide the look. Put it on the face itself
+    /// when the views sit in a `GlassEffectContainer` (a glass background there is drawn over the
+    /// words); `interactive` makes it answer the pointer.
+    func homeGlass(in shape: some Shape, interactive: Bool = false) -> some View {
+        glassEffect(interactive ? Glass.regular.interactive() : Glass.regular, in: shape)
+    }
+
     /// Light text with a soft shadow, for words drawn straight on the wallpaper (iPad `wallpaperText`).
     @ViewBuilder
     func homeWallpaperText(_ opacity: Double = 1) -> some View {

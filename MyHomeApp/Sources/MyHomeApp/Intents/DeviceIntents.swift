@@ -91,11 +91,7 @@ struct ControlHomeIntent: AppIntent {
             return .result(dialog: IntentDialog(stringLiteral: reply.source == AssistantCoordinator.sceneSource ? reply.spokenText : reply.text))
         }
         do {
-            if #available(macOS 15, *) {
-                try await requestConfirmation(dialog: IntentDialog(stringLiteral: reply.text))
-            } else {
-                try await requestConfirmation(result: .result(dialog: IntentDialog(stringLiteral: reply.text)))
-            }
+            try await requestConfirmation(dialog: IntentDialog(stringLiteral: reply.text))
         } catch {
             assistant.cancelPending()
             throw error

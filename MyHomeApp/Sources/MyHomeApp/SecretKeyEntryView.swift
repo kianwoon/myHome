@@ -143,8 +143,8 @@ private struct PlainKeyTextField: NSViewRepresentable {
             editor.isAutomaticLinkDetectionEnabled = false
             editor.isAutomaticTextCompletionEnabled = false
             editor.textColor = field.textColor
-            if #available(macOS 14.0, *) { editor.inlinePredictionType = .no }
-            if #available(macOS 15.0, *) { editor.writingToolsBehavior = .none }
+            editor.inlinePredictionType = .no
+            editor.writingToolsBehavior = .none
         }
 
         func controlTextDidChange(_ notification: Notification) {

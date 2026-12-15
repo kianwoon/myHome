@@ -6,8 +6,9 @@ import PackageDescription
 let package = Package(
     name: "MyHomeApp",
     platforms: [
-        .macOS(.v14),
-        .iOS(.v17)
+        // OS 26 and later only: Liquid Glass is used directly, with no older fallbacks.
+        .macOS("26.0"),
+        .iOS("26.0")
     ],
     products: [
         .executable(name: "MyHomeApp", targets: ["MyHomeApp"]),

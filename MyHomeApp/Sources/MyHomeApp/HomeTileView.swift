@@ -26,12 +26,15 @@ struct HomeTilesSection: View {
             HomeSectionHeader(title: title, detail: detail)
                 .font(.subheadline.weight(.semibold))
                 .homeWallpaperText()
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: width, maximum: width), spacing: spacing, alignment: .topLeading)],
-                      alignment: .leading, spacing: spacing) {
-                ForEach(entries) { entry in
-                    HomeTileView(entry: entry, selected: selectedID == entry.id) {
-                        selectedID = entry.id
-                        onSelect()
+            // One container per grid, as the iPad: the glass of neighbouring tiles blends.
+            GlassEffectContainer {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: width, maximum: width), spacing: spacing, alignment: .topLeading)],
+                          alignment: .leading, spacing: spacing) {
+                    ForEach(entries) { entry in
+                        HomeTileView(entry: entry, selected: selectedID == entry.id) {
+                            selectedID = entry.id
+                            onSelect()
+                        }
                     }
                 }
             }
@@ -68,7 +71,7 @@ struct HomeTileView: View {
     var body: some View {
         face
             .frame(width: look.map { CGFloat($0.tile.width) }, height: look.map { CGFloat($0.tile.height) }, alignment: .topLeading)
-            .background { fill }
+            .modifier(TileSurface(lit: lit && look != nil, shape: shape) { litFill })
             .opacity(unavailable ? (look?.glass.dimmedOpacity ?? 1) : 1)
             .overlay { if selected { shape.strokeBorder(Color.accentColor, lineWidth: TileMetrics.selectionWidth) } }
             .contentShape(shape)
@@ -168,14 +171,13 @@ struct HomeTileView: View {
         return .lit(look, fill: look.colourName(forKind: kind.rawValue).color)
     }
 
+    /// The white card of a lit tile.
     @ViewBuilder
-    private var fill: some View {
-        if lit, let look {
+    private var litFill: some View {
+        if let look {
             shape.fill(look.paper.color.opacity(look.tile.onFillOpacity))
                 .shadow(color: look.ink.color.opacity(look.tile.onShadowOpacity),
                         radius: MacGlowLook.radius(forBlur: look.tile.onShadowBlur), x: 0, y: look.tile.onShadowOffsetY)
-        } else {
-            HomeGlass(shape: shape)
         }
     }
 
