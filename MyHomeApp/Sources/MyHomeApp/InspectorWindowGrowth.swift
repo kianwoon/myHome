@@ -82,6 +82,16 @@ struct InspectorWindowGrowth: ViewModifier {
             .onChange(of: isPresented) { _, open in
                 // Closed along with the window: the window is already back at its own size.
                 guard MacTheme.inspectorGrowsWindow, !tornDown, let window, !isFullScreen(window) else { return }
+                if open, let view = window.contentView {
+                    var last = Date(); let began = last
+                    var probe: FrameTicker?
+                    probe = FrameTicker(view: view) {
+                        let now = Date()
+                        AppLog.store.notice("panel-probe frame dt=\(Int(now.timeIntervalSince(last) * 1000), privacy: .public) w=\(Int(window.frame.width), privacy: .public) t=\(now.timeIntervalSince1970, privacy: .public)")
+                        last = now
+                        if now.timeIntervalSince(began) > 0.7 { probe?.stop(); probe = nil }
+                    }
+                }
                 if open {
                     // Opened again mid-close: stop shrinking; the window's left edge stays the one from before.
                     stopFollowing()
