@@ -37,7 +37,7 @@ struct InspectorWindowGrowth: ViewModifier {
     @State private var tornDown = false
     /// Extra width added by the fallback (`grow`), on top of AppKit's own growth.
     @State private var fallbackGrowth: CGFloat = 0
-    @State private var follower: Timer?
+    @State private var follower: FrameTicker?
 
     private func isFullScreen(_ window: NSWindow) -> Bool { window.styleMask.contains(.fullScreen) }
 
@@ -99,6 +99,13 @@ struct InspectorWindowGrowth: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { note in
                 guard let window, note.object as? NSWindow === window else { return }
                 onFullScreen(false)
+                // Closed in full screen: the window comes back at its grown size; put it back now.
+                if !isPresented, openedFromWidth != nil { finishClose(window, at: closedFrame(window)) }
+            }
+            // TEMP motion log (remove before shipping).
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResizeNotification)) { note in
+                guard let window, note.object as? NSWindow === window else { return }
+                AppLog.store.notice("panel-resize t=\(Date().timeIntervalSince1970, privacy: .public) open=\(isPresented, privacy: .public) winW=\(Int(window.frame.width), privacy: .public)")
             }
             // Quitting or closing with the panel open: put the window back first, so the saved frame
             // (and the next launch, which opens without the panel) is the window's own size.
@@ -144,36 +151,37 @@ struct InspectorWindowGrowth: ViewModifier {
     }
 
     /// Closing: AppKit lowers the window's minimum width over its collapse animation; move the edge
-    /// with it each display frame, then land on the exact closed frame. If the minimum never comes
-    /// down (an AppKit change), restore at once after `Glow.macPanel.closeTimeout`.
+    /// with it on every display frame, then land on the exact closed frame. It keeps holding until
+    /// `Glow.macPanel.closeTimeout`, so a close made while the opening still animates lands too; if
+    /// the minimum never comes down (an AppKit change), the window is put back at the timeout. A move
+    /// or resize the user starts meanwhile is theirs: the follow stops and sets nothing.
     private func followClose(_ window: NSWindow) {
         stopFollowing()
+        guard let view = window.contentView else { return finishClose(window, at: closedFrame(window)) }
         let start = window.frame
         let end = closedFrame(window)
         let began = Date()
         let timeout = MacTheme.look?.macPanel.closeTimeout ?? 0
-        // Runs for the whole timeout, not just until the first landing: a close made while the
-        // opening is still animating would otherwise see AppKit carry on widening the window after.
-        let timer = Timer(timeInterval: 1.0 / 120, repeats: true) { _ in
-            MainActor.assumeIsolated {
-                let minimum = window.minSize.width
-                if Date().timeIntervalSince(began) > timeout {
-                    if minimum > end.width {
-                        AppLog.store.notice("panel: window minimum stayed \(Int(minimum), privacy: .public); restored at once")
-                    }
-                    return finishClose(window, at: end)
+        var lastSet = start
+        follower = FrameTicker(view: view) {
+            let frame = window.frame
+            let userMoved = abs(frame.minX - lastSet.minX) >= 1 || abs(frame.minY - lastSet.minY) >= 1
+            if window.inLiveResize || userMoved { return finishClose(window, at: nil) }
+            let minimum = window.minSize.width
+            if Date().timeIntervalSince(began) > timeout {
+                if minimum > end.width {
+                    AppLog.store.notice("panel: window minimum stayed \(Int(minimum), privacy: .public); restored at once")
                 }
-                let width = max(minimum, end.width)
-                guard abs(window.frame.width - width) >= 1 else { return }
-                let travel = max(start.width - end.width, 1)
-                let progress = min(max((start.width - width) / travel, 0), 1)
-                let x = start.minX + (end.minX - start.minX) * progress
-                window.setFrame(CGRect(x: x, y: start.minY, width: width, height: start.height),
-                                display: true, animate: false)
+                return finishClose(window, at: end)
             }
+            let width = max(minimum, end.width)
+            guard abs(frame.width - width) >= 1 else { return }
+            let travel = max(start.width - end.width, 1)
+            let progress = min(max((start.width - width) / travel, 0), 1)
+            let x = start.minX + (end.minX - start.minX) * progress
+            lastSet = CGRect(x: x, y: start.minY, width: width, height: start.height)
+            window.setFrame(lastSet, display: true, animate: false)
         }
-        RunLoop.main.add(timer, forMode: .common)
-        follower = timer
     }
 
     private func finishClose(_ window: NSWindow, at frame: CGRect?) {
@@ -188,7 +196,7 @@ struct InspectorWindowGrowth: ViewModifier {
     }
 
     private func stopFollowing() {
-        follower?.invalidate()
+        follower?.stop()
         follower = nil
     }
 
@@ -215,6 +223,27 @@ struct PanelColumnWidth: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+/// Calls `tick` on every display frame of the view's screen, until stopped.
+final class FrameTicker: NSObject {
+    private let tick: () -> Void
+    private var link: CADisplayLink?
+
+    init(view: NSView, tick: @escaping () -> Void) {
+        self.tick = tick
+        super.init()
+        let link = view.displayLink(target: self, selector: #selector(step))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    @objc private func step(_ link: CADisplayLink) { tick() }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
     }
 }
 
