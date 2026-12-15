@@ -23,6 +23,12 @@ SIGN_IDENTITY="${MYHOME_SIGN_IDENTITY:--}"
 BUNDLE_ID="${MYHOME_BUNDLE_ID:-com.myhome.app}"
 APP_VERSION="${MYHOME_VERSION:-1.0}"
 APP_BUILD="${MYHOME_BUILD:-1}"
+# The minimum macOS, from the Xcode project's own deployment target (one source of truth).
+MIN_MACOS="$(sed -n 's/.*MACOSX_DEPLOYMENT_TARGET = \([0-9.]*\);.*/\1/p' "$APP_DIR/MyHome.xcodeproj/project.pbxproj" | sort -u)"
+if [ -z "$MIN_MACOS" ] || [ "$(printf '%s\n' "$MIN_MACOS" | wc -l)" -ne 1 ]; then
+    echo "build-standalone: MACOSX_DEPLOYMENT_TARGET missing or inconsistent in the Xcode project: '$MIN_MACOS'" >&2
+    exit 1
+fi
 
 # Ship guard: a bundle that will replace /Applications/MyHome.app must be built
 # from committed code that equals the release branch on origin. Building from
@@ -91,7 +97,7 @@ sed -e 's/\$(DEVELOPMENT_LANGUAGE)/en/' \
     -e 's/\$(PRODUCT_BUNDLE_PACKAGE_TYPE)/APPL/' \
     -e "s/\$(MARKETING_VERSION)/$APP_VERSION/" \
     -e "s/\$(CURRENT_PROJECT_VERSION)/$APP_BUILD/" \
-    -e 's/\$(MACOSX_DEPLOYMENT_TARGET)/13.0/' \
+    -e "s/\$(MACOSX_DEPLOYMENT_TARGET)/$MIN_MACOS/" \
     "$INFO_PLIST" > "$STAGE/MyHome.app/Contents/Info.plist"
 # CFBundleIconFile is not in the Xcode plist (asset catalog there); add it.
 /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string AppIcon" \
