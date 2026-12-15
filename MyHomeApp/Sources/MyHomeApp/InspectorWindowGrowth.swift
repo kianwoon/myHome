@@ -97,11 +97,6 @@ struct InspectorWindowGrowth: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndLiveResizeNotification)) { note in
                 if let window, note.object as? NSWindow === window, isPresented { resizedWhileOpen = true }
             }
-            // TEMP motion log (remove before shipping).
-            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResizeNotification)) { note in
-                guard let window, note.object as? NSWindow === window else { return }
-                AppLog.store.notice("panel-resize t=\(Date().timeIntervalSince1970, privacy: .public) open=\(isPresented, privacy: .public) winX=\(Int(window.frame.minX), privacy: .public) winW=\(Int(window.frame.width), privacy: .public)")
-            }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { note in
                 if let window, note.object as? NSWindow === window { onFullScreen(true) }
             }
