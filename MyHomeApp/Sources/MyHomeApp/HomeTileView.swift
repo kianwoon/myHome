@@ -156,12 +156,13 @@ struct HomeTileView: View {
         return look.colourName(forKind: kind.rawValue).color.legible(on: look)
     }
 
-    /// The inline slider's colours (board): on a lit tile, filled in the item's own colour (a lit
-    /// light's colour, else its type's); on glass, the phase's translucent track.
+    /// The inline slider's colours (board): on a lit tile, filled in its type's colour; a lit light
+    /// in its own colour made legible on the white card, as its icon is (no board draws a lit light,
+    /// and a white light's raw colour would vanish on the card); on glass, the phase's track.
     private var sliderLook: HomeSliderLook? {
         guard let look else { return nil }
         guard lit else { return .glass(look, phase: clock.phase) }
-        if case .lit(let colour) = state, let rgb = colour.rgb { return .lit(look, fill: GlowLook.color(rgb)) }
+        if case .lit(let colour) = state, let rgb = colour.rgb { return .lit(look, fill: GlowLook.color(look.legible(rgb))) }
         let kind = entry.isLight ? DeviceKind.light : (device?.kind ?? .light)
         return .lit(look, fill: look.colourName(forKind: kind.rawValue).color)
     }
