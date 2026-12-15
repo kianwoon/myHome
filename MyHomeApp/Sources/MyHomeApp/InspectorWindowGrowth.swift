@@ -51,10 +51,13 @@ struct InspectorWindowGrowth: ViewModifier {
         }
     }
 
-    /// The width the open panel adds to the window.
+    /// The width the open panel adds to the window: the panel, its divider, and any fallback growth.
     private func panelWidth(_ window: NSWindow) -> CGFloat {
-        (Self.inspectorItems(in: window.contentView).first?.viewController.view.frame.width ?? 0)
-            + fallbackGrowth
+        guard let view = Self.inspectorItems(in: window.contentView).first?.viewController.view else {
+            return fallbackGrowth
+        }
+        let divider = (view.superview as? NSSplitView)?.dividerThickness ?? 0
+        return view.frame.width + divider + fallbackGrowth
     }
 
     func body(content: Content) -> some View {
