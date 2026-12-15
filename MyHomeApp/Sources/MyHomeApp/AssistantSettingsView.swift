@@ -1,5 +1,5 @@
 // Settings tabs behind AppSettings: Voice, Speech, Hotkey and Assistant
-// (safety), plus the Cloud LLM fields used by the AI Models tab
+// (safety and the housekeeper), plus the Cloud LLM fields used by the AI Models tab
 // (AIModelsSettingsView). The tabs are assembled in SettingsView.
 import MyHomeCore
 import SwiftUI
@@ -20,6 +20,7 @@ struct VoiceSettingsView: View {
             Section {
                 Toggle("Speak replies", isOn: $spokenReplies)
                 TextField("Voice language", text: $voiceLocale, prompt: Text("System default"))
+                    .settingsField()
             } header: {
                 Text("Voice")
             } footer: {
@@ -88,7 +89,6 @@ struct CloudPlannerFields: View {
     @AppStorage(AppSettings.plannerMaxTokensKey) private var maxTokens = AppSettings.defaultPlannerMaxTokens
     @AppStorage(AppSettings.cloudCatalogueBudgetKey) private var catalogueBudget = AppSettings.defaultCloudCatalogueBudget
     @AppStorage(AppSettings.cloudMaxDevicesKey) private var cloudMaxDevices = AppSettings.defaultCloudMaxDevices
-    @AppStorage(AppSettings.plannerInstructionsKey) private var housekeeperInstructions = ""
     @StateObject private var keyEntry: SecretKeyEntryModel
 
     private let services: AppServices
@@ -103,33 +103,16 @@ struct CloudPlannerFields: View {
 
     var body: some View {
         TextField("Base URL", text: baseURL, prompt: Text(defaultBaseURL))
+            .settingsField()
         TextField("Model", text: model, prompt: Text(modelPlaceholder))
+            .settingsField()
         SecretKeyEntryView(model: keyEntry, placeholder: keyEntry.hasStoredKey ? "Saved in Keychain (paste to replace)" : "Paste key")
-        SettingsValueStepper("Request timeout", valueText: String(format: "%.0fs", plannerTimeout), value: $plannerTimeout, range: AppSettings.plannerTimeoutRange, step: 1)
-        SettingsValueStepper("Max tokens", valueText: "\(maxTokens)", value: $maxTokens, range: AppSettings.plannerMaxTokensRange, step: 1024)
-        SettingsValueStepper("Catalogue budget", valueText: "\(catalogueBudget) chars", value: $catalogueBudget, range: AppSettings.cloudCatalogueBudgetRange, step: 5000)
-        SettingsValueStepper("Max devices", valueText: "\(cloudMaxDevices)", value: $cloudMaxDevices, range: AppSettings.cloudMaxDevicesRange, step: 10)
-        SettingsFootnote("No context worries: the model has a large window; these only bound cost and latency.")
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Housekeeper instructions")
-            TextEditor(text: $housekeeperInstructions)
-                .font(.caption.monospaced())
-                .frame(minHeight: 90)
-                .overlay(alignment: .topLeading) {
-                    if housekeeperInstructions.isEmpty {
-                        Text(AppSettings.housekeeperEnabled() ? PlannerPersona.agent : CloudPlanner.defaultInstructions)
-                            .font(.caption.monospaced())
-                            .foregroundStyle(.tertiary)
-                            .padding(.horizontal, 5).padding(.vertical, 8)
-                            .allowsHitTesting(false)
-                    }
-                }
-            HStack {
-                SettingsFootnote(housekeeperInstructions.isEmpty ? "Using the default housekeeper." : "Custom instructions in use.")
-                Spacer()
-                Button("Reset to default") { housekeeperInstructions = "" }
-                    .disabled(housekeeperInstructions.isEmpty)
-            }
+        DisclosureGroup("Advanced: Cloud LLM limits") {
+            SettingsValueStepper("Request timeout", valueText: String(format: "%.0fs", plannerTimeout), value: $plannerTimeout, range: AppSettings.plannerTimeoutRange, step: 1)
+            SettingsValueStepper("Max tokens", valueText: "\(maxTokens)", value: $maxTokens, range: AppSettings.plannerMaxTokensRange, step: 1024)
+            SettingsValueStepper("Catalogue budget", valueText: "\(catalogueBudget) chars", value: $catalogueBudget, range: AppSettings.cloudCatalogueBudgetRange, step: 5000)
+            SettingsValueStepper("Max devices", valueText: "\(cloudMaxDevices)", value: $cloudMaxDevices, range: AppSettings.cloudMaxDevicesRange, step: 10)
+            SettingsFootnote("No context worries: the model has a large window; these only bound cost and latency.")
         }
         SecretKeyTestRow(model: keyEntry) { [services] in
             await CloudPlanner(controller: services.controller, secrets: services.secrets).testConnection()
@@ -156,6 +139,7 @@ struct AssistantSettingsView: View {
     @AppStorage(AppSettings.assistantCommandTimeoutKey) private var commandTimeout = AppSettings.defaultAssistantCommandTimeout
     @AppStorage(AppSettings.controlRetryMaxKey) private var retryMax = AppSettings.defaultControlRetryMax
     @AppStorage(AppSettings.controlParallelDevicesKey) private var parallelDevices = AppSettings.defaultControlParallelDevices
+    @AppStorage(AppSettings.plannerProviderKey) private var provider = AppSettings.defaultPlannerProvider
 
     private let services: AppServices
 
@@ -176,7 +160,17 @@ struct AssistantSettingsView: View {
             } header: {
                 Text("Safety")
             } footer: {
-                SettingsFootnote("Housekeeper requests follow the housekeeper's own confirmation policy (Settings → AI Models). Changes apply to the next command; the controller re-reads these settings when a command starts.")
+                SettingsFootnote("Housekeeper requests follow the housekeeper's own confirmation policy (see Housekeeper agent below). Changes apply to the next command; the controller re-reads these settings when a command starts.")
+            }
+
+            if provider.isCloud {
+                HousekeeperSettingsSection(services: services)
+            } else {
+                Section {
+                    SettingsFootnote("The housekeeper agent needs a Cloud LLM: choose a provider on the AI Models tab.")
+                } header: {
+                    Text("Housekeeper agent")
+                }
             }
         }
         .formStyle(.grouped)

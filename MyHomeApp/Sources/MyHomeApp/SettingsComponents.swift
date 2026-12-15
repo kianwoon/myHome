@@ -129,6 +129,17 @@ enum SettingsSpacing {
     static var caption: CGFloat? { MacTheme.look.map { CGFloat($0.settings.captionSpacing) } }
 }
 
+// MARK: - Text field
+
+extension View {
+    /// The one look for every EDITABLE single-line field in Settings: the standard rounded border,
+    /// text left-aligned. Read-only values stay plain `Text`.
+    func settingsField() -> some View {
+        textFieldStyle(.roundedBorder)
+            .multilineTextAlignment(.leading)
+    }
+}
+
 // MARK: - Footnote
 
 /// A section footer or explanatory note: caption, secondary, always left-aligned.

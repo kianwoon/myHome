@@ -38,6 +38,7 @@ struct WakeWordSettingsSection: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 TextField("Wake phrase", text: $draft, prompt: Text(AppSettings.defaultWakeWordPhrase.capitalized))
+                    .settingsField()
                     .onSubmit(savePhrase)
                 Button("Save", action: savePhrase)
                     .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || draft == wake.phrase)

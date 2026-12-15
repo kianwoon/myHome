@@ -258,6 +258,21 @@ public final class SecretKeyEntryModel: ObservableObject {
         return "Last saved \(how) at \(when) (\(audit.length) chars, ending \(audit.fingerprint))\(result)"
     }
 
+    /// ONE line for the key status: the saved line plus whatever the audit adds that it does not
+    /// already say. "Saved key ending …1d0b, saved Nov 5, 2026 at 10:00 PM · typed, 73 chars".
+    /// When the last save is not the key now stored (or failed), the audit is spelled out in full.
+    public func statusLine(now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current) -> String {
+        let saved = savedLine(now: now, calendar: calendar, locale: locale)
+        guard let audit = lastAudit else { return saved }
+        let how = audit.source == .clipboard ? "pasted" : "typed"
+        if audit.saved, stored.source == .keychain, let value = stored.value,
+           KeyFingerprint.ending(value) == audit.fingerprint {
+            let when = storedDate == nil ? ", saved \(Self.format(audit.date, now: now, calendar: calendar, locale: locale))" : ""
+            return "\(saved)\(when) · \(how), \(audit.length) chars"
+        }
+        return (auditLine(now: now, calendar: calendar, locale: locale)).map { "\(saved) · \($0)" } ?? saved
+    }
+
     /// Test the SAVED key: `run` must resolve the key from the store itself; this
     /// re-reads the store first so the fingerprint shown is the one being tested.
     public func test(_ run: () async -> String) async {

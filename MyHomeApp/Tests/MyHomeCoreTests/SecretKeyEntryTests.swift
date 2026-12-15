@@ -283,6 +283,21 @@ final class SecretKeyEntryTests: XCTestCase {
         XCTAssertEqual(makeModel(store).lastAudit, audit)
     }
 
+    /// The one status line: a good save adds only how and how long; a refused save spells the audit out.
+    func testStatusLineMergesSavedAndAudit() {
+        let store = RecordingSecretStore()
+        let model = makeModel(store)
+        model.fieldText = keyB
+        model.save()
+        let line = model.statusLine()
+        XCTAssertTrue(line.hasPrefix(model.savedLine()), line)
+        XCTAssertTrue(line.hasSuffix(" · typed, 73 chars"), line)
+        XCTAssertFalse(line.contains(keyB))
+        model.fieldText = "abc def"
+        model.save()
+        XCTAssertTrue(model.statusLine().contains("NOT saved"), model.statusLine())
+    }
+
     func testClipboardAuditLineAndRefusedSaveIsAudited() {
         let store = RecordingSecretStore()
         let model = makeModel(store)

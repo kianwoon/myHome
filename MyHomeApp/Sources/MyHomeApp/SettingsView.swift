@@ -86,10 +86,10 @@ private struct CloudSettingsView: View {
                 if signInFormVisible {
                     TextField("Email", text: $accountEmail,
                               prompt: Text("you@example.com"))
-                        .textFieldStyle(.roundedBorder)
+                        .settingsField()
                     TextField("Country code", text: $accountCountry,
                               prompt: Text("digits, e.g. 49"))
-                        .textFieldStyle(.roundedBorder)
+                        .settingsField()
                     HStack(spacing: 10) {
                         Button(phase == .sending ? "Sending…" : "Send Code") {
                             sendCode()
@@ -102,7 +102,7 @@ private struct CloudSettingsView: View {
                 if phase == .awaitingCode || phase == .verifying {
                     TextField("Verification code", text: $code,
                               prompt: Text("code from email"))
-                        .textFieldStyle(.roundedBorder)
+                        .settingsField()
                     HStack(spacing: 10) {
                         Button("Verify") { verifyCode() }
                             .disabled(!canVerify)
@@ -127,13 +127,13 @@ private struct CloudSettingsView: View {
                 DisclosureGroup("Advanced: Tuya IoT Platform (optional)",
                                 isExpanded: $advancedExpanded) {
                     TextField("Access ID", text: $apiKey)
-                        .textFieldStyle(.roundedBorder)
+                        .settingsField()
                     SecureField(
                         "Access Secret",
                         text: $apiSecret,
                         prompt: Text(maskedSecret.isEmpty ? "Required" : "Leave blank to keep \(maskedSecret)")
                     )
-                    .textFieldStyle(.roundedBorder)
+                    .settingsField()
                     Picker("Region", selection: $apiRegion) {
                         ForEach(regions, id: \.self) { region in
                             Text(regionLabel(region)).tag(region)

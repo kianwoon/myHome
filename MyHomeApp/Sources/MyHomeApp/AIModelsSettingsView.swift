@@ -21,7 +21,7 @@ struct AIModelsSettingsView: View {
     var body: some View {
         Form {
             Section {
-                SettingsFootnote(Self.routingNote)
+                ForEach(Self.routingNotes, id: \.self) { SettingsFootnote($0) }
             } header: {
                 Text("How requests are handled")
             }
@@ -49,8 +49,6 @@ struct AIModelsSettingsView: View {
             } footer: {
                 SettingsFootnote(plannerNote)
             }
-
-            if provider.isCloud { HousekeeperSettingsSection(services: services) }
         }
         .formStyle(.grouped)
         .padding(.top, 4)
@@ -59,7 +57,11 @@ struct AIModelsSettingsView: View {
     }
 
     // allow-hardcode: UI copy.
-    static let routingNote = "1. The built-in parser handles \u{201C}yes\u{201D}/\u{201C}no\u{201D} for a pending confirmation and, when the fast path is on, direct single-device commands (\u{201C}turn on the desk lamp\u{201D}) and simple questions (\u{201C}how many lights are on?\u{201D}) on this Mac. 2. With a Cloud LLM configured and the housekeeper agent on, everything else goes to the housekeeper: it sees the live state of every device, acts through tools, answers questions from real state, and asks only when it truly cannot decide. 3. Without a Cloud LLM, Jev (when on) classifies the request and the parser answers what it can."
+    static let routingNotes = [
+        "The built-in parser handles yes/no confirmations and simple direct commands on this Mac.",
+        "With a Cloud LLM and the housekeeper on, everything else goes to the housekeeper, which sees live device state and acts through tools.",
+        "Without a Cloud LLM, Jev (when on) classifies the request and the parser answers what it can.",
+    ]
     // allow-hardcode: UI copy.
     static let jevOffNote = "Off: nothing is sent to Jev."
 

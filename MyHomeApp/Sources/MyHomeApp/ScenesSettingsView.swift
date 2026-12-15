@@ -162,7 +162,7 @@ struct ScenesSettingsView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 TextField("Name", text: scene.name)
-                    .textFieldStyle(.roundedBorder)
+                    .settingsField()
                 phrasesEditor(scene.phrases)
                 Divider()
                 Text("Steps").font(.headline)
@@ -200,7 +200,7 @@ struct ScenesSettingsView: View {
                     TextField("Phrase", text: Binding(
                         get: { phrases.wrappedValue.indices.contains(index) ? phrases.wrappedValue[index] : "" },
                         set: { if phrases.wrappedValue.indices.contains(index) { phrases.wrappedValue[index] = $0 } }))
-                        .textFieldStyle(.roundedBorder)
+                        .settingsField()
                     Button { if phrases.wrappedValue.indices.contains(index) { phrases.wrappedValue.remove(at: index) } } label: { Image(systemName: "minus.circle") }
                         .buttonStyle(.borderless)
                 }
@@ -246,7 +246,7 @@ struct ScenesSettingsView: View {
             Image(systemName: "clock")
             Text("Wait")
             TextField("Seconds", value: seconds, format: .number)
-                .textFieldStyle(.roundedBorder)
+                .settingsField()
                 .frame(width: 56)
             Stepper("Seconds", value: seconds, in: AppSettings.sceneWaitSecondsRange)
                 .labelsHidden()

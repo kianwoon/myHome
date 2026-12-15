@@ -41,10 +41,7 @@ struct SecretKeyEntryView: View {
         if let typed = model.typedFingerprint {
             SettingsResultMessage(.warning("Typed (not saved): ending \(typed)"))
         }
-        Text(model.savedLine()).font(.caption).foregroundStyle(.secondary)
-        if let audit = model.auditLine() {
-            Text(audit).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-        }
+        Text(model.statusLine()).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
         if !model.warning.isEmpty {
             SettingsResultMessage(.warning(model.warning))
         }
@@ -96,8 +93,11 @@ private struct PlainKeyTextField: NSViewRepresentable {
     func makeNSView(context: Context) -> NSTextField {
         let field = NSTextField(string: text)
         field.delegate = context.coordinator
+        // Same look as SwiftUI's .roundedBorder (see settingsField()).
+        field.isBezeled = true
         field.bezelStyle = .roundedBezel
         field.isBordered = true
+        field.alignment = .left
         field.usesSingleLineMode = true
         field.lineBreakMode = .byClipping
         field.cell?.isScrollable = true

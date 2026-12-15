@@ -1,6 +1,6 @@
-// Settings → AI Models → Housekeeper agent: the Cloud LLM tool-calling loop
+// Settings → Assistant → Housekeeper agent: the Cloud LLM tool-calling loop
 // that handles everything the parser's fast path does not. Embedded in the
-// AI Models form; any change rebuilds the agent via services.reloadHousekeeper().
+// Assistant form (shown only with a Cloud LLM); any change rebuilds the agent via services.reloadHousekeeper().
 import MyHomeCore
 import SwiftUI
 
@@ -17,6 +17,7 @@ struct HousekeeperSettingsSection: View {
     @AppStorage(AppSettings.housekeeperConfirmMaxDevicesKey) private var confirmMaxDevices = AppSettings.defaultHousekeeperConfirmMaxDevices
     @AppStorage(AppSettings.housekeeperConfirmMaxRoomsKey) private var confirmMaxRooms = AppSettings.defaultHousekeeperConfirmMaxRooms
     @AppStorage(AppSettings.assistantSayURLEnabledKey) private var sayURLEnabled = AppSettings.defaultAssistantSayURLEnabled
+    @AppStorage(AppSettings.plannerInstructionsKey) private var housekeeperInstructions = ""
     @ObservedObject private var notes: HouseholdNotes
     @State private var drafts: [String: String] = [:]
     @State private var newNote = ""
@@ -65,16 +66,43 @@ struct HousekeeperSettingsSection: View {
             Text("Native function calling").tag(AppSettings.ToolCallMode.native)
             Text("Text protocol").tag(AppSettings.ToolCallMode.text)
         }
-        SettingsValueStepper("Max model steps per request", valueText: "\(maxIterations)", value: $maxIterations, range: AppSettings.housekeeperMaxIterationsRange)
-        SettingsValueStepper("Max tool calls per request", valueText: "\(maxToolCalls)", value: $maxToolCalls, range: AppSettings.housekeeperMaxToolCallsRange)
-        SettingsValueStepper("Request time limit", valueText: String(format: "%.0fs", turnTimeout), value: $turnTimeout, range: AppSettings.housekeeperTurnTimeoutRange, step: 10)
-        SettingsValueStepper("Model call time limit", valueText: String(format: "%.0fs", requestTimeout), value: $requestTimeout, range: AppSettings.housekeeperRequestTimeoutRange, step: 5)
-        SettingsValueStepper("Remember", valueText: "\(memoryTurns) turns", value: $memoryTurns, range: AppSettings.housekeeperMemoryTurnsRange)
-        SettingsValueStepper("Forget the conversation after", valueText: String(format: "%.0f min", memoryIdle / 60), value: $memoryIdle, range: AppSettings.housekeeperMemoryIdleRange, step: 60)
-        SettingsValueStepper("Ask when a request spans rooms and touches more than", valueText: "\(confirmMaxDevices) devices", value: $confirmMaxDevices, range: AppSettings.housekeeperConfirmMaxDevicesRange)
-        SettingsValueStepper("Rooms one request may span without asking", valueText: "\(confirmMaxRooms)", value: $confirmMaxRooms, range: AppSettings.housekeeperConfirmMaxRoomsRange)
+        DisclosureGroup("Advanced: Housekeeper limits") {
+            SettingsValueStepper("Max model steps per request", valueText: "\(maxIterations)", value: $maxIterations, range: AppSettings.housekeeperMaxIterationsRange)
+            SettingsValueStepper("Max tool calls per request", valueText: "\(maxToolCalls)", value: $maxToolCalls, range: AppSettings.housekeeperMaxToolCallsRange)
+            SettingsValueStepper("Request time limit", valueText: String(format: "%.0fs", turnTimeout), value: $turnTimeout, range: AppSettings.housekeeperTurnTimeoutRange, step: 10)
+            SettingsValueStepper("Model call time limit", valueText: String(format: "%.0fs", requestTimeout), value: $requestTimeout, range: AppSettings.housekeeperRequestTimeoutRange, step: 5)
+            SettingsValueStepper("Remember", valueText: "\(memoryTurns) turns", value: $memoryTurns, range: AppSettings.housekeeperMemoryTurnsRange)
+            SettingsValueStepper("Forget the conversation after", valueText: String(format: "%.0f min", memoryIdle / 60), value: $memoryIdle, range: AppSettings.housekeeperMemoryIdleRange, step: 60)
+            SettingsValueStepper("Ask when a request spans rooms and touches more than", valueText: "\(confirmMaxDevices) devices", value: $confirmMaxDevices, range: AppSettings.housekeeperConfirmMaxDevicesRange)
+            SettingsValueStepper("Rooms one request may span without asking", valueText: "\(confirmMaxRooms)", value: $confirmMaxRooms, range: AppSettings.housekeeperConfirmMaxRoomsRange)
+        }
+        instructionsEditor
         Toggle("Allow myhome://say and --say commands (diagnostics)", isOn: $sayURLEnabled)
         SettingsFootnote("Off by default: any local process can open the scheme. Text sent this way can never confirm a pending action (\u{201C}yes\u{201D}). For a one-off diagnostic run, launch with MYHOME_DIAGNOSTICS=1 instead.")
+    }
+
+    private var instructionsEditor: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Housekeeper instructions")
+            TextEditor(text: $housekeeperInstructions)
+                .font(.caption.monospaced())
+                .frame(minHeight: 90)
+                .overlay(alignment: .topLeading) {
+                    if housekeeperInstructions.isEmpty {
+                        Text(AppSettings.housekeeperEnabled() ? PlannerPersona.agent : CloudPlanner.defaultInstructions)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.tertiary)
+                            .padding(.horizontal, 5).padding(.vertical, 8)
+                            .allowsHitTesting(false)
+                    }
+                }
+            HStack {
+                SettingsFootnote(housekeeperInstructions.isEmpty ? "Using the default housekeeper." : "Custom instructions in use.")
+                Spacer()
+                Button("Reset to default") { housekeeperInstructions = "" }
+                    .disabled(housekeeperInstructions.isEmpty)
+            }
+        }
     }
 
     @ViewBuilder private var notesEditor: some View {
@@ -82,6 +110,7 @@ struct HousekeeperSettingsSection: View {
         ForEach(notes.notes) { note in
             HStack {
                 TextField("Note", text: draftBinding(for: note))
+                    .settingsField()
                     .onSubmit { notes.update(id: note.id, text: drafts[note.id] ?? note.text) }
                 Button { notes.remove(id: note.id) } label: { Image(systemName: "trash") }
                     .buttonStyle(.borderless)
@@ -91,7 +120,8 @@ struct HousekeeperSettingsSection: View {
             SettingsFootnote("No notes yet. Say \u{201C}remember \u{2026}\u{201D} to the assistant or add one here.")
         }
         HStack {
-            TextField("New note, e.g. the desk lamp is the one by the window", text: $newNote)
+            TextField("New note", text: $newNote, prompt: Text("e.g. the desk lamp is the one by the window"))
+                .settingsField()
                 .onSubmit(addNote)
             Button("Add", action: addNote)
                 .disabled(newNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

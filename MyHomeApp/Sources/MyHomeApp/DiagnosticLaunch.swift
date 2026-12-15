@@ -4,7 +4,7 @@
 //   MyHome --say "dim the study light"                    (launch argument)
 //   MyHome --probe-tools                                  (tool-call probe)
 // Both say forms are OFF by default (any local process can open a scheme):
-// enable them in Settings → Housekeeper, or launch with MYHOME_DIAGNOSTICS=1.
+// enable them in Settings → Assistant → Housekeeper, or launch with MYHOME_DIAGNOSTICS=1.
 import AppKit
 import Foundation
 import MyHomeCore

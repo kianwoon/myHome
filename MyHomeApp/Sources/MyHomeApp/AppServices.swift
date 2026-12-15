@@ -399,7 +399,7 @@ final class AppServices {
         reloadHousekeeper()
     }
 
-    /// Re-reads Settings → AI Models → Housekeeper agent (and the Cloud LLM
+    /// Re-reads Settings → Assistant → Housekeeper agent (and the Cloud LLM
     /// provider it runs on). The agent is detached while disabled.
     func reloadHousekeeper() {
         housekeeper.transport = AgentTransportFactory.make(secrets: secrets, requestTimeout: AppSettings.housekeeperRequestTimeout())

@@ -20,12 +20,16 @@ struct JevSettingsFields: View {
 
     var body: some View {
         TextField("Decisions endpoint", text: $endpoint, prompt: Text(AppSettings.defaultJevEndpoint))
+            .settingsField()
         TextField("Model", text: $model, prompt: Text(AppSettings.jevModelPlaceholder))
+            .settingsField()
         SecretKeyEntryView(model: keyEntry, placeholder: keyPrompt)
-        SettingsSliderRow(title: "Accept at", value: $threshold, range: AppSettings.jevThresholdRange,
-                          step: AppSettings.jevThresholdStep, valueText: "\(Int((threshold * 100).rounded()))%")
-        SettingsValueStepper("Request timeout (per attempt)", valueText: String(format: "%.0fs", timeout),
-                             value: $timeout, range: AppSettings.jevTimeoutRange, step: 1)
+        DisclosureGroup("Advanced: Jev tuning") {
+            SettingsSliderRow(title: "Accept at", value: $threshold, range: AppSettings.jevThresholdRange,
+                              step: AppSettings.jevThresholdStep, valueText: "\(Int((threshold * 100).rounded()))%")
+            SettingsValueStepper("Request timeout (per attempt)", valueText: String(format: "%.0fs", timeout),
+                                 value: $timeout, range: AppSettings.jevTimeoutRange, step: 1)
+        }
         SecretKeyTestRow(model: keyEntry) { [services] in await JevCommandDecider(secrets: services.secrets).testConnection() }
             .onAppear { keyEntry.onStoredKeyChange = { [services] in services.reloadPlanner() } }
     }

@@ -32,11 +32,11 @@ struct BriturnCloudSettingsView: View {
                 }
             } else {
                 TextField("Email", text: $email, prompt: Text("Briturn account email"))
-                    .textFieldStyle(.roundedBorder)
+                    .settingsField()
                     .textContentType(.username)
                     .disabled(isWorking || isRestoring)
                 SecureField("Password", text: $password)
-                    .textFieldStyle(.roundedBorder)
+                    .settingsField()
                     .textContentType(.password)
                     .disabled(isWorking || isRestoring)
                     .onSubmit { if canSignIn { signIn() } }
