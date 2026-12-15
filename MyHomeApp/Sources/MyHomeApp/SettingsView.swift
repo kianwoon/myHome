@@ -23,7 +23,7 @@ struct SettingsView: View {
                 .tabItem { Label("AI Models", systemImage: "sparkles") }
             AssistantSettingsView(services: AppServices.shared)
                 .tabItem { Label("Assistant", systemImage: "checkmark.shield") }
-            ScenesSettingsView(services: AppServices.shared)
+            ScenesSettingsView(services: AppServices.shared, inWindow: false)
                 .tabItem { Label("Scenes", systemImage: "play.square.stack") }
             KEFSpeakersSettingsView()
                 .tabItem { Label("Speakers", systemImage: "speaker.wave.2") }

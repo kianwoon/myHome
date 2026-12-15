@@ -40,7 +40,7 @@ struct MyHomeApp: App {
         // Sidebar + page + details inspector (see HomeWindow.swift).
         .defaultSize(width: 1120, height: 760)
         .commands {
-            CommandGroup(replacing: .newItem) {}
+            NewSceneCommands()
         }
 
         Settings {
