@@ -148,20 +148,23 @@ struct InspectorWindowGrowth: ViewModifier {
         stopFollowing()
         let start = window.frame
         let end = closedFrame(window)
-        guard end.width < start.width else { return finishClose(window, at: nil) }
         let began = Date()
         let timeout = MacTheme.look?.macPanel.closeTimeout ?? 0
+        // Runs for the whole timeout, not just until the first landing: a close made while the
+        // opening is still animating would otherwise see AppKit carry on widening the window after.
         let timer = Timer(timeInterval: 1.0 / 120, repeats: true) { _ in
             MainActor.assumeIsolated {
                 let minimum = window.minSize.width
-                if minimum <= end.width || Date().timeIntervalSince(began) > timeout {
+                if Date().timeIntervalSince(began) > timeout {
                     if minimum > end.width {
                         AppLog.store.notice("panel: window minimum stayed \(Int(minimum), privacy: .public); restored at once")
                     }
                     return finishClose(window, at: end)
                 }
-                let width = min(max(minimum, end.width), window.frame.width)
-                let progress = (start.width - width) / (start.width - end.width)
+                let width = max(minimum, end.width)
+                guard abs(window.frame.width - width) >= 1 else { return }
+                let travel = max(start.width - end.width, 1)
+                let progress = min(max((start.width - width) / travel, 0), 1)
                 let x = start.minX + (end.minX - start.minX) * progress
                 window.setFrame(CGRect(x: x, y: start.minY, width: width, height: start.height),
                                 display: true, animate: false)
