@@ -174,7 +174,8 @@ struct InspectorWindowGrowth: ViewModifier {
                 }
                 return finishClose(window, at: end)
             }
-            let width = max(minimum, end.width)
+            // Only ever narrows: when AppKit has already shrunk the window itself, never widen it back.
+            let width = min(max(minimum, end.width), frame.width)
             guard abs(frame.width - width) >= 1 else { return }
             let travel = max(start.width - end.width, 1)
             let progress = min(max((start.width - width) / travel, 0), 1)
