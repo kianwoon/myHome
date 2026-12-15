@@ -51,6 +51,8 @@
 		</dict>
 		<key>tile</key>
 		<dict>
+			<key>height</key>
+			<real>136</real>
 			<key>onFillOpacity</key>
 			<real>0.93999999999999995</real>
 			<key>onShadowBlur</key>
@@ -61,6 +63,10 @@
 			<real>0.12</real>
 			<key>radius</key>
 			<real>20</real>
+			<key>spacing</key>
+			<real>14</real>
+			<key>width</key>
+			<real>232</real>
 		</dict>
 		<key>tileSubtext</key>
 		<dict>
@@ -191,6 +197,13 @@
 		<real>0.72199999999999998</real>
 		<key>r</key>
 		<real>1</real>
+	</dict>
+	<key>dayHours</key>
+	<dict>
+		<key>dayEnd</key>
+		<string>19:00</string>
+		<key>dayStart</key>
+		<string>07:00</string>
 	</dict>
 	<key>home</key>
 	<dict>

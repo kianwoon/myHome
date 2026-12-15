@@ -102,6 +102,9 @@ struct HomeFanControl: View {
     @EnvironmentObject private var store: DeviceStore
     let device: Device
     let state: DeviceState
+    /// False on a tile, where the icon is the switch.
+    var showsSwitch = true
+    var sliderWidth: CGFloat = 150
 
     /// Speed dp can be local-only; a cloud status without it leaves no control.
     private var speedWritable: Bool {
@@ -112,7 +115,7 @@ struct HomeFanControl: View {
         HStack(spacing: 12) {
             if let key = state.fanSpeedKey {
                 HomeLevelSlider(value: Double(state.fanSpeed), range: 1...Double(state.fanSpeedMax), step: 1,
-                                active: store.isOn(device),
+                                width: sliderWidth, active: store.isOn(device),
                                 label: "\(store.displayTitle(for: device)) speed",
                                 text: { "\(Int($0.rounded()))" }) { value in
                     let level = Int(value.rounded())
@@ -123,8 +126,10 @@ struct HomeFanControl: View {
                 }
                 .disabled(!speedWritable)
             }
-            HomeRowSwitch(title: store.displayTitle(for: device), isOn: store.isOn(device)) { on in
-                Task { await store.dashboardPower(device, to: on) }
+            if showsSwitch {
+                HomeRowSwitch(title: store.displayTitle(for: device), isOn: store.isOn(device)) { on in
+                    Task { await store.dashboardPower(device, to: on) }
+                }
             }
         }
     }
@@ -135,21 +140,26 @@ struct HomeKEFControl: View {
     @EnvironmentObject private var store: DeviceStore
     @StateObject private var runner = KEFCommandRunner()
     let device: Device
+    /// False on a tile, where the icon is the switch.
+    var showsSwitch = true
+    var sliderWidth: CGFloat = 150
 
     private var writable: Bool { store.reachability(for: device) != .offline && store.kefState(for: device) != nil }
 
     var body: some View {
         HStack(spacing: 12) {
             HomeLevelSlider(value: store.kefState(for: device)?.volume.map(Double.init),
-                            range: 0...Double(store.kefVolumeCeiling(for: device)), step: 1,
+                            range: 0...Double(store.kefVolumeCeiling(for: device)), step: 1, width: sliderWidth,
                             label: "\(store.displayTitle(for: device)) volume", text: homePercent) { value in
                 Task { await runner.run(.volume(Int(value.rounded())), on: device) }
             }
             .disabled(!writable || store.kefState(for: device)?.volume == nil)
-            HomeRowSwitch(title: store.displayTitle(for: device), isOn: store.kefPower(for: device) == true) { on in
-                Task { await runner.run(.power(on), on: device) }
+            if showsSwitch {
+                HomeRowSwitch(title: store.displayTitle(for: device), isOn: store.kefPower(for: device) == true) { on in
+                    Task { await runner.run(.power(on), on: device) }
+                }
+                .disabled(!writable)
             }
-            .disabled(!writable)
         }
     }
 }
@@ -159,12 +169,13 @@ struct HomeCastControl: View {
     @EnvironmentObject private var store: DeviceStore
     @StateObject private var runner = KEFCommandRunner()
     let device: Device
+    var sliderWidth: CGFloat = 150
 
     var body: some View {
         let range = store.castConfig.volumeRange
         let state = store.castState(for: device)
         HomeLevelSlider(value: state?.volume.map(Double.init),
-                        range: Double(range.lowerBound)...Double(range.upperBound), step: 1,
+                        range: Double(range.lowerBound)...Double(range.upperBound), step: 1, width: sliderWidth,
                         label: "\(store.displayTitle(for: device)) volume", text: homePercent) { value in
             Task { await runner.run(.volume(Int(value.rounded())), on: device) }
         }

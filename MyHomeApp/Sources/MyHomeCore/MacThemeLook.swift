@@ -33,6 +33,10 @@ public struct MacGlowLook: Decodable, Sendable {
         public let borderWidth: Double
     }
     public struct Tile: Decodable, Sendable {
+        /// The Mac's fixed tile size and the gap between tiles (the iPad's tile, as on the design boards).
+        public let width: Double
+        public let height: Double
+        public let spacing: Double
         public let radius: Double
         public let onFillOpacity: Double
         public let onShadowOpacity: Double

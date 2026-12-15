@@ -176,6 +176,13 @@
 		<key>titleSpacing</key>
 		<real>16</real>
 	</dict>
+	<key>dayHours</key>
+	<dict>
+		<key>dayEnd</key>
+		<string>19:00</string>
+		<key>dayStart</key>
+		<string>07:00</string>
+	</dict>
 	<key>detail</key>
 	<dict>
 		<key>backSymbol</key>
@@ -197,78 +204,6 @@
 	</dict>
 	<key>fontDesign</key>
 	<string>default</string>
-	<key>typography</key>
-	<dict>
-		<key>contentCap</key>
-		<string>accessibility5</string>
-		<key>gridCap</key>
-		<string>accessibility3</string>
-		<key>singleColumnFrom</key>
-		<string>accessibility1</string>
-		<key>textStyles</key>
-		<array>
-			<dict>
-				<key>style</key>
-				<string>caption2</string>
-				<key>upTo</key>
-				<real>12</real>
-			</dict>
-			<dict>
-				<key>style</key>
-				<string>caption</string>
-				<key>upTo</key>
-				<real>13</real>
-			</dict>
-			<dict>
-				<key>style</key>
-				<string>footnote</string>
-				<key>upTo</key>
-				<real>14.5</real>
-			</dict>
-			<dict>
-				<key>style</key>
-				<string>subheadline</string>
-				<key>upTo</key>
-				<real>15.5</real>
-			</dict>
-			<dict>
-				<key>style</key>
-				<string>callout</string>
-				<key>upTo</key>
-				<real>16.5</real>
-			</dict>
-			<dict>
-				<key>style</key>
-				<string>body</string>
-				<key>upTo</key>
-				<real>19</real>
-			</dict>
-			<dict>
-				<key>style</key>
-				<string>title3</string>
-				<key>upTo</key>
-				<real>21</real>
-			</dict>
-			<dict>
-				<key>style</key>
-				<string>title2</string>
-				<key>upTo</key>
-				<real>25</real>
-			</dict>
-			<dict>
-				<key>style</key>
-				<string>title</string>
-				<key>upTo</key>
-				<real>31</real>
-			</dict>
-			<dict>
-				<key>style</key>
-				<string>largeTitle</string>
-				<key>upTo</key>
-				<real>1000</real>
-			</dict>
-		</array>
-	</dict>
 	<key>glass</key>
 	<dict>
 		<key>dimmedOpacity</key>
@@ -376,7 +311,7 @@
 		<key>hueTolerance</key>
 		<real>0.01</real>
 		<key>identifyPulseSeconds</key>
-		<real>0.8</real>
+		<real>0.80000000000000004</real>
 		<key>identifyPulses</key>
 		<integer>2</integer>
 		<key>lampBorder</key>
@@ -454,6 +389,33 @@
 			<integer>67</integer>
 			<integer>100</integer>
 		</array>
+	</dict>
+	<key>myRoom</key>
+	<dict>
+		<key>buttonSpacing</key>
+		<real>6</real>
+		<key>ceilingDbm</key>
+		<real>0.0</real>
+		<key>glyphSize</key>
+		<real>17</real>
+		<key>horizontalPadding</key>
+		<real>14</real>
+		<key>marginDb</key>
+		<real>6</real>
+		<key>minimumDbm</key>
+		<real>-85</real>
+		<key>noticeSeconds</key>
+		<real>8</real>
+		<key>radioPollSeconds</key>
+		<real>0.25</real>
+		<key>radioWaitSeconds</key>
+		<real>3</real>
+		<key>scanSeconds</key>
+		<real>2</real>
+		<key>symbol</key>
+		<string>mappin.and.ellipse</string>
+		<key>textSize</key>
+		<real>15</real>
 	</dict>
 	<key>pad</key>
 	<dict>
@@ -606,33 +568,6 @@
 			<real>17</real>
 		</dict>
 	</dict>
-	<key>myRoom</key>
-	<dict>
-		<key>buttonSpacing</key>
-		<real>6</real>
-		<key>ceilingDbm</key>
-		<real>0</real>
-		<key>glyphSize</key>
-		<real>17</real>
-		<key>horizontalPadding</key>
-		<real>14</real>
-		<key>marginDb</key>
-		<real>6</real>
-		<key>minimumDbm</key>
-		<real>-85</real>
-		<key>noticeSeconds</key>
-		<real>8</real>
-		<key>radioPollSeconds</key>
-		<real>0.25</real>
-		<key>radioWaitSeconds</key>
-		<real>3</real>
-		<key>scanSeconds</key>
-		<real>2</real>
-		<key>symbol</key>
-		<string>mappin.and.ellipse</string>
-		<key>textSize</key>
-		<real>15</real>
-	</dict>
 	<key>phone</key>
 	<dict>
 		<key>capsuleButton</key>
@@ -782,14 +717,14 @@
 		<real>11</real>
 		<key>sectionSpacing</key>
 		<real>22</real>
-		<key>tabBarClearance</key>
-		<real>24</real>
 		<key>sectionTitleSize</key>
 		<real>18</real>
 		<key>sidePadding</key>
 		<real>20</real>
 		<key>stateAnimationSeconds</key>
 		<real>0.29999999999999999</real>
+		<key>tabBarClearance</key>
+		<real>24</real>
 	</dict>
 	<key>tabBar</key>
 	<dict>
@@ -812,8 +747,6 @@
 		<real>10</real>
 		<key>glyphSize</key>
 		<real>26</real>
-		<key>longPressSeconds</key>
-		<real>0.4</real>
 		<key>horizontalPadding</key>
 		<real>12</real>
 		<key>iconSize</key>
@@ -822,12 +755,8 @@
 		<real>11</real>
 		<key>keepOnSymbol</key>
 		<string>lock.fill</string>
-		<key>updatingGlyphSize</key>
-		<real>11</real>
-		<key>updatingOpacity</key>
-		<real>0.45</real>
-		<key>updatingSymbol</key>
-		<string>arrow.triangle.2.circlepath</string>
+		<key>longPressSeconds</key>
+		<real>0.40000000000000002</real>
 		<key>minHeight</key>
 		<real>64</real>
 		<key>nameLines</key>
@@ -858,6 +787,12 @@
 		<real>10</real>
 		<key>stateSize</key>
 		<real>13</real>
+		<key>updatingGlyphSize</key>
+		<real>11</real>
+		<key>updatingOpacity</key>
+		<real>0.45000000000000001</real>
+		<key>updatingSymbol</key>
+		<string>arrow.triangle.2.circlepath</string>
 		<key>verticalPadding</key>
 		<real>10</real>
 	</dict>
@@ -869,6 +804,78 @@
 		<string>gray</string>
 		<key>minContrast</key>
 		<real>3</real>
+	</dict>
+	<key>typography</key>
+	<dict>
+		<key>contentCap</key>
+		<string>accessibility5</string>
+		<key>gridCap</key>
+		<string>accessibility3</string>
+		<key>singleColumnFrom</key>
+		<string>accessibility1</string>
+		<key>textStyles</key>
+		<array>
+			<dict>
+				<key>style</key>
+				<string>caption2</string>
+				<key>upTo</key>
+				<real>12</real>
+			</dict>
+			<dict>
+				<key>style</key>
+				<string>caption</string>
+				<key>upTo</key>
+				<real>13</real>
+			</dict>
+			<dict>
+				<key>style</key>
+				<string>footnote</string>
+				<key>upTo</key>
+				<real>14.5</real>
+			</dict>
+			<dict>
+				<key>style</key>
+				<string>subheadline</string>
+				<key>upTo</key>
+				<real>15.5</real>
+			</dict>
+			<dict>
+				<key>style</key>
+				<string>callout</string>
+				<key>upTo</key>
+				<real>16.5</real>
+			</dict>
+			<dict>
+				<key>style</key>
+				<string>body</string>
+				<key>upTo</key>
+				<real>19</real>
+			</dict>
+			<dict>
+				<key>style</key>
+				<string>title3</string>
+				<key>upTo</key>
+				<real>21</real>
+			</dict>
+			<dict>
+				<key>style</key>
+				<string>title2</string>
+				<key>upTo</key>
+				<real>25</real>
+			</dict>
+			<dict>
+				<key>style</key>
+				<string>title</string>
+				<key>upTo</key>
+				<real>31</real>
+			</dict>
+			<dict>
+				<key>style</key>
+				<string>largeTitle</string>
+				<key>upTo</key>
+				<real>1000</real>
+			</dict>
+		</array>
 	</dict>
 	<key>voice</key>
 	<dict>
