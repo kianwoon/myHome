@@ -87,8 +87,11 @@ struct ScenesSettingsView: View {
     @ObservedObject private var registry = SceneRunRegistry.shared
     @State private var selection: UUID?
     private let controller: DeviceController
+    /// True in the dashboard window: adds the toolbar button and the File ▸ New Scene action.
+    private let inWindow: Bool
 
-    init(services: AppServices) {
+    init(services: AppServices, inWindow: Bool = true) {
+        self.inWindow = inWindow
         _scenes = ObservedObject(wrappedValue: services.scenes)
         _store = ObservedObject(wrappedValue: services.store)
         controller = services.controller
@@ -125,6 +128,16 @@ struct ScenesSettingsView: View {
             }
         }
         .onAppear { if selection == nil { selection = scenes.scenes.first?.id } }
+        .toolbar {
+            if inWindow {
+                ToolbarItem {
+                    Button { addScene() } label: { Label("New Scene", systemImage: "plus") }
+                        .buttonStyle(.borderedProminent)
+                        .help("Create a new scene (⌘N)")
+                }
+            }
+        }
+        .focusedSceneValue(\.addSceneAction, inWindow ? { addScene() } : nil)
     }
 
     private func addScene() {
