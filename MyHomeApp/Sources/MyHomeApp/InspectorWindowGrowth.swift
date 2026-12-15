@@ -97,6 +97,11 @@ struct InspectorWindowGrowth: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndLiveResizeNotification)) { note in
                 if let window, note.object as? NSWindow === window, isPresented { resizedWhileOpen = true }
             }
+            // TEMP motion log (remove before shipping).
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResizeNotification)) { note in
+                guard let window, note.object as? NSWindow === window else { return }
+                AppLog.store.notice("panel-resize t=\(Date().timeIntervalSince1970, privacy: .public) open=\(isPresented, privacy: .public) winX=\(Int(window.frame.minX), privacy: .public) winW=\(Int(window.frame.width), privacy: .public)")
+            }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { note in
                 if let window, note.object as? NSWindow === window { onFullScreen(true) }
             }
@@ -165,11 +170,15 @@ struct InspectorWindowGrowth: ViewModifier {
         let end = closedFrame(window)
         let began = Date()
         let timeout = MacTheme.look?.macPanel.closeTimeout ?? 0
+        let tolerance = CGFloat(MacTheme.look?.macPanel.settleTolerance ?? 0)
         var lastSet = start
         var collapseStarted = false
         follower = FrameTicker(view: view) {
             let frame = window.frame
-            let userMoved = abs(frame.minX - lastSet.minX) >= 1 || abs(frame.minY - lastSet.minY) >= 1
+            // A move counts as the user's only while a mouse button is down: AppKit moves the window
+            // itself at the screen edge when a close interrupts the opening.
+            let moved = abs(frame.minX - lastSet.minX) >= tolerance || abs(frame.minY - lastSet.minY) >= tolerance
+            let userMoved = moved && NSEvent.pressedMouseButtons != 0
             if window.inLiveResize || userMoved { return finishClose(window, at: nil) }
             let minimum = window.minSize.width
             if Date().timeIntervalSince(began) > timeout {
@@ -180,11 +189,11 @@ struct InspectorWindowGrowth: ViewModifier {
             }
             // AppKit raises the minimum when its collapse animation starts; the frames before that
             // still report the open panel's low minimum and must not snap the window shut.
-            if minimum > end.width + 1 { collapseStarted = true }
+            if minimum > end.width + tolerance { collapseStarted = true }
             guard collapseStarted else { return }
             // Only ever narrows: when AppKit has already shrunk the window itself, never widen it back.
             let width = min(max(minimum, end.width), frame.width)
-            guard abs(frame.width - width) >= 1 else { return }
+            guard abs(frame.width - width) >= tolerance else { return }
             let travel = max(start.width - end.width, 1)
             let progress = min(max((start.width - width) / travel, 0), 1)
             let x = start.minX + (end.minX - start.minX) * progress
