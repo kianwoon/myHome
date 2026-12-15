@@ -5,6 +5,8 @@ import TuyaCloud
 struct MyHomeMobileApp: App {
     /// The same instance the Siri intents use, so both share one set of sessions.
     private let services = HomeServices.shared
+    /// Day or Night by local time (the configured hours), whatever the system appearance.
+    @StateObject private var dayPhase = DayPhaseClock()
 
     var body: some Scene {
         WindowGroup {
@@ -12,7 +14,9 @@ struct MyHomeMobileApp: App {
                 // Navigation and selection carry no colour: colour is kept for what devices are doing.
                 .tint(.primary)
                 .toggleStyle(NeutralSwitchStyle())
-                // The look follows the system appearance (day or night wallpaper), in the configured font design.
+                // The look follows local time (day or night wallpaper); with no configured hours it
+                // follows the system appearance. Sheets inherit it. Font design as configured.
+                .preferredColorScheme(dayPhase.scheme)
                 .fontDesign(GlowTheme.fontDesign)
         }
     }

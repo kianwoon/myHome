@@ -1,4 +1,5 @@
 import BriturnCloud
+import DayNight
 import SwiftUI
 import UIKit
 
@@ -64,6 +65,9 @@ enum GlowTheme {
             fatalError("\(metricsResource).plist is unreadable: \(error)")
         }
     }()
+
+    /// The Day hours from the plist; nil when `dayHours` is missing or invalid (follow the system appearance).
+    static var dayHours: DayHours? { metrics.dayHours.flatMap { DayHours(dictionary: $0) } }
 
     static func color(_ token: Token) -> Color { Color(token.rawValue) }
 

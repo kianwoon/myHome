@@ -30,6 +30,9 @@ extension GlowTheme {
         let pad: Pad
         let detail: Detail
         let accounts: Accounts
+        /// The local-time window of the Day look (`dayStart` / `dayEnd`, "HH:mm"). Absent: the look
+        /// keeps following the system appearance.
+        let dayHours: [String: String]?
 
         /// The accounts / welcome screen on the wallpaper: a glass card per service, its icon in a
         /// near-white circle in the colour of a `typeColours` type (`*ColourType` names that type; a
