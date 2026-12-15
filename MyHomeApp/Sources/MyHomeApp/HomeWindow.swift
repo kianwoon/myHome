@@ -16,6 +16,8 @@ struct HomeWindow: View {
     @State private var showInspector = HomeWindow.launchDeviceID != nil
     @State private var addingSpeaker = false
     @State private var addingCastSpeaker = false
+    /// The page's width beside the inspector, for InspectorWindowGrowth.
+    @State private var pageWidth: CGFloat = 0
 
     /// Inspector width range in points; the system divider resizes it.
     private let inspectorWidth: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (300, 360, 560)
@@ -64,6 +66,11 @@ struct HomeWindow: View {
             HomePageView(page: currentPage, selectedID: $selectedID,
                          onSelect: { showInspector = true },
                          selectPage: { page = $0 })
+                .background(GeometryReader { geometry in
+                    Color.clear
+                        .onAppear { pageWidth = geometry.size.width }
+                        .onChange(of: geometry.size.width) { _, width in pageWidth = width }
+                })
                 .navigationTitle(HomeContent.title(of: currentPage))
                 .navigationSubtitle(currentPage == .scenes ? "" : HomeContent.summary(of: currentPage, entries: pageEntries, store: store))
                 .toolbar { toolbarItems }
@@ -81,6 +88,7 @@ struct HomeWindow: View {
                     .inspectorColumnWidth(min: inspectorWidth.min, ideal: inspectorWidth.ideal, max: inspectorWidth.max)
                 }
         }
+        .modifier(InspectorWindowGrowth(isPresented: showInspector, pageWidth: pageWidth))
         // Voice / text command bar (CommandBarView.swift); shares the store.
         .safeAreaInset(edge: .bottom, spacing: 0) { CommandBarView(services: AppServices.shared) }
         .task {

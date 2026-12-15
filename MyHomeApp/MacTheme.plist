@@ -212,5 +212,10 @@
 		<key>positionInverted</key>
 		<true/>
 	</dict>
+	<key>window</key>
+	<dict>
+		<key>inspectorGrowsWindow</key>
+		<true/>
+	</dict>
 </dict>
 </plist>
