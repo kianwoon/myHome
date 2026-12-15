@@ -21,8 +21,7 @@ struct JevSettingsFields: View {
     var body: some View {
         TextField("Decisions endpoint", text: $endpoint, prompt: Text(AppSettings.defaultJevEndpoint))
             .settingsField()
-        TextField("Model", text: $model, prompt: Text(AppSettings.jevModelPlaceholder))
-            .settingsField()
+        SettingsTextRow("Model", text: $model, prompt: AppSettings.jevModelPlaceholder)
         SecretKeyEntryView(model: keyEntry, placeholder: keyPrompt)
         DisclosureGroup("Advanced: Jev tuning") {
             SettingsSliderRow(title: "Accept at", value: $threshold, range: AppSettings.jevThresholdRange,
