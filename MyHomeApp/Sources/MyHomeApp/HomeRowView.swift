@@ -52,7 +52,8 @@ struct HomeRowView: View {
     private var rowContent: some View {
         HStack(spacing: 12) {
             HomeRowLabel(systemName: isLight ? "lightbulb.fill" : (device?.kind.iconName ?? "lightbulb.fill"),
-                         state: rowState, title: title, subtitle: subtitle)
+                         state: rowState, title: title, subtitle: subtitle,
+                         battery: unavailable ? nil : device.flatMap { store.batteryPercent($0) })
             Spacer(minLength: 12)
             control.disabled(unavailable)
         }
@@ -65,7 +66,7 @@ struct HomeRowView: View {
     private var rowState: HomeRowState {
         if unavailable { return .unavailable }
         if let device, device.kind == .curtain {
-            return (state?.position ?? 0) > 0 ? .on : .off
+            return store.isOpen(device) == true ? .on : .off
         }
         guard store.isOn(entry) else { return .off }
         guard isLight else { return .on }
@@ -99,8 +100,7 @@ struct HomeRowView: View {
             let speed = state.fanSpeedKey == nil ? nil : "speed \(state.fanSpeed)"
             return [power, speed, fanMode(state)].compactMap { $0 }.joined(separator: " · ")
         case .curtain:
-            if let position = state.position { return "Position \(Int(position.rounded()))%" }
-            return state.curtainAction?.capitalized ?? device.kind.label
+            return store.positionText(device) ?? state.curtainAction?.capitalized ?? device.kind.label
         case .climate, .purifier:
             let parts = [state.temperature.map { "\(DPSValue.format($0)) °C" },
                          state.humidity.map { "\(Int($0.rounded()))%" }]

@@ -67,10 +67,22 @@ enum HomeContent {
     /// "1 of 3 on", plus the plugs' summed power ("3 of 6 on · 208.3 W") when any is reported.
     @MainActor
     static func sectionDetail(_ entries: [HomeEntry], store: DeviceStore) -> String {
-        let on = entries.filter { store.isOn($0) }
-        let text = "\(on.count) of \(entries.count) on"
-        guard let watts = watts(of: on, store: store) else { return text }
-        return text + " · " + watts
+        // Covers have no on/off: they are counted open or closed, as on the iPhone/iPad type cards.
+        let covers = entries.flatMap(\.members).filter { $0.kind == .curtain }
+        let switchable = entries.filter { !$0.members.allSatisfy { $0.kind == .curtain } }
+        var parts: [String] = []
+        if !switchable.isEmpty {
+            let on = switchable.filter { store.isOn($0) }
+            parts.append("\(on.count) of \(switchable.count) on")
+            if let watts = watts(of: on, store: store) { parts.append(watts) }
+        }
+        let states = covers.compactMap { store.isOpen($0) }
+        if !states.isEmpty {
+            let open = states.filter { $0 }.count
+            let closed = states.count - open
+            parts.append(closed == 0 ? "All open" : open == 0 ? "All closed" : "\(open) open, \(closed) closed")
+        }
+        return parts.joined(separator: " · ")
     }
 
     /// Summed power of the plugs among `entries` that are on, "208.3 W"; nil when none reports power.
