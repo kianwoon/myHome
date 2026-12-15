@@ -19,8 +19,7 @@ struct VoiceSettingsView: View {
         Form {
             Section {
                 Toggle("Speak replies", isOn: $spokenReplies)
-                TextField("Voice language", text: $voiceLocale, prompt: Text("System default"))
-                    .settingsField()
+                SettingsTextRow("Voice language", text: $voiceLocale, prompt: "System default")
             } header: {
                 Text("Voice")
             } footer: {
@@ -102,10 +101,8 @@ struct CloudPlannerFields: View {
     }
 
     var body: some View {
-        TextField("Base URL", text: baseURL, prompt: Text(defaultBaseURL))
-            .settingsField()
-        TextField("Model", text: model, prompt: Text(modelPlaceholder))
-            .settingsField()
+        SettingsTextRow("Base URL", text: baseURL, prompt: defaultBaseURL)
+        SettingsTextRow("Model", text: model, prompt: modelPlaceholder)
         SecretKeyEntryView(model: keyEntry, placeholder: keyEntry.hasStoredKey ? "Saved in Keychain (paste to replace)" : "Paste key")
         DisclosureGroup("Advanced: Cloud LLM limits") {
             SettingsValueStepper("Request timeout", valueText: String(format: "%.0fs", plannerTimeout), value: $plannerTimeout, range: AppSettings.plannerTimeoutRange, step: 1)

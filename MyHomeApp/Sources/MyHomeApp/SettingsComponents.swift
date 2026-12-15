@@ -140,6 +140,48 @@ extension View {
     }
 }
 
+// MARK: - Text row
+
+/// A labelled one-line field in a Settings form: the title on the left, the bordered field on the
+/// right. The field's own label is hidden so the grouped form does not right-align its text.
+struct SettingsTextRow: View {
+    let title: String
+    @Binding var text: String
+    var prompt: String?
+
+    init(_ title: String, text: Binding<String>, prompt: String? = nil) {
+        self.title = title
+        _text = text
+        self.prompt = prompt
+    }
+
+    var body: some View {
+        SettingsFieldRow(title) {
+            TextField(title, text: $text, prompt: prompt.map { Text($0) })
+        }
+    }
+}
+
+/// The same row for a field that needs more than a plain TextField (a SecureField, extra modifiers,
+/// or buttons beside it): every text field inside gets the shared look with its own label hidden.
+struct SettingsFieldRow<Content: View>: View {
+    let title: String
+    let content: Content
+
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        LabeledContent(title) {
+            content
+                .labelsHidden()
+                .settingsField()
+        }
+    }
+}
+
 // MARK: - Footnote
 
 /// A section footer or explanatory note: caption, secondary, always left-aligned.

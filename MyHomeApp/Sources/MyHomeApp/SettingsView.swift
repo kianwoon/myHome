@@ -84,12 +84,8 @@ private struct CloudSettingsView: View {
                 }
 
                 if signInFormVisible {
-                    TextField("Email", text: $accountEmail,
-                              prompt: Text("you@example.com"))
-                        .settingsField()
-                    TextField("Country code", text: $accountCountry,
-                              prompt: Text("digits, e.g. 49"))
-                        .settingsField()
+                    SettingsTextRow("Email", text: $accountEmail, prompt: "you@example.com")
+                    SettingsTextRow("Country code", text: $accountCountry, prompt: "digits, e.g. 49")
                     HStack(spacing: 10) {
                         Button(phase == .sending ? "Sending…" : "Send Code") {
                             sendCode()
@@ -100,9 +96,7 @@ private struct CloudSettingsView: View {
                 }
 
                 if phase == .awaitingCode || phase == .verifying {
-                    TextField("Verification code", text: $code,
-                              prompt: Text("code from email"))
-                        .settingsField()
+                    SettingsTextRow("Verification code", text: $code, prompt: "code from email")
                     HStack(spacing: 10) {
                         Button("Verify") { verifyCode() }
                             .disabled(!canVerify)
@@ -126,14 +120,14 @@ private struct CloudSettingsView: View {
             Section {
                 DisclosureGroup("Advanced: Tuya IoT Platform (optional)",
                                 isExpanded: $advancedExpanded) {
-                    TextField("Access ID", text: $apiKey)
-                        .settingsField()
-                    SecureField(
-                        "Access Secret",
-                        text: $apiSecret,
-                        prompt: Text(maskedSecret.isEmpty ? "Required" : "Leave blank to keep \(maskedSecret)")
-                    )
-                    .settingsField()
+                    SettingsTextRow("Access ID", text: $apiKey)
+                    SettingsFieldRow("Access Secret") {
+                        SecureField(
+                            "Access Secret",
+                            text: $apiSecret,
+                            prompt: Text(maskedSecret.isEmpty ? "Required" : "Leave blank to keep \(maskedSecret)")
+                        )
+                    }
                     Picker("Region", selection: $apiRegion) {
                         ForEach(regions, id: \.self) { region in
                             Text(regionLabel(region)).tag(region)

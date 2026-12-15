@@ -31,14 +31,16 @@ struct BriturnCloudSettingsView: View {
                     SettingsResultMessage(.failure(message))
                 }
             } else {
-                TextField("Email", text: $email, prompt: Text("Briturn account email"))
-                    .settingsField()
-                    .textContentType(.username)
-                    .disabled(isWorking || isRestoring)
-                SecureField("Password", text: $password)
-                    .settingsField()
-                    .textContentType(.password)
-                    .disabled(isWorking || isRestoring)
+                SettingsFieldRow("Email") {
+                    TextField("Email", text: $email, prompt: Text("Briturn account email"))
+                        .textContentType(.username)
+                        .disabled(isWorking || isRestoring)
+                }
+                SettingsFieldRow("Password") {
+                    SecureField("Password", text: $password)
+                        .textContentType(.password)
+                        .disabled(isWorking || isRestoring)
+                }
                     .onSubmit { if canSignIn { signIn() } }
                 Picker("Server region", selection: $region) {
                     ForEach(BriturnCloudRegion.allCases) { region in

@@ -36,14 +36,15 @@ struct WakeWordSettingsSection: View {
 
     @ViewBuilder private var phraseRow: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                TextField("Wake phrase", text: $draft, prompt: Text(AppSettings.defaultWakeWordPhrase.capitalized))
-                    .settingsField()
-                    .onSubmit(savePhrase)
-                Button("Save", action: savePhrase)
-                    .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || draft == wake.phrase)
-                Button("Reset") { draft = AppSettings.defaultWakeWordPhrase; savePhrase() }
-                    .disabled(wake.phrase == AppSettings.defaultWakeWordPhrase)
+            SettingsFieldRow("Wake phrase") {
+                HStack {
+                    TextField("Wake phrase", text: $draft, prompt: Text(AppSettings.defaultWakeWordPhrase.capitalized))
+                        .onSubmit(savePhrase)
+                    Button("Save", action: savePhrase)
+                        .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || draft == wake.phrase)
+                    Button("Reset") { draft = AppSettings.defaultWakeWordPhrase; savePhrase() }
+                        .disabled(wake.phrase == AppSettings.defaultWakeWordPhrase)
+                }
             }
             if let phraseProblem {
                 SettingsResultMessage(.failure(phraseProblem))

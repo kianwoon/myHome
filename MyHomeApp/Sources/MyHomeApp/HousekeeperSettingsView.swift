@@ -108,23 +108,25 @@ struct HousekeeperSettingsSection: View {
     @ViewBuilder private var notesEditor: some View {
         Text("Household notes")
         ForEach(notes.notes) { note in
-            HStack {
-                TextField("Note", text: draftBinding(for: note))
-                    .settingsField()
-                    .onSubmit { notes.update(id: note.id, text: drafts[note.id] ?? note.text) }
-                Button { notes.remove(id: note.id) } label: { Image(systemName: "trash") }
-                    .buttonStyle(.borderless)
+            SettingsFieldRow("Note") {
+                HStack {
+                    TextField("Note", text: draftBinding(for: note))
+                        .onSubmit { notes.update(id: note.id, text: drafts[note.id] ?? note.text) }
+                    Button { notes.remove(id: note.id) } label: { Image(systemName: "trash") }
+                        .buttonStyle(.borderless)
+                }
             }
         }
         if notes.notes.isEmpty {
             SettingsFootnote("No notes yet. Say \u{201C}remember \u{2026}\u{201D} to the assistant or add one here.")
         }
-        HStack {
-            TextField("New note", text: $newNote, prompt: Text("e.g. the desk lamp is the one by the window"))
-                .settingsField()
-                .onSubmit(addNote)
-            Button("Add", action: addNote)
-                .disabled(newNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        SettingsFieldRow("New note") {
+            HStack {
+                TextField("New note", text: $newNote, prompt: Text("e.g. the desk lamp is the one by the window"))
+                    .onSubmit(addNote)
+                Button("Add", action: addNote)
+                    .disabled(newNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
         }
         if let problem = notes.problem {
             SettingsResultMessage(.failure(problem))
