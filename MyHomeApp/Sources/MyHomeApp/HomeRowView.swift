@@ -141,6 +141,7 @@ struct HomeLightMemberRow: View {
             HomeRowLabel(systemName: "lightbulb.fill", state: state, title: "Light \(number)",
                          subtitle: unavailable ? (MacTheme.phrases?.deviceOfflineText ?? "Not responding")
                                                : "\(String(device.id.suffix(4))) · \(transport)")
+                .layoutPriority(1)
             Spacer(minLength: 12)
             HStack(spacing: 12) {
                 HomeLevelSlider(value: store.briturnDisplayBrightness(device.id), range: 0...100, width: sliderWidth, active: store.isOn(device),

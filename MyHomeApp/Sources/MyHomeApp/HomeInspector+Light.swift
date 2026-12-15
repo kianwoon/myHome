@@ -19,7 +19,7 @@ struct InspectorLightSections: View {
     @State private var levelTask: Task<Void, Never>?
 
     /// A light's level slider inside the panel, narrower than a row's so its switch fits.
-    private static let memberSliderWidth: CGFloat = 90
+    private static let memberSliderWidth: CGFloat = 56
     private static let holdOff: TimeInterval = 4
     private static let colorDebounce: UInt64 = 350_000_000
     private static let levelDebounce: UInt64 = 300_000_000

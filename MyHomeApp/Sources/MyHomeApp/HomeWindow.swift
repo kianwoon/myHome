@@ -95,7 +95,9 @@ struct HomeWindow: View {
                 .frame(width: pinnedWidth, alignment: .leading)
                 // Full screen cannot grow: the panel's strip stays free, so opening it never moves a tile.
                 .padding(.trailing, isFullScreen && !showInspector && pinnedWidth == nil ? reservedStrip : 0)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                // A zero minimum: the pinned width must never become the column's minimum (the split
+                // view would then squeeze the sidebar and the panel, or grow the window back).
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                 .clipped()
                 .background(GeometryReader { geometry in
                     Color.clear.onChange(of: geometry.size.width, initial: true) { _, width in columnWidth(width) }
