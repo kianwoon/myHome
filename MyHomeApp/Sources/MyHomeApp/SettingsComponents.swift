@@ -175,9 +175,12 @@ struct SettingsFieldRow<Content: View>: View {
 
     var body: some View {
         LabeledContent(title) {
+            // No ideal width: a long value must not widen the field past the row, which would make
+            // the form stack the title above it (a long household note did).
             content
                 .labelsHidden()
                 .settingsField()
+                .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
         }
     }
 }
