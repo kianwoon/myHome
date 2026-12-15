@@ -18,7 +18,7 @@ struct SidebarSettingsButton: View {
                 .buttonStyle(.plain)
             }
         }
-        .background(.bar)
+        // No bar material: the sidebar's own wallpaper and tint show through, as in the rows above.
         .help("Open Settings (⌘,)")
     }
 

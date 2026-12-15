@@ -101,6 +101,15 @@ struct HomeWindow: View {
     // MARK: Body
 
     var body: some View {
+        // The voice / text command bar (CommandBarView.swift) sits below the whole split view, so the
+        // sidebar ends above it and its foot (Settings) is never drawn under the bar.
+        VStack(spacing: 0) {
+            splitView
+            CommandBarView(services: AppServices.shared)
+        }
+    }
+
+    private var splitView: some View {
         NavigationSplitView {
             sidebar
                 .navigationSplitViewColumnWidth(min: 170, ideal: 210, max: 260)
@@ -164,8 +173,6 @@ struct HomeWindow: View {
         }
         .homeWallpaperWindow(clock.phase)
         .onChange(of: selectedID) { _, id in if id == nil { showInspector = false } }
-        // Voice / text command bar (CommandBarView.swift); shares the store.
-        .safeAreaInset(edge: .bottom, spacing: 0) { CommandBarView(services: AppServices.shared) }
         .task {
             // The bridge spawn can transiently fail (slow host, killed process).
             // Always fetch the roster at launch: BLE lights make `devices`
