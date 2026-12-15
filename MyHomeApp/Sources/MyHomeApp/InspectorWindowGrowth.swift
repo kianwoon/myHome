@@ -31,6 +31,8 @@ struct InspectorWindowGrowth: ViewModifier {
     @State private var openedFromX: CGFloat?
     /// The window's width before the panel opened: closing returns to exactly this.
     @State private var openedFromWidth: CGFloat?
+    @State private var openedFromHeight: CGFloat?
+    @State private var openedFromMaxY: CGFloat?
     /// The user resized the window while the panel was open: close takes off the panel's width instead.
     @State private var resizedWhileOpen = false
     /// The window has been put back for closing or quitting.
@@ -84,6 +86,8 @@ struct InspectorWindowGrowth: ViewModifier {
                     if openedFromX == nil {
                         openedFromX = window.frame.minX
                         openedFromWidth = window.frame.width
+                        openedFromHeight = window.frame.height
+                        openedFromMaxY = window.frame.maxY
                     }
                 } else {
                     followClose(window)
@@ -142,10 +146,14 @@ struct InspectorWindowGrowth: ViewModifier {
     /// The window's own frame once the panel's width is taken back off.
     private func closedFrame(_ window: NSWindow) -> CGRect {
         let frame = window.frame
-        let width = resizedWhileOpen ? max(frame.width - panelWidth(window), 0)
+        // AppKit's growth only ever changes the width (and x at the screen edge). A changed height
+        // or top means the user resized: a drag, a zoom, a tile.
+        let userResized = resizedWhileOpen || openedFromHeight.map { $0 != frame.height } ?? false
+            || openedFromMaxY.map { $0 != frame.maxY } ?? false
+        let width = userResized ? max(frame.width - panelWidth(window), 0)
             : (openedFromWidth ?? max(frame.width - panelWidth(window), 0))
         // Only AppKit's own move at the screen edge is undone, never a move the user made.
-        let shift = openedFromX.map { $0 - frame.minX } ?? 0
+        let shift = userResized ? 0 : openedFromX.map { $0 - frame.minX } ?? 0
         let x = frame.minX + (shift > 0 && shift <= frame.width - width ? shift : 0)
         return CGRect(x: x, y: frame.minY, width: width, height: frame.height)
     }
@@ -196,6 +204,8 @@ struct InspectorWindowGrowth: ViewModifier {
         keptWidth = nil
         openedFromX = nil
         openedFromWidth = nil
+        openedFromHeight = nil
+        openedFromMaxY = nil
         resizedWhileOpen = false
         fallbackGrowth = 0
         onClosed()
