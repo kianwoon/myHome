@@ -172,6 +172,10 @@ struct HomeWindow: View {
                                         onClosed: {
                                             pinnedWidth = nil
                                             AppLog.store.debug("panel: closed, pin released")
+                                        },
+                                        onWindowClosed: {
+                                            showInspector = false
+                                            pinnedWidth = nil
                                         }))
         .onChange(of: showInspector) { _, open in
             // Pin the content at its width now; released once the panel has gone and the page is back.

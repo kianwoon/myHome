@@ -23,6 +23,8 @@ struct InspectorWindowGrowth: ViewModifier {
     var onCannotGrow: () -> Void = {}
     /// The panel has closed and the window is back at its own width.
     var onClosed: () -> Void = {}
+    /// The window is closing: the panel must close with it.
+    var onWindowClosed: () -> Void = {}
 
     @State private var window: NSWindow?
     /// The page width to keep while the panel is open; nil once it is closed.
@@ -78,11 +80,8 @@ struct InspectorWindowGrowth: ViewModifier {
                 }
             })
             .onChange(of: isPresented) { _, open in
-                if let window {
-                    let items = Self.inspectorItems(in: window.contentView)
-                    AppLog.store.notice("panel-probe toggle open=\(open, privacy: .public) tornDown=\(tornDown, privacy: .public) items=\(items.count, privacy: .public) behaviors=\(items.map { $0.collapseBehavior.rawValue }.description, privacy: .public) ids=\(items.map { ObjectIdentifier($0).hashValue }.description, privacy: .public) winW=\(Int(window.frame.width), privacy: .public)")
-                }
-                guard MacTheme.inspectorGrowsWindow, let window, !isFullScreen(window) else { return }
+                // Closed along with the window: the window is already back at its own size.
+                guard MacTheme.inspectorGrowsWindow, !tornDown, let window, !isFullScreen(window) else { return }
                 if open {
                     // Opened again mid-close: stop shrinking; the window's left edge stays the one from before.
                     stopFollowing()
@@ -104,9 +103,6 @@ struct InspectorWindowGrowth: ViewModifier {
             // The window is reused when reopened after a close: once it is on screen again, the panel
             // goes back to resizing the window.
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { note in
-                if let window, note.object as? NSWindow === window {
-                    AppLog.store.notice("panel-probe occlusion visible=\(window.occlusionState.contains(.visible), privacy: .public) tornDown=\(tornDown, privacy: .public)")
-                }
                 guard let window, note.object as? NSWindow === window, tornDown,
                       window.occlusionState.contains(.visible) else { return }
                 tornDown = false
@@ -127,7 +123,10 @@ struct InspectorWindowGrowth: ViewModifier {
                 if let window, !isFullScreen(window) { restoreNow(window) }
             }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { note in
-                if let window, note.object as? NSWindow === window, !isFullScreen(window) { restoreNow(window) }
+                guard let window, note.object as? NSWindow === window else { return }
+                if !isFullScreen(window) { restoreNow(window) }
+                // The window is reused when reopened: it comes back without the panel, as a new launch does.
+                onWindowClosed()
             }
     }
 
