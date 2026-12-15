@@ -115,12 +115,16 @@ extension View {
         }
     }
 
-    /// A bar along the window's edge (the command bar) on the window's wallpaper under the sidebar's
-    /// tint, in place of the system bar material (flat grey on the wallpaper).
+    /// The bottom bar (the command bar): the wallpaper's bottom colour under the sidebar's tint, in
+    /// place of the system bar material (flat grey on the wallpaper). Solid, because the sidebar's
+    /// foot runs under it.
     @ViewBuilder
     func homeWallpaperBar(_ phase: DayPhase?) -> some View {
-        if let phase, let tint = MacTheme.look?.sidebarTint {
-            self.background(GlowLook.color(tint.rgb).opacity(phase == .day ? tint.dayOpacity : tint.nightOpacity))
+        if let phase, let look = MacTheme.look,
+           let bottom = (phase == .day ? look.wallpaper.light : look.wallpaper.dark).last {
+            let tint = look.sidebarTint
+            self.background(bottom.color
+                .overlay(GlowLook.color(tint.rgb).opacity(phase == .day ? tint.dayOpacity : tint.nightOpacity)))
         } else {
             self.background(.bar)
         }
