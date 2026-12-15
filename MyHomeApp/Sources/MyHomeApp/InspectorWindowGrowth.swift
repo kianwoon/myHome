@@ -97,6 +97,14 @@ struct InspectorWindowGrowth: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndLiveResizeNotification)) { note in
                 if let window, note.object as? NSWindow === window, isPresented { resizedWhileOpen = true }
             }
+            // The window is reused when reopened after a close: once it is on screen again, the panel
+            // goes back to resizing the window.
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { note in
+                guard let window, note.object as? NSWindow === window, tornDown,
+                      window.occlusionState.contains(.visible) else { return }
+                tornDown = false
+                if MacTheme.inspectorGrowsWindow { Self.growWindowNatively(in: window.contentView) }
+            }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { note in
                 if let window, note.object as? NSWindow === window { onFullScreen(true) }
             }
