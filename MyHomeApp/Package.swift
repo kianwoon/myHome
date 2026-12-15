@@ -54,7 +54,10 @@ let package = Package(
         .library(name: "RoomFinder", targets: ["RoomFinder"]),
         // Merge of the user's synced stores (favorites, Keep on, room assignments, scenes) kept in one
         // JSON file the iOS app shares between devices (Foundation only, so it can be unit tested).
-        .library(name: "HomeSync", targets: ["HomeSync"])
+        .library(name: "HomeSync", targets: ["HomeSync"]),
+        // Day/Night look rule (Foundation only, pure): Day between configured local hours, Night
+        // otherwise, independent of the system appearance. Shared with the iOS app.
+        .library(name: "DayNight", targets: ["DayNight"])
     ],
     dependencies: [
         // Offline speech-to-text, the same engine stack the Pop app ships:
@@ -79,6 +82,7 @@ let package = Package(
                 "KEFControl",
                 "CastControl",
                 "HomeAgent",
+                "DayNight",
                 // The Swift bridge, the app's only backend (HomeBridgeFactory).
                 "NativeBackend",
                 .product(name: "sherpa-onnx", package: "sherpa-onnx"),
@@ -159,6 +163,15 @@ let package = Package(
             name: "HomeSyncTests",
             dependencies: ["HomeSync"],
             path: "Tests/HomeSyncTests"
+        ),
+        .target(
+            name: "DayNight",
+            path: "Sources/DayNight"
+        ),
+        .testTarget(
+            name: "DayNightTests",
+            dependencies: ["DayNight"],
+            path: "Tests/DayNightTests"
         ),
         .testTarget(
             name: "TuyaBLETests",

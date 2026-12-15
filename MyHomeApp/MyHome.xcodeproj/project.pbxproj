@@ -166,6 +166,7 @@
 		B229C12FFB512A0FDA6A9A39 /* AddTuyaDeviceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A776369B195F0265AFD18C95 /* AddTuyaDeviceView.swift */; };
 		B2F12B66001169AD74BC4B47 /* SceneStepRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEB42F1F38644F023914BAD9 /* SceneStepRow.swift */; };
 		B3B78BB70EB1E2A6A54069D7 /* PhoneHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F37CCC50B1938FC52791AFE0 /* PhoneHomeView.swift */; };
+		B6E723036E5D3A37DB635522 /* DayNight in Frameworks */ = {isa = PBXBuildFile; productRef = 9A43FFC8E6FAC952E88C607F /* DayNight */; };
 		B83897D1AB817ECC93E271AB /* MenuContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA216D0C142E0CFF19B47BC6 /* MenuContentView.swift */; };
 		B8C2DFF06749DBB98EE6E2B6 /* SessionModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 171A62585042F2E5751B07E2 /* SessionModel.swift */; };
 		B8DF887B6894107B1547C7DD /* GlowTheme.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3FDB77C41C53CBE7F2E7B61D /* GlowTheme.plist */; };
@@ -443,6 +444,7 @@
 				89C8436AF723C1331578536F /* KeepOn in Frameworks */,
 				ABA3873BFE4A0FD6751D9EA1 /* RoomFinder in Frameworks */,
 				8F02BC5948469F9888944993 /* HomeSync in Frameworks */,
+				B6E723036E5D3A37DB635522 /* DayNight in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -731,6 +733,7 @@
 				BC1D2BCAB3F7DDCF223FCA0B /* KeepOn */,
 				8FE344CE9334086B67589F06 /* RoomFinder */,
 				CB5BB6C0EA812BE15812979F /* HomeSync */,
+				9A43FFC8E6FAC952E88C607F /* DayNight */,
 			);
 			productName = MyHomeMobile;
 			productReference = CDB38CF60ED2D1D33C25EFBF /* MyHomeMobile.app */;
@@ -1326,6 +1329,10 @@
 		8FE344CE9334086B67589F06 /* RoomFinder */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = RoomFinder;
+		};
+		9A43FFC8E6FAC952E88C607F /* DayNight */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DayNight;
 		};
 		A043D587D140096E41FD600B /* BriturnBLE */ = {
 			isa = XCSwiftPackageProductDependency;
