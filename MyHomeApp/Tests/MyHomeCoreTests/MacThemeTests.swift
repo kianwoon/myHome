@@ -115,6 +115,10 @@ final class MacThemeTests: XCTestCase {
         let iosTypeColour = try XCTUnwrap(theme["typeColour"] as? [String: Any])
         XCTAssertEqual(look.typeColour.fallbackName, iosTypeColour["fallbackName"] as? String)
         assertSame(look.tileSubtext.rgb, try glowColour("GlowTileSubtext", dark: false), "tile subtext")
+        assertSame(look.paper.rgb, try glowColour("GlowPaper", dark: false), "paper")
+        assertSame(look.ink.rgb, try glowColour("GlowInk", dark: false), "ink")
+        assertSame(look.dangerText.light.rgb, try glowColour("GlowDangerText", dark: false), "danger light")
+        assertSame(look.dangerText.dark.rgb, try glowColour("GlowDangerText", dark: true), "danger dark")
         // Mac-only border: a faint edge, not a frame.
         XCTAssertTrue((0.05...0.4).contains(look.glass.borderOpacity))
         XCTAssertGreaterThan(look.glass.borderWidth, 0)

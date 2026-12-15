@@ -1,0 +1,100 @@
+// The iPad wallpaper behind the whole Mac window, Day or Night by local time (`dayHours` in
+// MacTheme.plist, the same hours and rule as the iPhone and iPad). Text that sits straight on the
+// wallpaper is always light; only tiles and glass take the Day (light) or Night (dark) look.
+import AppKit
+import SwiftUI
+import MyHomeCore
+
+/// Day or night now, by the configured local hours. Re-reads at the next change, on wake, and when
+/// the clock or time zone changes. Nil when no hours are configured (the system look then applies).
+@MainActor
+final class DayPhaseClock: ObservableObject {
+    static let shared = DayPhaseClock()
+
+    /// Launch override for checking a look without waiting for the clock: `-MyHomeDayPhase night`
+    /// (or `day`) as an argument, read through UserDefaults' argument domain.
+    static let overrideKey = "MyHomeDayPhase"
+
+    @Published private(set) var phase: DayPhase?
+    private var timer: Timer?
+    private var observers: [NSObjectProtocol] = []
+
+    private init() {
+        update()
+        let centre = NotificationCenter.default
+        let workspace = NSWorkspace.shared.notificationCenter
+        let names: [(NotificationCenter, Notification.Name)] = [
+            (centre, .NSSystemClockDidChange), (centre, .NSSystemTimeZoneDidChange),
+            (centre, .NSCalendarDayChanged), (workspace, NSWorkspace.didWakeNotification),
+        ]
+        observers = names.map { centre, name in
+            centre.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.update() }
+            }
+        }
+    }
+
+    private func update() {
+        timer?.invalidate()
+        if let forced = UserDefaults.standard.string(forKey: Self.overrideKey),
+           let phase = [DayPhase.day, .night].first(where: { "\($0)" == forced }) {
+            self.phase = phase
+            return
+        }
+        guard let hours = MacTheme.dayHours else { phase = nil; return }
+        let now = Date()
+        phase = hours.phase(at: now, calendar: .current)
+        let next = hours.nextChange(after: now, calendar: .current)
+        let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.update() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+}
+
+extension MacGlowLook.Channels {
+    var color: Color { GlowLook.color(rgb) }
+}
+
+/// The wallpaper gradient for a phase, top to bottom, from the configured colours and stops.
+struct HomeWallpaper: View {
+    let phase: DayPhase
+
+    var body: some View {
+        if let wallpaper = MacTheme.look?.wallpaper {
+            let colours = phase == .day ? wallpaper.light : wallpaper.dark
+            let stops = phase == .day ? wallpaper.lightStops : wallpaper.darkStops
+            LinearGradient(stops: zip(colours, stops).map { Gradient.Stop(color: $0.color, location: $1) },
+                           startPoint: .top, endPoint: .bottom)
+        }
+    }
+}
+
+extension View {
+    /// Light text with a soft shadow, for words drawn straight on the wallpaper (iPad `wallpaperText`).
+    @ViewBuilder
+    func homeWallpaperText(_ opacity: Double = 1) -> some View {
+        if let look = MacTheme.look {
+            foregroundStyle(look.paper.color.opacity(opacity))
+                .shadow(color: look.ink.color.opacity(look.glass.textShadowOpacity),
+                        radius: MacGlowLook.radius(forBlur: look.glass.textShadowBlur), x: 0, y: look.glass.textShadowOffsetY)
+        } else {
+            self
+        }
+    }
+
+    /// The wallpaper behind the whole window, with the sidebar, toolbar and page drawn dark (light
+    /// words) on it. Tiles pick Day or Night themselves (`HomeTileView`). Without a configured look or
+    /// hours the window keeps the system look.
+    @ViewBuilder
+    func homeWallpaperWindow(_ phase: DayPhase?) -> some View {
+        if let phase, MacTheme.look != nil {
+            self.background { HomeWallpaper(phase: phase).ignoresSafeArea() }
+                .toolbarBackground(.hidden, for: .windowToolbar)
+                .preferredColorScheme(.dark)
+        } else {
+            self
+        }
+    }
+}

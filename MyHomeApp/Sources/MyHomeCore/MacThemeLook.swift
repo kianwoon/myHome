@@ -64,6 +64,15 @@ public struct MacGlowLook: Decodable, Sendable {
     public let tile: Tile
     public let sceneCard: SceneCard
     public let tileSubtext: Channels
+    /// The on tile's fill and its text (iOS GlowPaper / GlowInk).
+    public let paper: Channels
+    public let ink: Channels
+    /// Red state words of an item that cannot be reached, per appearance (iOS GlowDangerText).
+    public struct Danger: Decodable, Sendable {
+        public let light: Channels
+        public let dark: Channels
+    }
+    public let dangerText: Danger
     public let typeColour: TypeColour
     public let typeColours: [String: String]
 

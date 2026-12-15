@@ -176,7 +176,7 @@ struct HomePageView: View {
             if entries.isEmpty {
                 ContentUnavailableView("No devices in \(room)", systemImage: RoomIcon.icon(for: room))
             } else {
-                HomePageScroll { sections(entries) }
+                HomePageScroll { tileSections(entries) }
             }
         case .type(let kind):
             typePage(kind)
@@ -215,6 +215,20 @@ struct HomePageView: View {
             HomeRowsSection(title: group.section.title,
                             detail: HomeContent.sectionDetail(group.entries, store: store),
                             entries: group.entries, selectedID: $selectedID, onSelect: onSelect)
+        }
+    }
+
+    /// Room pages: the same sections as tiles on the wallpaper (rows when no look is configured).
+    @ViewBuilder
+    private func tileSections(_ items: [HomeEntry]) -> some View {
+        if MacTheme.look == nil {
+            sections(items)
+        } else {
+            ForEach(HomeLayout.app.sections(items), id: \.section) { group in
+                HomeTilesSection(title: group.section.title,
+                                 detail: HomeContent.sectionDetail(group.entries, store: store),
+                                 entries: group.entries, selectedID: $selectedID, onSelect: onSelect)
+            }
         }
     }
 

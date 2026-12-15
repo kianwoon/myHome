@@ -13,6 +13,27 @@
 	</dict>
 	<key>Glow</key>
 	<dict>
+		<key>dangerText</key>
+		<dict>
+			<key>dark</key>
+			<dict>
+				<key>b</key>
+				<real>0.52500000000000002</real>
+				<key>g</key>
+				<real>0.61199999999999999</real>
+				<key>r</key>
+				<integer>1</integer>
+			</dict>
+			<key>light</key>
+			<dict>
+				<key>b</key>
+				<real>0.082000000000000003</real>
+				<key>g</key>
+				<integer>0</integer>
+				<key>r</key>
+				<real>0.84299999999999997</real>
+			</dict>
+		</dict>
 		<key>glass</key>
 		<dict>
 			<key>borderOpacity</key>
@@ -29,6 +50,24 @@
 			<real>1</real>
 			<key>textShadowOpacity</key>
 			<real>0.25</real>
+		</dict>
+		<key>ink</key>
+		<dict>
+			<key>b</key>
+			<integer>0</integer>
+			<key>g</key>
+			<integer>0</integer>
+			<key>r</key>
+			<integer>0</integer>
+		</dict>
+		<key>paper</key>
+		<dict>
+			<key>b</key>
+			<integer>1</integer>
+			<key>g</key>
+			<integer>1</integer>
+			<key>r</key>
+			<integer>1</integer>
 		</dict>
 		<key>sceneCard</key>
 		<dict>

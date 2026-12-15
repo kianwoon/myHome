@@ -33,7 +33,11 @@ extension DeviceStore {
     }
 
     func subtitle(for entry: HomeEntry) -> String {
-        if isUnavailable(entry) { return "Not responding" }
+        if isUnavailable(entry) { return MacTheme.phrases?.deviceOfflineText ?? "Not responding" }
+        if case .lightGroup(_, let members) = entry,
+           let problem = MacTheme.phrases?.groupOfflineText(offline: members.filter { isUnavailable($0) }.count, of: members.count) {
+            return problem
+        }
         let power = isOn(entry) ? "On" : "Off"
         if case .lightGroup(_, let members) = entry {
             let count = "\(members.count) light\(members.count == 1 ? "" : "s")"

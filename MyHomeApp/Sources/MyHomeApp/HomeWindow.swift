@@ -9,6 +9,7 @@ import MyHomeCore
 struct HomeWindow: View {
     @EnvironmentObject private var store: DeviceStore
     @ObservedObject private var scenes: SceneStore
+    @ObservedObject private var clock = DayPhaseClock.shared
     @State private var page: HomePage? = HomeWindow.launchPage
     /// The selected row's `HomeEntry.id`. Entries are looked up afresh on every
     /// render, so a room change made in the inspector never leaves a stale copy.
@@ -77,18 +78,18 @@ struct HomeWindow: View {
                 .sheet(isPresented: $addingSpeaker) { AddKEFSpeakerView().environmentObject(store) }
                 .sheet(isPresented: $addingCastSpeaker) { AddCastSpeakerView().environmentObject(store) }
                 .inspector(isPresented: $showInspector) {
+                    // Shown only for a selection: with nothing selected the panel closes (below).
                     Group {
                         if let entry = selectedEntry {
                             HomeInspector(entry: entry).id(entry.id)
-                        } else {
-                            ContentUnavailableView("No selection", systemImage: "sidebar.trailing",
-                                                   description: Text("Select a device to see its details."))
                         }
                     }
                     .inspectorColumnWidth(min: inspectorWidth.min, ideal: inspectorWidth.ideal, max: inspectorWidth.max)
                 }
         }
         .modifier(InspectorWindowGrowth(isPresented: showInspector, pageWidth: pageWidth))
+        .homeWallpaperWindow(clock.phase)
+        .onChange(of: selectedID) { _, id in if id == nil { showInspector = false } }
         // Voice / text command bar (CommandBarView.swift); shares the store.
         .safeAreaInset(edge: .bottom, spacing: 0) { CommandBarView(services: AppServices.shared) }
         .task {
@@ -186,6 +187,7 @@ struct HomeWindow: View {
         }
         ToolbarItem {
             Button { showInspector.toggle() } label: { Label("Details", systemImage: "sidebar.trailing") }
+                .disabled(selectedEntry == nil)
                 .help("Show or hide the details panel")
         }
     }
