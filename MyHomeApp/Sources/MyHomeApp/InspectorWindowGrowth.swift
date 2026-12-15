@@ -27,15 +27,18 @@ struct InspectorWindowGrowth: ViewModifier {
             .onChange(of: pageWidth) { _, width in grow(toKeep: width) }
     }
 
-    /// While the panel opens, widen the window by what the page lost. Stops once the page is back
-    /// to its kept width, so later resizes by the user are theirs.
+    /// While the panel is open, widen the window by whatever the page lost, so the panel's opening
+    /// steps and a dragged divider never narrow the page. A resize the user makes by dragging the
+    /// window's edge is theirs: the page width it leaves becomes the one to keep.
     private func grow(toKeep width: CGFloat) {
-        guard isPresented, let kept = keptWidth, let window, let screen = window.screen?.visibleFrame else { return }
-        let missing = (kept - width).rounded()
-        guard missing > 0 else {
-            if grownBy > 0 { keptWidth = nil }
+        guard isPresented, keptWidth != nil, let window, let screen = window.screen?.visibleFrame else { return }
+        if window.inLiveResize {
+            keptWidth = width
             return
         }
+        guard let kept = keptWidth else { return }
+        let missing = (kept - width).rounded()
+        guard missing > 0 else { return }
         guard let target = WindowGrowth.grown(window.frame, by: missing, within: screen) else { return }
         grownBy += target.width - window.frame.width
         shiftedBy += window.frame.minX - target.minX
