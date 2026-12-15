@@ -124,7 +124,6 @@ struct HomeWindow: View {
     var body: some View {
         // The voice / text command bar (CommandBarView.swift) sits below the whole split view, so the
         // sidebar ends above it and its foot (Settings) is never drawn under the bar.
-        let _ = AppLog.store.notice("panel-probe body t=\(Date().timeIntervalSince1970, privacy: .public)")
         VStack(spacing: 0) {
             splitView
             CommandBarView(services: AppServices.shared)

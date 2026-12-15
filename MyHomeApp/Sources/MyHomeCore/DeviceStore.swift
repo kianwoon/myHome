@@ -1211,12 +1211,10 @@ public final class DeviceStore: ObservableObject {
         }
         // A sweep already has this bulb's single session: its result lands
         // in briturnStatus shortly, so a second connect would only wedge it.
-        AppLog.store.notice("panel-probe status start \(device.name, privacy: .public) inFlight=\(self.statusInFlight.contains(device.id), privacy: .public) t=\(Date().timeIntervalSince1970, privacy: .public)")
         guard !statusInFlight.contains(device.id) else { return }
         statusInFlight.insert(device.id)
         // NATIVE TRANSPORT: query the light directly.
         let queried = await FluxClient.query(ip: device.ip)
-        AppLog.store.notice("panel-probe status end \(device.name, privacy: .public) ok=\(queried != nil, privacy: .public) t=\(Date().timeIntervalSince1970, privacy: .public)")
         statusInFlight.remove(device.id)
         lastStatusAt[device.id] = Date()
         guard let state = queried else {
