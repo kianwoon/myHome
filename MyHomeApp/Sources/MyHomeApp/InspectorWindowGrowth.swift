@@ -37,7 +37,13 @@ struct InspectorWindowGrowth: ViewModifier {
                 guard MacTheme.inspectorGrowsWindow, let window, !isFullScreen(window) else { return }
                 if open { keptWidth = pageWidth } else { restore(window) }
             }
-            .onChange(of: pageWidth) { _, width in grow(toKeep: width) }
+            .onChange(of: pageWidth) { _, width in
+                // TEMP motion trace (remove after the slide-in fix).
+                if let window {
+                    AppLog.store.notice("panel-trace t=\(Date().timeIntervalSince1970, privacy: .public) open=\(isPresented, privacy: .public) page=\(Int(width), privacy: .public) winX=\(Int(window.frame.minX), privacy: .public) winW=\(Int(window.frame.width), privacy: .public)")
+                }
+                grow(toKeep: width)
+            }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { note in
                 if let window, note.object as? NSWindow === window { onFullScreen(true) }
             }
