@@ -13,7 +13,9 @@ struct HomeLevelSlider: View {
     let value: Double?
     let range: ClosedRange<Double>
     var step: Double?
-    var width: CGFloat = 150
+    var width: CGFloat = HomeLevelSlider.standardWidth
+    /// A row slider's width when no look is configured.
+    static let standardWidth: CGFloat = 150
     /// False for a light / fan that is off: its slider reads neutral grey, not accent.
     var active = true
     let label: String

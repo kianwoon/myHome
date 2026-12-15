@@ -88,6 +88,20 @@ struct InspectorWindowGrowth: ViewModifier {
     }
 }
 
+/// The details panel's column widths from config; the system's own widths when none is set.
+struct PanelColumnWidth: ViewModifier {
+    let panel: MacGlowLook.MacPanel?
+
+    func body(content: Content) -> some View {
+        if let panel {
+            content.inspectorColumnWidth(min: CGFloat(panel.minWidth), ideal: CGFloat(panel.idealWidth),
+                                         max: CGFloat(panel.maxWidth))
+        } else {
+            content
+        }
+    }
+}
+
 /// Hands back the NSWindow a SwiftUI view lives in.
 private struct WindowReader: NSViewRepresentable {
     let found: (NSWindow?) -> Void

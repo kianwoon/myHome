@@ -117,7 +117,12 @@ struct HomeLightMemberRow: View {
     @EnvironmentObject private var store: DeviceStore
     let device: Device
     let number: Int
-    var sliderWidth: CGFloat = 110
+    /// The slider's width inside the details panel; nil in a row, which takes `Glow.macTile` `rowSliderWidth`.
+    var panelSliderWidth: CGFloat?
+
+    private var sliderWidth: CGFloat? {
+        panelSliderWidth ?? MacTheme.look.map { CGFloat($0.macTile.rowSliderWidth) }
+    }
 
     private var unavailable: Bool { store.isUnavailable(device) }
 
@@ -144,7 +149,7 @@ struct HomeLightMemberRow: View {
                 .layoutPriority(1)
             Spacer(minLength: 12)
             HStack(spacing: 12) {
-                HomeLevelSlider(value: store.briturnDisplayBrightness(device.id), range: 0...100, width: sliderWidth, active: store.isOn(device),
+                HomeLevelSlider(value: store.briturnDisplayBrightness(device.id), range: 0...100, width: sliderWidth ?? HomeLevelSlider.standardWidth, active: store.isOn(device),
                                 label: "Light \(number) brightness", text: homePercent) { value in
                     Task { await store.dashboardBrightness(device, Int(value.rounded())) }
                 }

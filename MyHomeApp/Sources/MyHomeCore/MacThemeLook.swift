@@ -101,8 +101,20 @@ public struct MacGlowLook: Decodable, Sendable {
         public let readoutGap: Double
         public let selectionWidth: Double
         public let litIconWell: Double
+        /// A group's light slider in the details panel, and a light's slider in a row.
+        public let memberSliderWidth: Double
+        public let rowSliderWidth: Double
     }
     public let macTile: MacTile
+    /// The details panel's column widths, and the rounding allowed when deciding the page is back
+    /// to its width after the panel closes (points).
+    public struct MacPanel: Decodable, Sendable {
+        public let minWidth: Double
+        public let idealWidth: Double
+        public let maxWidth: Double
+        public let settleTolerance: Double
+    }
+    public let macPanel: MacPanel
     public let typeColour: TypeColour
     public let typeColours: [String: String]
 

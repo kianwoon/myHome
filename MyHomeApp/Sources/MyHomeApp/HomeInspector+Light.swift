@@ -19,7 +19,7 @@ struct InspectorLightSections: View {
     @State private var levelTask: Task<Void, Never>?
 
     /// A light's level slider inside the panel, narrower than a row's so its switch fits.
-    private static let memberSliderWidth: CGFloat = 56
+    private static var memberSliderWidth: CGFloat? { MacTheme.look.map { CGFloat($0.macTile.memberSliderWidth) } }
     private static let holdOff: TimeInterval = 4
     private static let colorDebounce: UInt64 = 350_000_000
     private static let levelDebounce: UInt64 = 300_000_000
@@ -66,7 +66,7 @@ struct InspectorLightSections: View {
             Section("Lights in this group") {
                 // Each light's own level and switch, as the group's expanded row had them.
                 ForEach(Array(members.enumerated()), id: \.element.id) { index, light in
-                    HomeLightMemberRow(device: light, number: index + 1, sliderWidth: Self.memberSliderWidth)
+                    HomeLightMemberRow(device: light, number: index + 1, panelSliderWidth: Self.memberSliderWidth)
                 }
             }
         }

@@ -25,26 +25,45 @@ struct HomeWindow: View {
     /// The content's fixed width while the panel opens, is open, or closes; nil otherwise.
     @State private var pinnedWidth: CGFloat?
 
-    /// The strip kept free for the panel in full screen: its last width.
-    private var reservedStrip: CGFloat { panelWidth > 0 ? panelWidth : inspectorWidth.ideal }
+    /// Re-pin the content at the column's next width (full screen entered or left with the panel open).
+    @State private var repinOnNextWidth = false
+
+    /// The details panel's widths from MacTheme.plist `Glow.macPanel`.
+    private var panel: MacGlowLook.MacPanel? { MacTheme.look?.macPanel }
+
+    /// The strip kept free for the panel in full screen: its last width, else its ideal one.
+    private var reservedStrip: CGFloat { panelWidth > 0 ? panelWidth : CGFloat(panel?.idealWidth ?? 0) }
 
     /// The detail column's width changed: report it for window growth, and release the pin once
     /// the panel is closed and the column is back to the pinned width (plus the strip in full screen).
     private func columnWidth(_ width: CGFloat) {
         pageWidth = width
+        // Evidence for "no tile re-wraps": a column width measured while the panel is open and the
+        // content is not pinned would let the grid re-flow.
+        if showInspector, pinnedWidth == nil, !repinOnNextWidth {
+            AppLog.store.debug("panel: unpinned page width \(Int(width), privacy: .public)")
+        }
+        if repinOnNextWidth {
+            repinOnNextWidth = false
+            pinnedWidth = width
+        }
         guard !showInspector, let pinned = pinnedWidth else { return }
-        if width >= pinned + (isFullScreen ? reservedStrip : 0) - Self.settleTolerance { pinnedWidth = nil }
+        let tolerance = CGFloat(panel?.settleTolerance ?? 0)
+        if width >= pinned + (isFullScreen ? reservedStrip : 0) - tolerance { pinnedWidth = nil }
     }
 
-    /// Points of rounding allowed when deciding the page is back to its width.
-    private static let settleTolerance: CGFloat = 1
+    /// Full screen entered or left: a pin from the other mode no longer fits. Drop it; with the
+    /// panel open, pin again at the column's new width.
+    private func fullScreenChanged(_ fullScreen: Bool) {
+        guard fullScreen != isFullScreen else { return }
+        isFullScreen = fullScreen
+        pinnedWidth = nil
+        repinOnNextWidth = showInspector
+    }
     @State private var searchText = ""
     /// A search result waiting for its page to appear: a page switch clears the selection, then this fills it.
     @State private var pendingID: String?
     @State private var confirmingRoomOff = false
-
-    /// Inspector width range in points; the system divider resizes it.
-    private let inspectorWidth: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (300, 360, 560)
 
     @MainActor
     init() {
@@ -130,11 +149,11 @@ struct HomeWindow: View {
                             if width > 0 { panelWidth = width }
                         }
                     })
-                    .inspectorColumnWidth(min: inspectorWidth.min, ideal: inspectorWidth.ideal, max: inspectorWidth.max)
+                    .modifier(PanelColumnWidth(panel: panel))
                 }
         }
         .modifier(InspectorWindowGrowth(isPresented: showInspector, pageWidth: pageWidth,
-                                        onFullScreen: { isFullScreen = $0 },
+                                        onFullScreen: fullScreenChanged,
                                         onKeptWidth: { pinnedWidth = $0 }))
         .onChange(of: showInspector) { _, open in
             // Pin the content at its width now; released once the panel has gone and the page is back.

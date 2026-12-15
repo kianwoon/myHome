@@ -60,6 +60,17 @@
 			<key>r</key>
 			<integer>0</integer>
 		</dict>
+		<key>macPanel</key>
+		<dict>
+			<key>idealWidth</key>
+			<integer>360</integer>
+			<key>maxWidth</key>
+			<integer>560</integer>
+			<key>minWidth</key>
+			<integer>300</integer>
+			<key>settleTolerance</key>
+			<integer>1</integer>
+		</dict>
 		<key>macTile</key>
 		<dict>
 			<key>glyphSize</key>
@@ -70,6 +81,8 @@
 			<integer>34</integer>
 			<key>litIconWell</key>
 			<real>0.059999999999999998</real>
+			<key>memberSliderWidth</key>
+			<real>56</real>
 			<key>nameSize</key>
 			<real>14.5</real>
 			<key>nameTop</key>
@@ -78,6 +91,8 @@
 			<integer>8</integer>
 			<key>readoutWidth</key>
 			<integer>40</integer>
+			<key>rowSliderWidth</key>
+			<real>110</real>
 			<key>selectionWidth</key>
 			<integer>3</integer>
 			<key>stateSize</key>
