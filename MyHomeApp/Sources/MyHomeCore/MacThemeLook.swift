@@ -73,6 +73,16 @@ public struct MacGlowLook: Decodable, Sendable {
         public let dark: Channels
     }
     public let dangerText: Danger
+    /// The Mac sidebar's tint over the wallpaper (design boards), a little darker at night.
+    public struct SidebarTint: Decodable, Sendable {
+        public let r: Double
+        public let g: Double
+        public let b: Double
+        public let dayOpacity: Double
+        public let nightOpacity: Double
+        public var rgb: BriturnRGB { BriturnRGB(red: r, green: g, blue: b) }
+    }
+    public let sidebarTint: SidebarTint
     public let typeColour: TypeColour
     public let typeColours: [String: String]
 

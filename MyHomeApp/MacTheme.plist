@@ -88,6 +88,19 @@
 			<key>progressSpacing</key>
 			<real>4</real>
 		</dict>
+		<key>sidebarTint</key>
+		<dict>
+			<key>b</key>
+			<real>0.19600000000000001</real>
+			<key>dayOpacity</key>
+			<real>0.29999999999999999</real>
+			<key>g</key>
+			<real>0.11799999999999999</real>
+			<key>nightOpacity</key>
+			<real>0.40000000000000002</real>
+			<key>r</key>
+			<real>0.078</real>
+		</dict>
 		<key>tile</key>
 		<dict>
 			<key>height</key>

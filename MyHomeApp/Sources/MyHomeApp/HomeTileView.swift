@@ -78,6 +78,8 @@ struct HomeTileView: View {
             .accessibilityLabel(title)
             .accessibilityAddTraits(selected ? [.isSelected] : [])
             .accessibilityAction(named: Text(TileMetrics.selectActionName), select)
+            // Pressing the tile (VoiceOver, keyboard access, automation) selects it, as a click does.
+            .accessibilityAction(.default, select)
     }
 
     // MARK: Face

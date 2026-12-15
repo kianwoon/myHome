@@ -84,6 +84,23 @@ extension View {
         }
     }
 
+    /// The sidebar column on the same wallpaper (it draws its own system material otherwise), under
+    /// the configured tint so the sidebar reads as its own column.
+    @ViewBuilder
+    func homeWallpaperSidebar(_ phase: DayPhase?) -> some View {
+        if let phase, let look = MacTheme.look {
+            let tint = look.sidebarTint
+            self.scrollContentBackground(.hidden)
+                .background {
+                    HomeWallpaper(phase: phase)
+                        .overlay(GlowLook.color(tint.rgb).opacity(phase == .day ? tint.dayOpacity : tint.nightOpacity))
+                        .ignoresSafeArea()
+                }
+        } else {
+            self
+        }
+    }
+
     /// The wallpaper behind the whole window, with the sidebar, toolbar and page drawn dark (light
     /// words) on it. Tiles pick Day or Night themselves (`HomeTileView`). Without a configured look or
     /// hours the window keeps the system look.

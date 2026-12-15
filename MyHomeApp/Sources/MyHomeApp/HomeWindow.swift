@@ -158,6 +158,7 @@ struct HomeWindow: View {
             }
         }
         .listStyle(.sidebar)
+        .homeWallpaperSidebar(clock.phase)
     }
 
     // MARK: Toolbar
