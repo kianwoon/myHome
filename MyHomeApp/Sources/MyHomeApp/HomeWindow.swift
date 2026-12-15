@@ -116,7 +116,9 @@ struct HomeWindow: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) { SidebarSettingsButton() }
         } detail: {
             HomePageView(page: currentPage, selectedID: $selectedID,
-                         onSelect: { showInspector = true },
+                         // The selection renders first; the panel opens on the next turn, so its
+                         // slide does not share a frame with the tile's own update.
+                         onSelect: { DispatchQueue.main.async { showInspector = true } },
                          selectPage: { page = $0 })
                 // While the panel slides in or out, the content keeps its width (the window or the
                 // full-screen strip catches up underneath), so no tile re-wraps.
@@ -166,7 +168,11 @@ struct HomeWindow: View {
         .modifier(InspectorWindowGrowth(isPresented: showInspector, pageWidth: pageWidth,
                                         onFullScreen: fullScreenChanged,
                                         onKeptWidth: { pinnedWidth = $0 },
-                                        onCannotGrow: { pinnedWidth = nil }))
+                                        onCannotGrow: { pinnedWidth = nil },
+                                        onClosed: {
+                                            pinnedWidth = nil
+                                            AppLog.store.debug("panel: closed, pin released")
+                                        }))
         .onChange(of: showInspector) { _, open in
             // Pin the content at its width now; released once the panel has gone and the page is back.
             if open, pinnedWidth == nil { pinnedWidth = isFullScreen ? pageWidth - reservedStrip : pageWidth }

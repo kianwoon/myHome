@@ -1,8 +1,11 @@
 // Opening the details panel grows the window instead of narrowing the page; closing it puts the
-// window back. The page width before opening is kept, and the window is widened by whatever the panel
-// takes from it as it slides in (HomeWindow pins the page's content to that width meanwhile, so no
-// tile moves). Full screen never resizes: there the page keeps the panel's strip free instead
-// (HomeWindow). Switch: MacTheme.plist `window` `inspectorGrowsWindow`.
+// window back. The panel is AppKit's inspector split item, set to resize the window while the page
+// keeps its width: opening, AppKit moves the window's edge and the panel as one animation. Closing,
+// AppKit animates only the window's minimum width back down and leaves the frame wide, so the
+// window's edge follows that minimum frame by frame, on AppKit's own clock. If the screen stops the
+// window growing, the page is widened back by whatever the panel took (the fallback). Full screen
+// never resizes: there the page keeps the panel's strip free instead (HomeWindow).
+// Switch: MacTheme.plist `window` `inspectorGrowsWindow`.
 import AppKit
 import MyHomeCore
 import SwiftUI
@@ -18,72 +21,40 @@ struct InspectorWindowGrowth: ViewModifier {
     /// The screen stopped the window short of the room the panel needs: the page must re-wrap
     /// rather than keep its width, or tiles would sit hidden under the panel.
     var onCannotGrow: () -> Void = {}
+    /// The panel has closed and the window is back at its own width.
+    var onClosed: () -> Void = {}
 
     @State private var window: NSWindow?
-    /// The page width to keep while the panel opens; nil once it is restored.
+    /// The page width to keep while the panel is open; nil once it is closed.
     @State private var keptWidth: CGFloat?
-    @State private var grownBy: CGFloat = 0
-    @State private var shiftedBy: CGFloat = 0
+    /// The window's left edge before the panel opened (AppKit may move it left at the screen edge).
+    @State private var openedFromX: CGFloat?
+    /// Extra width added by the fallback (`grow`), on top of AppKit's own growth.
+    @State private var fallbackGrowth: CGFloat = 0
+    @State private var follower: Timer?
 
     private func isFullScreen(_ window: NSWindow) -> Bool { window.styleMask.contains(.fullScreen) }
 
-    /// The panel is AppKit's inspector split item. Told to resize the split view (and so the window)
-    /// while its siblings keep their width, AppKit slides the panel and moves the window's edge as one
-    /// animation, the way a native Mac inspector opens. `grow`/`restore` stay as the fallback.
-    // TEMP probe: ~1 s of per-frame samples after a toggle (window, inspector item, page).
-    private static func probe(_ window: NSWindow, open: Bool) {
-        let start = Date()
-        func controllers(_ view: NSView?) -> [NSSplitViewController] {
-            guard let view else { return [] }
-            var found: [NSSplitViewController] = []
-            if let split = view as? NSSplitView, let controller = split.delegate as? NSSplitViewController,
-               controller.splitViewItems.contains(where: { $0.behavior == .inspector }) {
-                found.append(controller)
-            }
-            return found + view.subviews.flatMap(controllers)
+    private static func inspectorItems(in view: NSView?) -> [NSSplitViewItem] {
+        guard let view else { return [] }
+        var found: [NSSplitViewItem] = []
+        if let split = view as? NSSplitView, let controller = split.delegate as? NSSplitViewController {
+            found += controller.splitViewItems.filter { $0.behavior == .inspector }
         }
-        if open { probeOpens += 1 }
-        if !open {
-            AppLog.store.notice("panel-probe close minSize=\(Int(window.minSize.width), privacy: .public) contentMin=\(Int(window.contentMinSize.width), privacy: .public) fitting=\(Int(window.contentView?.fittingSize.width ?? -1), privacy: .public) winW=\(Int(window.frame.width), privacy: .public)")
-        }
-        func sample(_ label: String, _ elapsed: Double) {
-            for controller in controllers(window.contentView) {
-                guard let item = controller.splitViewItems.first(where: { $0.behavior == .inspector }),
-                      let page = controller.splitViewItems.first(where: { $0.behavior != .inspector }) else { continue }
-                let view = item.viewController.view
-                let left = view.convert(view.bounds, to: nil).minX
-                AppLog.store.notice("panel-probe \(label, privacy: .public) dt=\(String(format: "%.3f", elapsed), privacy: .public) winW=\(Int(window.frame.width), privacy: .public) page=\(Int(page.viewController.view.frame.width), privacy: .public) inspLeft=\(Int(left), privacy: .public) insp=\(Int(view.frame.width), privacy: .public) collapsed=\(item.isCollapsed, privacy: .public) minSize=\(Int(window.minSize.width), privacy: .public)")
-            }
-        }
-        Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { timer in
-            let elapsed = Date().timeIntervalSince(start)
-            sample(open ? "open" : "close", elapsed)
-            if elapsed > 1 { timer.invalidate() }
-        }
-        // Direct AppKit collapse on the second open, bypassing the SwiftUI binding.
-        guard open, probeOpens == 2 else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-            guard let item = controllers(window.contentView).first?.splitViewItems.first(where: { $0.behavior == .inspector })
-            else { return }
-            let collapseStart = Date()
-            item.animator().isCollapsed = true
-            Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { timer in
-                let elapsed = Date().timeIntervalSince(collapseStart)
-                sample("direct", elapsed)
-                if elapsed > 1 { timer.invalidate() }
-            }
+        return found + view.subviews.flatMap(inspectorItems)
+    }
+
+    /// The panel resizes the window and leaves the page's width alone, as a native Mac inspector.
+    private static func growWindowNatively(in view: NSView?) {
+        for item in inspectorItems(in: view) {
+            item.collapseBehavior = .preferResizingSplitViewWithFixedSiblings
         }
     }
-    private static var probeOpens = 0
 
-    private static func growWindowNatively(in view: NSView?) {
-        guard let view else { return }
-        if let split = view as? NSSplitView, let controller = split.delegate as? NSSplitViewController {
-            for item in controller.splitViewItems where item.behavior == .inspector {
-                item.collapseBehavior = .preferResizingSplitViewWithFixedSiblings
-            }
-        }
-        view.subviews.forEach(growWindowNatively)
+    /// The width the open panel adds to the window.
+    private func panelWidth(_ window: NSWindow) -> CGFloat {
+        (Self.inspectorItems(in: window.contentView).first?.viewController.view.frame.width ?? 0)
+            + fallbackGrowth
     }
 
     func body(content: Content) -> some View {
@@ -96,41 +67,39 @@ struct InspectorWindowGrowth: ViewModifier {
                 }
             })
             .onChange(of: isPresented) { _, open in
-                if let window { Self.probe(window, open: open) }
                 guard MacTheme.inspectorGrowsWindow, let window, !isFullScreen(window) else { return }
-                if open { keptWidth = pageWidth } else { restore(window) }
-            }
-            .onChange(of: pageWidth) { _, width in
-                // TEMP motion trace (remove after the slide-in fix).
-                if let window {
-                    AppLog.store.notice("panel-trace t=\(Date().timeIntervalSince1970, privacy: .public) open=\(isPresented, privacy: .public) page=\(Int(width), privacy: .public) winX=\(Int(window.frame.minX), privacy: .public) winW=\(Int(window.frame.width), privacy: .public)")
+                if open {
+                    // Opened again mid-close: stop shrinking; the window's left edge stays the one from before.
+                    stopFollowing()
+                    keptWidth = pageWidth
+                    if openedFromX == nil { openedFromX = window.frame.minX }
+                } else {
+                    followClose(window)
                 }
-                grow(toKeep: width)
             }
+            .onChange(of: pageWidth) { _, width in grow(toKeep: width) }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { note in
                 if let window, note.object as? NSWindow === window { onFullScreen(true) }
             }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { note in
                 guard let window, note.object as? NSWindow === window else { return }
                 onFullScreen(false)
-                // Closed in full screen: the window comes back at its grown size; put it back now.
-                if !isPresented { restore(window) }
             }
             // Quitting or closing with the panel open: put the window back first, so the saved frame
             // (and the next launch, which opens without the panel) is the window's own size.
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
-                if let window, !isFullScreen(window) { restore(window) }
+                if let window, !isFullScreen(window) { restoreNow(window) }
             }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { note in
-                if let window, note.object as? NSWindow === window, !isFullScreen(window) { restore(window) }
+                if let window, note.object as? NSWindow === window, !isFullScreen(window) { restoreNow(window) }
             }
     }
 
-    /// While the panel is open, widen the window by whatever the page lost, so the panel's opening
-    /// steps and a dragged divider never narrow the page. A resize the user makes by dragging the
-    /// window's edge is theirs: the page width it leaves becomes the one to keep.
+    /// Fallback while the panel is open: if the page lost width (the screen stopped AppKit growing
+    /// the window, or a dragged divider), widen the window by it. A resize the user makes by dragging
+    /// the window's edge is theirs: the page width it leaves becomes the one to keep.
     private func grow(toKeep width: CGFloat) {
-        guard isPresented, keptWidth != nil, let window, !isFullScreen(window) else { return }
+        guard isPresented, follower == nil, let window, !isFullScreen(window) else { return }
         if window.inLiveResize {
             keptWidth = width
             onKeptWidth(width)
@@ -138,29 +107,74 @@ struct InspectorWindowGrowth: ViewModifier {
         }
         guard let kept = keptWidth else { return }
         let missing = (kept - width).rounded()
-        guard missing > 0 else { return }
-        resize(window, by: missing)
-    }
-
-    private func resize(_ window: NSWindow, by amount: CGFloat) {
-        guard amount > 0, let screen = window.screen?.visibleFrame else { return }
-        guard let target = WindowGrowth.grown(window.frame, by: amount, within: screen) else {
+        guard missing > 0, let screen = window.screen?.visibleFrame else { return }
+        guard let target = WindowGrowth.grown(window.frame, by: missing, within: screen) else {
             onCannotGrow()
             return
         }
-        if target.width - window.frame.width < amount { onCannotGrow() }
-        grownBy += target.width - window.frame.width
-        shiftedBy += window.frame.minX - target.minX
+        if target.width - window.frame.width < missing { onCannotGrow() }
+        fallbackGrowth += target.width - window.frame.width
         window.setFrame(target, display: true, animate: false)
     }
 
-    private func restore(_ window: NSWindow) {
+    /// The window's own frame once the panel's width is taken back off.
+    private func closedFrame(_ window: NSWindow) -> CGRect {
+        let frame = window.frame
+        let width = max(frame.width - panelWidth(window), 0)
+        // Only AppKit's own move at the screen edge is undone, never a move the user made.
+        let shift = openedFromX.map { $0 - frame.minX } ?? 0
+        let x = frame.minX + (shift > 0 && shift <= frame.width - width ? shift : 0)
+        return CGRect(x: x, y: frame.minY, width: width, height: frame.height)
+    }
+
+    /// Closing: AppKit lowers the window's minimum width over its collapse animation; move the edge
+    /// with it each display frame, then land on the exact closed frame. If the minimum never comes
+    /// down (an AppKit change), restore at once after `Glow.macPanel.closeTimeout`.
+    private func followClose(_ window: NSWindow) {
+        stopFollowing()
+        let start = window.frame
+        let end = closedFrame(window)
+        guard end.width < start.width else { return finishClose(window, at: nil) }
+        let began = Date()
+        let timeout = MacTheme.look?.macPanel.closeTimeout ?? 0
+        let timer = Timer(timeInterval: 1.0 / 120, repeats: true) { _ in
+            MainActor.assumeIsolated {
+                let minimum = window.minSize.width
+                if minimum <= end.width || Date().timeIntervalSince(began) > timeout {
+                    if minimum > end.width {
+                        AppLog.store.notice("panel: window minimum stayed \(Int(minimum), privacy: .public); restored at once")
+                    }
+                    return finishClose(window, at: end)
+                }
+                let width = min(max(minimum, end.width), window.frame.width)
+                let progress = (start.width - width) / (start.width - end.width)
+                let x = start.minX + (end.minX - start.minX) * progress
+                window.setFrame(CGRect(x: x, y: start.minY, width: width, height: start.height),
+                                display: true, animate: false)
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        follower = timer
+    }
+
+    private func finishClose(_ window: NSWindow, at frame: CGRect?) {
+        stopFollowing()
+        if let frame { window.setFrame(frame, display: true, animate: false) }
         keptWidth = nil
-        guard grownBy > 0 else { return }
-        window.setFrame(WindowGrowth.shrunk(window.frame, grownBy: grownBy, shiftedBy: shiftedBy),
-                        display: true, animate: false)
-        grownBy = 0
-        shiftedBy = 0
+        openedFromX = nil
+        fallbackGrowth = 0
+        onClosed()
+    }
+
+    private func stopFollowing() {
+        follower?.invalidate()
+        follower = nil
+    }
+
+    /// Quit or close with the panel open (or mid-close): back to the window's own size at once.
+    private func restoreNow(_ window: NSWindow) {
+        guard isPresented || follower != nil else { return }
+        finishClose(window, at: closedFrame(window))
     }
 }
 
