@@ -95,7 +95,21 @@ struct InspectorWindowGrowth: ViewModifier {
     /// Opening: move the window's right edge out by the panel's width on the panel's own timing, so
     /// the panel rides the edge and the page neither narrows nor jumps. Any shortfall left when the
     /// slide ends (a panel wider than expected) is topped up by `grow`.
+    // TEMP probe: is the panel an NSSplitViewItem whose collapse behaviour we can set?
+    private func probeSplit(_ view: NSView?) {
+        guard let view else { return }
+        if let split = view as? NSSplitView {
+            let controller = split.delegate as? NSSplitViewController
+            AppLog.store.notice("panel-probe split=\(String(describing: type(of: split)), privacy: .public) subviews=\(split.arrangedSubviews.count, privacy: .public) controller=\(controller.map { String(describing: type(of: $0)) } ?? "nil", privacy: .public)")
+            controller?.splitViewItems.enumerated().forEach { index, item in
+                AppLog.store.notice("panel-probe item=\(index, privacy: .public) behavior=\(item.behavior.rawValue, privacy: .public) collapse=\(item.collapseBehavior.rawValue, privacy: .public) collapsed=\(item.isCollapsed, privacy: .public) width=\(Int(item.viewController.view.frame.width), privacy: .public)")
+            }
+        }
+        view.subviews.forEach(probeSplit)
+    }
+
     private func slideOpen(_ window: NSWindow) {
+        probeSplit(window.contentView)
         guard let slideDuration, panelWidth > 0 else { return }
         sliding = true
         resize(window, by: panelWidth, over: slideDuration) {

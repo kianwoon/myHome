@@ -71,7 +71,7 @@
 			<key>settleTolerance</key>
 			<integer>1</integer>
 			<key>slideDuration</key>
-			<real>0.29999999999999999</real>
+			<real>2</real>
 		</dict>
 		<key>macSegment</key>
 		<dict>
