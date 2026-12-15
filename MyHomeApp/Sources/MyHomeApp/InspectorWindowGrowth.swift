@@ -174,6 +174,9 @@ struct InspectorWindowGrowth: ViewModifier {
     /// or resize the user starts meanwhile is theirs: the follow stops and sets nothing.
     private func followClose(_ window: NSWindow) {
         stopFollowing()
+        // No open recorded here (the panel was already open when the window appeared, or it opened in
+        // full screen): the window never grew for it, so closing leaves the window's size alone.
+        guard openedFromWidth != nil else { return finishClose(window, at: nil) }
         guard let view = window.contentView else { return finishClose(window, at: closedFrame(window)) }
         let start = window.frame
         let end = closedFrame(window)
@@ -237,7 +240,8 @@ struct InspectorWindowGrowth: ViewModifier {
         guard !tornDown, isPresented || follower != nil else { return }
         tornDown = true
         for item in Self.inspectorItems(in: window.contentView) { item.collapseBehavior = .default }
-        finishClose(window, at: closedFrame(window))
+        // Nothing recorded to go back to: the window never grew for this panel.
+        finishClose(window, at: openedFromWidth == nil ? nil : closedFrame(window))
     }
 }
 
