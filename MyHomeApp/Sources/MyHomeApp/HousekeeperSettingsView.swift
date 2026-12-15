@@ -108,25 +108,27 @@ struct HousekeeperSettingsSection: View {
     @ViewBuilder private var notesEditor: some View {
         Text("Household notes")
         ForEach(notes.notes) { note in
-            SettingsFieldRow("Note") {
-                HStack {
-                    TextField("Note", text: draftBinding(for: note))
-                        .onSubmit { notes.update(id: note.id, text: drafts[note.id] ?? note.text) }
-                    Button { notes.remove(id: note.id) } label: { Image(systemName: "trash") }
-                        .buttonStyle(.borderless)
-                }
+            // A note is a sentence: an unlabelled full-row field under "Household notes", like the
+            // Scenes fields, rather than a short labelled field that cuts it in half.
+            HStack {
+                TextField("Note", text: draftBinding(for: note))
+                    .labelsHidden()
+                    .settingsField()
+                    .onSubmit { notes.update(id: note.id, text: drafts[note.id] ?? note.text) }
+                Button { notes.remove(id: note.id) } label: { Image(systemName: "trash") }
+                    .buttonStyle(.borderless)
             }
         }
         if notes.notes.isEmpty {
             SettingsFootnote("No notes yet. Say \u{201C}remember \u{2026}\u{201D} to the assistant or add one here.")
         }
-        SettingsFieldRow("New note") {
-            HStack {
-                TextField("New note", text: $newNote, prompt: Text("e.g. the desk lamp is the one by the window"))
-                    .onSubmit(addNote)
-                Button("Add", action: addNote)
-                    .disabled(newNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
+        HStack {
+            TextField("New note", text: $newNote, prompt: Text("New note, e.g. the desk lamp is the one by the window"))
+                .labelsHidden()
+                .settingsField()
+                .onSubmit(addNote)
+            Button("Add", action: addNote)
+                .disabled(newNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         if let problem = notes.problem {
             SettingsResultMessage(.failure(problem))
