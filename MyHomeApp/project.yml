@@ -101,6 +101,8 @@ targets:
         product: RoomFinder
       - package: MyHomeCore
         product: HomeSync
+      - package: MyHomeCore
+        product: DayNight
     settings:
       base:
         PRODUCT_NAME: MyHomeMobile
