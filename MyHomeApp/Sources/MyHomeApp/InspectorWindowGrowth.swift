@@ -78,6 +78,10 @@ struct InspectorWindowGrowth: ViewModifier {
                 }
             })
             .onChange(of: isPresented) { _, open in
+                if let window {
+                    let items = Self.inspectorItems(in: window.contentView)
+                    AppLog.store.notice("panel-probe toggle open=\(open, privacy: .public) tornDown=\(tornDown, privacy: .public) items=\(items.count, privacy: .public) behaviors=\(items.map { $0.collapseBehavior.rawValue }.description, privacy: .public) ids=\(items.map { ObjectIdentifier($0).hashValue }.description, privacy: .public) winW=\(Int(window.frame.width), privacy: .public)")
+                }
                 guard MacTheme.inspectorGrowsWindow, let window, !isFullScreen(window) else { return }
                 if open {
                     // Opened again mid-close: stop shrinking; the window's left edge stays the one from before.
@@ -100,6 +104,9 @@ struct InspectorWindowGrowth: ViewModifier {
             // The window is reused when reopened after a close: once it is on screen again, the panel
             // goes back to resizing the window.
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { note in
+                if let window, note.object as? NSWindow === window {
+                    AppLog.store.notice("panel-probe occlusion visible=\(window.occlusionState.contains(.visible), privacy: .public) tornDown=\(tornDown, privacy: .public)")
+                }
                 guard let window, note.object as? NSWindow === window, tornDown,
                       window.occlusionState.contains(.visible) else { return }
                 tornDown = false
