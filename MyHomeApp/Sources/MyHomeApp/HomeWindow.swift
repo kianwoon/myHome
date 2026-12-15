@@ -154,7 +154,8 @@ struct HomeWindow: View {
         }
         .modifier(InspectorWindowGrowth(isPresented: showInspector, pageWidth: pageWidth,
                                         onFullScreen: fullScreenChanged,
-                                        onKeptWidth: { pinnedWidth = $0 }))
+                                        onKeptWidth: { pinnedWidth = $0 },
+                                        onCannotGrow: { pinnedWidth = nil }))
         .onChange(of: showInspector) { _, open in
             // Pin the content at its width now; released once the panel has gone and the page is back.
             if open, pinnedWidth == nil { pinnedWidth = isFullScreen ? pageWidth - reservedStrip : pageWidth }

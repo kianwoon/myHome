@@ -15,6 +15,9 @@ struct InspectorWindowGrowth: ViewModifier {
     var onFullScreen: (Bool) -> Void = { _ in }
     /// The page width now kept, after the user resized the window with the panel open.
     var onKeptWidth: (CGFloat) -> Void = { _ in }
+    /// The screen stopped the window short of the room the panel needs: the page must re-wrap
+    /// rather than keep its width, or tiles would sit hidden under the panel.
+    var onCannotGrow: () -> Void = {}
 
     @State private var window: NSWindow?
     /// The page width to keep while the panel opens; nil once it is restored.
@@ -71,8 +74,12 @@ struct InspectorWindowGrowth: ViewModifier {
     }
 
     private func resize(_ window: NSWindow, by amount: CGFloat) {
-        guard amount > 0, let screen = window.screen?.visibleFrame,
-              let target = WindowGrowth.grown(window.frame, by: amount, within: screen) else { return }
+        guard amount > 0, let screen = window.screen?.visibleFrame else { return }
+        guard let target = WindowGrowth.grown(window.frame, by: amount, within: screen) else {
+            onCannotGrow()
+            return
+        }
+        if target.width - window.frame.width < amount { onCannotGrow() }
         grownBy += target.width - window.frame.width
         shiftedBy += window.frame.minX - target.minX
         window.setFrame(target, display: true, animate: false)
