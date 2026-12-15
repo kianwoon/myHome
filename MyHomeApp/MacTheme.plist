@@ -94,6 +94,10 @@
 			<real>0.19600000000000001</real>
 			<key>dayOpacity</key>
 			<real>0.29999999999999999</real>
+			<key>editorDayOpacity</key>
+			<real>0.22</real>
+			<key>editorNightOpacity</key>
+			<real>0.29999999999999999</real>
 			<key>g</key>
 			<real>0.11799999999999999</real>
 			<key>nightOpacity</key>

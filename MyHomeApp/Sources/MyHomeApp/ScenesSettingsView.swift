@@ -85,6 +85,7 @@ struct ScenesSettingsView: View {
     @ObservedObject private var store: DeviceStore
     @StateObject private var runModel = SceneRunModel()
     @ObservedObject private var registry = SceneRunRegistry.shared
+    @ObservedObject private var clock = DayPhaseClock.shared
     @State private var selection: UUID?
     private let controller: DeviceController
     /// True in the dashboard window: adds the toolbar button and the File ▸ New Scene action.
@@ -118,9 +119,11 @@ struct ScenesSettingsView: View {
                 .padding(8)
             }
             .frame(width: 170)
+            .homeTintedColumn(inWindow ? clock.phase : nil)
             Divider()
             if let id = selection, scenes.scene(id: id) != nil {
                 editor(for: id)
+                    .homeTintedColumn(inWindow ? clock.phase : nil, editor: true)
             } else {
                 Text(scenes.scenes.isEmpty ? "No scenes yet. Add one with +." : "Select a scene.")
                     .foregroundStyle(.secondary)
@@ -131,7 +134,7 @@ struct ScenesSettingsView: View {
         .toolbar {
             if inWindow {
                 ToolbarItem {
-                    Button { addScene() } label: { Label("New Scene", systemImage: "plus") }
+                    Button { addScene() } label: { Label("New Scene", systemImage: "plus").labelStyle(.titleAndIcon) }
                         .buttonStyle(.borderedProminent)
                         .help("Create a new scene (⌘N)")
                 }

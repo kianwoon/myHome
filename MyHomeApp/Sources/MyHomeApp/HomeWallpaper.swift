@@ -71,6 +71,20 @@ struct HomeWallpaper: View {
     }
 }
 
+/// The glass of an off tile or a card on the wallpaper: Liquid Glass where the system has it, else
+/// the regular material.
+struct HomeGlass<S: Shape>: View {
+    let shape: S
+
+    var body: some View {
+        if #available(macOS 26, *) {
+            Color.clear.glassEffect(.regular, in: shape)
+        } else {
+            shape.fill(.regularMaterial)
+        }
+    }
+}
+
 extension View {
     /// Light text with a soft shadow, for words drawn straight on the wallpaper (iPad `wallpaperText`).
     @ViewBuilder
@@ -96,6 +110,20 @@ extension View {
                         .overlay(GlowLook.color(tint.rgb).opacity(phase == .day ? tint.dayOpacity : tint.nightOpacity))
                         .ignoresSafeArea()
                 }
+        } else {
+            self
+        }
+    }
+
+    /// A column inside the page (the scene list, or the scene editor with `editor`) on the window's
+    /// wallpaper under the sidebar's tint, in place of its own opaque background.
+    @ViewBuilder
+    func homeTintedColumn(_ phase: DayPhase?, editor: Bool = false) -> some View {
+        if let phase, let tint = MacTheme.look?.sidebarTint {
+            let opacity = editor ? (phase == .day ? tint.editorDayOpacity : tint.editorNightOpacity)
+                                 : (phase == .day ? tint.dayOpacity : tint.nightOpacity)
+            self.scrollContentBackground(.hidden)
+                .background(GlowLook.color(tint.rgb).opacity(opacity))
         } else {
             self
         }

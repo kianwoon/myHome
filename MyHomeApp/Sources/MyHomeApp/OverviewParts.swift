@@ -7,11 +7,22 @@ import MyHomeCore
 
 /// Card chrome shared by both parts.
 private struct OverviewCard: ViewModifier {
+    @ObservedObject private var clock = DayPhaseClock.shared
+
     func body(content: Content) -> some View {
-        content
-            .padding(14)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(nsColor: .controlBackgroundColor)))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.quaternary))
+        if let look = MacTheme.look {
+            // On the wallpaper: the off tile's glass, light by day and dark by night (iPad cards).
+            let shape = RoundedRectangle(cornerRadius: look.tile.radius, style: .continuous)
+            content
+                .padding(14)
+                .background { HomeGlass(shape: shape) }
+                .environment(\.colorScheme, clock.phase == .day ? .light : .dark)
+        } else {
+            content
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(nsColor: .controlBackgroundColor)))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.quaternary))
+        }
     }
 }
 

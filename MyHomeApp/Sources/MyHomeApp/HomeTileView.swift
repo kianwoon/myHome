@@ -161,10 +161,8 @@ struct HomeTileView: View {
             shape.fill(look.paper.color.opacity(look.tile.onFillOpacity))
                 .shadow(color: look.ink.color.opacity(look.tile.onShadowOpacity),
                         radius: MacGlowLook.radius(forBlur: look.tile.onShadowBlur), x: 0, y: look.tile.onShadowOffsetY)
-        } else if #available(macOS 26, *) {
-            Color.clear.glassEffect(.regular, in: shape)
         } else {
-            shape.fill(.regularMaterial)
+            HomeGlass(shape: shape)
         }
     }
 

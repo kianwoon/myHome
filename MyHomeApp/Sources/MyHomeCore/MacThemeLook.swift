@@ -80,6 +80,9 @@ public struct MacGlowLook: Decodable, Sendable {
         public let b: Double
         public let dayOpacity: Double
         public let nightOpacity: Double
+        /// A lighter tint for a working area on the wallpaper (the scene editor).
+        public let editorDayOpacity: Double
+        public let editorNightOpacity: Double
         public var rgb: BriturnRGB { BriturnRGB(red: r, green: g, blue: b) }
     }
     public let sidebarTint: SidebarTint
