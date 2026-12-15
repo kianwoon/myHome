@@ -189,9 +189,22 @@ extension DeviceStore {
     ) {
         // Reads that began before the user's latest command are stale by
         // construction: drop them rather than flash the old value.
-        let dps = dps.filter { !readPredatesUserWrite($0.key, startedAt: readStartedAt) }
+        let fresh = dps.filter { !readPredatesUserWrite($0.key, startedAt: readStartedAt) }
+        // The cloud keeps the last values a device sent before it went offline: a cloud read of a
+        // device the cloud itself calls offline is not its state now (a fan switched off at the wall
+        // still reads "on"). Drop it and forget the device's old state, so it shows no state.
+        let staleCloud = Set(fresh.keys.filter { viaCloud[$0] == true && cloudOnline[$0] == false })
+        let dps = fresh.filter { !staleCloud.contains($0.key) }
         let viaCloud = viaCloud.filter { dps[$0.key] != nil }
-        guard !dps.isEmpty || !errors.isEmpty else { return }
+        guard !dps.isEmpty || !errors.isEmpty || !staleCloud.isEmpty else { return }
+        if !staleCloud.isEmpty {
+            var nextDps = dpsById
+            var nextOn = isOn
+            for id in staleCloud { nextDps[id] = nil; nextOn[id] = nil }
+            if nextDps != dpsById { dpsById = nextDps }
+            if nextOn != isOn { isOn = nextOn }
+            loadedStatus.subtract(staleCloud)
+        }
         if !dps.isEmpty {
             // Reconcile BEFORE merging: the poll is a wire read like any other
             // and must not paint over a fresh user intent. The power bit is

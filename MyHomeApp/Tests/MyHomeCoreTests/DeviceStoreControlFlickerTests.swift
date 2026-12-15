@@ -25,6 +25,23 @@ final class DeviceStoreControlFlickerTests: XCTestCase {
         XCTAssertEqual(store.dpsById["plug"]?["1"], .bool(true))
     }
 
+    func testCloudReadOfADeviceTheCloudCallsOfflineIsDroppedAndOldStateCleared() {
+        let store = makeStore()
+        store.dpsById["fan"] = ["1": .bool(true)]
+        store.isOn["fan"] = true
+        store.cloudOnline["fan"] = false
+        store.applyPollBatch(dps: ["fan": ["1": .bool(true)]], viaCloud: ["fan": true], errors: [:])
+        XCTAssertNil(store.isOn["fan"], "the cloud's last-known value is not the device's state")
+        XCTAssertNil(store.dpsById["fan"])
+    }
+
+    func testCloudReadOfAnOnlineDeviceStillApplies() {
+        let store = makeStore()
+        store.cloudOnline["fan"] = true
+        store.applyPollBatch(dps: ["fan": ["1": .bool(true)]], viaCloud: ["fan": true], errors: [:])
+        XCTAssertEqual(store.isOn["fan"], true)
+    }
+
     func testPollStartedAfterCommandIsApplied() async {
         let store = makeStore()
         store.lastUserWriteAt["plug"] = Date()

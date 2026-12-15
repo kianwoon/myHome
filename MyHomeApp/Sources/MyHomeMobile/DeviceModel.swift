@@ -327,6 +327,15 @@ final class DeviceModel: ObservableObject {
     }
 
     private func readStatus() async {
+        // The cloud keeps the last values a device sent before it went offline: they are not its
+        // state now (a fan switched off at the wall or by remote still reads "on"). So an offline
+        // device shows only what it reports itself over Bluetooth, else nothing ("Unknown").
+        if cloudOnline == false {
+            let read = await bluetooth?.status(row.device, spec: row.spec) ?? [:]
+            let shown = Set(datapoints.map(\.dpId))
+            dpValues = read.filter { shown.contains($0.key) }
+            return
+        }
         if let next = await fetchValues() { dpValues = next }
     }
 

@@ -23,10 +23,14 @@ public struct TuyaBLERouterConfig: Sendable, Codable, Equatable {
     public var idleSeconds: Double
     /// How long closing a link waits for the radio before the transport drops it itself.
     public var disconnectTimeoutSeconds: Double
+    /// How long a status read listens for the device's reports after asking for them; nil = the
+    /// host never reads status over Bluetooth (`status` then throws).
+    public var statusWindowSeconds: Double?
 
     public init(heardWindowSeconds: Double, connectTimeoutSeconds: Double, responseTimeoutSeconds: Double,
                 confirmTimeoutSeconds: Double, attemptTimeoutSeconds: Double, idleSeconds: Double,
-                disconnectTimeoutSeconds: Double) {
+                disconnectTimeoutSeconds: Double, statusWindowSeconds: Double? = nil) {
+        self.statusWindowSeconds = statusWindowSeconds
         self.heardWindowSeconds = heardWindowSeconds
         self.connectTimeoutSeconds = connectTimeoutSeconds
         self.responseTimeoutSeconds = responseTimeoutSeconds
@@ -47,6 +51,9 @@ public struct TuyaBLERouterConfig: Sendable, Codable, Equatable {
         }
         guard idleSeconds >= 0, (try? TuyaBLETimeout.nanoseconds(idleSeconds)) != nil else {
             throw TuyaBLEError.invalidValue("idleSeconds")
+        }
+        if let window = statusWindowSeconds, !(window > 0) || (try? TuyaBLETimeout.nanoseconds(window)) == nil {
+            throw TuyaBLEError.invalidValue("statusWindowSeconds")
         }
     }
 
@@ -175,6 +182,16 @@ public actor TuyaBLERouter {
     /// up (timed out) never writes afterwards: the caller has moved on to its fallback.
     public func set(credentials: TuyaBLECredentials, dps: [TuyaBLEDataPoint]) async throws -> [TuyaBLEDataPoint] {
         try await attempt(credentials) { session, _ in try await session.set(dps) }
+    }
+
+    /// Asks the device for its data points and returns what it reported within
+    /// `statusWindowSeconds` (same per-device serialization and attempt budget as `set`, plus
+    /// that window). Throws `invalidValue("statusWindowSeconds")` when the host configured none.
+    public func status(credentials: TuyaBLECredentials) async throws -> [TuyaBLEDataPoint] {
+        guard let window = config.statusWindowSeconds else { throw TuyaBLEError.invalidValue("statusWindowSeconds") }
+        return try await attempt(credentials, extraBudgetSeconds: window) { session, _ in
+            try await session.status(window: window)
+        }
     }
 
     /// Sends the Wi-Fi network to a bound device (see `TuyaBLESession.sendWifi`; the same per-device

@@ -199,6 +199,41 @@ final class TuyaBLERoute: ObservableObject {
     }
 }
 
+extension TuyaBLERoute {
+    /// Reads the device's current values over Bluetooth, keyed by dp id the way the cloud keys
+    /// them; only dps the spec can type are kept. Nil when nothing was read (not listening, not
+    /// nearby, no key or spec, no status window configured, any Bluetooth failure).
+    func status(_ device: TuyaDevice, spec: TuyaProductSpec?) async -> [String: TuyaJSON]? {
+        guard scanning, !device.key.isEmpty, !device.uuid.isEmpty, let spec,
+              await router.isNearby(uuid: device.uuid) else { return nil }
+        let isV4 = await router.advertisedProtocol(uuid: device.uuid) == TuyaBLEWire.protocolVersion4
+        let key = isV4 ? await secKey(for: device) : nil
+        if isV4 && key == nil { return nil }
+        let credentials = TuyaBLECredentials(deviceID: device.id, localKey: device.key, uuid: device.uuid, secKey: key)
+        guard let points = try? await router.status(credentials: credentials) else { return nil }
+        var values: [String: TuyaJSON] = [:]
+        for point in points {
+            let dpId = String(point.id)
+            guard let dp = spec.spec[dpId],
+                  let scalar = TuyaBLECloudDP.scalar(point.value, specType: dp.type, enumRange: dp.enumOptions)
+            else { continue }
+            values[dpId] = TuyaJSON(bleScalar: scalar)
+        }
+        return values
+    }
+}
+
+extension TuyaJSON {
+    init(bleScalar scalar: TuyaBLECloudScalar) {
+        switch scalar {
+        case .bool(let flag): self = .bool(flag)
+        case .int(let number): self = .int(number)
+        case .double(let number): self = .double(number)
+        case .string(let text): self = .string(text)
+        }
+    }
+}
+
 /// Why a Bluetooth send could not even start (the radio, the device or its key was not ready).
 enum TuyaBLERouteError: Error, Equatable {
     case unavailable

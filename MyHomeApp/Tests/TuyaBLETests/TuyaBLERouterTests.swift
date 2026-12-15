@@ -385,6 +385,43 @@ final class TuyaBLERouterTests: XCTestCase {
         await router.stop()
     }
 
+    // MARK: - Status
+
+    func testStatusReturnsWhatTheDeviceReports() async throws {
+        let transport = RouterFakeTransport {
+            let device = FakeDevice(credentials: Vectors.shared.credentials,
+                                    infoPayload: Vectors.shared.dict("deviceInfoReply").bytes("payloadHex"),
+                                    srand: Vectors.shared.srand)
+            device.initialState = [TuyaBLEDataPoint(id: 1, value: .bool(false))]
+            return device
+        }
+        var withWindow = config()
+        withWindow.statusWindowSeconds = 0.2
+        let router = await started(transport, withWindow)
+        let points = try await router.status(credentials: vectors.credentials)
+        XCTAssertEqual(points, [TuyaBLEDataPoint(id: 1, value: .bool(false))])
+        await router.stop()
+    }
+
+    func testStatusWithoutAConfiguredWindowNeverConnects() async {
+        let transport = transport()
+        let router = await started(transport)
+        do {
+            _ = try await router.status(credentials: vectors.credentials)
+            XCTFail("no status window configured")
+        } catch {
+            XCTAssertEqual(error as? TuyaBLEError, .invalidValue("statusWindowSeconds"))
+        }
+        XCTAssertTrue(transport.connectedTo.isEmpty)
+        await router.stop()
+    }
+
+    func testStatusWindowMustBePositive() {
+        var bad = config()
+        bad.statusWindowSeconds = 0
+        XCTAssertThrowsError(try bad.validate())
+    }
+
     // MARK: - Cloud data point mapping
 
     func testCloudDataPointMapsBySpecType() {
@@ -402,5 +439,16 @@ final class TuyaBLERouterTests: XCTestCase {
         XCTAssertNil(map("1", .int(1), "Boolean", []), "wrong kind of value")
         XCTAssertNil(map("abc", .bool(true), "Boolean", []), "dp id is not a number")
         XCTAssertNil(map("300", .bool(true), "Boolean", []), "dp id out of range")
+    }
+
+    func testDeviceReportMapsBackToCloudScalarsBySpecType() {
+        let scalar = TuyaBLECloudDP.scalar
+        XCTAssertEqual(scalar(.bool(false), "Boolean", []), .bool(false))
+        XCTAssertEqual(scalar(.value(3), "Value", []), .int(3))
+        XCTAssertEqual(scalar(.enum(1), "Enum", ["nature", "sleep"]), .string("sleep"))
+        XCTAssertNil(scalar(.enum(5), "Enum", ["nature", "sleep"]), "index outside the range")
+        XCTAssertNil(scalar(.bool(true), "Value", []), "wire type does not match the spec")
+        XCTAssertNil(scalar(.bool(true), nil, []), "no spec type: never guessed")
+        XCTAssertNil(scalar(.raw([0]), "Raw", []))
     }
 }

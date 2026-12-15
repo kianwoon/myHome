@@ -40,6 +40,25 @@ public enum TuyaBLECloudDP {
         }
     }
 
+    /// The cloud-side scalar for a value the device reported, or nil when it cannot be read
+    /// faithfully: no spec type, a raw or bitmap dp, an enum index outside `enumRange`, or a
+    /// wire type that does not match the spec. The reverse of `dataPoint`.
+    public static func scalar(_ value: TuyaBLEDPValue, specType: String?, enumRange: [String]) -> TuyaBLECloudScalar? {
+        guard let specType else { return nil }
+        switch (specType.lowercased(), value) {
+        case ("boolean", .bool(let flag)), ("bool", .bool(let flag)):
+            return .bool(flag)
+        case ("value", .value(let number)):
+            return .int(number)
+        case ("enum", .enum(let index)):
+            return enumRange.indices.contains(index) ? .string(enumRange[index]) : nil
+        case ("string", .string(let text)):
+            return .string(text)
+        default:
+            return nil
+        }
+    }
+
     private static func value(_ id: UInt8, _ number: Int) -> TuyaBLEDataPoint? {
         guard number >= Int(Int32.min), number <= Int(Int32.max) else { return nil }
         return TuyaBLEDataPoint(id: id, value: .value(number))

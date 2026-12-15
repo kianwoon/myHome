@@ -286,7 +286,10 @@
            confirmTimeoutSeconds     waiting for the device to report the new value
            attemptTimeoutSeconds     the whole Bluetooth attempt, before the cloud takes over
            idleSeconds               how long the link stays open after the last command (0 = close at once)
-           disconnectTimeoutSeconds  how long closing a link waits for the radio -->
+           disconnectTimeoutSeconds  how long closing a link waits for the radio
+           statusWindowSeconds       optional: how long a status read listens for the device's reports.
+                                     A device the cloud calls offline shows only what it reports over
+                                     Bluetooth; left out, it shows no state. -->
     <key>tuyaBLE</key>
     <dict>
         <key>heardWindowSeconds</key>
@@ -303,6 +306,8 @@
         <real>10</real>
         <key>disconnectTimeoutSeconds</key>
         <real>3</real>
+        <key>statusWindowSeconds</key>
+        <real>2</real>
     </dict>
     <!-- Optional. Pacing of the "Nearby Bluetooth devices" screen. Leave it out to publish
          every advert, keep the advert stream unbounded and leave "Copied" on the button.
