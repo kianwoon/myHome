@@ -121,35 +121,52 @@ private struct ScheduleRow: View {
         }
     }
 
+    @ViewBuilder private var timeAndSource: some View {
+        Text(schedule.time)
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary)
+        if !schedule.ours {
+            Text("Phone")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(schedule.displayName)
                     .font(.callout.weight(.medium))
                     .lineLimit(1)
-                HStack(spacing: 4) {
-                    ForEach(schedule.dayIndexes, id: \.self) { index in
-                        Text(DeviceSchedule.dayNames[index])
-                            .font(.caption2.weight(.medium))
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .background(Capsule().fill(Color.secondary.opacity(0.18)))
+                // The day pills where they fit; in the narrow details panel, the days as one
+                // short line instead (pills squeezed below their size stack letter by letter).
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 4) {
+                        ForEach(schedule.dayIndexes, id: \.self) { index in
+                            Text(DeviceSchedule.dayNames[index])
+                                .font(.caption2.weight(.medium))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(Capsule().fill(Color.secondary.opacity(0.18)))
+                        }
+                        if schedule.dayIndexes.isEmpty {
+                            Text("Once")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        timeAndSource
                     }
-                    if schedule.dayIndexes.isEmpty {
-                        Text("Once")
+                    .fixedSize()
+                    HStack(spacing: 4) {
+                        Text(schedule.daysText)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
+                        timeAndSource
                     }
-                    Text(schedule.time)
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                    if !schedule.ours {
-                        Text("Phone")
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
-                    }
+                    .fixedSize()
                 }
             }
+            .layoutPriority(1)
 
             Spacer(minLength: 0)
 

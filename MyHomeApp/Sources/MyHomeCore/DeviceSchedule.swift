@@ -27,17 +27,16 @@ public struct DeviceSchedule: Identifiable, Decodable, Hashable {
         }
     }
 
+    /// "every day", "once" or "mon,wed": the days in one short phrase.
+    public var daysText: String {
+        if dayIndexes.count == 7 { return "every day" }
+        if dayIndexes.isEmpty { return "once" }
+        return dayIndexes.map { Self.dayNames[$0] }.joined(separator: ",")
+    }
+
     /// "Open · every day 08:30" when the user left the name blank.
     public var generatedName: String {
-        let days: String
-        if dayIndexes.count == 7 {
-            days = "every day"
-        } else if dayIndexes.isEmpty {
-            days = "once"
-        } else {
-            days = dayIndexes.map { Self.dayNames[$0] }.joined(separator: ",")
-        }
-        return "\(actionLabel) · \(days) \(time)"
+        "\(actionLabel) · \(daysText) \(time)"
     }
 
     public var displayName: String {
