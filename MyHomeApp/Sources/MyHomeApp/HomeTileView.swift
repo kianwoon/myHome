@@ -73,6 +73,7 @@ struct HomeTileView: View {
             .overlay { if selected { shape.strokeBorder(Color.accentColor, lineWidth: TileMetrics.selectionWidth) } }
             .contentShape(shape)
             .onTapGesture(perform: select)
+            .homeTileMenu(entry, select: select)
             .environment(\.colorScheme, lit || clock.phase == .day ? .light : .dark)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(title)
