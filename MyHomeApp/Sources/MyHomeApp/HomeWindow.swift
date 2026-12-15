@@ -15,6 +15,9 @@ struct HomeWindow: View {
     /// render, so a room change made in the inspector never leaves a stale copy.
     @State private var selectedID: String? = HomeWindow.launchDeviceID.map { "device:" + $0 }
     @State private var showInspector = HomeWindow.launchDeviceID != nil
+    /// What the panel shows: follows `showInspector` inside one slide animation, so every way of
+    /// opening or closing it (tile, search, toolbar) slides in step with the window's edge.
+    @State private var panelShown = HomeWindow.launchDeviceID != nil
     @State private var addingSpeaker = false
     @State private var addingCastSpeaker = false
     /// The page's width beside the inspector, for InspectorWindowGrowth.
@@ -145,7 +148,7 @@ struct HomeWindow: View {
                 .onSubmit(of: .search) { if let first = searchMatches.first { reveal(first) } }
                 .sheet(isPresented: $addingSpeaker) { AddKEFSpeakerView().environmentObject(store) }
                 .sheet(isPresented: $addingCastSpeaker) { AddCastSpeakerView().environmentObject(store) }
-                .inspector(isPresented: $showInspector) {
+                .inspector(isPresented: Binding(get: { panelShown }, set: { showInspector = $0 })) {
                     // Shown only for a selection: with nothing selected the panel closes (below).
                     Group {
                         if let entry = selectedEntry {
@@ -166,8 +169,12 @@ struct HomeWindow: View {
         .modifier(InspectorWindowGrowth(isPresented: showInspector, pageWidth: pageWidth,
                                         onFullScreen: fullScreenChanged,
                                         onKeptWidth: { pinnedWidth = $0 },
-                                        onCannotGrow: { pinnedWidth = nil }))
+                                        onCannotGrow: { pinnedWidth = nil },
+                                        panelWidth: reservedStrip,
+                                        slideDuration: isFullScreen ? nil : panel?.slideDuration))
         .onChange(of: showInspector) { _, open in
+            // Same curve and duration as the window's edge (InspectorWindowGrowth), started together.
+            withAnimation(panel.map { .easeInOut(duration: $0.slideDuration) }) { panelShown = open }
             // Pin the content at its width now; released once the panel has gone and the page is back.
             if open, pinnedWidth == nil { pinnedWidth = isFullScreen ? pageWidth - reservedStrip : pageWidth }
         }
