@@ -37,6 +37,7 @@ struct HomeWindow: View {
     /// The detail column's width changed: report it for window growth, and release the pin once
     /// the panel is closed and the column is back to the pinned width (plus the strip in full screen).
     private func columnWidth(_ width: CGFloat) {
+        AppLog.store.notice("panel-probe pageW=\(Int(width), privacy: .public) t=\(Date().timeIntervalSince1970, privacy: .public)")
         pageWidth = width
         // Evidence for "no tile re-wraps": a column width measured while the panel is open and the
         // content is not pinned would let the grid re-flow.
@@ -160,6 +161,7 @@ struct HomeWindow: View {
                     .homeWallpaperSidebar(clock.phase)
                     .background(GeometryReader { geometry in
                         Color.clear.onChange(of: geometry.size.width, initial: true) { _, width in
+                            AppLog.store.notice("panel-probe panelW=\(Int(width), privacy: .public) t=\(Date().timeIntervalSince1970, privacy: .public)")
                             if width > 0 { panelWidth = width }
                         }
                     })
