@@ -22,6 +22,8 @@ private enum ScheduleSheet: Identifiable {
 
 struct ScheduleSection: View {
     @EnvironmentObject private var store: DeviceStore
+    /// The details panel has finished opening (HomeInspector `panelSettled`): load only then.
+    @Environment(\.panelSettled) private var settled
     let device: Device
 
     @State private var sheet: ScheduleSheet?
@@ -62,8 +64,8 @@ struct ScheduleSection: View {
                 )
             }
         }
-        .task(id: device.id) {
-            await store.loadSchedules(for: device)
+        .task(id: settled ? device.id : nil) {
+            if settled { await store.loadSchedules(for: device) }
         }
         .sheet(item: $sheet) { sheet in
             switch sheet {

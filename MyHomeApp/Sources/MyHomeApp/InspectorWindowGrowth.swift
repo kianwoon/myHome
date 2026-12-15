@@ -25,6 +25,9 @@ struct InspectorWindowGrowth: ViewModifier {
     var onClosed: () -> Void = {}
     /// The window is closing: the panel must close with it.
     var onWindowClosed: () -> Void = {}
+    /// The window has finished growing for the panel (or will not grow): work that redraws the
+    /// window can start without stalling the slide.
+    var onSettled: () -> Void = {}
 
     @State private var window: NSWindow?
     /// The page width to keep while the panel is open; nil once it is closed.
@@ -42,6 +45,8 @@ struct InspectorWindowGrowth: ViewModifier {
     /// Extra width added by the fallback (`grow`), on top of AppKit's own growth.
     @State private var fallbackGrowth: CGFloat = 0
     @State private var follower: FrameTicker?
+    /// Watches the window grow on open, until it reaches its open width.
+    @State private var opener: FrameTicker?
 
     private func isFullScreen(_ window: NSWindow) -> Bool { window.styleMask.contains(.fullScreen) }
 
@@ -81,7 +86,11 @@ struct InspectorWindowGrowth: ViewModifier {
             })
             .onChange(of: isPresented) { _, open in
                 // Closed along with the window: the window is already back at its own size.
-                guard MacTheme.inspectorGrowsWindow, !tornDown, let window, !isFullScreen(window) else { return }
+                guard MacTheme.inspectorGrowsWindow, !tornDown, let window, !isFullScreen(window) else {
+                    // Nothing grows: the panel's work can start on the next turn.
+                    if open { DispatchQueue.main.async { onSettled() } }
+                    return
+                }
                 if open, let view = window.contentView {
                     var last = Date(); let began = last
                     var probe: FrameTicker?
@@ -102,7 +111,9 @@ struct InspectorWindowGrowth: ViewModifier {
                         openedFromHeight = window.frame.height
                         openedFromMaxY = window.frame.maxY
                     }
+                    watchOpen(window)
                 } else {
+                    stopWatchingOpen()
                     followClose(window)
                 }
             }
@@ -222,6 +233,29 @@ struct InspectorWindowGrowth: ViewModifier {
             lastSet = CGRect(x: x, y: start.minY, width: width, height: start.height)
             window.setFrame(lastSet, display: true, animate: false)
         }
+    }
+
+    /// Opening: reports `onSettled` once the window has grown by the panel's width, or at
+    /// `Glow.macPanel.closeTimeout` when it cannot grow that far (the screen's edge, the fallback).
+    private func watchOpen(_ window: NSWindow) {
+        stopWatchingOpen()
+        guard let view = window.contentView, let from = openedFromWidth else { return onSettled() }
+        let began = Date()
+        let timeout = MacTheme.look?.macPanel.closeTimeout ?? 0
+        let tolerance = CGFloat(MacTheme.look?.macPanel.settleTolerance ?? 0)
+        opener = FrameTicker(view: view) {
+            let target = from + panelWidth(window)
+            let grown = abs(window.frame.width - target) < tolerance
+            if grown || Date().timeIntervalSince(began) > timeout {
+                stopWatchingOpen()
+                onSettled()
+            }
+        }
+    }
+
+    private func stopWatchingOpen() {
+        opener?.stop()
+        opener = nil
     }
 
     private func finishClose(_ window: NSWindow, at frame: CGRect?) {

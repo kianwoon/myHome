@@ -6,8 +6,15 @@ import MyHomeCore
 import KEFControl
 import CastControl
 
+extension EnvironmentValues {
+    /// False while the window grows to open the details panel: the panel's loads wait for it, since
+    /// each result redraws the window and would stall the slide (InspectorWindowGrowth `onSettled`).
+    @Entry var panelSettled = true
+}
+
 struct HomeInspector: View {
     @EnvironmentObject private var store: DeviceStore
+    @Environment(\.panelSettled) private var settled
     let entry: HomeEntry
     @State private var showingRename = false
 
@@ -33,7 +40,7 @@ struct HomeInspector: View {
             Section { footer }
         }
         .formStyle(.grouped)
-        .task(id: entry.id) { await loadStatus() }
+        .task(id: settled ? entry.id : nil) { if settled { await loadStatus() } }
         .sheet(isPresented: $showingRename) {
             if let device = primary { RenameSheet(device: device) }
         }

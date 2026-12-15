@@ -24,6 +24,8 @@ struct HomeWindow: View {
     @State private var isFullScreen = false
     /// The content's fixed width while the panel opens, is open, or closes; nil otherwise.
     @State private var pinnedWidth: CGFloat?
+    /// False while the window grows to open the panel; the panel's loads wait for it.
+    @State private var panelSettled = true
 
     /// Re-pin the content at the column's next width (full screen entered or left with the panel open).
     @State private var repinOnNextWidth = false
@@ -138,7 +140,13 @@ struct HomeWindow: View {
             HomePageView(page: currentPage, selectedID: $selectedID,
                          // The selection renders first; the panel opens on the next turn, so its
                          // slide does not share a frame with the tile's own update.
-                         onSelect: { DispatchQueue.main.async { showInspector = true } },
+                         onSelect: {
+                             DispatchQueue.main.async {
+                                 // Held before the panel exists, so its loads never start mid-slide.
+                                 if !showInspector { panelSettled = false }
+                                 showInspector = true
+                             }
+                         },
                          selectPage: { page = $0 })
                 // While the panel slides in or out, the content keeps its width (the window or the
                 // full-screen strip catches up underneath), so no tile re-wraps.
@@ -172,6 +180,7 @@ struct HomeWindow: View {
                     Group {
                         if let entry = selectedEntry {
                             HomeInspector(entry: entry).id(entry.id)
+                                .environment(\.panelSettled, panelSettled)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -196,8 +205,11 @@ struct HomeWindow: View {
                                         onWindowClosed: {
                                             showInspector = false
                                             pinnedWidth = nil
-                                        }))
+                                        },
+                                        onSettled: { panelSettled = true }))
         .onChange(of: showInspector) { _, open in
+            // Opened another way (the toolbar): hold the panel's loads too.
+            if open { panelSettled = false }
             // Pin the content at its width now; released once the panel has gone and the page is back.
             if open, pinnedWidth == nil { pinnedWidth = isFullScreen ? pageWidth - reservedStrip : pageWidth }
         }

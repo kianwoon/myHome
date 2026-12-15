@@ -28,6 +28,8 @@ struct ScheduleEditorSection: View {
     /// True when the schedule holds scene/colour actions we cannot re-encode.
     var readOnly: () -> Bool = { false }
 
+    /// The details panel has finished opening (HomeInspector `panelSettled`): load only then.
+    @Environment(\.panelSettled) private var settled
     @State private var timers: [DeviceStore.BriturnTimer] = []
     @State private var loaded = false
     @State private var loadFailed = false
@@ -109,7 +111,7 @@ struct ScheduleEditorSection: View {
                 }
             }
         }
-        .task { await reload() }
+        .task(id: settled) { if settled, !loaded { await reload() } }
         .sheet(item: $editingIndex) { index in
             BriturnTimerEditor(timer: $timers[index], dayNames: dayNames)
         }

@@ -93,7 +93,7 @@ extension View {
     /// when the views sit in a `GlassEffectContainer` (a glass background there is drawn over the
     /// words); `interactive` makes it answer the pointer.
     func homeGlass(in shape: some Shape, interactive: Bool = false) -> some View {
-        background(shape.fill(Color.white.opacity(0.12))) // TEMP: glass off, to measure its cost
+        glassEffect(interactive ? Glass.regular.interactive() : Glass.regular, in: shape)
     }
 
     /// Light text with a soft shadow, for words drawn straight on the wallpaper (iPad `wallpaperText`).
