@@ -276,6 +276,7 @@ public final class SpeechCommandRecognizer: ObservableObject {
         let locale = AppSettings.voiceLocale(from: defaults).identifier
         let pinLanguage = defaults.object(forKey: AppSettings.speechQwenPinLanguageKey) as? Bool
             ?? AppSettings.defaultSpeechQwenPinLanguage
+        let expectedScripts = AppSettings.speechQwenExpectedScripts(from: defaults)
         let loadTimeout = AppSettings.speechModelLoadTimeout(from: defaults)
         let backend = AppSettings.speechQwenBackend(from: defaults)
         let mlxDirectory = backend == AppSettings.speechBackendMlx
@@ -286,6 +287,7 @@ public final class SpeechCommandRecognizer: ObservableObject {
             let request = SherpaTranscriberFactory.Request(model: model, profile: profile, hotwords: hotwords,
                                                            localeIdentifier: locale,
                                                            pinQwenLanguage: pinLanguage,
+                                                           qwenExpectedScripts: expectedScripts,
                                                            qwenBackend: backend, mlxDirectory: mlxDirectory)
             let callbacks = Self.makeCallbacks(owner: self, generation: current, kind: kind)
             let built = await Deadline.run(seconds: loadTimeout) {

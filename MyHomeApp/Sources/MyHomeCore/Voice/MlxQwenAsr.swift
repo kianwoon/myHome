@@ -117,19 +117,33 @@ final class MlxQwenDecoder: OfflineSpeechDecoder, @unchecked Sendable {
     private let model: Qwen3ASRModel
     /// Hotwords go in the decoder's system prompt (space-joined, like Pop).
     private let context: String
-    /// Forced decode language ("English"); nil = auto-detect (mislabels short English clips).
+    /// Forced decode language ("English"); nil = auto-detect, checked by the script guard.
     private let language: String?
+    /// Script guard (auto-detect only): the expected scripts and the language a
+    /// foreign reading is decoded again in.
+    private let expectedScripts: [String]
+    private let fallbackLanguage: String
 
-    init?(directory: URL, hotwords: [String], language: String? = nil) {
+    init?(directory: URL, hotwords: [String], language: String? = nil,
+          expectedScripts: [String] = [], fallbackLanguage: String = "") {
         guard MlxQwenStore.isInstalled(at: directory),
               let model = MlxQwenContext.shared.model(directory: directory) else { return nil }
         self.model = model
         self.context = hotwords.joined(separator: " ")
         self.language = (language?.isEmpty ?? true) ? nil : language
+        self.expectedScripts = expectedScripts
+        self.fallbackLanguage = fallbackLanguage
     }
 
     func decode(_ samples: [Float], sampleRate: Int) -> String {
-        model.generate(audio: MLXArray(samples), context: context, language: language).text
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let audio = MLXArray(samples)
+        let read = { (language: String?) in
+            self.model.generate(audio: audio, context: self.context, language: language).text
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let first = read(language)
+        guard language == nil else { return first }
+        return SpeechScriptGuard.apply(first: first, expected: expectedScripts, fallbackLanguage: fallbackLanguage,
+                                       engine: AppSettings.speechBackendMlx) { read($0) }
     }
 }

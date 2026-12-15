@@ -40,11 +40,19 @@ public extension AppSettings {
     static let defaultSpeechQwenAsrEnabled = true
     static let speechSenseVoiceEnabledKey = "speechSenseVoiceEnabled"
     static let defaultSpeechSenseVoiceEnabled = true
-    /// Tell Qwen3-ASR which language to expect (the voice locale's). Without it
-    /// the engine auto-detects, and short accented clips can come back as
-    /// another language. Turn off to speak several languages.
+    /// Force every Qwen3-ASR decode into the voice locale's language. Off (the
+    /// default, as Pop): the engine auto-detects, so English, Chinese or a mix of
+    /// both come through, and the script guard below catches a clip read as any
+    /// other language.
     static let speechQwenPinLanguageKey = "speechQwenPinLanguage"
-    static let defaultSpeechQwenPinLanguage = true
+    static let defaultSpeechQwenPinLanguage = false
+    /// SCRIPT GUARD (Pop's `qwenAsrExpectedScripts`): ICU script names the
+    /// speaker's languages are written in. An auto-detected decode with a letter
+    /// outside them (Thai "อีกนอ" for "ignore") is decoded again in the voice
+    /// locale's language; still outside them = the segment is dropped. Latin +
+    /// Han = English, Chinese, or both in one sentence. Empty = no guard.
+    static let speechQwenExpectedScriptsKey = "speechQwenExpectedScripts"
+    static let defaultSpeechQwenExpectedScripts = ["Latin", "Han"]
     /// Pass device and room names to Qwen3-ASR as hotwords.
     static let speechHotwordBiasKey = "speechHotwordBias"
     /// Off by default: with a long device list Qwen3-ASR echoes the list back
@@ -145,6 +153,10 @@ public extension AppSettings {
     static func speechQwenBackend(from defaults: UserDefaults = .standard) -> String {
         let value = defaults.string(forKey: speechQwenBackendKey) ?? defaultSpeechQwenBackend
         return value == speechBackendOnnx ? speechBackendOnnx : speechBackendMlx
+    }
+
+    static func speechQwenExpectedScripts(from defaults: UserDefaults = .standard) -> [String] {
+        defaults.stringArray(forKey: speechQwenExpectedScriptsKey) ?? defaultSpeechQwenExpectedScripts
     }
 
     static func speechHotwordBias(from defaults: UserDefaults = .standard) -> Bool {

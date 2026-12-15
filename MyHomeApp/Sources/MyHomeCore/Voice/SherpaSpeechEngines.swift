@@ -304,17 +304,32 @@ final class SherpaDecoder: OfflineSpeechDecoder {
     private let recognizer: SherpaOnnxOfflineRecognizer
     /// Qwen3-ASR per-stream language name ("English"); empty = auto-detect.
     private let streamLanguage: String
-    init(_ recognizer: SherpaOnnxOfflineRecognizer, streamLanguage: String = "") {
+    /// Script guard for an auto-detected Qwen3-ASR read (empty scripts = off,
+    /// as for SenseVoice, which pins its own language).
+    private let expectedScripts: [String]
+    private let fallbackLanguage: String
+    init(_ recognizer: SherpaOnnxOfflineRecognizer, streamLanguage: String = "",
+         expectedScripts: [String] = [], fallbackLanguage: String = "") {
         self.recognizer = recognizer
         self.streamLanguage = streamLanguage
+        self.expectedScripts = expectedScripts
+        self.fallbackLanguage = fallbackLanguage
     }
 
     func decode(_ samples: [Float], sampleRate: Int) -> String {
         guard !streamLanguage.isEmpty else {
-            return recognizer.decode(samples: samples, sampleRate: sampleRate).text
+            let first = recognizer.decode(samples: samples, sampleRate: sampleRate).text
+            return SpeechScriptGuard.apply(first: first, expected: expectedScripts, fallbackLanguage: fallbackLanguage,
+                                           engine: AppSettings.speechBackendOnnx) {
+                self.decode(samples, sampleRate: sampleRate, language: $0)
+            }
         }
+        return decode(samples, sampleRate: sampleRate, language: streamLanguage)
+    }
+
+    private func decode(_ samples: [Float], sampleRate: Int, language: String) -> String {
         let stream = recognizer.createStream()
-        stream.setOption(key: "language", value: streamLanguage)
+        stream.setOption(key: "language", value: language)
         stream.acceptWaveform(samples: samples, sampleRate: sampleRate)
         recognizer.decode(stream: stream)
         return recognizer.getResult(stream: stream).text
@@ -391,6 +406,8 @@ public enum SherpaTranscriberFactory {
         public let hotwords: [String]
         public let localeIdentifier: String
         public var pinQwenLanguage = AppSettings.defaultSpeechQwenPinLanguage
+        /// Script guard for an auto-detected Qwen3-ASR read (see `SpeechScriptGuard`).
+        public var qwenExpectedScripts = AppSettings.defaultSpeechQwenExpectedScripts
         public var qwenBackend = AppSettings.defaultSpeechQwenBackend
         /// Directory of the installed MLX model when that backend is usable.
         public var mlxDirectory: URL?
@@ -408,6 +425,9 @@ public enum SherpaTranscriberFactory {
         let language = request.model.kind == .senseVoice ? SenseVoiceLanguage.pin(for: request.localeIdentifier) : ""
         let qwenLanguage = request.model.kind == .qwenAsr && request.pinQwenLanguage
             ? QwenLanguage.name(for: request.localeIdentifier) : ""
+        // Auto-detect (not pinned): a foreign reading is decoded again in the voice locale's language.
+        let guardScripts = request.model.kind == .qwenAsr && qwenLanguage.isEmpty ? request.qwenExpectedScripts : []
+        let fallbackLanguage = QwenLanguage.name(for: request.localeIdentifier)
         // MLX backend: only for Qwen3-ASR, only when selected AND loadable;
         // otherwise the sherpa-onnx decoder below is used.
         var decoder: OfflineSpeechDecoder?
@@ -415,7 +435,8 @@ public enum SherpaTranscriberFactory {
            let mlxDir = request.mlxDirectory {
             decoder = cache.queue.sync {
                 MlxQwenDecoder(directory: mlxDir, hotwords: Array(request.hotwords.prefix(AppSettings.speechMaxHotwords)),
-                                language: qwenLanguage)
+                                language: qwenLanguage, expectedScripts: guardScripts,
+                                fallbackLanguage: fallbackLanguage)
             }
         }
         if request.model.kind == .qwenAsr, request.qwenBackend == AppSettings.speechBackendMlx, decoder == nil {
@@ -429,7 +450,8 @@ public enum SherpaTranscriberFactory {
             let recognizer = cache.queue.sync {
                 cache.recognizer(kind: request.model.kind, directory: dir, hotwords: hotwords, language: language)
             }
-            decoder = SherpaDecoder(recognizer, streamLanguage: qwenLanguage)
+            decoder = SherpaDecoder(recognizer, streamLanguage: qwenLanguage,
+                                    expectedScripts: guardScripts, fallbackLanguage: fallbackLanguage)
         }
         let segmenter = SileroSegmenter(vadPath: SpeechModelStore.vadURL(dir).path, profile: request.profile)
         return SegmentingTranscriber(segmenter: segmenter, decoder: decoder!,

@@ -51,7 +51,7 @@ struct SpeechEngineSettingsSection: View {
             SettingsFootnote("Speech runs on this Mac with offline models (sherpa-onnx), the same ones the Pop app uses. "
                  + "The GPU (MLX) backend runs the larger Qwen3-ASR 1.7B on the Apple GPU; without its model it quietly uses the CPU backend. Qwen3-ASR is tried first; SenseVoice takes over if it is missing or stops responding. "
                  + "Name biasing applies to Qwen3-ASR and is off by default: a long device list can make the engine echo the list back instead of what you said. "
-                 + "Pinning the language stops short accented clips being heard as another language; turn it off if you speak several. "
+                 + "Unpinned (the default, as in Pop), English, Chinese or a mix of both is heard; a clip read as any other language is decoded again in the voice language, or dropped. Pinning forces every clip into the voice language only. "
                  + "Fuzzy helps with accents: if no device matches a name you spoke, close-sounding names are offered for you to confirm, never acted on directly.")
         }
         .onAppear { speech.refreshSupport() }
