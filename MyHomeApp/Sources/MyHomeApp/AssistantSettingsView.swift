@@ -171,7 +171,7 @@ struct AssistantSettingsView: View {
                                      value: $verifyTimeout, range: AppSettings.commandVerifyTimeoutRange, step: 0.5)
                 SettingsValueStepper("Retry a device that did not answer", valueText: "\(retryMax) time\(retryMax == 1 ? "" : "s")",
                                      value: $retryMax, range: AppSettings.controlRetryMaxRange)
-                SettingsValueStepper("Change devices at once", valueText: "up to \(parallelDevices)",
+                SettingsValueStepper("Devices changed at the same time", valueText: "up to \(parallelDevices)",
                                      value: $parallelDevices, range: AppSettings.controlParallelDevicesRange)
             } header: {
                 Text("Safety")

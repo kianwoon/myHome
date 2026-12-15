@@ -205,6 +205,10 @@
 		</dict>
 		<key>settings</key>
 		<dict>
+			<key>captionSpacing</key>
+			<integer>4</integer>
+			<key>rowSpacing</key>
+			<integer>8</integer>
 			<key>sliderWidth</key>
 			<integer>220</integer>
 			<key>valueWidth</key>

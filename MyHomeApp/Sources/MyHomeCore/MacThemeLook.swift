@@ -138,6 +138,10 @@ public struct MacGlowLook: Decodable, Sendable {
     public struct Settings: Decodable, Sendable {
         public let sliderWidth: Double
         public let valueWidth: Double
+        /// Gap between a row's icon, text, value and control.
+        public let rowSpacing: Double
+        /// Gap between a caption line's icon and its words.
+        public let captionSpacing: Double
     }
     public let settings: Settings
     /// The tile's row of action buttons (curtain Open, Close, Stop; board `.seg`): one full-width
@@ -199,6 +203,7 @@ public struct MacGlowLook: Decodable, Sendable {
             && (wallpaper.lightStops + wallpaper.darkStops).allSatisfy { (0...1).contains($0) }
             && unit.allSatisfy { (0...1).contains($0) }
             && settings.sliderWidth > 0 && settings.valueWidth > 0
+            && settings.rowSpacing >= 0 && settings.captionSpacing >= 0
             && tile.radius >= 0 && sceneCard.capsuleHeight > 0 && sceneCard.nameSize > 0 && typeColour.minContrast >= 1 && typeColour.darkenStep >= 0
     }
 }

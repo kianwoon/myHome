@@ -24,7 +24,7 @@ struct SettingsAccountStatus: View {
     var action: () -> Void = {}
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: SettingsSpacing.row) {
             Image(systemName: symbol)
                 .foregroundStyle(tint)
             Text(text)
@@ -82,7 +82,7 @@ struct SettingsResultMessage: View {
     }
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: SettingsSpacing.caption) {
             if case .working = result {
                 ProgressView().controlSize(.small)
             } else {
@@ -118,6 +118,15 @@ struct SettingsResultMessage: View {
         case .warning: return .orange
         }
     }
+}
+
+// MARK: - Spacing
+
+/// Gaps used by the shared rows here, from MacTheme.plist `Glow.settings`; without the plist the
+/// system's default stack spacing applies.
+enum SettingsSpacing {
+    static var row: CGFloat? { MacTheme.look.map { CGFloat($0.settings.rowSpacing) } }
+    static var caption: CGFloat? { MacTheme.look.map { CGFloat($0.settings.captionSpacing) } }
 }
 
 // MARK: - Footnote
@@ -160,7 +169,7 @@ struct SettingsValueStepper<Value: Strideable>: View {
 
     var body: some View {
         LabeledContent(title) {
-            HStack(spacing: 8) {
+            HStack(spacing: SettingsSpacing.row) {
                 Text(valueText).monospacedDigit()
                 Stepper(title, value: $value, in: range, step: step)
                     .labelsHidden()
@@ -205,8 +214,20 @@ struct SettingsSliderRow: View {
         }
     }
 
+    // A Slider given end-label closures reserves room for them even when they are empty, which
+    // shrank every unlabelled slider below the configured column; only labelled ones use that form.
     @ViewBuilder private var slider: some View {
-        if let step {
+        if minLabel == nil && maxLabel == nil {
+            if let step {
+                Slider(value: $value, in: range, step: step, onEditingChanged: onEditingChanged)
+                    .labelsHidden()
+                    .accessibilityLabel(title)
+            } else {
+                Slider(value: $value, in: range, onEditingChanged: onEditingChanged)
+                    .labelsHidden()
+                    .accessibilityLabel(title)
+            }
+        } else if let step {
             Slider(value: $value, in: range, step: step, label: { EmptyView() },
                    minimumValueLabel: { endLabel(minLabel) }, maximumValueLabel: { endLabel(maxLabel) },
                    onEditingChanged: onEditingChanged)

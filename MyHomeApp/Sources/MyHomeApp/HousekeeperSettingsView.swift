@@ -71,7 +71,7 @@ struct HousekeeperSettingsSection: View {
         SettingsValueStepper("Model call time limit", valueText: String(format: "%.0fs", requestTimeout), value: $requestTimeout, range: AppSettings.housekeeperRequestTimeoutRange, step: 5)
         SettingsValueStepper("Remember", valueText: "\(memoryTurns) turns", value: $memoryTurns, range: AppSettings.housekeeperMemoryTurnsRange)
         SettingsValueStepper("Forget the conversation after", valueText: String(format: "%.0f min", memoryIdle / 60), value: $memoryIdle, range: AppSettings.housekeeperMemoryIdleRange, step: 60)
-        SettingsValueStepper("Ask before touching more devices than", valueText: "\(confirmMaxDevices) across rooms", value: $confirmMaxDevices, range: AppSettings.housekeeperConfirmMaxDevicesRange)
+        SettingsValueStepper("Ask when a request spans rooms and touches more than", valueText: "\(confirmMaxDevices) devices", value: $confirmMaxDevices, range: AppSettings.housekeeperConfirmMaxDevicesRange)
         SettingsValueStepper("Rooms one request may span without asking", valueText: "\(confirmMaxRooms)", value: $confirmMaxRooms, range: AppSettings.housekeeperConfirmMaxRoomsRange)
         Toggle("Allow myhome://say and --say commands (diagnostics)", isOn: $sayURLEnabled)
         SettingsFootnote("Off by default: any local process can open the scheme. Text sent this way can never confirm a pending action (\u{201C}yes\u{201D}). For a one-off diagnostic run, launch with MYHOME_DIAGNOSTICS=1 instead.")
