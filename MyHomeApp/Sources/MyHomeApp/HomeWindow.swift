@@ -22,6 +22,22 @@ struct HomeWindow: View {
     /// The details panel's last width (it can be dragged), for the strip kept free in full screen.
     @State private var panelWidth: CGFloat = 0
     @State private var isFullScreen = false
+    /// The content's fixed width while the panel opens, is open, or closes; nil otherwise.
+    @State private var pinnedWidth: CGFloat?
+
+    /// The strip kept free for the panel in full screen: its last width.
+    private var reservedStrip: CGFloat { panelWidth > 0 ? panelWidth : inspectorWidth.ideal }
+
+    /// The detail column's width changed: report it for window growth, and release the pin once
+    /// the panel is closed and the column is back to the pinned width (plus the strip in full screen).
+    private func columnWidth(_ width: CGFloat) {
+        pageWidth = width
+        guard !showInspector, let pinned = pinnedWidth else { return }
+        if width >= pinned + (isFullScreen ? reservedStrip : 0) - Self.settleTolerance { pinnedWidth = nil }
+    }
+
+    /// Points of rounding allowed when deciding the page is back to its width.
+    private static let settleTolerance: CGFloat = 1
     @State private var searchText = ""
     /// A search result waiting for its page to appear: a page switch clears the selection, then this fills it.
     @State private var pendingID: String?
@@ -74,28 +90,29 @@ struct HomeWindow: View {
             HomePageView(page: currentPage, selectedID: $selectedID,
                          onSelect: { showInspector = true },
                          selectPage: { page = $0 })
+                // While the panel slides in or out, the content keeps its width (the window or the
+                // full-screen strip catches up underneath), so no tile re-wraps.
+                .frame(width: pinnedWidth, alignment: .leading)
                 // Full screen cannot grow: the panel's strip stays free, so opening it never moves a tile.
-                .padding(.trailing, isFullScreen && !showInspector ? (panelWidth > 0 ? panelWidth : inspectorWidth.ideal) : 0)
+                .padding(.trailing, isFullScreen && !showInspector && pinnedWidth == nil ? reservedStrip : 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .clipped()
                 .background(GeometryReader { geometry in
-                    Color.clear
-                        .onAppear { pageWidth = geometry.size.width }
-                        .onChange(of: geometry.size.width) { _, width in pageWidth = width }
+                    Color.clear.onChange(of: geometry.size.width, initial: true) { _, width in columnWidth(width) }
                 })
                 .navigationTitle(HomeContent.title(of: currentPage))
                 .navigationSubtitle(currentPage == .scenes ? "" : HomeContent.summary(of: currentPage, entries: pageEntries, store: store))
                 .toolbar { toolbarItems }
                 .searchable(text: $searchText, prompt: "Search") {
+                    // Choosing a suggestion opens that item; typing alone never jumps (a title can be the
+                    // start of another one).
                     ForEach(searchMatches) { entry in
-                        Label(store.title(for: entry), systemImage: searchIcon(entry))
-                            .searchCompletion(store.title(for: entry))
+                        Button { reveal(entry) } label: {
+                            Label(store.title(for: entry), systemImage: searchIcon(entry))
+                        }
                     }
                 }
                 .onSubmit(of: .search) { if let first = searchMatches.first { reveal(first) } }
-                .onChange(of: searchText) { _, text in
-                    // Choosing a suggestion fills the field with its title: that exact title opens the item.
-                    let exact = searchMatches.filter { store.title(for: $0).localizedCaseInsensitiveCompare(text.trimmingCharacters(in: .whitespaces)) == .orderedSame }
-                    if let hit = exact.first { reveal(hit) }
-                }
                 .sheet(isPresented: $addingSpeaker) { AddKEFSpeakerView().environmentObject(store) }
                 .sheet(isPresented: $addingCastSpeaker) { AddCastSpeakerView().environmentObject(store) }
                 .inspector(isPresented: $showInspector) {
@@ -114,11 +131,15 @@ struct HomeWindow: View {
                     .inspectorColumnWidth(min: inspectorWidth.min, ideal: inspectorWidth.ideal, max: inspectorWidth.max)
                 }
         }
-        .modifier(InspectorWindowGrowth(isPresented: showInspector, pageWidth: pageWidth))
+        .modifier(InspectorWindowGrowth(isPresented: showInspector, pageWidth: pageWidth,
+                                        onFullScreen: { isFullScreen = $0 },
+                                        onKeptWidth: { pinnedWidth = $0 }))
+        .onChange(of: showInspector) { _, open in
+            // Pin the content at its width now; released once the panel has gone and the page is back.
+            if open, pinnedWidth == nil { pinnedWidth = isFullScreen ? pageWidth - reservedStrip : pageWidth }
+        }
         .homeWallpaperWindow(clock.phase)
         .onChange(of: selectedID) { _, id in if id == nil { showInspector = false } }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in isFullScreen = true }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in isFullScreen = false }
         // Voice / text command bar (CommandBarView.swift); shares the store.
         .safeAreaInset(edge: .bottom, spacing: 0) { CommandBarView(services: AppServices.shared) }
         .task {

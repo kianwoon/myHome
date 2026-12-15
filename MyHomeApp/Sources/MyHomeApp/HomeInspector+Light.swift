@@ -18,6 +18,8 @@ struct InspectorLightSections: View {
     @State private var colorTask: Task<Void, Never>?
     @State private var levelTask: Task<Void, Never>?
 
+    /// A light's level slider inside the panel, narrower than a row's so its switch fits.
+    private static let memberSliderWidth: CGFloat = 90
     private static let holdOff: TimeInterval = 4
     private static let colorDebounce: UInt64 = 350_000_000
     private static let levelDebounce: UInt64 = 300_000_000
@@ -62,10 +64,9 @@ struct InspectorLightSections: View {
 
         if groupName != nil {
             Section("Lights in this group") {
+                // Each light's own level and switch, as the group's expanded row had them.
                 ForEach(Array(members.enumerated()), id: \.element.id) { index, light in
-                    LabeledContent("Light \(index + 1)") {
-                        Text(lightDetail(light)).foregroundStyle(.secondary).monospacedDigit()
-                    }
+                    HomeLightMemberRow(device: light, number: index + 1, sliderWidth: Self.memberSliderWidth)
                 }
             }
         }
@@ -83,12 +84,6 @@ struct InspectorLightSections: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Set colour")
-    }
-
-    private func lightDetail(_ light: Device) -> String {
-        var parts = [String(light.id.suffix(4)).uppercased(), store.transportWord(for: light)]
-        if let level = store.briturnDisplayBrightness(light.id) { parts.append("\(Int(level.rounded()))%") }
-        return parts.joined(separator: " · ")
     }
 
     @ViewBuilder

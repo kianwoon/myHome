@@ -198,21 +198,26 @@ struct HomeTileView: View {
 }
 
 /// Tile layout in points: the board's tile (232 × 136, set in MacTheme.plist) laid out inside.
+/// The tile's inner layout from MacTheme.plist `Glow.macTile` (tiles are drawn only when the look
+/// is configured, so a missing look never reaches these).
 enum TileMetrics {
-    static let horizontalPadding: CGFloat = 14
-    static let verticalPadding: CGFloat = 12
-    static let iconSize: CGFloat = 34
-    static let glyphSize: CGFloat = 17
-    static let nameSize: CGFloat = 14.5
-    static let nameTop: CGFloat = 8
-    static let stateSize: CGFloat = 12
-    static let stateTop: CGFloat = 2
-    static let stateSpacing: CGFloat = 8
-    static let readoutWidth: CGFloat = 40
-    static let readoutGap: CGFloat = 8
-    static let selectionWidth: CGFloat = 3
-    /// The faint dark well behind a lit icon on the white card.
-    static let litIconWell = 0.06
+    private static func value(_ read: (MacGlowLook.MacTile) -> Double) -> CGFloat {
+        CGFloat(MacTheme.look.map { read($0.macTile) } ?? 0)
+    }
+    static var horizontalPadding: CGFloat { value(\.horizontalPadding) }
+    static var verticalPadding: CGFloat { value(\.verticalPadding) }
+    static var iconSize: CGFloat { value(\.iconSize) }
+    static var glyphSize: CGFloat { value(\.glyphSize) }
+    static var nameSize: CGFloat { value(\.nameSize) }
+    static var nameTop: CGFloat { value(\.nameTop) }
+    static var stateSize: CGFloat { value(\.stateSize) }
+    static var stateTop: CGFloat { value(\.stateTop) }
+    static var stateSpacing: CGFloat { value(\.stateSpacing) }
+    static var readoutWidth: CGFloat { value(\.readoutWidth) }
+    static var readoutGap: CGFloat { value(\.readoutGap) }
+    static var selectionWidth: CGFloat { value(\.selectionWidth) }
+    /// The faint dark well behind a lit icon on the white card (an opacity).
+    static var litIconWell: Double { Double(value(\.litIconWell)) }
     static let selectActionName = "Show details"
 }
 

@@ -117,6 +117,7 @@ struct HomeLightMemberRow: View {
     @EnvironmentObject private var store: DeviceStore
     let device: Device
     let number: Int
+    var sliderWidth: CGFloat = 110
 
     private var unavailable: Bool { store.isUnavailable(device) }
 
@@ -138,10 +139,11 @@ struct HomeLightMemberRow: View {
     var body: some View {
         HStack(spacing: 12) {
             HomeRowLabel(systemName: "lightbulb.fill", state: state, title: "Light \(number)",
-                         subtitle: unavailable ? "Not responding" : "\(String(device.id.suffix(4))) · \(transport)")
+                         subtitle: unavailable ? (MacTheme.phrases?.deviceOfflineText ?? "Not responding")
+                                               : "\(String(device.id.suffix(4))) · \(transport)")
             Spacer(minLength: 12)
             HStack(spacing: 12) {
-                HomeLevelSlider(value: store.briturnDisplayBrightness(device.id), range: 0...100, width: 110, active: store.isOn(device),
+                HomeLevelSlider(value: store.briturnDisplayBrightness(device.id), range: 0...100, width: sliderWidth, active: store.isOn(device),
                                 label: "Light \(number) brightness", text: homePercent) { value in
                     Task { await store.dashboardBrightness(device, Int(value.rounded())) }
                 }

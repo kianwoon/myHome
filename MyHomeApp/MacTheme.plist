@@ -60,6 +60,35 @@
 			<key>r</key>
 			<integer>0</integer>
 		</dict>
+		<key>macTile</key>
+		<dict>
+			<key>glyphSize</key>
+			<integer>17</integer>
+			<key>horizontalPadding</key>
+			<integer>14</integer>
+			<key>iconSize</key>
+			<integer>34</integer>
+			<key>litIconWell</key>
+			<real>0.059999999999999998</real>
+			<key>nameSize</key>
+			<real>14.5</real>
+			<key>nameTop</key>
+			<integer>8</integer>
+			<key>readoutGap</key>
+			<integer>8</integer>
+			<key>readoutWidth</key>
+			<integer>40</integer>
+			<key>selectionWidth</key>
+			<integer>3</integer>
+			<key>stateSize</key>
+			<integer>12</integer>
+			<key>stateSpacing</key>
+			<integer>8</integer>
+			<key>stateTop</key>
+			<integer>2</integer>
+			<key>verticalPadding</key>
+			<integer>12</integer>
+		</dict>
 		<key>paper</key>
 		<dict>
 			<key>b</key>

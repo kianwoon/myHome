@@ -86,6 +86,23 @@ public struct MacGlowLook: Decodable, Sendable {
         public var rgb: BriturnRGB { BriturnRGB(red: r, green: g, blue: b) }
     }
     public let sidebarTint: SidebarTint
+    /// The Mac tile's inner layout (design boards), in points; `litIconWell` is an opacity.
+    public struct MacTile: Decodable, Sendable {
+        public let horizontalPadding: Double
+        public let verticalPadding: Double
+        public let iconSize: Double
+        public let glyphSize: Double
+        public let nameSize: Double
+        public let nameTop: Double
+        public let stateSize: Double
+        public let stateTop: Double
+        public let stateSpacing: Double
+        public let readoutWidth: Double
+        public let readoutGap: Double
+        public let selectionWidth: Double
+        public let litIconWell: Double
+    }
+    public let macTile: MacTile
     public let typeColour: TypeColour
     public let typeColours: [String: String]
 

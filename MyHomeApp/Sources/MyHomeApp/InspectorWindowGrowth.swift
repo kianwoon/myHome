@@ -1,7 +1,8 @@
-// Opening the details panel grows the window instead of narrowing the page, so nothing on the
-// page moves; closing it puts the window back. The page width before opening is kept, and the
-// window is widened by whatever the panel took from it (its real width, divider included).
-// Full screen is left alone. Switch: MacTheme.plist `window` `inspectorGrowsWindow`.
+// Opening the details panel grows the window instead of narrowing the page; closing it puts the
+// window back. The page width before opening is kept, and the window is widened by whatever the panel
+// takes from it as it slides in (HomeWindow pins the page's content to that width meanwhile, so no
+// tile moves). Full screen never resizes: there the page keeps the panel's strip free instead
+// (HomeWindow). Switch: MacTheme.plist `window` `inspectorGrowsWindow`.
 import AppKit
 import MyHomeCore
 import SwiftUI
@@ -10,6 +11,10 @@ struct InspectorWindowGrowth: ViewModifier {
     let isPresented: Bool
     /// The page's current width, measured beside the panel.
     let pageWidth: CGFloat
+    /// Full screen entered or left, for this window only.
+    var onFullScreen: (Bool) -> Void = { _ in }
+    /// The page width now kept, after the user resized the window with the panel open.
+    var onKeptWidth: (CGFloat) -> Void = { _ in }
 
     @State private var window: NSWindow?
     /// The page width to keep while the panel opens; nil once it is restored.
@@ -17,21 +22,35 @@ struct InspectorWindowGrowth: ViewModifier {
     @State private var grownBy: CGFloat = 0
     @State private var shiftedBy: CGFloat = 0
 
+    private func isFullScreen(_ window: NSWindow) -> Bool { window.styleMask.contains(.fullScreen) }
+
     func body(content: Content) -> some View {
         content
-            .background(WindowReader { window = $0 })
+            .background(WindowReader { found in
+                window = found
+                if let found { onFullScreen(isFullScreen(found)) }
+            })
             .onChange(of: isPresented) { _, open in
-                guard MacTheme.inspectorGrowsWindow, let window, !window.styleMask.contains(.fullScreen) else { return }
+                guard MacTheme.inspectorGrowsWindow, let window, !isFullScreen(window) else { return }
                 if open { keptWidth = pageWidth } else { restore(window) }
             }
             .onChange(of: pageWidth) { _, width in grow(toKeep: width) }
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { note in
+                if let window, note.object as? NSWindow === window { onFullScreen(true) }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { note in
+                guard let window, note.object as? NSWindow === window else { return }
+                onFullScreen(false)
+                // Closed in full screen: the window comes back at its grown size; put it back now.
+                if !isPresented { restore(window) }
+            }
             // Quitting or closing with the panel open: put the window back first, so the saved frame
             // (and the next launch, which opens without the panel) is the window's own size.
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
-                if let window { restore(window) }
+                if let window, !isFullScreen(window) { restore(window) }
             }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { note in
-                if let window, note.object as? NSWindow === window { restore(window) }
+                if let window, note.object as? NSWindow === window, !isFullScreen(window) { restore(window) }
             }
     }
 
@@ -39,15 +58,21 @@ struct InspectorWindowGrowth: ViewModifier {
     /// steps and a dragged divider never narrow the page. A resize the user makes by dragging the
     /// window's edge is theirs: the page width it leaves becomes the one to keep.
     private func grow(toKeep width: CGFloat) {
-        guard isPresented, keptWidth != nil, let window, let screen = window.screen?.visibleFrame else { return }
+        guard isPresented, keptWidth != nil, let window, !isFullScreen(window) else { return }
         if window.inLiveResize {
             keptWidth = width
+            onKeptWidth(width)
             return
         }
         guard let kept = keptWidth else { return }
         let missing = (kept - width).rounded()
         guard missing > 0 else { return }
-        guard let target = WindowGrowth.grown(window.frame, by: missing, within: screen) else { return }
+        resize(window, by: missing)
+    }
+
+    private func resize(_ window: NSWindow, by amount: CGFloat) {
+        guard amount > 0, let screen = window.screen?.visibleFrame,
+              let target = WindowGrowth.grown(window.frame, by: amount, within: screen) else { return }
         grownBy += target.width - window.frame.width
         shiftedBy += window.frame.minX - target.minX
         window.setFrame(target, display: true, animate: false)

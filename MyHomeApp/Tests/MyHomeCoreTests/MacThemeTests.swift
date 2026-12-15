@@ -124,6 +124,16 @@ final class MacThemeTests: XCTestCase {
         XCTAssertGreaterThan(look.glass.borderWidth, 0)
     }
 
+    /// Day and Night switch at the same local hours on the Mac and on iPhone / iPad.
+    func testDayHoursMatchTheIOSTheme() throws {
+        let mac = try plistDict(appRoot.appendingPathComponent("MacTheme.plist"))
+        let ios = try plistDict(mobileFile("GlowTheme.plist"))
+        let macHours = try XCTUnwrap(mac[MacTheme.dayHoursKey] as? [String: String])
+        XCTAssertEqual(macHours, ios[MacTheme.dayHoursKey] as? [String: String])
+        let data = try Data(contentsOf: appRoot.appendingPathComponent("MacTheme.plist"))
+        XCTAssertNotNil(MacTheme.dayHours(from: data))
+    }
+
     func testTypeColoursMatchTheConfigExample() throws {
         let look = try shippedLook()
         let home = try XCTUnwrap(try plistDict(appRoot.appendingPathComponent("Config/TuyaCloud.example.plist"))["home"] as? [String: Any])
