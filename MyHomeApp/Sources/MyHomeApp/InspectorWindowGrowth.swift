@@ -33,6 +33,8 @@ struct InspectorWindowGrowth: ViewModifier {
     @State private var openedFromWidth: CGFloat?
     /// The user resized the window while the panel was open: close takes off the panel's width instead.
     @State private var resizedWhileOpen = false
+    /// The window has been put back for closing or quitting.
+    @State private var tornDown = false
     /// Extra width added by the fallback (`grow`), on top of AppKit's own growth.
     @State private var fallbackGrowth: CGFloat = 0
     @State private var follower: Timer?
@@ -194,10 +196,10 @@ struct InspectorWindowGrowth: ViewModifier {
     /// The panel stops resizing the window first: tearing the window down collapses it, and AppKit
     /// would otherwise take its width off a second time, saving a window too narrow by the panel.
     private func restoreNow(_ window: NSWindow) {
-        AppLog.store.notice("panel: restoreNow open=\(isPresented, privacy: .public) following=\(follower != nil, privacy: .public) winW=\(Int(window.frame.width), privacy: .public) from=\(Int(openedFromWidth ?? -1), privacy: .public)")
-        guard isPresented || follower != nil else { return }
+        // Closing the window and quitting both land here; only the first may take the panel off.
+        guard !tornDown, isPresented || follower != nil else { return }
+        tornDown = true
         for item in Self.inspectorItems(in: window.contentView) { item.collapseBehavior = .default }
-        defer { AppLog.store.notice("panel: restoreNow done winW=\(Int(window.frame.width), privacy: .public)") }
         finishClose(window, at: closedFrame(window))
     }
 }
