@@ -115,6 +115,17 @@ extension View {
         }
     }
 
+    /// A bar along the window's edge (the command bar) on the window's wallpaper under the sidebar's
+    /// tint, in place of the system bar material (flat grey on the wallpaper).
+    @ViewBuilder
+    func homeWallpaperBar(_ phase: DayPhase?) -> some View {
+        if let phase, let tint = MacTheme.look?.sidebarTint {
+            self.background(GlowLook.color(tint.rgb).opacity(phase == .day ? tint.dayOpacity : tint.nightOpacity))
+        } else {
+            self.background(.bar)
+        }
+    }
+
     /// A column inside the page (the scene list, or the scene editor with `editor`) on the window's
     /// wallpaper under the sidebar's tint, in place of its own opaque background.
     @ViewBuilder

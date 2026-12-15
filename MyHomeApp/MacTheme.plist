@@ -71,6 +71,36 @@
 			<key>settleTolerance</key>
 			<integer>1</integer>
 		</dict>
+		<key>macSegment</key>
+		<dict>
+			<key>fontSize</key>
+			<real>11.5</real>
+			<key>gap</key>
+			<integer>2</integer>
+			<key>height</key>
+			<integer>22</integer>
+			<key>innerRadius</key>
+			<integer>6</integer>
+			<key>offFillDayOpacity</key>
+			<real>0.45000000000000001</real>
+			<key>offFillNightOpacity</key>
+			<real>0.12</real>
+			<key>onFill</key>
+			<dict>
+				<key>b</key>
+				<real>0.878</real>
+				<key>g</key>
+				<real>0.84699999999999998</real>
+				<key>r</key>
+				<real>0.82699999999999996</real>
+			</dict>
+			<key>outerRadius</key>
+			<integer>8</integer>
+			<key>padding</key>
+			<integer>2</integer>
+			<key>pressedOpacity</key>
+			<real>0.14000000000000001</real>
+		</dict>
 		<key>macSlider</key>
 		<dict>
 			<key>offFillDayOpacity</key>

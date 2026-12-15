@@ -144,6 +144,8 @@ struct HomeWindow: View {
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // On the wallpaper under the sidebar's tint, as the sidebar, not the system grey.
+                    .homeWallpaperSidebar(clock.phase)
                     .background(GeometryReader { geometry in
                         Color.clear.onChange(of: geometry.size.width, initial: true) { _, width in
                             if width > 0 { panelWidth = width }

@@ -92,8 +92,17 @@ struct HomeCurtainControl: View {
     /// Open, Close, Stop in the order the buttons read.
     private static let order: [CoverAction] = [.open, .close, .stop]
 
+    /// Set by a tile: draw the design board's full-width bar instead of the native control group.
+    @Environment(\.homeSegmentLook) private var tileLook
+
     var body: some View {
-        if let key = state.curtainActionKey {
+        if let key = state.curtainActionKey, let tileLook {
+            HomeTileSegments(items: Self.order, colours: tileLook,
+                             title: { $0.rawValue.capitalized },
+                             accessibilityLabel: { "\(store.displayTitle(for: device)) \($0.rawValue)" }) { action in
+                Task { await store.dashboardCoverButton(device, key: key, value: action.rawValue) }
+            }
+        } else if let key = state.curtainActionKey {
             ControlGroup {
                 ForEach(Self.order, id: \.self) { action in
                     Button(action.rawValue.capitalized) {

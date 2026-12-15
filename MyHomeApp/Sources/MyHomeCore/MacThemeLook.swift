@@ -133,6 +133,22 @@ public struct MacGlowLook: Decodable, Sendable {
         public let tickWidth: Double
     }
     public let macSlider: MacSlider
+    /// The tile's row of action buttons (curtain Open, Close, Stop; board `.seg`): one full-width
+    /// bar of equal cells. Lit tile: `onFill` under ink words; off tile: paper at these opacities,
+    /// ink words by Day, paper words at Night. A pressed cell takes the words' colour at `pressedOpacity`.
+    public struct MacSegment: Decodable, Sendable {
+        public let height: Double
+        public let padding: Double
+        public let gap: Double
+        public let outerRadius: Double
+        public let innerRadius: Double
+        public let fontSize: Double
+        public let onFill: Channels
+        public let offFillDayOpacity: Double
+        public let offFillNightOpacity: Double
+        public let pressedOpacity: Double
+    }
+    public let macSegment: MacSegment
     public let typeColour: TypeColour
     public let typeColours: [String: String]
 

@@ -9,6 +9,7 @@ struct CommandBarView: View {
     @ObservedObject private var assistant: AssistantCoordinator
     @ObservedObject private var speech: SpeechCommandRecognizer
     @ObservedObject private var responder: SpeechResponder
+    @ObservedObject private var clock = DayPhaseClock.shared
     @State private var text = ""
     @FocusState private var focused: Bool
     private let services: AppServices
@@ -62,7 +63,7 @@ struct CommandBarView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(.bar)
+        .homeWallpaperBar(clock.phase)
         .overlay(alignment: .top) { Divider() }
         .onChange(of: speech.transcript) { transcript in
             if speech.isListening { text = transcript }

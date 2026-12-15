@@ -97,6 +97,7 @@ struct HomeTileView: View {
             Spacer(minLength: 0)
             control.disabled(unavailable)
                 .environment(\.homeSliderLook, sliderLook)
+                .environment(\.homeSegmentLook, look.map { lit ? .lit($0) : .glass($0, phase: clock.phase) })
         }
         .padding(.horizontal, TileMetrics.horizontalPadding)
         .padding(.vertical, TileMetrics.verticalPadding)
