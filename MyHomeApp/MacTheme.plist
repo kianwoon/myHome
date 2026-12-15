@@ -212,5 +212,32 @@
 		<key>positionInverted</key>
 		<true/>
 	</dict>
+	<key>phrases</key>
+	<dict>
+		<key>mac.section.join</key>
+		<string> · </string>
+		<key>mac.section.onOf</key>
+		<string>%d of %d on</string>
+		<key>rooms.allOff</key>
+		<string>All off</string>
+		<key>rooms.status.allClosed</key>
+		<string>All closed</string>
+		<key>rooms.status.allOpen</key>
+		<string>All open</string>
+		<key>rooms.status.closed</key>
+		<string>%d closed</string>
+		<key>rooms.status.join</key>
+		<string>%1$@, %2$@</string>
+		<key>rooms.status.offline</key>
+		<string>%d offline</string>
+		<key>rooms.status.on</key>
+		<string>%d on</string>
+		<key>rooms.status.open</key>
+		<string>%d open</string>
+		<key>tile.offline</key>
+		<string>Offline</string>
+		<key>tile.offlineOf</key>
+		<string>%1$d of %2$d offline</string>
+	</dict>
 </dict>
 </plist>

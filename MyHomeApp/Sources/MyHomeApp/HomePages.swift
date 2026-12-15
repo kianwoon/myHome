@@ -55,6 +55,11 @@ enum HomeContent {
     /// "4 on · 14 devices", or "1 of 13 groups on · 26 lights" on a page of light groups.
     @MainActor
     static func summary(of page: HomePage, entries: [HomeEntry], store: DeviceStore) -> String {
+        if let phrases = MacTheme.phrases {
+            let counts = pageCounts(entries, store: store)
+            return phrases.summary(on: counts.on, switchable: counts.switchable, open: counts.open,
+                                   closed: counts.closed, offline: counts.offline)
+        }
         let on = entries.filter { store.isOn($0) }.count
         let devices = entries.reduce(0) { $0 + $1.members.count }
         let groups = entries.filter { if case .lightGroup = $0 { return true } else { return false } }
@@ -67,6 +72,13 @@ enum HomeContent {
     /// "1 of 3 on", plus the plugs' summed power ("3 of 6 on · 208.3 W") when any is reported.
     @MainActor
     static func sectionDetail(_ entries: [HomeEntry], store: DeviceStore) -> String {
+        if let phrases = MacTheme.phrases {
+            let counts = pageCounts(entries, store: store)
+            let on = entries.filter { !$0.members.allSatisfy { $0.kind == .curtain } && store.isOn($0) }
+            return phrases.sectionDetail(on: counts.on, switchableCount: counts.switchable, open: counts.open,
+                                         closed: counts.closed, offline: counts.offline,
+                                         watts: watts(of: on, store: store))
+        }
         // Covers have no on/off: they are counted open or closed, as on the iPhone/iPad type cards.
         let covers = entries.flatMap(\.members).filter { $0.kind == .curtain }
         let switchable = entries.filter { !$0.members.allSatisfy { $0.kind == .curtain } }
@@ -83,6 +95,19 @@ enum HomeContent {
             parts.append(closed == 0 ? "All open" : open == 0 ? "All closed" : "\(open) open, \(closed) closed")
         }
         return parts.joined(separator: " · ")
+    }
+
+    /// The iPhone's counts: switchable entries (on / total), curtains by position (a curtain with no
+    /// reading counts as neither), and offline devices (a light group never counts offline itself).
+    @MainActor
+    private static func pageCounts(_ entries: [HomeEntry], store: DeviceStore)
+        -> (on: Int, switchable: Int, open: Int, closed: Int, offline: Int) {
+        let switchable = entries.filter { !$0.members.allSatisfy { $0.kind == .curtain } }
+        let states = entries.flatMap(\.members).filter { $0.kind == .curtain }.compactMap { store.isOpen($0) }
+        let single = entries.filter { if case .lightGroup = $0 { return false } else { return true } }
+        let offline = single.flatMap(\.members).filter { store.isUnavailable($0) }.count
+        let open = states.filter { $0 }.count
+        return (switchable.filter { store.isOn($0) }.count, switchable.count, open, states.count - open, offline)
     }
 
     /// Summed power of the plugs among `entries` that are on, "208.3 W"; nil when none reports power.
