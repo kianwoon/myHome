@@ -175,16 +175,24 @@ final class DeviceModel: ObservableObject {
         rebuildDatapoints(translations: translator?.translations ?? [:])
     }
 
-    /// True when "Connect to Wi-Fi" applies: in Bluetooth range, configured, and the cloud says the
-    /// device is not on Wi-Fi (unknown hides it).
-    var canConnectWifi: Bool { bleReachable && bluetooth != nil && settings.wifiConnect != nil && wifiEnabled == false }
+    /// True when "Connect to Wi-Fi" applies: in Bluetooth range, configured, and the device is not
+    /// on Wi-Fi: the cloud's Wi-Fi flag says so, or (a device whose record has no such flag) the
+    /// cloud lists it offline while it answers over Bluetooth. Both unknown hides it.
+    var canConnectWifi: Bool {
+        bleReachable && bluetooth != nil && settings.wifiConnect != nil && (wifiEnabled == false || cloudOnline == false)
+    }
 
     /// A model for the Wi-Fi sheet; nil when the route or the `wifiConnect` settings are missing.
+    /// When it finishes, the Wi-Fi flag is read again and the home list refreshed, so a device that
+    /// came online loses its offline state at once.
     func makeWifiModel() -> WifiConnectModel? {
         guard let bluetooth, let wifi = settings.wifiConnect else { return nil }
         return WifiConnectModel(device: row.device, service: service, bluetooth: bluetooth, settings: wifi,
                                 onSessionExpired: onSessionExpired,
-                                onFinished: { [weak self] in await self?.readWifiState() })
+                                onFinished: { [weak self] in
+                                    await self?.readWifiState()
+                                    await self?.onRenamed()
+                                })
     }
 
     /// Reads `meta.wifiEnable` only while it matters. Never records an error: a failed read is "unknown".
@@ -327,20 +335,20 @@ final class DeviceModel: ObservableObject {
     }
 
     private func readStatus() async {
-        // The cloud keeps the last values a device sent before it went offline: they are not its
-        // state now (a fan switched off at the wall or by remote still reads "on"). So an offline
-        // device shows only what it reports itself over Bluetooth, else nothing ("Unknown").
-        if cloudOnline == false {
-            let read = await bluetooth?.status(row.device, spec: row.spec) ?? [:]
-            let shown = Set(datapoints.map(\.dpId))
-            dpValues = read.filter { shown.contains($0.key) }
-            return
-        }
         if let next = await fetchValues() { dpValues = next }
     }
 
-    /// Current values of the shown datapoints from the cloud; nil (error recorded) on failure.
+    /// Current values of the shown datapoints; nil (error recorded) when the cloud read fails.
+    /// The one read every caller uses (load, and the check after a write). The cloud keeps the
+    /// last values a device sent before it went offline: they are not its state now (a fan
+    /// switched off at the wall or by remote still reads "on"). So for a device the cloud calls
+    /// offline the values are only what it reports itself over Bluetooth, else none ("Unknown").
     private func fetchValues() async -> [String: TuyaJSON]? {
+        let shown = Set(datapoints.map(\.dpId))
+        if cloudOnline == false {
+            let read = await bluetooth?.status(row.device, spec: row.spec) ?? [:]
+            return read.filter { shown.contains($0.key) }
+        }
         do {
             let status = try await service.deviceStatus(deviceId: row.device.id)
             var next: [String: TuyaJSON] = [:]

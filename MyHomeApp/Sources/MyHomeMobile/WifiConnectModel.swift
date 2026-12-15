@@ -125,8 +125,11 @@ final class WifiConnectModel: ObservableObject {
         phase = .waiting
         for _ in 0..<settings.pollAttempts {
             do { try await Task.sleep(for: .seconds(settings.pollIntervalSeconds)) } catch { return }
-            // A failed or unknown read is just "not yet".
-            if (try? await service.wifiEnabled(deviceId: device.id)) == true {
+            // A failed or unknown read is just "not yet". A device whose record has no Wi-Fi flag
+            // shows it joined by being listed online.
+            let flagged = (try? await service.wifiEnabled(deviceId: device.id)) == true
+            let listedOnline = flagged ? true : (try? await service.deviceOnline())?[device.id] == true
+            if listedOnline {
                 phase = .connected
                 await onFinished()
                 return
