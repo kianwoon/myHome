@@ -109,7 +109,7 @@ struct CloudPlannerFields: View {
         SettingsValueStepper("Max tokens", valueText: "\(maxTokens)", value: $maxTokens, range: AppSettings.plannerMaxTokensRange, step: 1024)
         SettingsValueStepper("Catalogue budget", valueText: "\(catalogueBudget) chars", value: $catalogueBudget, range: AppSettings.cloudCatalogueBudgetRange, step: 5000)
         SettingsValueStepper("Max devices", valueText: "\(cloudMaxDevices)", value: $cloudMaxDevices, range: AppSettings.cloudMaxDevicesRange, step: 10)
-        SettingsFootnote("0 context worries: the model has a large window; these only bound cost and latency.")
+        SettingsFootnote("No context worries: the model has a large window; these only bound cost and latency.")
         VStack(alignment: .leading, spacing: 4) {
             Text("Housekeeper instructions")
             TextEditor(text: $housekeeperInstructions)
