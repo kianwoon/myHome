@@ -18,11 +18,6 @@ struct HomeSliderLook: Equatable {
         let fill = phase == .day ? slider.offFillDayOpacity : slider.offFillNightOpacity
         return HomeSliderLook(track: base.opacity(slider.offTrackOpacity), fill: base.opacity(fill))
     }
-
-    /// A lit (white card) tile: the configured light track, filled in the item's own colour.
-    static func lit(_ look: MacGlowLook, fill: Color) -> HomeSliderLook {
-        HomeSliderLook(track: look.macSlider.onTrack.color, fill: fill)
-    }
 }
 
 private struct HomeSliderLookKey: EnvironmentKey {

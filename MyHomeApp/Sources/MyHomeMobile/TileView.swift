@@ -44,9 +44,10 @@ extension HomeLayout {
 /// (up to two lines, never cut to one) and a state line. It is only a label; the caller wraps it
 /// in a Button or NavigationLink.
 ///
-/// ON is a near-white card with black text and the icon in `tint` (the device type's colour, or a
-/// lit light's own); OFF is glass with white text; an item that cannot be reached is dimmed glass
-/// with a red state. Draw tiles inside a `GlassEffectContainer` so the glass of neighbours blends.
+/// Every tile is glass. ON adds a light stripe along the leading edge and the icon in `tint` (the
+/// item's status colour: a lit light's own, else its type's) on a tinted well; OFF is plain glass; an
+/// item that cannot be reached is dimmed glass with a red state. Draw tiles inside a
+/// `GlassEffectContainer` so the glass of neighbours blends.
 struct TileView: View {
     let icon: String
     let title: String
@@ -55,7 +56,7 @@ struct TileView: View {
     /// A switch the user asked for is in flight: a real spinner.
     let busy: Bool
     let layout: HomeLayout
-    /// The icon colour of an item that is on.
+    /// The status colour of an item that is on (its stripe, icon and well), for the current phase.
     let tint: Color
     /// Battery level as a fraction of full; nil hides the battery reading.
     var battery: Double? = nil
@@ -75,26 +76,23 @@ struct TileView: View {
     private var glass: GlowTheme.Metrics.Glass { GlowTheme.metrics.glass }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: m.radius) }
 
-    /// A reachable item that is on takes the white card; everything else is glass.
+    /// A reachable item that is on takes the light stripe; every tile is glass.
     private var lit: Bool { isOn && !offline }
 
-    /// On the white card: black, the type colour and grey. On glass: the system's own foreground
-    /// styles, so the glass keeps them readable in whatever Liquid Glass setting is on.
-    private var nameInk: Color { lit ? .glow(.ink) : .primary }
+    /// The words take the system's own foreground styles, so the glass keeps them readable in
+    /// whatever Liquid Glass setting is on; only a lit icon takes the status colour.
+    private var nameInk: Color { .primary }
     private var iconInk: Color { lit ? tint : .primary }
-    private var stateInk: Color { lit ? .glow(.tileSubtext) : .secondary }
+    private var stateInk: Color { .secondary }
 
     var body: some View {
         // The glass is the face's own (not a background): inside a `GlassEffectContainer` a glass
-        // background is drawn over the tile's words.
-        if lit {
-            face.background { litFill }.contentShape(shape).stateMotion(value: lit)
-        } else {
-            face.glowGlass(in: shape, interactive: true)
-                .contentShape(shape)
-                .opacity(offline ? glass.dimmedOpacity : 1)
-                .stateMotion(value: lit)
-        }
+        // background is drawn over the tile's words. The stripe is drawn over it for the same reason.
+        face.glowGlass(in: shape, interactive: true)
+            .lightStripe(lit ? tint : nil)
+            .contentShape(shape)
+            .opacity(offline ? glass.dimmedOpacity : 1)
+            .stateMotion(value: lit)
     }
 
     private var face: some View {
@@ -103,6 +101,7 @@ struct TileView: View {
                 .font(GlowTheme.font(m.glyphSize))
                 .foregroundStyle(iconInk)
                 .glowSquare(m.iconSize)
+                .litWell(lit ? tint : nil, scheme: colorScheme)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
@@ -124,13 +123,15 @@ struct TileView: View {
                     .accessibilityLabel(Text("briturn.updating"))
             }
         }
-        .padding(.horizontal, m.horizontalPadding)
+        // Every tile keeps the stripe's room, so the words never move when the item switches.
+        .padding(.leading, m.horizontalPadding + m.stripeGap)
+        .padding(.trailing, m.horizontalPadding)
         .padding(.vertical, m.verticalPadding)
         // Grows to the row's height, so the tiles of a row match the tallest (`EqualHeightGrid`).
         .frame(maxWidth: .infinity, minHeight: m.minHeight, maxHeight: .infinity, alignment: .leading)
     }
 
-    /// The state words: grey on the white card, white on glass, red when the item is unreachable.
+    /// The state words: the system's secondary on glass, red when the item is unreachable.
     private var stateLine: some View {
         HStack(spacing: m.pillSpacing) {
             Text(state)
@@ -139,19 +140,12 @@ struct TileView: View {
                 .foregroundStyle(offline || problem ? Color.glow(.dangerText) : stateInk)
                 .lineLimit(m.nameLines)
             if keptOn {
-                // The state ink: grey on the white card, the system's secondary on glass.
                 Image(systemName: m.keepOnSymbol)
                     .font(GlowTheme.font(m.keepOnGlyphSize, .semibold))
                     .foregroundStyle(stateInk)
                     .accessibilityLabel(Text("tile.keepOn"))
             }
         }
-    }
-
-    private var litFill: some View {
-        shape.fill(Color.glow(.paper).opacity(m.onFillOpacity))
-            .shadow(color: Color.glow(.ink).opacity(m.onShadowOpacity),
-                    radius: GlowTheme.radius(forBlur: m.onShadowBlur), x: 0, y: m.onShadowOffsetY)
     }
 
     // MARK: Battery

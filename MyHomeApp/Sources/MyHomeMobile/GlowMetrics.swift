@@ -287,6 +287,20 @@ extension GlowTheme {
             let onShadowOffsetY: Double
             let onShadowBlur: Double
             let onShadowOpacity: Double
+            /// The light stripe along the leading edge of a tile that is on (the Mac reads the same keys
+            /// from MacTheme.plist): width, insets, the leading room every tile keeps for it, its glow by
+            /// phase, Day's thin dark edge, and the tinted well behind a lit icon by phase.
+            let stripeWidth: Double
+            let stripeInset: Double
+            let stripeVerticalInset: Double
+            let stripeGap: Double
+            let stripeGlowBlur: Double
+            let stripeGlowNightOpacity: Double
+            let stripeGlowDayOpacity: Double
+            let stripeEdgeDayOpacity: Double
+            let stripeEdgeWidth: Double
+            let stripeWellNightOpacity: Double
+            let stripeWellDayOpacity: Double
             let pillHeight: Double
             let pillHorizontalPadding: Double
             let pillSize: Double
