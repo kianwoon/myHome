@@ -10,6 +10,8 @@ public actor TuyaBLESession: CustomReflectable {
     nonisolated public var customMirror: Mirror { Mirror(self, children: [Mirror.Child](), displayStyle: .class) }
 
     private let credentials: TuyaBLECredentials
+    /// Short device tag for log lines (see `TuyaBLELog.tag`).
+    private let tag: String
     private let link: TuyaBLELink
     private let config: TuyaBLEConfig
     private var keys: TuyaBLEKeys
@@ -40,6 +42,7 @@ public actor TuyaBLESession: CustomReflectable {
     private init(credentials: TuyaBLECredentials, link: TuyaBLELink, config: TuyaBLEConfig, protocolVersion: UInt8,
                  security: TuyaBLESecurity, handshake: TuyaBLEHandshake) {
         self.credentials = credentials
+        self.tag = TuyaBLELog.tag(credentials.uuid)
         self.link = link
         self.config = config
         self.keys = TuyaBLEKeys(credentials: credentials, security: security)
@@ -78,7 +81,7 @@ public actor TuyaBLESession: CustomReflectable {
         }
         let useV2 = version == TuyaBLEWire.protocolVersion4 && credentials.secKeyBytes != nil && advertisedV2 != false
         let security: TuyaBLESecurity = useV2 ? .v2 : .classic
-        TuyaBLELog.ble.notice("connecting: protocol \(version), login flag \(security.loginFlag)")
+        TuyaBLELog.ble.notice("\(TuyaBLELog.tag(credentials.uuid), privacy: .public) connecting: protocol \(version), login flag \(security.loginFlag)")
         let link = try await transport.connect(target, timeout: config.connectTimeout, protocolVersion: version)
         let session = TuyaBLESession(credentials: credentials, link: link, config: config, protocolVersion: version,
                                      security: security, handshake: handshake)
@@ -154,7 +157,7 @@ public actor TuyaBLESession: CustomReflectable {
         TuyaBLELog.ble.info("handshake: pair reply result \(paired.payload[0])")
         // 0 = paired now, 2 = already paired (the expected answer for a bound device).
         guard paired.payload[0] == 0 || paired.payload[0] == 2 else { throw TuyaBLEError.pairRejected(paired.payload[0]) }
-        TuyaBLELog.ble.notice("handshake: logged in and paired")
+        TuyaBLELog.ble.notice("\(self.tag, privacy: .public) handshake: logged in and paired")
     }
 
     // MARK: - Public API
@@ -171,12 +174,14 @@ public actor TuyaBLESession: CustomReflectable {
             let reply = try await request(.deviceStatus, [])
             guard reply.payload.count == 1 else { throw TuyaBLEError.badFrame("status reply") }
             guard reply.payload[0] == 0 else { throw TuyaBLEError.statusRejected(reply.payload[0]) }
-        } catch TuyaBLEError.timeout(let stage) where expectedProtocol == TuyaBLEWire.protocolVersion4 && stage.hasPrefix("reply") {
-            // Some protocol 4 firmware reports its DPs without acknowledging the query.
-            TuyaBLELog.ble.info("status: no reply to the query, listening for reports anyway")
+        } catch TuyaBLEError.timeout(let stage) where stage.hasPrefix("reply") {
+            // Some firmware (protocol 4, and protocol 3 fans seen 2026-12-16) reports its DPs, or
+            // nothing, without acknowledging the query: listen anyway instead of dropping the link.
+            TuyaBLELog.ble.notice("\(self.tag, privacy: .public) status: no reply to the query, listening for reports anyway")
         }
         try await Task.sleep(nanoseconds: windowNanoseconds)
         try ensureOpen()
+        TuyaBLELog.ble.notice("\(self.tag, privacy: .public) status: \(self.known.count, privacy: .public) data points known")
         return dataPoints
     }
 
@@ -238,12 +243,12 @@ public actor TuyaBLESession: CustomReflectable {
         wifiJoinResults = []
         // The size is left out on purpose: it would give away the length of the name and password.
         // Whether a password was given at all is no secret and tells an empty send apart.
-        TuyaBLELog.ble.notice("wifi: sending over \(capabilities.securityFlag ? "psk" : "legacy", privacy: .public) channel, password given \(!wifi.password.isEmpty, privacy: .public)")
+        TuyaBLELog.ble.notice("\(self.tag, privacy: .public) wifi: sending over \(capabilities.securityFlag ? "psk" : "legacy", privacy: .public) channel, password given \(!wifi.password.isEmpty, privacy: .public)")
         let reply: TuyaBLEMessage
         do {
             reply = try await request(code, payload)
         } catch TuyaBLEError.timeout(let stage) where stage.hasPrefix("reply") {
-            TuyaBLELog.ble.notice("wifi: no reply from the device")
+            TuyaBLELog.ble.notice("\(self.tag, privacy: .public) wifi: no reply from the device")
             return nil
         }
         // PSK reply: 2 flag bytes + status. Legacy reply: the status byte alone. Once the data is
@@ -254,7 +259,7 @@ public actor TuyaBLESession: CustomReflectable {
             return nil
         }
         let status = reply.payload[statusAt]
-        TuyaBLELog.ble.notice("wifi: device status \(status, privacy: .public)")
+        TuyaBLELog.ble.notice("\(self.tag, privacy: .public) wifi: device status \(status, privacy: .public)")
         return status
     }
 
@@ -274,7 +279,7 @@ public actor TuyaBLESession: CustomReflectable {
         scanWaiter = waiter
         defer { scanWaiter = nil }
         return try await withTaskCancellationHandler {
-            TuyaBLELog.ble.notice("wifi scan: requested")
+            TuyaBLELog.ble.notice("\(self.tag, privacy: .public) wifi scan: requested")
             // Any answer to the request itself is ignored: the result is the notification.
             try await transmit(.fetchWifiList, payload, responseTo: 0)
             return try await waiter.value(timeout: timeoutSeconds, stage: "wifi scan")
@@ -374,12 +379,12 @@ public actor TuyaBLESession: CustomReflectable {
         case .activateStatus: noteActivateStatus(message.payload)
         case .wifiJoinResult where message.responseTo == 0: noteJoinResult(message)
         case .netStatus where message.responseTo == 0:
-            TuyaBLELog.ble.notice("wifi: device net status \(message.payload.first ?? 0, privacy: .public), \(message.payload.count, privacy: .public) bytes")
+            TuyaBLELog.ble.notice("\(self.tag, privacy: .public) wifi: device net status \(message.payload.first ?? 0, privacy: .public), \(message.payload.count, privacy: .public) bytes")
         default:
             // Anything else the device starts on its own is logged by code and size only, so a
             // message this app does not know yet still shows up in a log collect.
             if message.responseTo == 0, message.code == nil {
-                TuyaBLELog.ble.notice("device message with unknown code \(message.rawCode, privacy: .public), \(message.payload.count, privacy: .public) bytes")
+                TuyaBLELog.ble.notice("\(self.tag, privacy: .public) device message with unknown code \(message.rawCode, privacy: .public), \(message.payload.count, privacy: .public) bytes")
             }
         }
         if message.responseTo != 0, let waiter = responseWaiters.removeValue(forKey: message.responseTo) {
@@ -404,14 +409,14 @@ public actor TuyaBLESession: CustomReflectable {
         wifiProgress.append(progress)
         let header = progress.header.map { String(format: "%02x", $0) }.joined()
         // Notice level, so the iPhone keeps it for a later log collect (info lines are not stored).
-        TuyaBLELog.ble.notice("wifi progress: header \(header, privacy: .public) type \(progress.type, privacy: .public) stage \(progress.stage, privacy: .public) status \(progress.status, privacy: .public)")
+        TuyaBLELog.ble.notice("\(self.tag, privacy: .public) wifi progress: header \(header, privacy: .public) type \(progress.type, privacy: .public) stage \(progress.stage, privacy: .public) status \(progress.status, privacy: .public)")
     }
 
     /// A protocol 3 join result (command 34): keeps its type byte, logs it, and acks it with `00` on
     /// the same code, as the SDK does. An empty payload is logged and still acked.
     private func noteJoinResult(_ message: TuyaBLEMessage) {
         if let type = message.payload.first { wifiJoinResults.append(type) }
-        TuyaBLELog.ble.notice("wifi join result: type \(message.payload.first.map(String.init) ?? "none", privacy: .public), \(message.payload.count, privacy: .public) bytes")
+        TuyaBLELog.ble.notice("\(self.tag, privacy: .public) wifi join result: type \(message.payload.first.map(String.init) ?? "none", privacy: .public), \(message.payload.count, privacy: .public) bytes")
         sendAck(message, [0x00])
     }
 
@@ -424,7 +429,7 @@ public actor TuyaBLESession: CustomReflectable {
             return
         }
         let strongest = networks.compactMap(\.rssi).max()
-        TuyaBLELog.ble.notice("wifi scan: \(networks.count, privacy: .public) networks, strongest rssi \(strongest.map(String.init) ?? "none", privacy: .public)")
+        TuyaBLELog.ble.notice("\(self.tag, privacy: .public) wifi scan: \(networks.count, privacy: .public) networks, strongest rssi \(strongest.map(String.init) ?? "none", privacy: .public)")
         let others = TuyaBLEWifiScan.otherEntryKeys(json)
         if !others.isEmpty {
             TuyaBLELog.ble.info("wifi scan: other entry keys \(others.joined(separator: ","), privacy: .public)")

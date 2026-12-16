@@ -35,15 +35,16 @@ final class TuyaBLERoute: ObservableObject {
     private var foreground = false
     private var signedIn = false
     private var scanning = false
-    /// Devices whose background status reads are paused: a Connect to Wi-Fi sheet is open for them,
-    /// and a status read would hold the device's one link while the scan or send waits for it.
-    private var statusPaused: Set<String> = []
+    /// Whether this route asked the router to pause status reads (so open/close pairs stay balanced).
+    private var pausedForWifi = false
 
-    /// Pauses (or resumes) the background status reads of one device; scans, sends and writes are
-    /// not affected.
-    func pauseStatusReads(_ device: TuyaDevice, _ paused: Bool) {
-        guard !device.uuid.isEmpty else { return }
-        if paused { statusPaused.insert(device.uuid) } else { statusPaused.remove(device.uuid) }
+    /// Pauses (or resumes) background Bluetooth status reads of every device while a Connect to
+    /// Wi-Fi sheet is open; scans, sends and writes are not affected.
+    func pauseStatusReads(_ paused: Bool) {
+        guard paused != pausedForWifi else { return }
+        pausedForWifi = paused
+        let router = self.router
+        Task { await router.pauseStatusReads(paused) }
     }
     /// Start/stop calls run one after another, in the order they were asked for.
     private var queue: Task<Void, Never>?
@@ -215,7 +216,6 @@ extension TuyaBLERoute {
     /// nearby, no key or spec, no status window configured, any Bluetooth failure).
     func status(_ device: TuyaDevice, spec: TuyaProductSpec?) async -> [String: TuyaJSON]? {
         guard scanning, !device.key.isEmpty, !device.uuid.isEmpty, let spec,
-              !statusPaused.contains(device.uuid),
               await router.isNearby(uuid: device.uuid) else { return nil }
         let isV4 = await router.advertisedProtocol(uuid: device.uuid) == TuyaBLEWire.protocolVersion4
         let key = isV4 ? await secKey(for: device) : nil

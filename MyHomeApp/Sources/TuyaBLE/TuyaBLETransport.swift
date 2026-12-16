@@ -98,6 +98,10 @@ public enum TuyaBLETimeout {
 enum TuyaBLELog {
     static let subsystem = Bundle.main.bundleIdentifier ?? ProcessInfo.processInfo.processName
     static let ble = Logger(subsystem: subsystem, category: "tuyable")
+
+    /// A short device tag for log lines (the uuid's last characters), so lines from two devices
+    /// can be told apart. Not a secret: the uuid is broadcast in the device's adverts.
+    static func tag(_ uuid: String) -> String { "[" + String(uuid.suffix(4)) + "]" }
 }
 
 /// A single-assignment future that may be completed before or after it is awaited,

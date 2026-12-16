@@ -91,6 +91,16 @@ public actor TuyaBLERouter {
     private var slots: [String: Slot] = [:]
     private var scanTask: Task<Void, Never>?
     private var running = false
+    /// Open Wi-Fi sheets: while above zero, background status reads of every device are refused
+    /// so a scan or a send never waits behind one (a phone holds few links at a time).
+    private var statusPauses = 0
+
+    /// Pauses (true) or resumes (false) background status reads; calls nest. Logged, so a log
+    /// collect shows when the Connect to Wi-Fi sheet was open.
+    public func pauseStatusReads(_ paused: Bool) {
+        statusPauses = max(0, statusPauses + (paused ? 1 : -1))
+        TuyaBLELog.ble.notice("status reads \(self.statusPauses > 0 ? "paused" : "resumed", privacy: .public) (wifi sheet \(paused ? "open" : "closed", privacy: .public))")
+    }
     /// Bumped by `stop`: a connect that finishes after a stop closes its own link.
     private var epoch = 0
 
@@ -181,7 +191,7 @@ public actor TuyaBLERouter {
     /// a second call waits for the first, and reuses its link if still open. A call that gave
     /// up (timed out) never writes afterwards: the caller has moved on to its fallback.
     public func set(credentials: TuyaBLECredentials, dps: [TuyaBLEDataPoint]) async throws -> [TuyaBLEDataPoint] {
-        try await attempt(credentials) { session, _ in try await session.set(dps) }
+        try await attempt(credentials, op: "set") { session, _ in try await session.set(dps) }
     }
 
     /// Asks the device for its data points and returns what it reported within
@@ -189,9 +199,9 @@ public actor TuyaBLERouter {
     /// that window). Throws `invalidValue("statusWindowSeconds")` when the host configured none.
     public func status(credentials: TuyaBLECredentials) async throws -> [TuyaBLEDataPoint] {
         guard let window = config.statusWindowSeconds else { throw TuyaBLEError.invalidValue("statusWindowSeconds") }
-        return try await attempt(credentials, extraBudgetSeconds: window) { session, _ in
-            TuyaBLELog.ble.notice("status: reading over bluetooth")
-            return try await session.status(window: window)
+        guard statusPauses == 0 else { throw TuyaBLEError.busy }
+        return try await attempt(credentials, op: "status", extraBudgetSeconds: window) { session, _ in
+            try await session.status(window: window)
         }
     }
 
@@ -203,7 +213,7 @@ public actor TuyaBLERouter {
     /// notifications are received while it joins.
     public func sendWifi(credentials: TuyaBLECredentials, wifi: TuyaBLEWifiRequest, holdLinkSeconds: Double,
                          securityConfig: @escaping TuyaBLEWifiRegProvider) async throws -> UInt8? {
-        try await attempt(credentials, holdSeconds: holdLinkSeconds) { session, attempt in
+        try await attempt(credentials, op: "wifi send", holdSeconds: holdLinkSeconds) { session, attempt in
             try await session.sendWifi(wifi) { level in
                 let reg = try await securityConfig(level)
                 guard !attempt.abandoned else { throw TuyaBLEError.timeout("bluetooth attempt") }
@@ -228,7 +238,7 @@ public actor TuyaBLERouter {
     /// connect plus `timeoutSeconds` for the scan itself.
     public func scanWifi(credentials: TuyaBLECredentials, count: Int,
                          timeoutSeconds: Double) async throws -> [TuyaBLEWifiNetwork] {
-        try await attempt(credentials, extraBudgetSeconds: timeoutSeconds) { session, _ in
+        try await attempt(credentials, op: "wifi scan", extraBudgetSeconds: timeoutSeconds) { session, _ in
             try await session.scanWifi(count: count, timeoutSeconds: timeoutSeconds)
         }
     }
@@ -245,10 +255,12 @@ public actor TuyaBLERouter {
 
     /// Runs `operation` on the device's session within `attemptTimeoutSeconds` (plus
     /// `extraBudgetSeconds` for an operation that waits on purpose), serialized per device.
-    private func attempt<T: Sendable>(_ credentials: TuyaBLECredentials, holdSeconds: Double? = nil,
+    private func attempt<T: Sendable>(_ credentials: TuyaBLECredentials, op: String, holdSeconds: Double? = nil,
                                       extraBudgetSeconds: Double = 0,
                                       _ operation: @escaping @Sendable (TuyaBLESession, Attempt) async throws -> T) async throws -> T {
         guard running else { throw TuyaBLEError.bluetoothUnavailable }
+        let tag = TuyaBLELog.tag(credentials.uuid)
+        TuyaBLELog.ble.notice("\(tag, privacy: .public) \(op, privacy: .public): start")
         let outcome = TuyaBLEOneShot<T>()
         let attempt = Attempt()
         Task {
@@ -257,12 +269,14 @@ public actor TuyaBLERouter {
             } catch { outcome.fulfil(.failure(error)) }
         }
         do {
-            return try await outcome.value(timeout: config.attemptTimeoutSeconds + extraBudgetSeconds, stage: "bluetooth attempt")
+            let result = try await outcome.value(timeout: config.attemptTimeoutSeconds + extraBudgetSeconds, stage: "bluetooth attempt")
+            TuyaBLELog.ble.notice("\(tag, privacy: .public) \(op, privacy: .public): done")
+            return result
         } catch {
             attempt.abandoned = true
             // Notice level, so a log collect shows which step ran out of time. Errors carry stage
             // names and codes, never keys.
-            TuyaBLELog.ble.notice("attempt failed: \(String(describing: error), privacy: .public)")
+            TuyaBLELog.ble.notice("\(tag, privacy: .public) \(op, privacy: .public) failed: \(String(describing: error), privacy: .public)")
             throw error
         }
     }

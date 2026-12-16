@@ -425,6 +425,48 @@ final class TuyaBLERouterTests: XCTestCase {
         await router.stop()
     }
 
+    func testStatusReadsAreRefusedWhileAWifiSheetIsOpenAndResumeAfter() async throws {
+        let transport = RouterFakeTransport {
+            let device = FakeDevice(credentials: Vectors.shared.credentials,
+                                    infoPayload: Vectors.shared.dict("deviceInfoReply").bytes("payloadHex"),
+                                    srand: Vectors.shared.srand)
+            device.initialState = [TuyaBLEDataPoint(id: 1, value: .bool(true))]
+            return device
+        }
+        var withWindow = config()
+        withWindow.statusWindowSeconds = 0.2
+        let router = await started(transport, withWindow)
+        await router.pauseStatusReads(true)
+        do {
+            _ = try await router.status(credentials: vectors.credentials)
+            XCTFail("paused while the sheet is open")
+        } catch {
+            XCTAssertEqual(error as? TuyaBLEError, .busy)
+        }
+        XCTAssertTrue(transport.devices.isEmpty, "a paused read never connects")
+        await router.pauseStatusReads(false)
+        let points = try await router.status(credentials: vectors.credentials)
+        XCTAssertEqual(points, [TuyaBLEDataPoint(id: 1, value: .bool(true))])
+        await router.stop()
+    }
+
+    func testProtocol3StatusWithoutAReplyStillReturnsWhatTheDeviceReports() async throws {
+        let transport = RouterFakeTransport {
+            let device = FakeDevice(credentials: Vectors.shared.credentials,
+                                    infoPayload: Vectors.shared.dict("deviceInfoReply").bytes("payloadHex"),
+                                    srand: Vectors.shared.srand)
+            device.answersStatus = false
+            device.initialState = [TuyaBLEDataPoint(id: 1, value: .bool(false))]
+            return device
+        }
+        var withWindow = config()
+        withWindow.statusWindowSeconds = 0.2
+        let router = await started(transport, withWindow)
+        let points = try await router.status(credentials: vectors.credentials)
+        XCTAssertEqual(points, [TuyaBLEDataPoint(id: 1, value: .bool(false))])
+        await router.stop()
+    }
+
     func testStatusWithoutAConfiguredWindowNeverConnects() async {
         let transport = transport()
         let router = await started(transport)
