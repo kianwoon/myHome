@@ -278,11 +278,13 @@ def refresh(force):
 
     # Any device we manage that is close to lapsing and was not renewed: tell the user.
     alert_window = datetime.timedelta(hours=int(C["MYHOME_REFRESH_ALERT_HOURS"]))
+    late = []
     for udid in managed:
         expires = recorded_expiry(udid)
         if expires and expires - now() < alert_window:
-            hours = int((expires - now()).total_seconds() // 3600)
-            alert(f"MyHome on device {udid} expires in {hours}h and could not be re-signed automatically.")
+            late.append(f"{udid}: {int((expires - now()).total_seconds() // 3600)}h left")
+    if late:
+        alert("MyHome could not be re-signed automatically on: " + "; ".join(late))
 
 
 # ---------------------------------------------------------------- LaunchAgent
