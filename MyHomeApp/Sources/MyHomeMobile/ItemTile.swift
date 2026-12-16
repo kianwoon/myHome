@@ -21,6 +21,8 @@ struct ItemTile: View {
     /// A tap would turn off a Keep-on item: asking first.
     @State private var confirmKeptOff = false
 
+    @Environment(\.colorScheme) private var colorScheme
+
     private var metrics: GlowTheme.Metrics.Tile { GlowTheme.metrics.tile }
 
     var body: some View {
@@ -47,7 +49,7 @@ struct ItemTile: View {
     private var label: TileView {
         TileView(icon: layout.icon(for: item), title: item.title, state: context.stateText(item, layout: layout),
                  isOn: context.isLit(item, layout: layout), busy: context.isBusy(item), layout: layout,
-                 tint: context.iconColour(item, layout: layout), battery: batteryLevel, offline: isOffline,
+                 tint: context.statusColour(item, layout: layout, scheme: colorScheme), battery: batteryLevel, offline: isOffline,
                  keptOn: context.isKeptOn(item) && context.canKeepOn(item), problem: hasLightProblem,
                  updating: isUpdating)
     }
@@ -59,7 +61,7 @@ struct ItemTile: View {
     }
 
     /// A light group with a light that cannot be reached: its state words are red (the tile itself
-    /// stays white or glass by whether anything is on).
+    /// keeps its light stripe while anything is on).
     private var hasLightProblem: Bool {
         if case .lights(let group) = item { return group.tileProblem != nil }
         return false

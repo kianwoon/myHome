@@ -1,7 +1,8 @@
 // One device or light-group tile of the Mac window, the iPad tile at a fixed size (MacTheme.plist
 // `Glow.tile`): icon, name, state line (battery beside it), and the device's own control along the
-// bottom. ON is the iPad's near-white card with black words; OFF is glass; an item that cannot be
-// reached is dimmed glass with its state in red. The icon is the power switch; a click anywhere
+// bottom. Every tile is glass, as on the iPad: ON adds a light stripe along the leading edge and the
+// icon in the item's status colour on a tinted well; an item that cannot be reached is dimmed glass
+// with its state in red. The icon is the power switch; a click anywhere
 // else selects the tile and opens its details. Day tiles are light glass, Night tiles dark glass.
 import AppKit
 import SwiftUI
@@ -58,7 +59,7 @@ struct HomeTileView: View {
     private var unavailable: Bool { state == .unavailable }
     private var device: Device? { entry.device }
     private var isCurtain: Bool { device?.kind == .curtain }
-    /// A reachable item that is on (a curtain: open) takes the white card; everything else is glass.
+    /// A reachable item that is on (a curtain: open) takes the light stripe; every tile is glass.
     private var lit: Bool { switch state { case .lit, .on: return true; default: return false } }
     /// Whether the icon switches the item: lights, plugs, fans, KEF; not curtains, Cast or sensors.
     private var switchable: Bool {
@@ -71,13 +72,14 @@ struct HomeTileView: View {
     var body: some View {
         face
             .frame(width: look.map { CGFloat($0.tile.width) }, height: look.map { CGFloat($0.tile.height) }, alignment: .topLeading)
-            .modifier(TileSurface(lit: lit && look != nil, shape: shape) { litFill })
+            .homeGlass(in: shape, interactive: true)
+            .overlay { if lit, let look { HomeLightStripe(colour: tint, look: look, night: night) } }
             .opacity(unavailable ? (look?.glass.dimmedOpacity ?? 1) : 1)
             .overlay { if selected { shape.strokeBorder(Color.accentColor, lineWidth: TileMetrics.selectionWidth) } }
             .contentShape(shape)
             .onTapGesture(perform: select)
             .homeTileMenu(entry, select: select)
-            .environment(\.colorScheme, lit || clock.phase == .day ? .light : .dark)
+            .environment(\.colorScheme, night ? .dark : .light)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(title)
             .accessibilityAddTraits(selected ? [.isSelected] : [])
@@ -93,16 +95,18 @@ struct HomeTileView: View {
             icon
             Text(title)
                 .font(.system(size: TileMetrics.nameSize, weight: .semibold))
-                .foregroundStyle(lit ? AnyShapeStyle(look?.ink.color ?? .primary) : AnyShapeStyle(.primary))
+                .foregroundStyle(.primary)
                 .lineLimit(1)
                 .padding(.top, TileMetrics.nameTop)
             stateLine.padding(.top, TileMetrics.stateTop)
             Spacer(minLength: 0)
             control.disabled(unavailable)
                 .environment(\.homeSliderLook, sliderLook)
-                .environment(\.homeSegmentLook, look.map { lit ? .lit($0) : .glass($0, phase: clock.phase) })
+                .environment(\.homeSegmentLook, look.map { .glass($0, phase: clock.phase) })
         }
-        .padding(.horizontal, TileMetrics.horizontalPadding)
+        // Every tile keeps the stripe's room, so the words never move when the item switches.
+        .padding(.leading, TileMetrics.horizontalPadding + TileMetrics.stripeGap)
+        .padding(.trailing, TileMetrics.horizontalPadding)
         .padding(.vertical, TileMetrics.verticalPadding)
     }
 
@@ -113,8 +117,7 @@ struct HomeTileView: View {
             .font(.system(size: TileMetrics.glyphSize, weight: .semibold))
             .foregroundStyle(lit ? AnyShapeStyle(tint) : AnyShapeStyle(.primary))
             .frame(width: TileMetrics.iconSize, height: TileMetrics.iconSize)
-            .background(Circle().fill(lit ? AnyShapeStyle((look?.ink.color ?? .black).opacity(TileMetrics.litIconWell))
-                                          : AnyShapeStyle(.quaternary)))
+            .background(Circle().fill(lit ? AnyShapeStyle(tint.opacity(litWellOpacity)) : AnyShapeStyle(.quaternary)))
         if switchable && !unavailable {
             Button { store.setPower(entry, !store.isOn(entry)) } label: { glyph }
                 .buttonStyle(.plain)
@@ -147,38 +150,37 @@ struct HomeTileView: View {
         if unavailable || problem, let danger = look?.dangerText {
             return AnyShapeStyle((clock.phase == .day ? danger.light : danger.dark).color)
         }
-        if lit, let look { return AnyShapeStyle(look.tileSubtext.color) }
         return AnyShapeStyle(.secondary)
     }
 
-    /// The colour of an icon that is on: a lit light's own colour, else its type's colour, both made
-    /// legible on the white card (iPad `iconColour`).
+    /// Night glass (dark words) unless it is Day; no phase (no day hours set) draws as Night.
+    private var night: Bool { clock.phase != .day }
+
+    /// The status colour of an item that is on (its stripe, icon, well and slider fill): a lit light's
+    /// own colour, else its type's colour. By Day, made legible on the light glass; at Night the raw
+    /// colour, so a white light glows white (iPad `statusColour`).
     private var tint: Color {
         guard let look else { return .accentColor }
-        if case .lit(let colour) = state, let rgb = colour.rgb { return GlowLook.color(look.legible(rgb)) }
         let kind = entry.isLight ? DeviceKind.light : (device?.kind ?? .light)
-        return look.colourName(forKind: kind.rawValue).color.legible(on: look)
+        if case .lit(let colour) = state, let rgb = colour.rgb {
+            return GlowLook.color(night ? rgb : look.legible(rgb))
+        }
+        let type = look.colourName(forKind: kind.rawValue).color
+        return night ? type : type.legible(on: look)
     }
 
-    /// The inline slider's colours (board): on a lit tile, filled in its type's colour; a lit light
-    /// in its own colour made legible on the white card, as its icon is (no board draws a lit light,
-    /// and a white light's raw colour would vanish on the card); on glass, the phase's track.
+    /// The tinted well behind a lit icon, by phase.
+    private var litWellOpacity: Double {
+        guard let tile = look?.tile else { return 0 }
+        return night ? tile.stripeWellNightOpacity : tile.stripeWellDayOpacity
+    }
+
+    /// The inline slider's colours: the phase's glass track, filled in the status colour while the
+    /// item is on.
     private var sliderLook: HomeSliderLook? {
         guard let look else { return nil }
-        guard lit else { return .glass(look, phase: clock.phase) }
-        if case .lit(let colour) = state, let rgb = colour.rgb { return .lit(look, fill: GlowLook.color(look.legible(rgb))) }
-        let kind = entry.isLight ? DeviceKind.light : (device?.kind ?? .light)
-        return .lit(look, fill: look.colourName(forKind: kind.rawValue).color)
-    }
-
-    /// The white card of a lit tile.
-    @ViewBuilder
-    private var litFill: some View {
-        if let look {
-            shape.fill(look.paper.color.opacity(look.tile.onFillOpacity))
-                .shadow(color: look.ink.color.opacity(look.tile.onShadowOpacity),
-                        radius: MacGlowLook.radius(forBlur: look.tile.onShadowBlur), x: 0, y: look.tile.onShadowOffsetY)
-        }
+        let glass = HomeSliderLook.glass(look, phase: clock.phase)
+        return lit ? HomeSliderLook(track: glass.track, fill: tint) : glass
     }
 
     // MARK: Control
@@ -231,9 +233,38 @@ enum TileMetrics {
     static var readoutWidth: CGFloat { value(\.readoutWidth) }
     static var readoutGap: CGFloat { value(\.readoutGap) }
     static var selectionWidth: CGFloat { value(\.selectionWidth) }
-    /// The faint dark well behind a lit icon on the white card (an opacity).
-    static var litIconWell: Double { Double(value(\.litIconWell)) }
+    /// The extra leading room every tile keeps for the light stripe (MacTheme.plist `Glow.tile`).
+    static var stripeGap: CGFloat { CGFloat(MacTheme.look?.tile.stripeGap ?? 0) }
     static let selectActionName = "Show details"
+}
+
+/// The light stripe of a tile that is on (iPad `LightStripe`): a slim capsule along the glass card's
+/// leading edge in the status colour, glowing at Night; by Day a thin dark edge keeps a pale colour
+/// visible on the light glass. Drawn over the card, never as its background (inside a
+/// `GlassEffectContainer` the glass would paint over a background). Sizes: MacTheme.plist `Glow.tile`.
+struct HomeLightStripe: View {
+    let colour: Color
+    let look: MacGlowLook
+    let night: Bool
+
+    var body: some View {
+        let t = look.tile
+        Capsule()
+            .fill(colour)
+            .overlay {
+                if !night {
+                    Capsule().strokeBorder(look.ink.color.opacity(t.stripeEdgeDayOpacity), lineWidth: CGFloat(t.stripeEdgeWidth))
+                }
+            }
+            .frame(width: CGFloat(t.stripeWidth))
+            .shadow(color: colour.opacity(night ? t.stripeGlowNightOpacity : t.stripeGlowDayOpacity),
+                    radius: MacGlowLook.radius(forBlur: t.stripeGlowBlur))
+            .padding(.vertical, CGFloat(t.stripeVerticalInset))
+            .padding(.leading, CGFloat(t.stripeInset))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
 }
 
 private extension MacColourName {

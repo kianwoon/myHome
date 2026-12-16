@@ -17,11 +17,6 @@ struct HomeSegmentLook: Equatable {
         return HomeSegmentLook(fill: look.paper.color.opacity(day ? segment.offFillDayOpacity : segment.offFillNightOpacity),
                                text: day ? look.ink.color : look.paper.color)
     }
-
-    /// A lit (white card) tile: the configured bar under ink words.
-    static func lit(_ look: MacGlowLook) -> HomeSegmentLook {
-        HomeSegmentLook(fill: look.macSegment.onFill.color, text: look.ink.color)
-    }
 }
 
 private struct HomeSegmentLookKey: EnvironmentKey {

@@ -71,21 +71,6 @@ struct HomeWallpaper: View {
     }
 }
 
-/// A tile's face, as the iPad `TileView`: a lit tile on its white card; any other tile is glass on the
-/// face itself, answering the pointer, so it blends with its neighbours in a `GlassEffectContainer`.
-struct TileSurface<S: Shape, Fill: View>: ViewModifier {
-    let lit: Bool
-    let shape: S
-    @ViewBuilder let litFill: () -> Fill
-
-    func body(content: Content) -> some View {
-        if lit {
-            content.background { litFill() }
-        } else {
-            content.homeGlass(in: shape, interactive: true)
-        }
-    }
-}
 
 extension View {
     /// The system's Liquid Glass in `shape`, as the iPad draws it (`glowGlass`): no tint of ours, so the

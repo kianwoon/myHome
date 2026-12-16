@@ -771,6 +771,28 @@
 		<real>2</real>
 		<key>onShadowOpacity</key>
 		<real>0.12</real>
+		<key>stripeEdgeDayOpacity</key>
+		<real>0.28</real>
+		<key>stripeEdgeWidth</key>
+		<real>0.5</real>
+		<key>stripeGap</key>
+		<real>6</real>
+		<key>stripeGlowBlur</key>
+		<real>10</real>
+		<key>stripeGlowDayOpacity</key>
+		<real>0.45</real>
+		<key>stripeGlowNightOpacity</key>
+		<real>0.9</real>
+		<key>stripeInset</key>
+		<real>6</real>
+		<key>stripeVerticalInset</key>
+		<real>14</real>
+		<key>stripeWellDayOpacity</key>
+		<real>0.18</real>
+		<key>stripeWellNightOpacity</key>
+		<real>0.28</real>
+		<key>stripeWidth</key>
+		<real>4</real>
 		<key>pillGlyphSize</key>
 		<real>12</real>
 		<key>pillHeight</key>

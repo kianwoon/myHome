@@ -17,7 +17,52 @@ struct TileButtonStyle: PrimitiveButtonStyle {
     }
 }
 
+/// The light stripe of an item that is on: a slim capsule along the glass card's leading edge in the
+/// item's status colour, glowing at Night; by Day a thin dark edge keeps a pale colour visible on the
+/// light glass. Sizes and opacities: GlowTheme.plist `tile.stripe…`. It is drawn over the card, never
+/// as its background (inside a `GlassEffectContainer` the glass would paint over a background).
+struct LightStripe: View {
+    let colour: Color
+    @Environment(\.colorScheme) private var scheme
+
+    private var m: GlowTheme.Metrics.Tile { GlowTheme.metrics.tile }
+
+    var body: some View {
+        let night = scheme == .dark
+        Capsule()
+            .fill(colour)
+            .overlay {
+                if !night {
+                    Capsule().strokeBorder(Color.glow(.ink).opacity(m.stripeEdgeDayOpacity), lineWidth: m.stripeEdgeWidth)
+                }
+            }
+            .frame(width: m.stripeWidth)
+            .shadow(color: colour.opacity(night ? m.stripeGlowNightOpacity : m.stripeGlowDayOpacity),
+                    radius: GlowTheme.radius(forBlur: m.stripeGlowBlur))
+            .padding(.vertical, m.stripeVerticalInset)
+            .padding(.leading, m.stripeInset)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
 extension View {
+    /// The light stripe over the card when `colour` is set (the item is on); nothing when it is nil.
+    func lightStripe(_ colour: Color?) -> some View {
+        overlay { if let colour { LightStripe(colour: colour) } }
+    }
+
+    /// The well behind a lit icon: a circle of the status colour at the phase's opacity.
+    func litWell(_ colour: Color?, scheme: ColorScheme) -> some View {
+        let m = GlowTheme.metrics.tile
+        return background {
+            if let colour {
+                Circle().fill(colour.opacity(scheme == .dark ? m.stripeWellNightOpacity : m.stripeWellDayOpacity))
+            }
+        }
+    }
+
     /// "Turn off <item>?" for a Keep-on item, shared by the tile's tap and the card's power button.
     /// Confirming is the only way past Keep on (`overridingKeepOn`).
     func keepOnOffDialog(context: HomeContext, item: HomeItem, isPresented: Binding<Bool>) -> some View {

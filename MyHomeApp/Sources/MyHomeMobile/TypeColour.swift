@@ -67,22 +67,35 @@ extension GlowTheme {
 }
 
 extension HomeContext {
+    /// The status colour of an item that is on, drawn on glass (its light stripe, icon and well): by
+    /// Day (light glass) the legible `iconColour`; at Night (dark glass) the raw colour, so a white
+    /// light glows white and a type colour stays bright.
+    func statusColour(_ item: HomeItem, layout: HomeLayout, scheme: ColorScheme) -> Color {
+        guard scheme == .dark else { return iconColour(item, layout: layout) }
+        if let rgb = lightRGB(item) { return LightTint.color(rgb) }
+        return typeColour(item, layout: layout)
+    }
+
     /// The icon colour of an item that is on (docs/ios27-option-a): a lit light's real colour, made
-    /// legible on the white tile; anything else the system colour its type is configured with.
+    /// legible on light ground; anything else the system colour its type is configured with.
     func iconColour(_ item: HomeItem, layout: HomeLayout) -> Color {
         let theme = GlowTheme.metrics.typeColour
         if let rgb = lightRGB(item) {
             return GlowTheme.legible(rgb, minContrast: theme.minContrast, step: theme.darkenStep).swiftUI
         }
-        // A speaker has no type name: its own `speakerColour`, else the fallback.
+        return GlowTheme.onPaper(typeColour(item, layout: layout))
+    }
+
+    /// The configured colour of the item's type. A speaker has no type name: its own
+    /// `speakerColour`, else the fallback; light groups and uncategorised devices take the fallback.
+    private func typeColour(_ item: HomeItem, layout: HomeLayout) -> Color {
         switch item {
         case .speaker, .cast:
-            return GlowTheme.onPaper(GlowTheme.speakerColour(layout.speakerColour))
+            return GlowTheme.speakerColour(layout.speakerColour)
         default: break
         }
-        // Light groups and uncategorised devices have no type name to configure: fallback.
         var type: String?
         if case .named(let name) = HomeTypeGroup.kind(of: item, types: layout.categoryTypes ?? [:]) { type = name }
-        return GlowTheme.onPaper(GlowTheme.typeColour(type, in: layout.typeColours))
+        return GlowTheme.typeColour(type, in: layout.typeColours)
     }
 }
