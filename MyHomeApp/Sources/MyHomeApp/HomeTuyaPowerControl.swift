@@ -50,12 +50,12 @@ struct TuyaTapResultLine: View {
     }
 }
 
-/// The labels of the Connection section that the shared wording table has no key for. Reach sentences
-/// (statuses, facts, what to try, tap results, Turn on / Turn off) all come from HomeReach.
+/// The Connection section's labels, from the one shared wording table (the same words on iPhone/iPad).
 enum TuyaConnectionLabels {
-    static let section = "Connection"
-    static let checkAgain = "Check again"
-    static let hideFromHome = "Hide from Home"
+    static var section: String { ReachText(.sectionConnection).string }
+    static var checkAgain: String { ReachText(.checkAgain).string }
+    static var whatToTry: String { ReachText(.whatToTry).string }
+    static var hideFromHome: String { ReachText(.hideFromHome).string }
 }
 
 /// The panel's Connection section (design section 5): one line when the device is ready; otherwise the
@@ -81,8 +81,12 @@ struct TuyaConnectionSection: View {
                         Button(TuyaConnectionLabels.hideFromHome) { store.hideFromHome(device) }
                     }
                 }
-                ForEach(store.tuyaWhatToTry(device), id: \.self) { line in
-                    Text(line).font(.caption).foregroundStyle(.secondary)
+                let tries = store.tuyaWhatToTry(device)
+                if !tries.isEmpty {
+                    Text(TuyaConnectionLabels.whatToTry).font(.callout).fontWeight(.semibold)
+                    ForEach(tries, id: \.self) { line in
+                        Text(line).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
         }

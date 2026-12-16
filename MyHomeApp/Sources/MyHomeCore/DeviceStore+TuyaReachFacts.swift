@@ -10,6 +10,8 @@ import NativeBackend
 /// store (the UI redraws when a decision changes, see `recomputeTuyaReach`).
 public final class TuyaReachLive: @unchecked Sendable {
     var heard: [String: Date] = [:]
+    /// Devices the bridge holds Bluetooth keys for, so "not heard by this Mac" is a real fact.
+    var capable: Set<String> = []
 }
 
 /// The Mac's reach facts, tap results and hidden devices for plain Tuya devices.
@@ -65,7 +67,8 @@ extension DeviceStore {
                           bluetoothOnly: false, hasWifi: true, ourRead: record.ourRead,
                           cloudKeptPower: record.cloudKeptPower,
                           probing: tuyaReach.trying.contains(device.id) || tuyaReach.probing.contains(device.id),
-                          lastProbeFailedAt: record.lastProbeFailedAt, unconfirmedWriteAt: record.unconfirmedWriteAt)
+                          lastProbeFailedAt: record.lastProbeFailedAt, unconfirmedWriteAt: record.unconfirmedWriteAt,
+                          hasBluetooth: tuyaReach.live.capable.contains(device.id))
     }
 
     /// The state and power knowledge of a plain Tuya device; nil without reach settings.
@@ -80,7 +83,9 @@ extension DeviceStore {
     }
 
     /// The words of the reach model, in the reader's locale.
-    public var reachPresenter: ReachPresenter { ReachPresenter(locale: .current, calendar: .current) }
+    public var reachPresenter: ReachPresenter {
+        ReachPresenter(locale: .current, calendar: .current, here: ReachText(.thisMac).string)
+    }
 
     // MARK: - Recording evidence
 

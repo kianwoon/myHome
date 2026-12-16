@@ -47,6 +47,8 @@ extension NativeBridge {
     /// is listed when it was heard at all, even beyond the heard window, so the app can apply its own
     /// longer hold; `nearby` keeps listing only the devices inside the window.
     public static let nearbyHeardKey = "heard"
+    /// Roster ids of the devices this bridge holds Bluetooth keys for (heard or not).
+    public static let bluetoothCapableKey = "bluetooth"
 
     /// The command that reads a device's values over Bluetooth (Check again; with taps, the only
     /// Bluetooth read). Reply: `ok` with `dps` and `via: "bluetooth"`, or a failure.
@@ -56,18 +58,22 @@ extension NativeBridge {
     /// last heard. Empty when the feature is off. Ids and times only: no key or uuid leaves the bridge.
     func handleNearby() async -> TuyaJSONObject {
         guard let bluetooth = deps.tuyaBLE else {
-            return Reply.ok([(Self.nearbyReplyKey, .array([])), (Self.nearbyHeardKey, .object(TuyaJSONObject()))])
+            return Reply.ok([(Self.nearbyReplyKey, .array([])), (Self.nearbyHeardKey, .object(TuyaJSONObject())),
+                             (Self.bluetoothCapableKey, .array([]))])
         }
         let nearby = await bluetooth.nearbyUUIDs()
         var ids: [String] = []
+        var capable: [String] = []
         var times = TuyaJSONObject()
         for entry in entries() {
             guard let id = entry.id, let uuid = entry.raw["uuid"]?.stringValue, !uuid.isEmpty else { continue }
+            if entry.key?.isEmpty == false { capable.append(id) }
             if nearby.contains(uuid) { ids.append(id) }
             if let at = await bluetooth.lastHeard(uuid: uuid) { times[id] = .double(at.timeIntervalSince1970) }
         }
         return Reply.ok([(Self.nearbyReplyKey, .array(ids.sorted().map { .string($0) })),
-                         (Self.nearbyHeardKey, .object(times))])
+                         (Self.nearbyHeardKey, .object(times)),
+                         (Self.bluetoothCapableKey, .array(capable.sorted().map { .string($0) }))])
     }
 
     /// One Bluetooth read of a device heard inside the heard window: the values the roster's product

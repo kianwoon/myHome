@@ -41,6 +41,9 @@ extension DeviceStore {
         let current = Set(raw.compactMap { $0 as? String })
         if current != tuyaNearby { tuyaNearby = current }
         applyHeardTimes(reply[NativeBridge.nearbyHeardKey])
+        if let capable = reply[NativeBridge.bluetoothCapableKey] as? [Any] {
+            tuyaReach.live.capable = Set(capable.compactMap { $0 as? String })
+        }
     }
 
     /// Test seam: replaces the nearby set.

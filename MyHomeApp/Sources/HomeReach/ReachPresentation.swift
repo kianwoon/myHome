@@ -6,9 +6,14 @@ public struct ReachPresenter: Sendable {
     public let locale: Locale
     public let calendar: Calendar
 
-    public init(locale: Locale, calendar: Calendar) {
+    /// The reader's own device ("iPhone", "iPad", "Mac"), for "nearby this iPhone"; nil words the
+    /// Bluetooth line without it.
+    public let here: String?
+
+    public init(locale: Locale, calendar: Calendar, here: String? = nil) {
         self.locale = locale
         self.calendar = calendar
+        self.here = here
     }
 
     // MARK: - Tile
@@ -60,6 +65,8 @@ public struct ReachPresenter: Sendable {
         }
         if facts.bluetoothHeardAt != nil {
             lines.append(ReachText(.factBluetooth, [.text(heardText(facts, now: now))]))
+        } else if facts.hasBluetooth, let here {
+            lines.append(ReachText(.factBluetooth, [.text(ReachText(.bluetoothNotHeardHere, [.text(here)]).string(locale: locale))]))
         }
         return lines
     }
@@ -107,6 +114,7 @@ public struct ReachPresenter: Sendable {
 
     private func heardText(_ facts: ReachFacts, now: Date) -> String {
         guard let heard = facts.bluetoothHeardAt else { return ReachText(.unknown).string(locale: locale) }
+        if let here { return ReachText(.bluetoothHeardHere, [.text(here), .text(age(heard, now: now))]).string(locale: locale) }
         return ReachText(.bluetoothHeard, [.text(age(heard, now: now))]).string(locale: locale)
     }
 

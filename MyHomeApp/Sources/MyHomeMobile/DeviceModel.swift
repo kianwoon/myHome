@@ -270,7 +270,8 @@ final class DeviceModel: ObservableObject {
             hasLANPath: false, cloudOnline: cloudOnline, cloudLastReport: lastReport,
             bluetoothHeardAt: bluetooth.flatMap { $0.lastHeard[row.device.uuid] },
             ourRead: ourRead, cloudKeptPower: readLive ? (cloudReadPower ?? listKeptPower) : listKeptPower,
-            probing: probing, lastProbeFailedAt: lastProbeFailedAt, unconfirmedWriteAt: unconfirmedWriteAt)
+            probing: probing, lastProbeFailedAt: lastProbeFailedAt, unconfirmedWriteAt: unconfirmedWriteAt,
+            hasBluetooth: bluetooth != nil && !row.device.uuid.isEmpty && !row.device.key.isEmpty)
     }
 
     /// The thresholds of the reach model (from the plist's `reach` section).

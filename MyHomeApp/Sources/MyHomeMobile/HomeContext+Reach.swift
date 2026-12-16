@@ -1,5 +1,6 @@
 import Foundation
 import HomeReach
+import UIKit
 
 /// How a Tuya device's reach shows on Home, Rooms and the card (docs/reachability-design.md). The
 /// states, the words and the rules come from `HomeReach`; nothing here decides a state or writes a
@@ -12,7 +13,7 @@ extension HomeContext {
     }
 
     /// The words every app shows come from one presenter, in the reader's locale and calendar.
-    var reachPresenter: ReachPresenter { ReachPresenter(locale: .current, calendar: .current) }
+    var reachPresenter: ReachPresenter { .onThisDevice }
 
     func reach(_ row: DeviceRow) -> ReachAssessment? { deviceModel(row)?.reach }
 
@@ -88,4 +89,12 @@ extension HomeContext {
 
     /// The favourites Home shows: the same list without the quiet devices the user hid.
     var homeFavoriteItems: [HomeItem] { favoriteItems.filter { !isHiddenFromHome($0) } }
+}
+
+extension ReachPresenter {
+    /// The presenter for this iPhone or iPad: the reader's locale and calendar, and the device's own
+    /// name ("iPhone", "iPad") for "nearby this iPhone".
+    @MainActor static var onThisDevice: ReachPresenter {
+        ReachPresenter(locale: .current, calendar: .current, here: UIDevice.current.model)
+    }
 }

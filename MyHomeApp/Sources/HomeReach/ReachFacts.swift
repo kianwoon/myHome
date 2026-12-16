@@ -51,11 +51,14 @@ public struct ReachFacts: Sendable, Equatable {
     /// When a write went out but the device never confirmed it (the outcome "sent, not
     /// confirmed"). The value is then unknown until something newer arrives.
     public var unconfirmedWriteAt: Date?
+    /// This app holds Bluetooth keys for the device, so "not heard" is a real fact worth a line.
+    public var hasBluetooth: Bool
 
     public init(hasLANPath: Bool, lanAnsweredAt: Date? = nil, cloudOnline: Bool? = nil, cloudLastReport: Date? = nil,
                 bluetoothHeardAt: Date? = nil, bluetoothOnly: Bool = false, hasWifi: Bool = true,
                 ourRead: OurRead? = nil, cloudKeptPower: Bool? = nil, probing: Bool = false,
-                lastProbeFailedAt: Date? = nil, unconfirmedWriteAt: Date? = nil) {
+                lastProbeFailedAt: Date? = nil, unconfirmedWriteAt: Date? = nil, hasBluetooth: Bool = false) {
+        self.hasBluetooth = hasBluetooth
         self.hasLANPath = hasLANPath
         self.lanAnsweredAt = lanAnsweredAt
         self.cloudOnline = cloudOnline

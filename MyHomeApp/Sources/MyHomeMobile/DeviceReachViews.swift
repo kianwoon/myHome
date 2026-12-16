@@ -10,7 +10,7 @@ struct DevicePowerSection: View {
     @ObservedObject var model: DeviceModel
 
     private var tile: GlowTheme.Metrics.Tile { GlowTheme.metrics.tile }
-    private var presenter: ReachPresenter { ReachPresenter(locale: .current, calendar: .current) }
+    private var presenter: ReachPresenter { .onThisDevice }
 
     var body: some View {
         let power = model.reach.power
@@ -84,21 +84,21 @@ struct DeviceConnectionSection: View {
     @State private var showSteps = true
 
     private var tile: GlowTheme.Metrics.Tile { GlowTheme.metrics.tile }
-    private var presenter: ReachPresenter { ReachPresenter(locale: .current, calendar: .current) }
+    private var presenter: ReachPresenter { .onThisDevice }
 
     var body: some View {
         let facts = model.reachFacts()
         let state = HomeReach.state(facts, now: Date(), settings: model.reachSettings)
         if state.isReady {
-            GlowSection("device.connection") {
+            GlowSection(content: {
                 Label(presenter.pageStatus(facts, now: Date(), settings: model.reachSettings).string,
                       systemImage: tile.cloudSymbol)
-            }
+            }, header: { Text(ReachText(.sectionConnection).string) })
         } else {
             GlowSection(content: {
                 factRows(facts, state: state)
                 actions(facts, state: state)
-            }, header: { Text("device.connection") }, footer: {
+            }, header: { Text(ReachText(.sectionConnection).string) }, footer: {
                 if onHideFromHome != nil, state == .goneQuiet { Text("device.hideFromHome.footer") }
             })
         }
@@ -129,7 +129,7 @@ struct DeviceConnectionSection: View {
             Task { await model.checkAgain() }
         } label: {
             HStack {
-                Text("device.checkAgain")
+                Text(ReachText(.checkAgain).string)
                 if model.probing { Spacer(); ProgressView() }
             }
         }
@@ -144,11 +144,11 @@ struct DeviceConnectionSection: View {
                     }
                 }
             } label: {
-                Text("device.whatToTry")
+                Text(ReachText(.whatToTry).string)
             }
         }
         if let onHideFromHome, state == .goneQuiet {
-            Button("device.hideFromHome", action: onHideFromHome)
+            Button(ReachText(.hideFromHome).string, action: onHideFromHome)
         }
     }
 

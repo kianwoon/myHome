@@ -1,40 +1,416 @@
 {
-  "sourceLanguage" : "en",
-  "version" : "1.0",
-  "strings" : {
-    "reach.bluetooth.heard" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "heard %@" } } } },
-    "reach.bluetoothDevice" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Bluetooth device · works when you're nearby" } } } },
-    "reach.checking" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Checking…" } } } },
-    "reach.cloud.offline" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "offline" } } } },
-    "reach.cloud.offlineReport" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "offline · last report %@" } } } },
-    "reach.cloud.online" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "online" } } } },
-    "reach.connected" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Connected · %@" } } } },
-    "reach.count.unknown" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld unknown" } } } },
-    "reach.fact.bluetooth" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Bluetooth: %@" } } } },
-    "reach.fact.cloud" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Cloud: %@" } } } },
-    "reach.fact.wifi" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Home Wi‑Fi: %@" } } } },
-    "reach.lastReport" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Last report %@" } } } },
-    "reach.notResponding" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not responding" } } } },
-    "reach.path.bluetooth" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Bluetooth" } } } },
-    "reach.path.cloud" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "cloud" } } } },
-    "reach.path.lan" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "home Wi‑Fi" } } } },
-    "reach.power.off" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Off" } } } },
-    "reach.power.on" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "On" } } } },
-    "reach.tapResult.failed" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Didn't respond · tried %@" } } } },
-    "reach.tapResult.sentNotConfirmed" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sent · not confirmed" } } } },
-    "reach.tile.noResponse" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No response" } } } },
-    "reach.tile.quiet" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Quiet · %@" } } } },
-    "reach.trying" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Trying…" } } } },
-    "reach.try.closer" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Move closer: Bluetooth reaches about one room." } } } },
-    "reach.try.rejoin" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "After Connect to Wi‑Fi it can take a few minutes to come online." } } } },
-    "reach.try.usePhone" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Take your iPhone next to it and use Connect to Wi‑Fi on its page." } } } },
-    "reach.turnOff" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn off" } } } },
-    "reach.turnOn" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn on" } } } },
-    "reach.unknown" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Unknown" } } } },
-    "reach.value.off" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "off" } } } },
-    "reach.value.on" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "on" } } } },
-    "reach.wasValue" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Was %1$@ · %2$@" } } } },
-    "reach.when.atLastReport" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "at last report %@" } } } },
-    "reach.wifi.answered" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "answered %@" } } } }
-  }
+  "sourceLanguage": "en",
+  "strings": {
+    "reach.bluetooth.heard": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "heard %@"
+          }
+        }
+      }
+    },
+    "reach.bluetooth.heardHere": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nearby this %1$@ · heard %2$@"
+          }
+        }
+      }
+    },
+    "reach.bluetooth.notHeardHere": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "not heard by this %@"
+          }
+        }
+      }
+    },
+    "reach.bluetoothDevice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetooth device · works when you're nearby"
+          }
+        }
+      }
+    },
+    "reach.checkAgain": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check again"
+          }
+        }
+      }
+    },
+    "reach.checking": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking…"
+          }
+        }
+      }
+    },
+    "reach.cloud.offline": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "offline"
+          }
+        }
+      }
+    },
+    "reach.cloud.offlineReport": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "offline · last report %@"
+          }
+        }
+      }
+    },
+    "reach.cloud.online": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "online"
+          }
+        }
+      }
+    },
+    "reach.connected": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected · %@"
+          }
+        }
+      }
+    },
+    "reach.count.unknown": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld unknown"
+          }
+        }
+      }
+    },
+    "reach.device.mac": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac"
+          }
+        }
+      }
+    },
+    "reach.fact.bluetooth": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetooth: %@"
+          }
+        }
+      }
+    },
+    "reach.fact.cloud": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud: %@"
+          }
+        }
+      }
+    },
+    "reach.fact.wifi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Home Wi‑Fi: %@"
+          }
+        }
+      }
+    },
+    "reach.hideFromHome": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide from Home"
+          }
+        }
+      }
+    },
+    "reach.lastReport": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last report %@"
+          }
+        }
+      }
+    },
+    "reach.notResponding": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not responding"
+          }
+        }
+      }
+    },
+    "reach.path.bluetooth": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetooth"
+          }
+        }
+      }
+    },
+    "reach.path.cloud": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cloud"
+          }
+        }
+      }
+    },
+    "reach.path.lan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "home Wi‑Fi"
+          }
+        }
+      }
+    },
+    "reach.power.off": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        }
+      }
+    },
+    "reach.power.on": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On"
+          }
+        }
+      }
+    },
+    "reach.section.connection": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection"
+          }
+        }
+      }
+    },
+    "reach.tapResult.failed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Didn't respond · tried %@"
+          }
+        }
+      }
+    },
+    "reach.tapResult.sentNotConfirmed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent · not confirmed"
+          }
+        }
+      }
+    },
+    "reach.tile.noResponse": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No response"
+          }
+        }
+      }
+    },
+    "reach.tile.quiet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quiet · %@"
+          }
+        }
+      }
+    },
+    "reach.try.closer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move closer: Bluetooth reaches about one room."
+          }
+        }
+      }
+    },
+    "reach.try.rejoin": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After Connect to Wi‑Fi it can take a few minutes to come online."
+          }
+        }
+      }
+    },
+    "reach.try.usePhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take your iPhone next to it and use Connect to Wi‑Fi on its page."
+          }
+        }
+      }
+    },
+    "reach.trying": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trying…"
+          }
+        }
+      }
+    },
+    "reach.turnOff": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off"
+          }
+        }
+      }
+    },
+    "reach.turnOn": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on"
+          }
+        }
+      }
+    },
+    "reach.unknown": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown"
+          }
+        }
+      }
+    },
+    "reach.value.off": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "off"
+          }
+        }
+      }
+    },
+    "reach.value.on": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "on"
+          }
+        }
+      }
+    },
+    "reach.wasValue": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "reach.whatToTry": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What to try"
+          }
+        }
+      }
+    },
+    "reach.when.atLastReport": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "at last report %@"
+          }
+        }
+      }
+    },
+    "reach.wifi.answered": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "answered %@"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
 }

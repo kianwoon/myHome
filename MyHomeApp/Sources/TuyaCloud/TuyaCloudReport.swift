@@ -14,30 +14,18 @@ public struct TuyaCloudReport: Sendable, Equatable {
         self.power = power
     }
 
-    /// Reads one raw list device. Both fields are read tolerantly (a number or a numeric string;
-    /// `dps` as an object or as a JSON string); a device with neither gives nil.
+    /// Reads one raw list device through the one shared list parser (`TuyaCloudListState`), so the
+    /// Mac and the iPhone read `dpMaxTime` and `dps` the same way; a device with neither gives nil.
     public static func parse(_ raw: TuyaJSONObject, powerDpId: String) -> TuyaCloudReport? {
-        let stamp = raw["dpMaxTime"].flatMap(Self.milliseconds)
+        let state = TuyaCloudListState.parse(raw)
+        let stamp = state.lastReport.map { Int(($0.timeIntervalSince1970 * 1000).rounded()) }
         var power: Bool?
-        var dps = raw["dps"]
-        if case .string(let text)? = dps { dps = try? TuyaJSON.parse(text) }
-        if let value = dps?.objectValue?[powerDpId] {
-            switch value {
-            case .bool(let flag): power = flag
-            case .int(let number): power = number != 0
-            default: power = nil
-            }
+        switch state.dps[powerDpId] {
+        case .bool(let flag)?: power = flag
+        case .int(let number)?: power = number != 0
+        default: power = nil
         }
         guard stamp != nil || power != nil else { return nil }
         return TuyaCloudReport(lastReportMilliseconds: stamp, power: power)
-    }
-
-    private static func milliseconds(_ value: TuyaJSON) -> Int? {
-        switch value {
-        case .int(let number): return number
-        case .double(let number): return number.isFinite ? Int(number) : nil
-        case .string(let text): return Int(text)
-        default: return nil
-        }
     }
 }

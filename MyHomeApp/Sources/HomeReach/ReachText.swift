@@ -38,6 +38,14 @@ public enum ReachKey: String, Sendable, CaseIterable {
     case cloudOffline = "reach.cloud.offline"
     case cloudOfflineReport = "reach.cloud.offlineReport"
     case bluetoothHeard = "reach.bluetooth.heard"
+    case bluetoothHeardHere = "reach.bluetooth.heardHere"
+    case bluetoothNotHeardHere = "reach.bluetooth.notHeardHere"
+    case thisMac = "reach.device.mac"
+    // Page labels, the same on every app.
+    case sectionConnection = "reach.section.connection"
+    case checkAgain = "reach.checkAgain"
+    case whatToTry = "reach.whatToTry"
+    case hideFromHome = "reach.hideFromHome"
 }
 
 /// One argument of a wording key: text already formatted for the reader, or a count.
