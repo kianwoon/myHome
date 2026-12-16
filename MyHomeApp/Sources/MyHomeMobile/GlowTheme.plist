@@ -755,6 +755,16 @@
 		<real>11</real>
 		<key>keepOnSymbol</key>
 		<string>lock.fill</string>
+		<key>bluetoothSymbol</key>
+		<string>antenna.radiowaves.left.and.right</string>
+		<key>cloudSymbol</key>
+		<string>cloud</string>
+		<key>noSignalSymbol</key>
+		<string>wifi.slash</string>
+		<key>reachFactGlyphSize</key>
+		<real>16</real>
+		<key>reachGlyphSize</key>
+		<real>12</real>
 		<key>longPressSeconds</key>
 		<real>0.40000000000000002</real>
 		<key>minHeight</key>

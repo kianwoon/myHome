@@ -14,6 +14,10 @@ final class TuyaBLERoute: ObservableObject {
     /// Uuids of devices heard recently (or linked), so a tile the cloud calls offline can still
     /// switch over Bluetooth. Refreshed by `refreshNearby()` on the app's status poll.
     @Published private(set) var nearby: Set<String> = []
+    /// When this phone last heard an advert from each device (by uuid), as of the last `refreshNearby`.
+    /// Only adverts count (passive listening, no connection). The router is an actor, so views read
+    /// this snapshot instead of asking it.
+    @Published private(set) var lastHeard: [String: Date] = [:]
     /// Reads a device's Security V2 key from the cloud; set while Tuya is signed in.
     typealias SecKeySource = @Sendable (_ deviceID: String) async throws -> String?
     private var secKeySource: SecKeySource?
@@ -150,6 +154,11 @@ final class TuyaBLERoute: ObservableObject {
     func refreshNearby(devices: [TuyaDevice] = []) async {
         let current = scanning ? await router.nearbyUUIDs() : []
         if current != nearby { nearby = current }
+        var heard = lastHeard
+        for device in devices where !device.uuid.isEmpty {
+            if scanning, let date = await router.lastHeard(uuid: device.uuid) { heard[device.uuid] = date }
+        }
+        if heard != lastHeard { lastHeard = heard }
         for device in devices where current.contains(device.uuid) && secKeys[device.id]?.localKey != device.key
             && !secKeyUnavailable.contains(device.id) {
             guard await router.advertisedProtocol(uuid: device.uuid) == TuyaBLEWire.protocolVersion4 else { continue }
@@ -194,19 +203,39 @@ final class TuyaBLERoute: ObservableObject {
         return await secKey(for: device) != nil
     }
 
-    /// Writes one dp over Bluetooth. True only when the device itself reported the new value;
-    /// false means nothing is known to have changed and the caller falls back.
-    func set(_ device: TuyaDevice, spec: TuyaProductSpec?, dpId: String, value: TuyaJSON) async -> Bool {
+    /// How one Bluetooth write ended.
+    enum WriteResult: Equatable {
+        /// The device itself reported the new value.
+        case confirmed
+        /// The frames went out but the device never confirmed (`TuyaBLEError.notConfirmed`): the change
+        /// may have happened, so the caller must not show the asked-for value.
+        case notConfirmed
+        /// Bluetooth was tried and nothing is known to have changed.
+        case failed
+        /// Bluetooth was not tried (not listening, not nearby, no key, a dp the spec cannot type).
+        case notAttempted
+    }
+
+    /// Writes one dp over Bluetooth and says how it ended; the caller falls back to the cloud on
+    /// anything but `.confirmed`.
+    func set(_ device: TuyaDevice, spec: TuyaProductSpec?, dpId: String, value: TuyaJSON) async -> WriteResult {
         guard scanning, !device.key.isEmpty, !device.uuid.isEmpty,
               let scalar = value.bleScalar,
               let dp = spec?.spec[dpId],
               let point = TuyaBLECloudDP.dataPoint(dpId: dpId, scalar: scalar, specType: dp.type,
-                                                   enumRange: dp.enumOptions) else { return false }
-        guard await router.isNearby(uuid: device.uuid) else { return false }
+                                                   enumRange: dp.enumOptions) else { return .notAttempted }
+        guard await router.isNearby(uuid: device.uuid) else { return .notAttempted }
         let isV4 = await router.advertisedProtocol(uuid: device.uuid) == TuyaBLEWire.protocolVersion4
         let credentials = TuyaBLECredentials(deviceID: device.id, localKey: device.key, uuid: device.uuid,
                                              secKey: isV4 ? await secKey(for: device) : nil)
-        return (try? await router.set(credentials: credentials, dps: [point])) != nil
+        do {
+            _ = try await router.set(credentials: credentials, dps: [point])
+            return .confirmed
+        } catch TuyaBLEError.notConfirmed {
+            return .notConfirmed
+        } catch {
+            return .failed
+        }
     }
 }
 

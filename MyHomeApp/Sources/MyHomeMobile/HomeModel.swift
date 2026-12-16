@@ -38,6 +38,9 @@ final class HomeModel: ObservableObject {
     /// and those devices must not fall into "Other" for that refresh.
     private var rooms: [String: String]
     private var online: [String: Bool] = [:]
+    /// What the last device list said about each device: its last report and the values it kept.
+    /// Kept across failed refreshes; handed to each model, which keeps them as reach facts.
+    private var listStates: [String: TuyaCloudListState] = [:]
     /// When each device was last listed online by a refresh (`DeviceSeenStore`).
     private var seenOnline: [String: Date]
     private let seenStore: DeviceSeenStore
@@ -91,7 +94,9 @@ final class HomeModel: ObservableObject {
                 defaults.set(rooms, forKey: Self.roomsDefaultsKey)
             } catch { decorationError = error }
             do {
-                online = try await service.deviceOnline()
+                let states = try await service.deviceListStates()
+                listStates = states
+                online = states.compactMapValues(\.online)
                 // Only a device listed online is stamped: a failed lookup or an offline one keeps its old time.
                 let now = Date()
                 for (id, isOnline) in online where isOnline { seenOnline[id] = now }
@@ -149,6 +154,7 @@ final class HomeModel: ObservableObject {
             if let existing = models[row.id], existing.row.device == row.device, existing.row.spec == row.spec {
                 existing.updateRoom(rooms[row.id])
                 existing.updateLink(online: row.online, lastSeen: seenOnline[row.id])
+                existing.updateCloudList(listStates[row.id])
                 continue
             }
             let model = DeviceModel(row: row, service: service, settings: settings,
@@ -156,6 +162,7 @@ final class HomeModel: ObservableObject {
                                     onRenamed: { [weak self] in await self?.refresh() },
                                     bluetooth: bluetooth, roomName: rooms[row.id], translator: translator)
             model.updateLink(online: row.online, lastSeen: seenOnline[row.id])
+            model.updateCloudList(listStates[row.id])
             models[row.id] = model
             // Counts and the "On now" strip read these models' values.
             forwards[row.id] = model.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }

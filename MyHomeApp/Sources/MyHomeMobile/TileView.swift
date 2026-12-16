@@ -69,6 +69,9 @@ struct TileView: View {
     var problem: Bool = false
     /// True while a reading is pending behind the last known state: a small static mark, no spinner.
     var updating: Bool = false
+    /// An SF Symbol drawn before the state words in the secondary style: the path the reading came
+    /// by (heard over Bluetooth) or its loss (no signal). Nil for most tiles.
+    var stateGlyph: String? = nil
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -133,6 +136,12 @@ struct TileView: View {
     /// The state words: the system's secondary on glass, red when the item is unreachable.
     private var stateLine: some View {
         HStack(spacing: m.pillSpacing) {
+            if let stateGlyph {
+                Image(systemName: stateGlyph)
+                    .font(GlowTheme.font(m.reachGlyphSize, .semibold))
+                    .foregroundStyle(stateInk)
+                    .accessibilityHidden(true)
+            }
             Text(state)
                 // Semibold when offline: thin red strokes wash out on the dimmed glass.
                 .font(GlowTheme.font(m.stateSize, offline || problem ? .semibold : .regular))

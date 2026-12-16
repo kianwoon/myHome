@@ -155,6 +155,9 @@
 		A9064C6607A26BA9305E1F2A /* SpeechError.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB7584E6FF2FF141C14136B3 /* SpeechError.swift */; };
 		A91775F24CFB137E20676EEC /* HomeAgent in Frameworks */ = {isa = PBXBuildFile; productRef = A43CC522EB706F7BAFDE5D5E /* HomeAgent */; };
 		A9E26B17A1EFBB46A49D49A6 /* WifiConnectModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74A2FC00F9C22A4B185481C5 /* WifiConnectModel.swift */; };
+		253C6E708C7E1E1EE531ED85 /* HiddenFromHomeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3DC7EE95516E9A5DA7E1961 /* HiddenFromHomeStore.swift */; };
+		5FA16042FE6703929BB8B02B /* HomeContext+Reach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FEAAA962E9E45EFA73E80AF /* HomeContext+Reach.swift */; };
+		AF7ED877B03124F747762D1D /* DeviceReachViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA9C63D6C1D7FC66D85E167B /* DeviceReachViews.swift */; };
 		AA2DCC021E0B38B8B0A73BA7 /* InspectorWindowGrowth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BD8F4CEA21B5AA254F55090 /* InspectorWindowGrowth.swift */; };
 		ABA3873BFE4A0FD6751D9EA1 /* RoomFinder in Frameworks */ = {isa = PBXBuildFile; productRef = 8FE344CE9334086B67589F06 /* RoomFinder */; };
 		ABAB92A1BBCEF00556989A4A /* BriturnBLE in Frameworks */ = {isa = PBXBuildFile; productRef = A043D587D140096E41FD600B /* BriturnBLE */; };
@@ -320,6 +323,9 @@
 		72B45E4190A5E8162CEB58EE /* HomeContents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeContents.swift; sourceTree = "<group>"; };
 		74A0B58CE961603F25D50D5A /* RoomIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomIcon.swift; sourceTree = "<group>"; };
 		74A2FC00F9C22A4B185481C5 /* WifiConnectModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WifiConnectModel.swift; sourceTree = "<group>"; };
+		F3DC7EE95516E9A5DA7E1961 /* HiddenFromHomeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HiddenFromHomeStore.swift; sourceTree = "<group>"; };
+		4FEAAA962E9E45EFA73E80AF /* HomeContext+Reach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HomeContext+Reach.swift"; sourceTree = "<group>"; };
+		DA9C63D6C1D7FC66D85E167B /* DeviceReachViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceReachViews.swift; sourceTree = "<group>"; };
 		75068B0AAD80282154960A73 /* KEFSpeakerCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KEFSpeakerCard.swift; sourceTree = "<group>"; };
 		7638D8DDD262093EE3AC8A5B /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		78B4C7952510E0392FB0603E /* ItemTile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemTile.swift; sourceTree = "<group>"; };
@@ -639,6 +645,9 @@
 				94E6AC317E1E446DD65C98C1 /* WallpaperSheet.swift */,
 				CF972FE654CD2B3568415424 /* WallpaperStore.swift */,
 				74A2FC00F9C22A4B185481C5 /* WifiConnectModel.swift */,
+				F3DC7EE95516E9A5DA7E1961 /* HiddenFromHomeStore.swift */,
+				4FEAAA962E9E45EFA73E80AF /* HomeContext+Reach.swift */,
+				DA9C63D6C1D7FC66D85E167B /* DeviceReachViews.swift */,
 				266853490F0043A9D216A561 /* WifiConnectView.swift */,
 			);
 			path = MyHomeMobile;
@@ -1067,6 +1076,9 @@
 				5827F9E96705F21EC3B30358 /* WallpaperSheet.swift in Sources */,
 				9A3AEC7E8DA3B309E5F55471 /* WallpaperStore.swift in Sources */,
 				A9E26B17A1EFBB46A49D49A6 /* WifiConnectModel.swift in Sources */,
+				253C6E708C7E1E1EE531ED85 /* HiddenFromHomeStore.swift in Sources */,
+				5FA16042FE6703929BB8B02B /* HomeContext+Reach.swift in Sources */,
+				AF7ED877B03124F747762D1D /* DeviceReachViews.swift in Sources */,
 				E0FBF07309EBF4FB403D7ECA /* WifiConnectView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

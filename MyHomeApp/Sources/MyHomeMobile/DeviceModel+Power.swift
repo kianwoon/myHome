@@ -1,4 +1,5 @@
 import Foundation
+import HomeReach
 
 /// What a tile, a room switch and the "On now" strip need from a device.
 /// `powerControl` (set at init from the plist's `home.primaryPowerRule`) is the
@@ -6,19 +7,29 @@ import Foundation
 /// stays out of on/off counts. Devices with several controls reach their full
 /// controls in `DeviceView` through the tile's context menu.
 extension DeviceModel {
-    /// Nil when the device has no power control or no value was read yet.
-    var isOn: Bool? { powerControl.flatMap { values[$0.dpId] } }
+    /// The power value that may be called live (confirmed by a path that is current now): nil when
+    /// there is no power control or the value is unknown or stale ("Was on", R5). The one source for
+    /// tiles, counts and the "On now" strip; never read `dpValues` for this.
+    var isOn: Bool? {
+        guard powerControl != nil, case .live(let on, _) = reach.power else { return nil }
+        return on
+    }
 
     var isBusy: Bool { busyDp != nil }
 
-    func setPower(_ value: Bool) async {
-        guard let control = powerControl, busyDp == nil else { return }
-        await set(control, to: value)
+    /// Writes the power dp and says how it ended; nil when another write is still in flight.
+    @discardableResult
+    func setPower(_ value: Bool) async -> TapOutcome? {
+        guard let control = powerControl, busyDp == nil else { return nil }
+        return await set(dpId: control.dpId, value: .bool(value))
     }
 
-    func togglePower() async {
-        guard let current = isOn else { return }
-        await setPower(!current)
+    /// Flips a live value; with no live value there is nothing to flip (R4: an unconfirmed device
+    /// is never toggled blind), so it does nothing and returns nil.
+    @discardableResult
+    func togglePower() async -> TapOutcome? {
+        guard let current = isOn else { return nil }
+        return await setPower(!current)
     }
 
     // MARK: Position (a curtain: open or closed instead of on or off)

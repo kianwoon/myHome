@@ -38,7 +38,9 @@ HOME_KEY = "home"
 VOICE_KEY = "voice"
 AGENT_KEY = "agent"
 TUYA_BLE_KEY = "tuyaBLE"
-OPTIONAL_SECTION_KEYS = ("nearbyBluetooth", "tuyaBLEActivation", "wifiConnect", "briturnAdd", "briturnGroups")
+# Dictionaries copied through from the example as-is. "reach" is required by the app (it is not optional),
+# but like the others it has no command-line overrides.
+OPTIONAL_SECTION_KEYS = ("nearbyBluetooth", "tuyaBLEActivation", "wifiConnect", "briturnAdd", "briturnGroups", "reach")
 
 
 def briturn_env_name(key):

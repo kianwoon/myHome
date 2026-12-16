@@ -1,4 +1,5 @@
 import CastControl
+import HomeReach
 import KEFControl
 import SwiftUI
 
@@ -109,7 +110,32 @@ struct ItemControlCard: View {
                         .lineLimit(tile.nameLines)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if hasPower { powerButton }
+                if hasPower, !showsOnOffButtons { powerButton }
+            }
+            if showsOnOffButtons { onOffButtons }
+        }
+    }
+
+    /// A Tuya device whose power is not live shows Turn on and Turn off, never a switch at a guessed
+    /// position (R4): a blind toggle could switch a heater the wrong way.
+    private var showsOnOffButtons: Bool {
+        guard case .device = current, hasPower else { return false }
+        return context.tileTapAction(current) == .openDetails
+    }
+
+    private var onOffButtons: some View {
+        HStack(spacing: tile.contentSpacing) {
+            ForEach([true, false], id: \.self) { value in
+                Button { switchPower(to: value) } label: {
+                    Text(ReachText(value ? .turnOn : .turnOff).string)
+                        .font(GlowTheme.font(tile.stateSize, .semibold))
+                        .frame(maxWidth: .infinity)
+                        .glowMinHeight(tile.cardPowerSize)
+                        .glowGlass(in: Capsule(), interactive: true)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(context.isBusy(current))
             }
         }
     }
@@ -126,6 +152,7 @@ struct ItemControlCard: View {
         let size = tile.cardPowerSize
         let on = context.isOn(current) == true
         let disabled = !context.canToggle(current) || context.isBusy(current)
+        // (A Tuya device is never disabled for being unreachable: `canToggle` only asks for a power control.)
         let colour = lit ? context.statusColour(current, layout: layout) : nil
         Button(action: togglePower) {
             Image(systemName: "power")
@@ -145,8 +172,11 @@ struct ItemControlCard: View {
 
     /// Off asks first for a Keep-on item (the tile's confirmation); on goes straight through.
     private func togglePower() {
+        switchPower(to: !(context.isOn(current) ?? false))
+    }
+
+    private func switchPower(to value: Bool) {
         let target = current
-        let value = !(context.isOn(target) ?? false)
         if !value, context.isKeptOn(target) { confirmKeptOff = true; return }
         Task { await context.userSwitch(target, value) }
     }
@@ -178,8 +208,6 @@ struct ItemControlCard: View {
                     GlowSection {
                         ForEach(Array(rows)) { control in DatapointRow(model: model, control: control) }
                     }
-                    // An offline device takes no writes: its last values show, dimmed and locked.
-                    .disabled(context.isOffline(.device(row)))
                 }
             }
         case .speaker:

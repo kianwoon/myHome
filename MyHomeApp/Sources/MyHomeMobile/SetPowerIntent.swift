@@ -49,6 +49,7 @@ struct SetPowerIntent: AppIntent {
         case "offline": return "intent.power.offline \(name)"
         case "no_power_control": return "intent.power.noControl \(name)"
         case "busy": return "intent.power.busy \(name)"
+        case "no_response": return "intent.power.noResponse \(name)"
         default: return "intent.power.failed \(name)"
         }
     }

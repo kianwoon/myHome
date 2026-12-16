@@ -1,6 +1,7 @@
 import BriturnBLE
 import BriturnCloud
 import Foundation
+import HomeReach
 import TuyaBLE
 
 /// App-level knobs read from the same bundled plist as the cloud config.
@@ -60,6 +61,10 @@ struct AppSettings: Decodable, Equatable, Sendable {
 
     /// Scene "Wait" steps. Optional: absent, the scene editor has no "Add wait" and a saved wait step cannot run.
     let scenes: SceneSettings?
+
+    /// When a device counts as reachable and how long a tap may take (docs/reachability-design.md).
+    /// Required: no value is assumed, and a missing or non-positive key fails the launch naming it.
+    let reach: ReachSettings
 
     /// A missing, mistyped or out-of-range key throws a config error naming
     /// the key only.
@@ -123,7 +128,7 @@ struct AppSettings: Decodable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case statusConfirmAttempts, statusConfirmDelaySeconds, unconfirmedWriteRetries, statusPollSeconds, launchReadRetrySeconds, deviceSyncEveryPolls
         case segmentedPickerMaxOptions
-        case briturnIdSuffixLength, scheduleCategory, home, voice, tuyaBLE, tuyaBLEActivation, nearbyBluetooth, wifiConnect, briturnAdd, briturnGroups, scenes
+        case briturnIdSuffixLength, scheduleCategory, home, voice, tuyaBLE, tuyaBLEActivation, nearbyBluetooth, wifiConnect, briturnAdd, briturnGroups, scenes, reach
     }
 
     private static func fieldName(of error: DecodingError) -> String {

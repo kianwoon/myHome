@@ -15,6 +15,8 @@ final class HomeContext: ObservableObject {
     let favorites: FavoritesStore
     let keepOn: KeepOnStore
     let assignments: RoomAssignments
+    /// The quiet devices the user hid from Home (docs/reachability-design.md, S5).
+    let hiddenFromHome: HiddenFromHomeStore
     /// Bluetooth route for Tuya devices; nil when the plist has no `tuyaBLE` section.
     let tuyaBLE: TuyaBLERoute?
     /// Translates schema datapoint names the phone's language cannot read; nil = none.
@@ -25,8 +27,9 @@ final class HomeContext: ObservableObject {
 
     init(session: SessionModel, briturn: BriturnModel, speakers: SpeakerModel, casts: CastModel,
          favorites: FavoritesStore, keepOn: KeepOnStore, assignments: RoomAssignments, tuyaBLE: TuyaBLERoute? = nil,
-         translator: DatapointNameTranslator? = nil) {
+         translator: DatapointNameTranslator? = nil, hiddenFromHome: HiddenFromHomeStore? = nil) {
         self.translator = translator
+        self.hiddenFromHome = hiddenFromHome ?? HiddenFromHomeStore()
         self.tuyaBLE = tuyaBLE
         self.session = session
         self.briturn = briturn
@@ -41,7 +44,8 @@ final class HomeContext: ObservableObject {
                     casts.objectWillChange.eraseToAnyPublisher(),
                     favorites.objectWillChange.eraseToAnyPublisher(),
                     keepOn.objectWillChange.eraseToAnyPublisher(),
-                    assignments.objectWillChange.eraseToAnyPublisher()]
+                    assignments.objectWillChange.eraseToAnyPublisher(),
+                    self.hiddenFromHome.objectWillChange.eraseToAnyPublisher()]
             + [tuyaBLE?.objectWillChange.eraseToAnyPublisher()].compactMap { $0 }).map { publisher in
             publisher.sink { [weak self] _ in self?.objectWillChange.send() }
         }
@@ -112,18 +116,14 @@ final class HomeContext: ObservableObject {
         }
     }
 
-    /// Whether a tile tap can switch `item`. A reachable device with a power control can, even
-    /// with no reading yet (cloud-offline but heard over Bluetooth): the tap then turns it on.
+    /// Whether `item` has something to switch. A device with a power control always has: it is never
+    /// greyed out for being unreachable (R3), a tap tries every path. Whether a tap on its tile
+    /// toggles or opens its page is `tileTapAction`, and an unconfirmed value is never toggled blind (R4).
     func canToggle(_ item: HomeItem) -> Bool {
         if case .device(let row) = item {
-            return isReachable(row) && deviceModel(row)?.powerControl != nil
+            return deviceModel(row)?.powerControl != nil
         }
         return isOn(item) != nil
-    }
-
-    /// Online in the cloud, or in Bluetooth range: either way a command can reach it.
-    func isReachable(_ row: DeviceRow) -> Bool {
-        row.online != false || tuyaBLE?.nearby.contains(row.device.uuid) == true
     }
 
     // MARK: - Rooms and items
@@ -173,12 +173,12 @@ final class HomeContext: ObservableObject {
 
     func deviceModel(_ row: DeviceRow) -> DeviceModel? { tuya?.model(for: row) }
 
-    /// Nil when the item has no on/off state (several controls, no spec,
-    /// not read yet, offline, or no controllable light).
+    /// Nil when the item has no on/off state to claim (several controls, no spec, a value that is not
+    /// live right now: unknown or "was on", or no controllable light). For a Tuya device only a
+    /// live value counts (PowerKnowledge), so counts and "On now" never include a stale "on".
     func isOn(_ item: HomeItem) -> Bool? {
         switch item {
         case .device(let row):
-            guard isReachable(row) else { return nil }
             return deviceModel(row)?.isOn
         case .lights(let group):
             return group.controllable.isEmpty ? nil : group.isOn
@@ -274,8 +274,12 @@ final class HomeContext: ObservableObject {
     /// stay on are returned so the caller can report them.
     @discardableResult
     func setRoom(_ room: HomeRoom, to value: Bool) async -> [HomeItem] {
+        // An explicit on or off tries every device that is not live at that value, an unconfirmed one included.
         var devices = (room.devices.map(HomeItem.device) + room.speakers.map(HomeItem.speaker))
-            .filter { isOn($0) == !value }
+            .filter { item in
+                if case .device = item { return canSetPower(item) && isOn(item) != value }
+                return isOn(item) == !value
+            }
         var groups = room.groups.filter { !$0.controllable.isEmpty }
         var kept: [HomeItem] = []
         if !value {

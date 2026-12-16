@@ -144,12 +144,12 @@ struct PadHomeContent: View {
     }
 
     @ViewBuilder private var favorites: some View {
-        if !context.favoriteItems.isEmpty {
+        if !context.homeFavoriteItems.isEmpty {
             VStack(alignment: .leading, spacing: m.contentSpacing) {
                 title("home.favorites")
                 GlassEffectContainer {
                     LazyVGrid(columns: layout.glowTileColumns(.regular), spacing: GlowTheme.metrics.tile.spacing) {
-                        ForEach(context.favoriteItems) { item in
+                        ForEach(context.homeFavoriteItems) { item in
                             ItemTile(context: context, item: item, layout: layout)
                         }
                     }

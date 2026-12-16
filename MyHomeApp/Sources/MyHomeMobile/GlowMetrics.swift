@@ -278,6 +278,14 @@ extension GlowTheme {
             /// The glyph of a tile marked Keep on (an SF Symbol name), drawn beside its state words.
             let keepOnSymbol: String
             let keepOnGlyphSize: Double
+            /// The path glyphs of the reach lines (SF Symbols): heard over Bluetooth, no signal, and the
+            /// cloud; drawn beside a tile's status words and a Connection fact line, at `reachGlyphSize`
+            /// on a tile and `reachFactGlyphSize` in the Connection section.
+            let bluetoothSymbol: String
+            let noSignalSymbol: String
+            let cloudSymbol: String
+            let reachGlyphSize: Double
+            let reachFactGlyphSize: Double
             /// The quiet mark of a tile whose reading is on its way (an SF Symbol, its size and opacity).
             let updatingSymbol: String
             let updatingGlyphSize: Double

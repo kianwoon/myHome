@@ -86,11 +86,11 @@ struct PhoneHomeContent: View {
     private var favorites: some View {
         VStack(alignment: .leading, spacing: m.contentSpacing) {
             sectionTitle("home.favorites")
-            if context.favoriteItems.isEmpty {
+            if context.homeFavoriteItems.isEmpty {
                 favoritesHint
             } else {
                 GlassEffectContainer {
-                    EqualHeightGrid(items: context.favoriteItems, columns: tile.columns, spacing: tile.spacing) { item in
+                    EqualHeightGrid(items: context.homeFavoriteItems, columns: tile.columns, spacing: tile.spacing) { item in
                         ItemTile(context: context, item: item, layout: layout)
                     }
                 }
