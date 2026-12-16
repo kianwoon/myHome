@@ -44,8 +44,8 @@ extension HomeLayout {
 /// (up to two lines, never cut to one) and a state line. It is only a label; the caller wraps it
 /// in a Button or NavigationLink.
 ///
-/// Every tile is glass. ON adds a light stripe along the leading edge and the icon in `tint` (the
-/// item's status colour: a lit light's own, else its type's) on a tinted well; OFF is plain glass; an
+/// Every tile is glass. ON adds a light stripe along the leading edge and the icon on a solid circle
+/// of `tint` (the item's status colour: a lit light's own, else its type's); OFF is plain glass; an
 /// item that cannot be reached is dimmed glass with a red state. Draw tiles inside a
 /// `GlassEffectContainer` so the glass of neighbours blends.
 struct TileView: View {
@@ -80,9 +80,8 @@ struct TileView: View {
     private var lit: Bool { isOn && !offline }
 
     /// The words take the system's own foreground styles, so the glass keeps them readable in
-    /// whatever Liquid Glass setting is on; only a lit icon takes the status colour.
+    /// whatever Liquid Glass setting is on; only a lit icon takes the status colour (`litIcon`).
     private var nameInk: Color { .primary }
-    private var iconInk: Color { lit ? tint : .primary }
     private var stateInk: Color { .secondary }
 
     var body: some View {
@@ -100,9 +99,8 @@ struct TileView: View {
         HStack(spacing: m.contentSpacing) {
             Image(systemName: icon)
                 .font(GlowTheme.font(m.glyphSize))
-                .foregroundStyle(iconInk)
                 .glowSquare(m.iconSize)
-                .litWell(lit ? tint : nil, scheme: colorScheme)
+                .litIcon(lit ? tint : nil)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)

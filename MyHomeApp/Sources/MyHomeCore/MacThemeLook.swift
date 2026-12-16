@@ -50,14 +50,12 @@ public struct MacGlowLook: Decodable, Sendable {
         public let stripeVerticalInset: Double
         public let stripeGap: Double
         /// The stripe's glow (blur, and its opacity by Night and by Day), the thin dark edge that keeps
-        /// a pale stripe visible on Day's light glass, and the tinted well behind a lit icon by phase.
+        /// a pale stripe visible on Day's light glass.
         public let stripeGlowBlur: Double
         public let stripeGlowNightOpacity: Double
         public let stripeGlowDayOpacity: Double
         public let stripeEdgeDayOpacity: Double
         public let stripeEdgeWidth: Double
-        public let stripeWellNightOpacity: Double
-        public let stripeWellDayOpacity: Double
     }
     public struct SceneCard: Decodable, Sendable {
         public let padding: Double
@@ -217,8 +215,7 @@ public struct MacGlowLook: Decodable, Sendable {
         let colours = wallpaper.light + wallpaper.dark + [tileSubtext]
         let unit: [Double] = colours.flatMap { [$0.r, $0.g, $0.b] }
             + [glass.dimmedOpacity, glass.subtextOpacity, glass.textShadowOpacity, glass.borderOpacity, tile.onFillOpacity, tile.onShadowOpacity,
-               tile.stripeGlowNightOpacity, tile.stripeGlowDayOpacity, tile.stripeEdgeDayOpacity,
-               tile.stripeWellNightOpacity, tile.stripeWellDayOpacity]
+               tile.stripeGlowNightOpacity, tile.stripeGlowDayOpacity, tile.stripeEdgeDayOpacity]
         return wallpaper.light.count == wallpaper.lightStops.count && wallpaper.dark.count == wallpaper.darkStops.count
             && wallpaper.light.count >= 2 && wallpaper.dark.count >= 2
             && (wallpaper.lightStops + wallpaper.darkStops).allSatisfy { (0...1).contains($0) }

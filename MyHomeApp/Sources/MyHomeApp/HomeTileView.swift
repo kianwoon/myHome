@@ -117,9 +117,11 @@ struct HomeTileView: View {
         let systemName = entry.isLight ? "lightbulb.fill" : (device?.kind.iconName ?? "lightbulb.fill")
         let glyph = Image(systemName: systemName)
             .font(.system(size: TileMetrics.glyphSize, weight: .semibold))
-            .foregroundStyle(lit ? AnyShapeStyle(tint) : AnyShapeStyle(.primary))
+            // Lit: the glyph in the contrast ink on a solid circle of the status colour, readable on
+            // dark and light glass alike (iPad `litIcon`).
+            .foregroundStyle(lit ? AnyShapeStyle(tint.contrastInk) : AnyShapeStyle(.primary))
             .frame(width: TileMetrics.iconSize, height: TileMetrics.iconSize)
-            .background(Circle().fill(lit ? AnyShapeStyle(tint.opacity(litWellOpacity)) : AnyShapeStyle(.quaternary)))
+            .background(Circle().fill(lit ? AnyShapeStyle(tint) : AnyShapeStyle(.quaternary)))
         if switchable && !unavailable {
             Button { store.setPower(entry, !store.isOn(entry)) } label: { glyph }
                 .buttonStyle(.plain)
@@ -158,23 +160,15 @@ struct HomeTileView: View {
     /// Night glass (dark words) unless it is Day; no phase (no day hours set) draws as Night.
     private var night: Bool { clock.phase != .day }
 
-    /// The status colour of an item that is on (its stripe, icon, well and slider fill): a lit light's
-    /// own colour, else its type's colour. By Day, made legible on the light glass; at Night the raw
-    /// colour, so a white light glows white (iPad `statusColour`).
+    /// The status colour of an item that is on (its stripe, icon circle and slider fill): a lit
+    /// light's own colour, else its type's colour, raw in both phases (iPad `statusColour`). Liquid
+    /// Glass adapts to the wallpaper behind it, so one Day window holds dark and light glass, and a
+    /// colour darkened for light glass turned muddy on the dark (2026-12-16, real build).
     private var tint: Color {
         guard let look else { return .accentColor }
         let kind = entry.isLight ? DeviceKind.light : (device?.kind ?? .light)
-        if case .lit(let colour) = state, let rgb = colour.rgb {
-            return GlowLook.color(night ? rgb : look.legible(rgb))
-        }
-        let type = look.colourName(forKind: kind.rawValue).color
-        return night ? type : type.legible(on: look)
-    }
-
-    /// The tinted well behind a lit icon, by phase.
-    private var litWellOpacity: Double {
-        guard let tile = look?.tile else { return 0 }
-        return night ? tile.stripeWellNightOpacity : tile.stripeWellDayOpacity
+        if case .lit(let colour) = state, let rgb = colour.rgb { return GlowLook.color(rgb) }
+        return look.colourName(forKind: kind.rawValue).color
     }
 
     /// The inline slider's colours: the phase's glass track, filled in the status colour while the
@@ -291,14 +285,10 @@ private extension MacColourName {
 }
 
 private extension Color {
-    /// The colour resolved in light appearance (a system colour is otherwise its pale dark variant),
-    /// made legible on the white card.
-    func legible(on look: MacGlowLook) -> Color {
-        var light = EnvironmentValues()
-        light.colorScheme = .light
-        let resolved = resolve(in: light)
-        let rgb = BriturnRGB(red: Double(resolved.red), green: Double(resolved.green), blue: Double(resolved.blue))
-        return GlowLook.color(look.legible(rgb))
+    /// White or black, whichever reads better on this colour (iPad `LightTint.foreground(on:)`).
+    var contrastInk: Color {
+        guard let rgb else { return .primary }
+        return rgb.prefersWhiteForeground ? .white : .black
     }
 
     /// The colour's sRGB channels, for a lit light's colour.

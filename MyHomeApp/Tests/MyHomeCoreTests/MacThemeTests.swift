@@ -110,8 +110,6 @@ final class MacThemeTests: XCTestCase {
         try same(look.tile.stripeGlowDayOpacity, "tile", "stripeGlowDayOpacity")
         try same(look.tile.stripeEdgeDayOpacity, "tile", "stripeEdgeDayOpacity")
         try same(look.tile.stripeEdgeWidth, "tile", "stripeEdgeWidth")
-        try same(look.tile.stripeWellNightOpacity, "tile", "stripeWellNightOpacity")
-        try same(look.tile.stripeWellDayOpacity, "tile", "stripeWellDayOpacity")
         try same(look.sceneCard.padding, "sceneCard", "padding")
         try same(look.sceneCard.contentSpacing, "sceneCard", "contentSpacing")
         try same(look.sceneCard.progressSpacing, "sceneCard", "progressSpacing")

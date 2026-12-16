@@ -14,7 +14,6 @@ struct ItemControlCard: View {
     let item: HomeItem
     let layout: HomeLayout
     @Environment(\.dismiss) var dismiss
-    @Environment(\.colorScheme) private var colorScheme
     @State var showGroupEditor = false
     @State var showSpeaker = false
     @State var showCast = false
@@ -122,18 +121,17 @@ struct ItemControlCard: View {
         return false
     }
 
-    /// Glass always; on, the glyph takes the status colour on a tinted well (the tile's lit icon).
+    /// Glass always; on, the glyph sits on a solid circle of the status colour (the tile's lit icon).
     @ViewBuilder private var powerButton: some View {
         let size = tile.cardPowerSize
         let on = context.isOn(current) == true
         let disabled = !context.canToggle(current) || context.isBusy(current)
-        let colour = lit ? context.statusColour(current, layout: layout, scheme: colorScheme) : nil
+        let colour = lit ? context.statusColour(current, layout: layout) : nil
         Button(action: togglePower) {
             Image(systemName: "power")
                 .font(GlowTheme.font(tile.cardPowerGlyph, .semibold))
-                .foregroundStyle(colour ?? Color.primary)
                 .glowSquare(size)
-                .litWell(colour, scheme: colorScheme)
+                .litIcon(colour)
                 .glowGlass(in: Circle(), interactive: true)
                 .contentShape(Circle())
         }

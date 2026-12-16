@@ -2,9 +2,10 @@ import SwiftUI
 
 /// One scene as a full-width card (docs/ios27-option-a/ScenesOptionA.dc.html), on the Scenes tab and
 /// the iPad Home. Idle: glass, the scene's icon in a translucent circle, its name, "N actions" and a
-/// near-white "Run" capsule. Running: the card turns near-white with black text, the icon circle
-/// dark, "Running, step X of Y", a "Stop" capsule and a segmented progress bar (a dark segment per
-/// step reached). `onEdit`, when given, is what tapping the rest of the card does.
+/// near-white "Run" capsule. Running: the card stays glass and takes the tiles' light stripe in the
+/// app's accent colour, the icon on a solid accent circle, "Running, step X of Y", a "Stop" capsule
+/// and a segmented progress bar (a full segment per step reached). `onEdit`, when given, is what
+/// tapping the rest of the card does.
 struct SceneCard: View {
     let scene: MobileScene
     @ObservedObject var runs: SceneRunModel
@@ -17,14 +18,10 @@ struct SceneCard: View {
     private var running: Bool { runs.runningId == scene.id }
 
     var body: some View {
-        Group {
-            if running {
-                face.background { litFill }
-            } else {
-                face.glowGlass(in: shape, interactive: onEdit != nil)
-            }
-        }
-        .contentShape(shape)
+        // The stripe is part of the glass's content, as on a tile (an overlay after the glass blurs).
+        face.lightStripe(running ? Color.accentColor : nil)
+            .glowGlass(in: shape, interactive: onEdit != nil)
+            .contentShape(shape)
         .onTapGesture { onEdit?() }
         .stateMotion(value: running)
         .accessibilityElement(children: .contain)
@@ -37,11 +34,11 @@ struct SceneCard: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(scene.displayName)
                         .font(GlowTheme.font(m.nameSize, .bold))
-                        .foregroundStyle(running ? Color.glow(.ink) : Color.primary)
+                        .foregroundStyle(Color.primary)
                         .lineLimit(1)
                     Text(detail)
                         .font(GlowTheme.font(m.detailSize, .regular))
-                        .foregroundStyle(running ? Color.glow(.tileSubtext) : Color.secondary)
+                        .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -50,6 +47,8 @@ struct SceneCard: View {
             if running { progress }
         }
         .padding(m.padding)
+        // Room for the stripe on every card, so the words never move when a run starts.
+        .padding(.leading, tile.stripeGap)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -59,13 +58,14 @@ struct SceneCard: View {
             : String(localized: "scenes.actions \(scene.steps.count)")
     }
 
-    /// The scene's glyph in a translucent circle; dark while the scene runs.
+    /// The scene's glyph in a translucent circle; on a solid accent circle while the scene runs (a lit
+    /// tile's icon).
     private var icon: some View {
         Image(systemName: scene.icon ?? GlowTheme.metrics.scene.defaultIcon)
             .font(GlowTheme.font(phone.sceneGlyph, .semibold))
-            .foregroundStyle(running ? Color.glow(.paper) : Color.primary)
             .glowSquare(phone.sceneCircle)
-            .background(running ? Color.glow(.ink) : Color.primary.opacity(phone.sceneCircleOpacity), in: Circle())
+            .background(running ? Color.clear : Color.primary.opacity(phone.sceneCircleOpacity), in: Circle())
+            .litIcon(running ? Color.accentColor : nil)
             .accessibilityHidden(true)
     }
 
@@ -74,10 +74,10 @@ struct SceneCard: View {
         Button { if running { runs.stop() } else { runs.start(scene) } } label: {
             Text(running ? "scenes.stop" : "scenes.run")
                 .font(GlowTheme.font(m.capsuleTextSize, .semibold))
-                .foregroundStyle(Color.glow(.ink))
+                .foregroundStyle(running ? Color.primary : Color.glow(.ink))
                 .padding(.horizontal, m.capsulePadding)
                 .glowMinHeight(m.capsuleHeight)
-                .background(running ? Color.glow(.ink).opacity(m.stopFillOpacity)
+                .background(running ? Color.primary.opacity(m.stopFillOpacity)
                                     : Color.glow(.paper).opacity(tile.onFillOpacity), in: Capsule())
                 .contentShape(Capsule())
         }
@@ -85,21 +85,15 @@ struct SceneCard: View {
         .disabled(!running && (runs.isRunning || scene.steps.isEmpty))
     }
 
-    /// One segment per step: dark up to the step now running, faint after.
+    /// One segment per step: full up to the step now running, faint after.
     private var progress: some View {
         HStack(spacing: m.progressSpacing) {
             ForEach(0..<scene.steps.count, id: \.self) { index in
                 RoundedRectangle(cornerRadius: m.progressRadius)
-                    .fill(Color.glow(.ink).opacity(index < (runs.runningStep ?? 0) ? 1 : m.progressRestOpacity))
+                    .fill(Color.primary.opacity(index < (runs.runningStep ?? 0) ? 1 : m.progressRestOpacity))
                     .frame(height: m.progressHeight)
             }
         }
         .accessibilityHidden(true)
-    }
-
-    private var litFill: some View {
-        shape.fill(Color.glow(.paper).opacity(tile.onFillOpacity))
-            .shadow(color: Color.glow(.ink).opacity(tile.onShadowOpacity),
-                    radius: GlowTheme.radius(forBlur: tile.onShadowBlur), x: 0, y: tile.onShadowOffsetY)
     }
 }

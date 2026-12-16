@@ -787,10 +787,6 @@
 		<real>6</real>
 		<key>stripeVerticalInset</key>
 		<real>14</real>
-		<key>stripeWellDayOpacity</key>
-		<real>0.18</real>
-		<key>stripeWellNightOpacity</key>
-		<real>0.28</real>
 		<key>stripeWidth</key>
 		<real>4</real>
 		<key>pillGlyphSize</key>

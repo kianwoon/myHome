@@ -265,10 +265,6 @@
 			<real>7</real>
 			<key>stripeVerticalInset</key>
 			<real>18</real>
-			<key>stripeWellDayOpacity</key>
-			<real>0.18</real>
-			<key>stripeWellNightOpacity</key>
-			<real>0.28</real>
 			<key>stripeWidth</key>
 			<real>4</real>
 			<key>width</key>

@@ -82,16 +82,13 @@ struct BriturnLightGlyph: View {
     let symbol: String
     let tint: Color?
 
-    @Environment(\.colorScheme) private var colorScheme
-
     var body: some View {
         let m = GlowTheme.metrics.tile
-        // A lit light: its colour on a tinted well, as a lit tile's icon.
+        // A lit light: on a solid circle of its colour, as a lit tile's icon.
         Image(systemName: symbol)
             .font(GlowTheme.font(m.glyphSize))
-            .foregroundStyle(tint ?? Color.primary)
             .glowSquare(m.iconSize)
-            .litWell(tint, scheme: colorScheme)
+            .litIcon(tint)
             .accessibilityHidden(true)
     }
 }

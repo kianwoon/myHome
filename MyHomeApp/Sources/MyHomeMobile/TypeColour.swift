@@ -67,11 +67,11 @@ extension GlowTheme {
 }
 
 extension HomeContext {
-    /// The status colour of an item that is on, drawn on glass (its light stripe, icon and well): by
-    /// Day (light glass) the legible `iconColour`; at Night (dark glass) the raw colour, so a white
-    /// light glows white and a type colour stays bright.
-    func statusColour(_ item: HomeItem, layout: HomeLayout, scheme: ColorScheme) -> Color {
-        guard scheme == .dark else { return iconColour(item, layout: layout) }
+    /// The status colour of an item that is on, drawn on glass (its light stripe and the solid well
+    /// behind its icon): the raw colour in both phases. Liquid Glass adapts to the wallpaper behind
+    /// it, so one Day window holds dark and light glass, and a colour darkened for light glass turned
+    /// muddy on the dark (2026-12-16, real Mac build).
+    func statusColour(_ item: HomeItem, layout: HomeLayout) -> Color {
         if let rgb = lightRGB(item) { return LightTint.color(rgb) }
         return typeColour(item, layout: layout)
     }

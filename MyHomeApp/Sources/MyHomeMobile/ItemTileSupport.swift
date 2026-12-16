@@ -54,14 +54,12 @@ extension View {
         overlay { if let colour { LightStripe(colour: colour) } }
     }
 
-    /// The well behind a lit icon: a circle of the status colour at the phase's opacity.
-    func litWell(_ colour: Color?, scheme: ColorScheme) -> some View {
-        let m = GlowTheme.metrics.tile
-        return background {
-            if let colour {
-                Circle().fill(colour.opacity(scheme == .dark ? m.stripeWellNightOpacity : m.stripeWellDayOpacity))
-            }
-        }
+    /// A lit icon: the glyph in the contrast ink (white or black) on a solid circle of the status
+    /// colour, readable on dark and light glass alike. With no colour (off) the glyph keeps `.primary`
+    /// and has no well.
+    func litIcon(_ colour: Color?) -> some View {
+        foregroundStyle(colour.map { LightTint.foreground(on: $0) } ?? Color.primary)
+            .background { if let colour { Circle().fill(colour) } }
     }
 
     /// "Turn off <item>?" for a Keep-on item, shared by the tile's tap and the card's power button.

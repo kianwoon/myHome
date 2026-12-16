@@ -10,15 +10,13 @@ struct GroupLightRow: View {
     let group: BriturnGroup
     let layout: HomeLayout
 
-    @Environment(\.colorScheme) private var colorScheme
-
     private var rooms: GlowTheme.Metrics.Rooms { GlowTheme.metrics.rooms }
     private var tile: GlowTheme.Metrics.Tile { GlowTheme.metrics.tile }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: rooms.cardRadius) }
 
     var body: some View {
         let lit = row.isOn == true && row.device.online
-        let colour = lit ? context.statusColour(.lights(group), layout: layout, scheme: colorScheme) : nil
+        let colour = lit ? context.statusColour(.lights(group), layout: layout) : nil
         BriturnRowView(model: context.briturn, row: row, group: group,
                        symbol: layout.lightGroupIcon, tint: colour,
                        identifyAllowed: !context.isKeptOn(.lights(group)))
