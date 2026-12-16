@@ -145,6 +145,8 @@ MyHomeApp/Icons/
 MyHomeApp/AppIcon.icns
 # iOS app Tuya client config (real client id/secret): make with MyHomeApp/scripts/make-ios-config.py
 MyHomeApp/Config/TuyaCloud.plist
+# iPhone/iPad re-sign job settings (team id): copy from ios-refresh.example.env
+MyHomeApp/Config/ios-refresh.env
 
 # local secrets — never commit
 client_secret_*.json
