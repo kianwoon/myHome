@@ -15,6 +15,8 @@ public final class HousekeeperAgent {
         case needsConfirmation(requests: [CommandRequest], text: String)
         /// `sideEffects`: a set already ran, so the caller must not retry elsewhere.
         case failed(reason: String, sideEffects: Bool)
+        /// The household closed the exchange (end_conversation): say nothing.
+        case dismissed
     }
 
     public let controller: DeviceController
@@ -205,6 +207,10 @@ public final class HousekeeperAgent {
                     let text = Self.prefixing(tools.vetoReport(missingFrom: question), to: question)
                     memory.record(user: utterance, assistant: text, actions: tools.actionNotes, at: clock())
                     return finish(&trace, .needsConfirmation(requests: [], text: text))
+                case .endConversation:
+                    // The household closed the exchange: no question stays open.
+                    memory.withdrawQuestion()
+                    return finish(&trace, .dismissed)
                 }
             }
         }
@@ -238,6 +244,7 @@ public final class HousekeeperAgent {
         case .ask(let text): trace.outcome = "ask"; trace.replyText = text
         case .needsConfirmation(_, let text): trace.outcome = "needsConfirmation"; trace.replyText = text
         case .failed(let reason, let sideEffects): trace.outcome = "failed"; trace.error = reason; trace.replyText = sideEffects ? "(after device changes)" : ""
+        case .dismissed: trace.outcome = "dismissed"; trace.replyText = ""
         }
         let summary = trace.summary, reply = trace.replyText, error = trace.error ?? "-"
         AppLog.assistant.notice("housekeeper done: \(summary, privacy: .public) reply=\(reply, privacy: .public) error=\(error, privacy: .public)")
@@ -296,6 +303,7 @@ public final class HousekeeperAgent {
         case .askUser(let question): return "ASK: \(question)"
         case .needsConfirmation(_, let description): return "CONFIRM: \(description)"
         case .confirmScene(let question): return "CONFIRM: \(question)"
+        case .endConversation: return "ENDED"
         }
     }
 

@@ -313,6 +313,50 @@ final class HousekeeperAgentTests: XCTestCase {
         }, ["user:make it cosy", "assistant:Which room do you mean?", "user:the study"])
     }
 
+    func testEndConversationClosesTheOpenQuestionSilently() async {
+        // 2026-12-16 log: "ignore" was read as "E no."; the model may judge it a dismissal.
+        transport.turns = [AgentTurn(text: "", toolCalls: [call("ask_user", ["question": .string("Which room do you mean?")])])]
+        _ = await assistant.handle("make it cosy", origin: .voice)
+        XCTAssertTrue(agent.hasPendingQuestion)
+        let rows = assistant.replies.count
+        transport.turns = [AgentTurn(text: "", toolCalls: [call("end_conversation")])]
+        let reply = await assistant.handle("E no.", origin: .voice)
+        XCTAssertEqual(reply.kind, .dismissed)
+        XCTAssertEqual(reply.text, "")
+        XCTAssertFalse(agent.hasPendingQuestion)
+        XCTAssertFalse(assistant.hasOpenQuestion)
+        XCTAssertEqual(assistant.replies.count, rows, "a dismissal leaves no reply row")
+        XCTAssertFalse(VoiceFollowUp.shouldListen(after: reply.kind, enabled: true, turnsSoFar: 0, maxTurns: 3))
+    }
+
+    func testEndConversationAfterASetIsRefusedSoTheChangeIsReported() async {
+        transport.turns = [
+            AgentTurn(text: "", toolCalls: [call("set", ["handles": handles(["light-8e6d"]), "action": .string("level"), "value": .number(50)])]),
+            AgentTurn(text: "", toolCalls: [call("end_conversation", id: "call-2")]),
+            AgentTurn(text: "The study light is at 50 percent."),
+        ]
+        let reply = await assistant.handle("dim the study light", origin: .voice)
+        XCTAssertNotEqual(reply.kind, .dismissed)
+        XCTAssertTrue(transport.toolResults.contains { $0.hasPrefix("ERROR: changes were made") })
+    }
+
+    func testEndConversationIsRefusedForTypedAndSiriRequests() async {
+        for origin in [CommandOrigin.text, .siri] {
+            transport.turns = [AgentTurn(text: "", toolCalls: [call("end_conversation")]), AgentTurn(text: "Very good.")]
+            let reply = await assistant.handle("E no.", origin: origin)
+            XCTAssertNotEqual(reply.kind, .dismissed, "\(origin)")
+            XCTAssertFalse(reply.text.isEmpty, "\(origin) always gets an answer")
+        }
+        XCTAssertTrue(transport.toolResults.contains { $0.contains("spoken sessions only") })
+    }
+
+    func testEndConversationNamesTheConfiguredDismissWords() {
+        let definition = HousekeeperTools.endConversationDefinition(dismissWords: ["ignore", "算了"])
+        XCTAssertEqual(definition.name, "end_conversation")
+        XCTAssertTrue(definition.description.contains("\"ignore\", \"算了\""))
+        XCTAssertTrue(HousekeeperTools.definitions.contains { $0.name == "end_conversation" })
+    }
+
     func testYesAndNoAnswerAnOpenQuestionButCancelWithdrawsIt() async {
         transport.turns = [AgentTurn(text: "", toolCalls: [call("ask_user", ["question": .string("Shall I turn on the fan too?")])])]
         _ = await assistant.handle("it is warm", origin: .text)

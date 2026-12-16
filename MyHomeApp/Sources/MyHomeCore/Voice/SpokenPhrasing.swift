@@ -20,6 +20,8 @@ public enum SpokenPhrasing {
             return firstClause(withoutAsides(reply.text))
         case .status, .planned, .info:
             return withoutAsides(reply.text)
+        case .dismissed:
+            return ""
         }
     }
 

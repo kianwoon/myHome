@@ -405,6 +405,8 @@ public enum SherpaTranscriberFactory {
         public let profile: VADProfile
         public let hotwords: [String]
         public let localeIdentifier: String
+        /// Passed ahead of `hotwords` and never cut for them (the dismiss words).
+        public var leadingHotwords: [String] = []
         public var pinQwenLanguage = AppSettings.defaultSpeechQwenPinLanguage
         /// Script guard for an auto-detected Qwen3-ASR read (see `SpeechScriptGuard`).
         public var qwenExpectedScripts = AppSettings.defaultSpeechQwenExpectedScripts
@@ -420,8 +422,12 @@ public enum SherpaTranscriberFactory {
         // Re-check right before construction: sherpa fatalErrors on bad assets.
         guard SpeechModelStore.isInstalled(request.model.kind, at: dir) else { return nil }
         let cache = SherpaRecognizerCache.shared
-        let echoWords = request.hotwords
-        let hotwords = request.model.kind == .qwenAsr ? HotwordList.format(request.hotwords) : ""
+        // The caller already capped the leading words (its own settings).
+        let selected = HotwordList.select(leading: request.leadingHotwords, rest: request.hotwords,
+                                          leadingLimit: request.leadingHotwords.count)
+        let echoWords = selected
+        AppLog.assistant.info("speech hints leading=\(request.leadingHotwords.count, privacy: .public) total=\(selected.count, privacy: .public)")
+        let hotwords = request.model.kind == .qwenAsr ? selected.joined(separator: ",") : ""
         let language = request.model.kind == .senseVoice ? SenseVoiceLanguage.pin(for: request.localeIdentifier) : ""
         let qwenLanguage = request.model.kind == .qwenAsr && request.pinQwenLanguage
             ? QwenLanguage.name(for: request.localeIdentifier) : ""
@@ -434,7 +440,7 @@ public enum SherpaTranscriberFactory {
         if request.model.kind == .qwenAsr, request.qwenBackend == AppSettings.speechBackendMlx,
            let mlxDir = request.mlxDirectory {
             decoder = cache.queue.sync {
-                MlxQwenDecoder(directory: mlxDir, hotwords: Array(request.hotwords.prefix(AppSettings.speechMaxHotwords)),
+                MlxQwenDecoder(directory: mlxDir, hotwords: selected,
                                 language: qwenLanguage, expectedScripts: guardScripts,
                                 fallbackLanguage: fallbackLanguage)
             }
@@ -473,17 +479,29 @@ public enum HotwordList {
     /// Sorted case-insensitively so the string (the recognizer cache key) does
     /// not change when the device list is merely reordered.
     public static func format(_ phrases: [String], limit: Int = AppSettings.speechMaxHotwords) -> String {
+        select(rest: phrases, limit: limit).joined(separator: ",")
+    }
+
+    /// The phrases passed to the decoder: `leading` first in its own order
+    /// (the dismiss words, at most `leadingLimit`), then `rest` sorted (at
+    /// most `limit`); cleaned and deduplicated case-insensitively.
+    public static func select(leading: [String] = [], rest: [String], limit: Int = AppSettings.speechMaxHotwords,
+                              leadingLimit: Int = AppSettings.speechDismissHotwordLimit()) -> [String] {
         var seen = Set<String>()
         var out: [String] = []
-        let ordered = phrases.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
-        for phrase in ordered {
-            let cleaned = phrase.replacingOccurrences(of: ",", with: " ")
-                .split(whereSeparator: \.isWhitespace).joined(separator: " ")
-            guard !cleaned.isEmpty, seen.insert(cleaned.lowercased()).inserted else { continue }
-            out.append(cleaned)
-            if out.count >= limit { break }
+        func take(_ phrases: [String], _ cap: Int) {
+            var taken = 0
+            for phrase in phrases where taken < cap {
+                let cleaned = phrase.replacingOccurrences(of: ",", with: " ")
+                    .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                guard !cleaned.isEmpty, seen.insert(cleaned.lowercased()).inserted else { continue }
+                out.append(cleaned)
+                taken += 1
+            }
         }
-        return out.joined(separator: ",")
+        take(leading, leadingLimit)
+        take(rest.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }, limit)
+        return out
     }
 }
 

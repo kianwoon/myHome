@@ -185,6 +185,9 @@ extension AssistantCoordinator {
             return AssistantReply(kind: kind, text: text, result: agent.tools.executed.last, source: Self.housekeeperSource)
         case .ask(let question):
             return AssistantReply(kind: .ambiguous, text: question, source: Self.housekeeperSource)
+        case .dismissed:
+            withdrawOpenQuestion()
+            return AssistantReply(kind: .dismissed, text: "", source: Self.housekeeperSource)
         case .needsConfirmation(let requests, let text):
             pending = requests
             // A staged scene change speaks its own short question (the full preview stays on screen).
