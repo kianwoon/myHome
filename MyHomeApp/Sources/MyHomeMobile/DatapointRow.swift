@@ -9,6 +9,8 @@ struct DatapointRow: View {
     @ObservedObject var model: DeviceModel
     let control: DatapointControl
     @State private var confirmAction = false
+    /// The action option waiting for the owner's confirmation.
+    @State private var pendingOption: String?
 
     private var current: TuyaJSON? { model.dpValues[control.dpId] }
     /// Only an unread value locks a row: a write in flight never greys out the other controls
@@ -34,11 +36,40 @@ struct DatapointRow: View {
         }
     }
 
+    /// An action dp: one momentary button per option, never shown as selected (the dp keeps its last
+    /// value, so a picker would swallow a tap on it). Each press confirms, then sends once with no
+    /// confirm-and-resend; the configured status dp shows beside the label as live feedback.
+    private func actionRow(_ options: [String]) -> some View {
+        VStack(alignment: .leading) {
+            LabeledContent(control.label) {
+                if let status = model.actionStatus(for: control) { Text(status).foregroundStyle(.secondary) }
+            }
+            HStack {
+                ForEach(options, id: \.self) { option in
+                    Button(TuyaDPSpec.readable(option)) { pendingOption = option }
+                        .buttonStyle(.bordered)
+                }
+            }
+        }
+        .disabled(disabled)
+        .confirmationDialog(control.label, isPresented: Binding(
+            get: { pendingOption != nil }, set: { if !$0 { pendingOption = nil } }), titleVisibility: .visible) {
+            if let option = pendingOption {
+                Button(TuyaDPSpec.readable(option)) {
+                    Task { await model.sendAction(dpId: control.dpId, value: .string(option)) }
+                }
+            }
+            Button("common.cancel", role: .cancel) {}
+        }
+    }
+
     @ViewBuilder private func choice(_ options: [String]) -> some View {
         let selection = Binding<String>(
             get: { current?.stringValue ?? "" },
             set: { value in Task { await model.set(dpId: control.dpId, value: .string(value)) } })
-        if options.count == 1, let only = options.first {
+        if model.isAction(control) {
+            actionRow(options)
+        } else if options.count == 1, let only = options.first {
             // A lone option is an action: confirm before it reaches the device.
             LabeledContent(control.label) {
                 Button(TuyaDPSpec.readable(only)) { confirmAction = true }

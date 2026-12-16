@@ -53,7 +53,46 @@ public struct DeviceReadingRules: Equatable, Sendable {
     }
 }
 
+/// Which dps are actions (a momentary button per option, one send, never shown as selected) and
+/// which dp shows their live status: the optional "actionCodes" of the same "home" dictionary,
+/// action dp code -> status dp code ("" = no status). Absent = no actions.
+public struct ActionDatapointRules: Equatable, Sendable {
+    public let statusCodeByAction: [String: String]
+
+    private static let key = "actionCodes"
+
+    public init(statusCodeByAction: [String: String] = [:]) {
+        self.statusCodeByAction = statusCodeByAction
+    }
+
+    /// Parses the "home" dictionary; entries with an empty action code are dropped.
+    public init(dictionary: [String: Any]) {
+        let given = dictionary[Self.key] as? [String: String] ?? [:]
+        self.init(statusCodeByAction: given.filter { !$0.key.isEmpty })
+    }
+
+    /// Parses a whole MacTheme plist's "home" dictionary; empty rules when it is missing.
+    public init(plist data: Data) {
+        let root = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any]
+        self.init(dictionary: root?[DeviceReadingRules.dictionaryKey] as? [String: Any] ?? [:])
+    }
+
+    public func isAction(code: String) -> Bool { statusCodeByAction[code] != nil }
+
+    /// The status dp code shown with an action; nil when it has none.
+    public func statusCode(forAction code: String) -> String? {
+        statusCodeByAction[code].flatMap { $0.isEmpty ? nil : $0 }
+    }
+}
+
 extension MacTheme {
+    /// The action rules bundled with the app; empty when MacTheme.plist is missing or has none.
+    public static let actionRules: ActionDatapointRules = {
+        guard let url = Bundle.main.url(forResource: resourceName, withExtension: resourceExtension),
+              let data = try? Data(contentsOf: url) else { return ActionDatapointRules() }
+        return ActionDatapointRules(plist: data)
+    }()
+
     /// The reading rules bundled with the app; nil when MacTheme.plist or its "home" dictionary is missing.
     public static let readingRules: DeviceReadingRules? = {
         guard let url = Bundle.main.url(forResource: resourceName, withExtension: resourceExtension),

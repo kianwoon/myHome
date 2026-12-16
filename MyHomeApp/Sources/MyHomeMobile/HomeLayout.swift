@@ -87,6 +87,10 @@ struct HomeLayout: Decodable, Equatable, Sendable {
     let closedAtPercent: Double?
     /// True when the motor reports 100 for closed (the dp counts closed, not open). Optional: absent = false.
     let positionInverted: Bool?
+    /// Optional action dps: a writable enum dp code -> the read-only dp code shown beside it as live
+    /// status ("" = none). An action's options are momentary buttons (confirm, one send, no confirm
+    /// or resend loop), never a selection. Absent = no action dps.
+    let actionCodes: [String: String]?
     /// Battery percent at or below which a tile flags the battery as low. Optional: absent = never flagged.
     let batteryLowPercent: Int?
     /// SF Symbols beside a tile's battery level, normal and low. Optional: absent = the number alone.
@@ -149,6 +153,7 @@ struct HomeLayout: Decodable, Equatable, Sendable {
             throw AppConfig.Failure.invalid(CodingKeys.datapointNames.rawValue)
         }
         if positionCodes?.contains(where: \.isEmpty) == true { throw AppConfig.Failure.invalid(CodingKeys.positionCodes.rawValue) }
+        if actionCodes?.keys.contains(where: \.isEmpty) == true { throw AppConfig.Failure.invalid(CodingKeys.actionCodes.rawValue) }
         if let closed = closedAtPercent, !(0...100).contains(closed) {
             throw AppConfig.Failure.invalid(CodingKeys.closedAtPercent.rawValue)
         }
@@ -168,7 +173,7 @@ struct HomeLayout: Decodable, Equatable, Sendable {
         case briturnSendDebounceSeconds, briturnHapticStepPercent, briturnBLEHeardSeconds
         case briturnBLEIdleSeconds, briturnBLEAckSeconds
         case genericDeviceIcon, lightGroupIcon, speakerIcon, roomIcon, categoryIcons, specCodeIcons, categoryTypes, categoryTypeSingular, typeColours, speakerColour
-        case positionCodes, closedAtPercent, positionInverted
+        case positionCodes, closedAtPercent, positionInverted, actionCodes
         case batteryCodes, datapointNames, batteryLowPercent, batteryIcon, batteryLowIcon, offlineIcon, offIcon
         case primaryPowerRule
     }

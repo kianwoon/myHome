@@ -236,6 +236,16 @@
              percent. Absent = false. -->
         <key>positionInverted</key>
         <false/>
+        <!-- Optional. Action datapoints: a writable enum dp code -> the read-only dp code shown beside
+             it as live status (empty string = no status). Each option of an action is a button on the
+             device page that asks first and sends once (no confirm-and-resend), and is never shown as
+             selected: for a one-shot like a curtain's track learning (start), where the value
+             stays at its last option. Kept off the quick card and the schedule list. Absent = none. -->
+        <key>actionCodes</key>
+        <dict>
+            <key>learning</key>
+            <string>work_state</string>
+        </dict>
         <!-- Optional. Datapoint names on device pages and the control card:
              product-spec dp code -> the name to show. Applied first, before the
              names you gave the datapoints in the Tuya app, then the schema's own

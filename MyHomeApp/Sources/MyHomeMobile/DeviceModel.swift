@@ -328,6 +328,36 @@ final class DeviceModel: ObservableObject {
         }
     }
 
+    /// True for an action dp (the plist's `actionCodes`): its options are momentary buttons.
+    func isAction(_ control: DatapointControl) -> Bool {
+        settings.home.actionCodes?[control.code] != nil
+    }
+
+    /// Writable datapoints that are settable values: the ones a schedule or scene can set.
+    var settableDatapoints: [DatapointControl] { writableDatapoints.filter { !isAction($0) } }
+
+    /// The readable current value of the status dp configured for an action; nil when none.
+    func actionStatus(for control: DatapointControl) -> String? {
+        guard let code = settings.home.actionCodes?[control.code], !code.isEmpty,
+              let status = datapoints.first(where: { $0.code == code }) else { return nil }
+        return displayText(for: status)
+    }
+
+    /// Sends an action option once: Bluetooth, else one cloud publish. Never confirmed or resent
+    /// (a repeat of "start" mid-way would restart the action) and never kept as the shown value.
+    /// Then the status is re-read on the confirm schedule so the action's status dp follows.
+    func sendAction(dpId: String, value: TuyaJSON) async {
+        if case .failed(let error) = await inOrder({ await self.send(dpId, value) }) {
+            handle(error)
+            return
+        }
+        errorCode = nil
+        for _ in 0..<settings.statusConfirmAttempts {
+            do { try await Task.sleep(for: .seconds(settings.statusConfirmDelaySeconds)) } catch { return }
+            await readStatus()
+        }
+    }
+
     private enum Sent { case bluetooth, cloud, failed(Error) }
 
     /// One send: Bluetooth when it takes the value, else the cloud.

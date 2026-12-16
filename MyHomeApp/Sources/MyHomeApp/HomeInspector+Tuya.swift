@@ -60,6 +60,8 @@ private struct InspectorSettingRow: View {
 
     @State private var number: Double = 0
     @State private var editing = false
+    /// The action option waiting for the owner's confirmation.
+    @State private var pendingOption: String?
 
     private static let countdownPresets: [Int] = [0, 900, 1800, 3600, 7200, 14400, 28800]
     private static let inchingPresets: [Int] = [60, 300, 600, 900, 1800, 3600]
@@ -99,7 +101,42 @@ private struct InspectorSettingRow: View {
         return capability.range + [current]
     }
 
+    /// An action dp (MacTheme.plist "actionCodes"): a picker would swallow a press on the option the dp
+    /// already holds, so each option is a momentary button, never shown as selected. Each press confirms,
+    /// then sends once (no optimistic paint, no resend) and re-reads the status; the configured status dp
+    /// shows as live feedback.
+    private var actionRow: some View {
+        let rules = MacTheme.actionRules
+        let statusId = rules.statusCode(forAction: capability.code).flatMap { state.dpId(forCode: $0) }
+        let status = statusId.flatMap { state.dps[$0]?.stringValue }
+        return LabeledContent(capability.displayName) {
+            HStack {
+                if let status { Text(status.capitalized).foregroundStyle(.secondary) }
+                ForEach(capability.range, id: \.self) { option in
+                    Button(option.capitalized) { pendingOption = option }
+                }
+            }
+        }
+        .confirmationDialog(capability.displayName, isPresented: Binding(
+            get: { pendingOption != nil }, set: { if !$0 { pendingOption = nil } }), titleVisibility: .visible) {
+            if let option = pendingOption {
+                Button(option.capitalized) {
+                    Task {
+                        await store.setDps(device, [capability.dpId: option])
+                        await store.loadStatus(for: device, force: true)
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
     private var enumRow: some View {
+        if MacTheme.actionRules.isAction(code: capability.code) { return AnyView(actionRow) }
+        return AnyView(pickerRow)
+    }
+
+    private var pickerRow: some View {
         Picker(capability.displayName, selection: Binding(
             get: { state.dps[capability.dpId]?.stringValue ?? capability.range.first ?? "" },
             set: { write(.string($0), raw: $0) }

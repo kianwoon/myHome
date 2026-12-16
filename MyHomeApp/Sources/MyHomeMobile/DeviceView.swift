@@ -64,7 +64,7 @@ struct DeviceView: View {
                 }
                 .disabled(model.rooms?.isEmpty ?? true)
                 NavigationLink("device.schedules") {
-                    ScheduleListView(model: model.makeScheduleModel(), actions: model.writableDatapoints)
+                    ScheduleListView(model: model.makeScheduleModel(), actions: model.settableDatapoints)
                 }
             }
             if !model.statusDatapoints.isEmpty {

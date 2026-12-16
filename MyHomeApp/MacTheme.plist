@@ -408,6 +408,11 @@
 		</array>
 		<key>positionInverted</key>
 		<true/>
+		<key>actionCodes</key>
+		<dict>
+			<key>learning</key>
+			<string>work_state</string>
+		</dict>
 	</dict>
 	<key>phrases</key>
 	<dict>

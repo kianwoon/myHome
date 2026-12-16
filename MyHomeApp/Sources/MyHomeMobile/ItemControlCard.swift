@@ -170,7 +170,8 @@ struct ItemControlCard: View {
                 // A quick card shows settings (speed, mode, level), not extra switches: an on/off datapoint
                 // other than power is often a one-shot action (a filter or counter reset) that a stray tap
                 // here would fire. Those stay on the full device page.
-                let rows = model.writableDatapoints
+                // An action dp (track learning) stays on the full device page too.
+                let rows = model.settableDatapoints
                     .filter { $0.dpId != power && $0.kind != .boolean }
                     .prefix(tile.cardControlLimit)
                 if !rows.isEmpty {
