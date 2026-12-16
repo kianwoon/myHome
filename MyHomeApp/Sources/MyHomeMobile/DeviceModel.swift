@@ -305,7 +305,7 @@ final class DeviceModel: ObservableObject {
             return
         case .failed(let error):
             handle(error)
-            await readStatus()
+            await readStatus(own: dpId)
             return
         case .cloud:
             break
@@ -371,19 +371,29 @@ final class DeviceModel: ObservableObject {
             guard latestWrite[dpId] == seq, let read = await fetchValues(), latestWrite[dpId] == seq else { return .unread }
             latest = read
             if let current = read[dpId], current.sameValue(as: value) {
-                dpValues = read
+                adopt(read, own: dpId)
                 return .confirmed
             }
-            dpValues.merge(read.filter { $0.key != dpId }) { $1 }
+            dpValues.merge(read.filter { $0.key != dpId && latestWrite[$0.key] == nil }) { $1 }
         }
         guard let latest else { return .unread }
-        dpValues = latest
+        adopt(latest, own: dpId)
         errorCode = Self.notConfirmedCode
         return .stillOld
     }
 
-    private func readStatus() async {
-        if let next = await fetchValues() { dpValues = next }
+    private func readStatus(own: String? = nil) async {
+        if let next = await fetchValues() { adopt(next, own: own) }
+    }
+
+    /// Shows a cloud read, except that a dp with another write still in flight keeps the value
+    /// just sent: the cloud lags a publish, and its old value would snap that control back.
+    private func adopt(_ read: [String: TuyaJSON], own: String?) {
+        var next = read
+        for dpId in latestWrite.keys where dpId != own {
+            if let sent = dpValues[dpId] { next[dpId] = sent }
+        }
+        dpValues = next
     }
 
     /// Current values of the shown datapoints; nil (error recorded) when the cloud read fails.
