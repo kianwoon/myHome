@@ -133,7 +133,7 @@ final class WifiConnectModel: ObservableObject {
             let wifi = TuyaBLEWifiRequest(ssid: ssid, password: password, env: secket, region: region)
             let (bluetooth, device, settings) = (self.bluetooth, self.device, self.settings)
             status = try await retryingConnect("wifi send") {
-                try await bluetooth.sendWifi(device, wifi: wifi, holdLinkSeconds: settings.timeoutSeconds) { level in
+                try await bluetooth.sendWifi(device, wifi: wifi, holdLinkSeconds: settings.holdAfterSend) { level in
                     try await service.securityConfig(level: level).compactString()
                 }
             }

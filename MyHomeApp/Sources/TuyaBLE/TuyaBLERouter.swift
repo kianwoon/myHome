@@ -302,7 +302,13 @@ public actor TuyaBLERouter {
             let result = try await operation(session, attempt)
             // The device just answered: it is nearby even if it stopped advertising.
             heard[uuid]?.at = now()
-            scheduleIdleClose(slot, uuid: uuid, holdSeconds: holdSeconds)
+            if holdSeconds == 0 {
+                // Released at once: a protocol 3 Wi-Fi combo fan seen 2026-12-16 joined Wi-Fi only
+                // after the phone let go of it.
+                await close(slot)
+            } else {
+                scheduleIdleClose(slot, uuid: uuid, holdSeconds: holdSeconds)
+            }
             return result
         } catch {
             await close(slot)

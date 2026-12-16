@@ -34,11 +34,21 @@ struct WifiConnectSettings: Decodable, Equatable, Sendable {
     /// How many times Send and Scan try the Bluetooth connection when it times out before anything
     /// was sent (a device at the edge of Bluetooth range often needs a second try). Absent: one try.
     let connectAttempts: Int?
+    /// How long the Bluetooth link stays open after the device took the network. 0 releases it at
+    /// once (some devices join Wi-Fi only after the phone lets go; their join reports are then not
+    /// heard). Absent: held for the whole `timeoutSeconds`.
+    let linkHoldSeconds: Double?
+
+    /// Seconds the link is held after the send.
+    var holdAfterSend: Double { linkHoldSeconds ?? timeoutSeconds }
 
     /// Tries per Send or Scan (at least one).
     var connectTries: Int { max(1, connectAttempts ?? 1) }
 
     func validate() throws {
+        if let linkHoldSeconds, !(linkHoldSeconds >= 0 && linkHoldSeconds.isFinite) {
+            throw AppConfig.Failure.invalid(CodingKeys.linkHoldSeconds.rawValue)
+        }
         if let connectAttempts, connectAttempts < 1 { throw AppConfig.Failure.invalid(CodingKeys.connectAttempts.rawValue) }
         guard signalStrongDbm > signalOkDbm else { throw AppConfig.Failure.invalid(CodingKeys.signalStrongDbm.rawValue) }
         guard pollIntervalSeconds > 0, pollIntervalSeconds.isFinite else {
@@ -57,7 +67,8 @@ struct WifiConnectSettings: Decodable, Equatable, Sendable {
     var pollAttempts: Int { max(1, Int((timeoutSeconds / pollIntervalSeconds).rounded(.up))) }
 
     private enum CodingKeys: String, CodingKey {
-        case pollIntervalSeconds, timeoutSeconds, scanCount, scanTimeoutSeconds, signalStrongDbm, signalOkDbm, connectAttempts
+        case pollIntervalSeconds, timeoutSeconds, scanCount, scanTimeoutSeconds, signalStrongDbm, signalOkDbm, connectAttempts,
+             linkHoldSeconds
     }
 
     /// How a scan reading reads to a person; nil when the device gave none.

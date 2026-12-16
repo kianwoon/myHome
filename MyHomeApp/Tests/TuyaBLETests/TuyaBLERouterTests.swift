@@ -368,6 +368,21 @@ final class TuyaBLERouterTests: XCTestCase {
         await router.stop()
     }
 
+    func testWifiWithNoHoldLetsGoOfTheDeviceRightAfterItAnswers() async throws {
+        let transport = RouterFakeTransport {
+            FakeDevice(credentials: Vectors.shared.credentials, infoPayload: self.pskInfoPayload(), srand: Vectors.shared.srand)
+        }
+        let router = await started(transport, config(idle: 5))
+        let wifi = TuyaBLEWifiRequest(ssid: "fake-net", password: "fake-pass", env: "fake-env", region: "EU")
+        let status = try await router.sendWifi(credentials: vectors.credentials, wifi: wifi, holdLinkSeconds: 0) { _ in
+            "{\"code\":\"fake-code\"}"
+        }
+        XCTAssertEqual(status, 0)
+        let released = await waitUntil(1) { transport.devices[0].disconnected }
+        XCTAssertTrue(released, "released at once, not after idleSeconds")
+        await router.stop()
+    }
+
     func testWifiProgressTheDeviceReportsIsReadableWhileTheLinkIsHeld() async throws {
         let transport = RouterFakeTransport {
             let device = FakeDevice(credentials: Vectors.shared.credentials, infoPayload: self.pskInfoPayload(),
