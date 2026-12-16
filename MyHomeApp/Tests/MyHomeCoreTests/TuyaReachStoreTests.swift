@@ -68,6 +68,31 @@ final class TuyaReachStoreTests: XCTestCase {
         guard case .was(true, _, .lastReport) = store.tuyaPower(heater) else { return XCTFail("\(store.tuyaPower(heater))") }
     }
 
+    /// An unknown value offers separate Turn on / Turn off buttons (an explicit choice), never a switch.
+    func testUnknownPowerOffersButtonsNotASwitch() throws {
+        let store = try make()
+        XCTAssertEqual(store.tuyaPower(heater).tileTapAction, .openDetails)
+        XCTAssertNotEqual(store.tuyaPower(heater).controlStyle, .toggle)
+        store.cloudOnlineForTest("fan", true)
+        store.noteTuyaRead("fan", power: false, via: .lan)
+        XCTAssertEqual(store.tuyaPower(fan).tileTapAction, .toggle)
+        XCTAssertEqual(store.tuyaPower(fan).controlStyle, .toggle)
+    }
+
+    /// The shipped Info.plist must decode, or every Tuya device would read as unknown forever.
+    func testShippedReachSettingsDecode() throws {
+        let plist = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Xcode/Info.plist")
+        let root = try XCTUnwrap(PropertyListSerialization.propertyList(from: Data(contentsOf: plist), options: [], format: nil) as? [String: Any])
+        let section = try XCTUnwrap(root["NativeBackend"] as? [String: Any])
+        let reach = try XCTUnwrap(section[HomeBridgeFactory.reachKey] as? [String: Any])
+        let decoded = try ReachConfig.decode(reach)
+        XCTAssertGreaterThan(decoded.settings.tapBudgetSeconds, 0)
+        XCTAssertGreaterThan(decoded.confirmReadAttempts, 0)
+        XCTAssertLessThan(decoded.confirmReadDelaySeconds * Double(decoded.confirmReadAttempts), decoded.settings.tapBudgetSeconds)
+    }
+
     func testTileTogglesOnlyOnceTheValueIsLive() throws {
         let store = try make()
         XCTAssertFalse(store.tileIconToggles(fan), "nothing known yet")

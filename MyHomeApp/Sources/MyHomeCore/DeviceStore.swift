@@ -2229,11 +2229,7 @@ public final class DeviceStore: ObservableObject {
         }
 
         do {
-            let reply = try await bridge.request([
-                "cmd": "set",
-                "id": device.id,
-                "dps": values
-            ])
+            let reply = try await sendSet(device, ["cmd": "set", "id": device.id, "dps": values])
             if reply["ok"] as? Bool == true {
                 let echo = try applyConfirmedReply(device.id, reply: reply)
                 noteTuyaSetReply(device, reply: reply, values: values)

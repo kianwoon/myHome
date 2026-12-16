@@ -86,6 +86,15 @@ extension DeviceStore {
         }
     }
 
+    /// Sends a `set`. A plain Tuya device gets the tap budget (Bluetooth, then LAN, then cloud need more than
+    /// the bridge's default timeout); every other device keeps the default.
+    func sendSet(_ device: Device, _ payload: [String: Any]) async throws -> [String: Any] {
+        if isPlainTuya(device), let budget = tuyaReach.config?.settings.tapBudgetSeconds {
+            return try await bridge.request(payload, timeout: budget)
+        }
+        return try await bridge.request(payload)
+    }
+
     /// After a write the cloud accepted (or the LAN took without an echo), reads the device's status
     /// a few times, inside the tap budget, to see whether it took the value. Nil when it never showed.
     private func confirmByReadBack(_ id: String, on: Bool, since started: Date) async -> TapOutcome? {
