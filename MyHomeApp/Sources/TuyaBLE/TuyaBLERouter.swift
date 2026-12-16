@@ -211,6 +211,12 @@ public actor TuyaBLERouter {
         }
     }
 
+    /// The Wi-Fi join progress the device reported on its current link since the last `sendWifi`
+    /// (oldest first); empty when there is no link. Read while the link is held for the join.
+    public func wifiProgress(uuid: String) async -> [TuyaBLEWifiProgress] {
+        await slots[uuid]?.session?.wifiProgress ?? []
+    }
+
     /// Has a bound device scan for nearby Wi-Fi networks (see `TuyaBLESession.scanWifi`; the same
     /// per-device serialization as `set`). The attempt budget is `attemptTimeoutSeconds` for the
     /// connect plus `timeoutSeconds` for the scan itself.

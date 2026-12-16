@@ -121,6 +121,7 @@ struct WifiConnectView: View {
                 Text("wifi.stillBluetooth").font(.footnote)
                 Text(chosenSignal == .weak ? "wifi.hint.weak" : "wifi.hint.24ghz").font(.footnote).foregroundStyle(.secondary)
                 Text(statusText(status)).font(.caption2).foregroundStyle(.tertiary)
+                Text(progressText).font(.caption2).foregroundStyle(.tertiary)
             }
         case .failed(let code):
             VStack(alignment: .leading, spacing: 4) {
@@ -128,6 +129,12 @@ struct WifiConnectView: View {
                 Text(code).font(.footnote).foregroundStyle(.secondary)
             }
         }
+    }
+
+    /// The device's own last join report, raw (its meaning is undocumented), or that it sent none.
+    private var progressText: String {
+        guard let progress = model.progress else { return String(localized: "wifi.progress.none") }
+        return String(format: String(localized: "wifi.progress.format"), progress.type, progress.stage, progress.status)
     }
 
     private func statusText(_ status: UInt8?) -> String {

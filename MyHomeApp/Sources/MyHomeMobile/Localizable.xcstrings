@@ -105,6 +105,8 @@
     "wifi.failed" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Could not send to the device" } } } },
     "wifi.status.format" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Device reply status: %lld" } } } },
     "wifi.status.none" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The device did not reply." } } } },
+    "wifi.progress.format" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Device join report: type %lld, stage %lld, status %lld" } } } },
+    "wifi.progress.none" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The device sent no join report." } } } },
     "wifi.scan" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Scan nearby Wi-Fi" } } } },
     "wifi.scan.scanning" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The device is scanning for networks" } } } },
     "wifi.scan.none" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No networks reported" } } } },

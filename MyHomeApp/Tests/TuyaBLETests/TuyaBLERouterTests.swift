@@ -368,6 +368,28 @@ final class TuyaBLERouterTests: XCTestCase {
         await router.stop()
     }
 
+    func testWifiProgressTheDeviceReportsIsReadableWhileTheLinkIsHeld() async throws {
+        let transport = RouterFakeTransport {
+            let device = FakeDevice(credentials: Vectors.shared.credentials, infoPayload: self.pskInfoPayload(),
+                                    srand: Vectors.shared.srand)
+            device.wifiProgressPayload = [UInt8(4)] + Array("{\"type\":0,\"stage\":3,\"status\":1}".utf8)
+            return device
+        }
+        let router = await started(transport, config(idle: 0))
+        let before = await router.wifiProgress(uuid: vectors.credentials.uuid)
+        XCTAssertEqual(before, [], "no link yet")
+        let wifi = TuyaBLEWifiRequest(ssid: "fake-net", password: "fake-pass", env: "fake-env", region: "EU")
+        _ = try await router.sendWifi(credentials: vectors.credentials, wifi: wifi, holdLinkSeconds: 5) { _ in
+            "{\"code\":\"fake-code\"}"
+        }
+        let reported = await waitUntil { await router.wifiProgress(uuid: self.vectors.credentials.uuid).count == 1 }
+        XCTAssertTrue(reported)
+        let last = await router.wifiProgress(uuid: vectors.credentials.uuid).last
+        XCTAssertEqual(last?.stage, 3)
+        XCTAssertEqual(last?.status, 1)
+        await router.stop()
+    }
+
     func testWifiSendsNothingWhenTheConfigStepFails() async throws {
         let transport = RouterFakeTransport {
             FakeDevice(credentials: Vectors.shared.credentials, infoPayload: self.pskInfoPayload(), srand: Vectors.shared.srand)

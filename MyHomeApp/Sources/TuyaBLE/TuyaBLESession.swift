@@ -233,8 +233,10 @@ public actor TuyaBLESession: CustomReflectable {
             payload = TuyaBLEWifiPayload.legacyPayload(json: try TuyaBLEWifiPayload.json(wifi, reg: nil))
             code = .sendWifiInfo
         }
+        // Progress from an earlier attempt on this link must not be read as this one's.
+        wifiProgress = []
         // The size is left out on purpose: it would give away the length of the name and password.
-        TuyaBLELog.ble.info("wifi: sending over \(capabilities.securityFlag ? "psk" : "legacy", privacy: .public) channel")
+        TuyaBLELog.ble.notice("wifi: sending over \(capabilities.securityFlag ? "psk" : "legacy", privacy: .public) channel")
         let reply: TuyaBLEMessage
         do {
             reply = try await request(code, payload)
@@ -250,7 +252,7 @@ public actor TuyaBLESession: CustomReflectable {
             return nil
         }
         let status = reply.payload[statusAt]
-        TuyaBLELog.ble.info("wifi: device status \(status)")
+        TuyaBLELog.ble.notice("wifi: device status \(status, privacy: .public)")
         return status
     }
 
@@ -388,7 +390,8 @@ public actor TuyaBLESession: CustomReflectable {
         }
         wifiProgress.append(progress)
         let header = progress.header.map { String(format: "%02x", $0) }.joined()
-        TuyaBLELog.ble.info("wifi progress: header \(header, privacy: .public) type \(progress.type, privacy: .public) stage \(progress.stage, privacy: .public) status \(progress.status, privacy: .public)")
+        // Notice level, so the iPhone keeps it for a later log collect (info lines are not stored).
+        TuyaBLELog.ble.notice("wifi progress: header \(header, privacy: .public) type \(progress.type, privacy: .public) stage \(progress.stage, privacy: .public) status \(progress.status, privacy: .public)")
     }
 
     /// A subcode-3 notification: hands the parsed list to the waiting scan. Without a waiting scan

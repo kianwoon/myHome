@@ -34,6 +34,9 @@ final class WifiConnectModel: ObservableObject {
 
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var scan: ScanPhase = .idle
+    /// The device's own latest join report (stage and status, as it sent them) during and after
+    /// the wait; nil until it reports. Shown raw: what the numbers mean is not documented.
+    @Published private(set) var progress: TuyaBLEWifiProgress?
 
     private let device: TuyaDevice
     private let service: CloudService
@@ -60,6 +63,7 @@ final class WifiConnectModel: ObservableObject {
     func start(ssid: String, password: String) {
         guard !isBusy, !isScanning else { return }
         phase = .sending
+        progress = nil
         task = Task { [weak self] in await self?.run(ssid: ssid, password: password) }
     }
 
@@ -125,6 +129,7 @@ final class WifiConnectModel: ObservableObject {
         phase = .waiting
         for _ in 0..<settings.pollAttempts {
             do { try await Task.sleep(for: .seconds(settings.pollIntervalSeconds)) } catch { return }
+            if let latest = await bluetooth.wifiProgress(device).last { progress = latest }
             // A failed or unknown read is just "not yet". A device whose record has no Wi-Fi flag
             // shows it joined by being listed online.
             let flagged = (try? await service.wifiEnabled(deviceId: device.id)) == true
@@ -135,6 +140,7 @@ final class WifiConnectModel: ObservableObject {
                 return
             }
         }
+        if let latest = await bluetooth.wifiProgress(device).last { progress = latest }
         phase = .notConnected(status: status)
         await onFinished()
     }

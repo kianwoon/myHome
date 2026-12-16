@@ -245,6 +245,12 @@ extension TuyaBLERoute {
     /// when it did not answer. Throws `TuyaBLERouteError.unavailable` when nothing was attempted.
     /// The link is held `holdLinkSeconds` afterwards while the device joins. The network, its
     /// password and the cloud config are never logged or kept here.
+    /// The join progress the device has reported since the last send (empty without a link).
+    func wifiProgress(_ device: TuyaDevice) async -> [TuyaBLEWifiProgress] {
+        guard !device.uuid.isEmpty else { return [] }
+        return await router.wifiProgress(uuid: device.uuid)
+    }
+
     func sendWifi(_ device: TuyaDevice, wifi: TuyaBLEWifiRequest, holdLinkSeconds: Double,
                   securityConfig: @escaping TuyaBLEWifiRegProvider) async throws -> UInt8? {
         guard scanning, !device.key.isEmpty, !device.uuid.isEmpty,
