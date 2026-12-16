@@ -115,7 +115,7 @@ struct SceneRunner {
         guard case .item(.device(let row)) = target, let model = context.deviceModel(row) else { return .failed(.cannotDo) }
         guard context.isReachable(row) else { return .failed(.offline) }
         // The datapoint must still be a writable control of the device, and the value must still fit it.
-        guard let control = model.writableDatapoints.first(where: { $0.dpId == dpId && $0.kind != .text }),
+        guard let control = model.settableDatapoints.first(where: { $0.dpId == dpId && $0.kind != .text }),
               Self.fits(value, control) else { return .failed(.cannotDo) }
         switch await toolbox.writeDatapoint(model, dpId: dpId, value: value) {
         case .busy: return .failed(.busy)

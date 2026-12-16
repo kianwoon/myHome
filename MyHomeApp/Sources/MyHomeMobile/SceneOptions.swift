@@ -75,7 +75,7 @@ struct SceneOptions {
     /// A Tuya device's writable controls the editor can set (no read-only text).
     func datapoints(for target: HomeTarget?) -> [DatapointControl] {
         guard case .item(.device(let row))? = target else { return [] }
-        return (context.deviceModel(row)?.writableDatapoints ?? []).filter { $0.kind != .text }
+        return (context.deviceModel(row)?.settableDatapoints ?? []).filter { $0.kind != .text }
     }
 
     func lightGroup(_ target: HomeTarget?) -> BriturnGroup? {

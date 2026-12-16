@@ -52,7 +52,7 @@ extension HomeToolbox {
             guard row.online != false else { return Self.status("offline", ["target": .string(row.device.name)]) }
             guard let model = context.deviceModel(row) else { return Self.status("no_controls") }
             if model.dpValues.isEmpty { await model.load() }
-            let controls = model.writableDatapoints.filter { $0.kind != .text }.map { controlJSON($0, model) }
+            let controls = model.settableDatapoints.filter { $0.kind != .text }.map { controlJSON($0, model) }
             guard !controls.isEmpty else { return Self.status("no_controls", ["target": .string(row.device.name)]) }
             return JSONValue.object(["target": .string(row.device.name), "kind": .string("device"),
                                      "controls": .array(controls)]).jsonText
@@ -123,7 +123,8 @@ extension HomeToolbox {
         guard case .item(.device(let row)) = resolved else { return Self.status("not_a_device", ["target": .string(resolved.name)]) }
         guard row.online != false else { return Self.status("offline", ["target": .string(row.device.name)]) }
         guard let model = context.deviceModel(row) else { return Self.status("no_controls") }
-        let writable = model.writableDatapoints.filter { $0.kind != .text }
+        // Action dps (track learning) are left to the device page: one confirmed press, never a voice write.
+        let writable = model.settableDatapoints.filter { $0.kind != .text }
         let matches = Self.controls(matching: control, in: writable)
         guard let datapoint = matches.first else {
             return Self.status("unknown_control", ["controls": .array(writable.map(Self.brief))])

@@ -412,6 +412,17 @@ final class DeviceModel: ObservableObject {
         return .stillOld
     }
 
+    /// While the caller's task runs (the device page is open), re-reads status every
+    /// `statusPollSeconds` when the device has an action with a status dp, so an action that takes
+    /// a while (a curtain learning its track) shows its progress and result. Returns at once otherwise.
+    func pollStatusWhileShown() async {
+        guard writableDatapoints.contains(where: { actionStatus(for: $0) != nil }) else { return }
+        while !Task.isCancelled {
+            do { try await Task.sleep(for: .seconds(settings.statusPollSeconds)) } catch { return }
+            await readStatus()
+        }
+    }
+
     private func readStatus(own: String? = nil) async {
         if let next = await fetchValues() { adopt(next, own: own) }
     }

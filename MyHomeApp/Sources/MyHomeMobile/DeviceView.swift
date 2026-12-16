@@ -81,6 +81,7 @@ struct DeviceView: View {
         .task {
             await model.load()
             await model.loadRooms()
+            await model.pollStatusWhileShown()
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
