@@ -251,6 +251,12 @@ extension TuyaBLERoute {
         return await router.wifiProgress(uuid: device.uuid)
     }
 
+    /// The protocol 3 join results (command 34) the device has sent since the last send.
+    func wifiJoinResults(_ device: TuyaDevice) async -> [UInt8] {
+        guard !device.uuid.isEmpty else { return [] }
+        return await router.wifiJoinResults(uuid: device.uuid)
+    }
+
     func sendWifi(_ device: TuyaDevice, wifi: TuyaBLEWifiRequest, holdLinkSeconds: Double,
                   securityConfig: @escaping TuyaBLEWifiRegProvider) async throws -> UInt8? {
         guard scanning, !device.key.isEmpty, !device.uuid.isEmpty,

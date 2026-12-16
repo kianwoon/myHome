@@ -219,6 +219,32 @@ final class TuyaBLEWifiTests: XCTestCase {
         XCTAssertEqual(progress, [TuyaBLEWifiProgress(type: 0, stage: 3, status: 1, header: [4])])
     }
 
+    func testProtocol3JoinResultIsKeptAndAckedWithZero() async throws {
+        let info = infoPayload(base: sessionBase, capability: [0x08, 0x00, 0x20], withLevel: false)
+        let (session, device) = try await connected(info: info)
+        _ = try await session.sendWifi(fakeWifi) { _ in "" }
+        device.push(.wifiJoinResult, [3])
+        let seen = await waitUntil { await session.wifiJoinResults == [3] }
+        XCTAssertTrue(seen)
+        let acked = await waitUntil { device.messages.contains { $0.code == .wifiJoinResult && $0.payload == [0x00] } }
+        XCTAssertTrue(acked, "the result is acked with 00 on the same code")
+        // A fresh send starts with no results from the earlier attempt.
+        _ = try await session.sendWifi(fakeWifi) { _ in "" }
+        let cleared = await session.wifiJoinResults
+        XCTAssertEqual(cleared, [])
+    }
+
+    func testNetStatusAndUnknownDeviceMessagesKeepTheLinkOpen() async throws {
+        let (session, device) = try await connected(info: infoPayload(base: sessionBase))
+        device.push(.netStatus, [2])
+        device.push(rawCode: 0x0777, [1, 2, 3])
+        try await Task.sleep(nanoseconds: 100_000_000)
+        let open = await session.isOpen
+        XCTAssertTrue(open)
+        let results = await session.wifiJoinResults
+        XCTAssertEqual(results, [])
+    }
+
     func testAnOddReplyAfterTheSendIsNoStatusNotAFailure() async throws {
         let (session, device) = try await connected(info: infoPayload(base: sessionBase))
         device.wifiReplyPayload = [0x00]   // shorter than flags + status

@@ -133,6 +133,12 @@ struct WifiConnectView: View {
 
     /// The device's own last join report, raw (its meaning is undocumented), or that it sent none.
     private var progressText: String {
+        if let result = model.joinResult {
+            // Meanings per the SDK's WiFiConfigResultRep; a type outside its table is shown raw.
+            let meaning = String(localized: String.LocalizationValue("wifi.join.result.\(result)"))
+            return meaning == "wifi.join.result.\(result)"
+                ? String(format: String(localized: "wifi.join.result.other"), Int(result)) : meaning
+        }
         guard let progress = model.progress else { return String(localized: "wifi.progress.none") }
         return String(format: String(localized: "wifi.progress.format"), progress.type, progress.stage, progress.status)
     }

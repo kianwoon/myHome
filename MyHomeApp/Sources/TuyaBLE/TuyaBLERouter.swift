@@ -217,6 +217,11 @@ public actor TuyaBLERouter {
         await slots[uuid]?.session?.wifiProgress ?? []
     }
 
+    /// Protocol 3 join results (command 34) the held link has seen since the last send.
+    public func wifiJoinResults(uuid: String) async -> [UInt8] {
+        await slots[uuid]?.session?.wifiJoinResults ?? []
+    }
+
     /// Has a bound device scan for nearby Wi-Fi networks (see `TuyaBLESession.scanWifi`; the same
     /// per-device serialization as `set`). The attempt budget is `attemptTimeoutSeconds` for the
     /// connect plus `timeoutSeconds` for the scan itself.

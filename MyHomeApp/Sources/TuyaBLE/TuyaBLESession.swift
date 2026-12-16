@@ -235,8 +235,10 @@ public actor TuyaBLESession: CustomReflectable {
         }
         // Progress from an earlier attempt on this link must not be read as this one's.
         wifiProgress = []
+        wifiJoinResults = []
         // The size is left out on purpose: it would give away the length of the name and password.
-        TuyaBLELog.ble.notice("wifi: sending over \(capabilities.securityFlag ? "psk" : "legacy", privacy: .public) channel")
+        // Whether a password was given at all is no secret and tells an empty send apart.
+        TuyaBLELog.ble.notice("wifi: sending over \(capabilities.securityFlag ? "psk" : "legacy", privacy: .public) channel, password given \(!wifi.password.isEmpty, privacy: .public)")
         let reply: TuyaBLEMessage
         do {
             reply = try await request(code, payload)
@@ -283,6 +285,9 @@ public actor TuyaBLESession: CustomReflectable {
 
     /// The device's progress notifications since login, oldest first (three integers each).
     public private(set) var wifiProgress: [TuyaBLEWifiProgress] = []
+
+    /// Protocol 3 join results (command 34) since the last send, oldest first: one type byte each.
+    public private(set) var wifiJoinResults: [UInt8] = []
 
     /// False once the session was disconnected or its link dropped.
     public var isOpen: Bool { !closed }
@@ -367,7 +372,15 @@ public actor TuyaBLESession: CustomReflectable {
         case .receiveTimeDPV4: reportV4(message, timed: true)
         case .receiveTime1Request, .receiveTime2Request: answerTimeRequest(message)
         case .activateStatus: noteActivateStatus(message.payload)
-        default: break
+        case .wifiJoinResult where message.responseTo == 0: noteJoinResult(message)
+        case .netStatus where message.responseTo == 0:
+            TuyaBLELog.ble.notice("wifi: device net status \(message.payload.first ?? 0, privacy: .public), \(message.payload.count, privacy: .public) bytes")
+        default:
+            // Anything else the device starts on its own is logged by code and size only, so a
+            // message this app does not know yet still shows up in a log collect.
+            if message.responseTo == 0, message.code == nil {
+                TuyaBLELog.ble.notice("device message with unknown code \(message.rawCode, privacy: .public), \(message.payload.count, privacy: .public) bytes")
+            }
         }
         if message.responseTo != 0, let waiter = responseWaiters.removeValue(forKey: message.responseTo) {
             waiter.fulfil(.success(message))
@@ -392,6 +405,14 @@ public actor TuyaBLESession: CustomReflectable {
         let header = progress.header.map { String(format: "%02x", $0) }.joined()
         // Notice level, so the iPhone keeps it for a later log collect (info lines are not stored).
         TuyaBLELog.ble.notice("wifi progress: header \(header, privacy: .public) type \(progress.type, privacy: .public) stage \(progress.stage, privacy: .public) status \(progress.status, privacy: .public)")
+    }
+
+    /// A protocol 3 join result (command 34): keeps its type byte, logs it, and acks it with `00` on
+    /// the same code, as the SDK does. An empty payload is logged and still acked.
+    private func noteJoinResult(_ message: TuyaBLEMessage) {
+        if let type = message.payload.first { wifiJoinResults.append(type) }
+        TuyaBLELog.ble.notice("wifi join result: type \(message.payload.first.map(String.init) ?? "none", privacy: .public), \(message.payload.count, privacy: .public) bytes")
+        sendAck(message, [0x00])
     }
 
     /// A subcode-3 notification: hands the parsed list to the waiting scan. Without a waiting scan

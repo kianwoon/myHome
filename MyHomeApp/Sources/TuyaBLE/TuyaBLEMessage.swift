@@ -29,6 +29,11 @@ public enum TuyaBLECode: UInt16, Sendable {
     /// Device notification about the Wi-Fi join (subcode 4: progress JSON) or a scan result
     /// (subcode 3: Wi-Fi list JSON). Never acknowledged.
     case activateStatus = 0x801F
+    /// Protocol 3 Wi-Fi join result, device to app (SDK command 34, `WiFiConfigResultRep`): one
+    /// byte, the result type. The app acks it with the same code and payload `00`.
+    case wifiJoinResult = 0x0022
+    /// Protocol 3 device network status, device to app (SDK command 30): one byte.
+    case netStatus = 0x001E
     case receiveDP = 0x8001
     case receiveTimeDP = 0x8003
     case receiveSignDP = 0x8004

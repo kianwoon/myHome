@@ -37,6 +37,8 @@ final class WifiConnectModel: ObservableObject {
     /// The device's own latest join report (stage and status, as it sent them) during and after
     /// the wait; nil until it reports. Shown raw: what the numbers mean is not documented.
     @Published private(set) var progress: TuyaBLEWifiProgress?
+    /// The latest protocol 3 join result (command 34 type byte) the device sent; nil until it does.
+    @Published private(set) var joinResult: UInt8?
 
     private let device: TuyaDevice
     private let service: CloudService
@@ -64,6 +66,7 @@ final class WifiConnectModel: ObservableObject {
         guard !isBusy, !isScanning else { return }
         phase = .sending
         progress = nil
+        joinResult = nil
         task = Task { [weak self] in await self?.run(ssid: ssid, password: password) }
     }
 
@@ -129,7 +132,7 @@ final class WifiConnectModel: ObservableObject {
         phase = .waiting
         for _ in 0..<settings.pollAttempts {
             do { try await Task.sleep(for: .seconds(settings.pollIntervalSeconds)) } catch { return }
-            if let latest = await bluetooth.wifiProgress(device).last { progress = latest }
+            await readJoinReports()
             // A failed or unknown read is just "not yet". A device whose record has no Wi-Fi flag
             // shows it joined by being listed online.
             let flagged = (try? await service.wifiEnabled(deviceId: device.id)) == true
@@ -140,9 +143,15 @@ final class WifiConnectModel: ObservableObject {
                 return
             }
         }
-        if let latest = await bluetooth.wifiProgress(device).last { progress = latest }
+        await readJoinReports()
         phase = .notConnected(status: status)
         await onFinished()
+    }
+
+    /// The device's own reports over the held link: protocol 4 progress and protocol 3 results.
+    private func readJoinReports() async {
+        if let latest = await bluetooth.wifiProgress(device).last { progress = latest }
+        if let latest = await bluetooth.wifiJoinResults(device).last { joinResult = latest }
     }
 
     /// A short code for the screen: the cloud's code, or the Bluetooth failure's case name.
