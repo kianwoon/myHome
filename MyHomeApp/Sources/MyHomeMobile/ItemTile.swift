@@ -41,7 +41,8 @@ struct ItemTile: View {
             }
             .navigationDestination(isPresented: $showDevicePage) {
                 if case .device(let row) = item, let model = context.deviceModel(row) {
-                    DeviceView(model: model, onHideFromHome: { context.hiddenFromHome.hide(row.id); showDevicePage = false })
+                    DeviceView(model: model, onHideFromHome: context.canHideFromHome(row)
+                               ? { context.hiddenFromHome.hide(row.id); showDevicePage = false } : nil)
                 }
             }
     }

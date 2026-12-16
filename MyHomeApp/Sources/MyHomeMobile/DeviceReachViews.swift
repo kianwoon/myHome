@@ -17,7 +17,7 @@ struct DevicePowerSection: View {
         GlowSection {
             VStack(alignment: .leading, spacing: tile.contentSpacing) {
                 HStack(spacing: tile.contentSpacing) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 0) {
                         Text("device.power").font(.headline)
                         Text(valueLine(power)).font(.footnote).foregroundStyle(.secondary)
                     }

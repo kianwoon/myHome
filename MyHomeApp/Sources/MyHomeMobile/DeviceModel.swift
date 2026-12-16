@@ -442,6 +442,9 @@ final class DeviceModel: ObservableObject {
                 } else {
                     cloudReadPower = value.boolValue
                     cloudReadAt = now
+                    // The cloud's newer confirmed value beats an older Bluetooth read, which would
+                    // otherwise stay "live" for `bluetoothValueFreshSeconds` and show the old value.
+                    ourRead = nil
                 }
             }
         case .sentNotConfirmed:
@@ -606,12 +609,19 @@ final class DeviceModel: ObservableObject {
             guard bluetoothRead, let read = await bluetooth?.status(row.device, spec: row.spec) else { return nil }
             let shown = Set(datapoints.map(\.dpId))
             ourRead = OurRead(power: powerControl.flatMap { read[$0.dpId]?.boolValue }, at: Date(), via: .bluetooth)
+            tapResult = nil
             return read.filter { shown.contains($0.key) }
         }
         guard let next = await fetchCloudValues() else { return nil }
-        if cloudOnline == true, let power = powerControl {
-            cloudReadPower = next[power.dpId]?.boolValue
-            cloudReadAt = Date()
+        if cloudOnline == true {
+            if let power = powerControl {
+                cloudReadPower = next[power.dpId]?.boolValue
+                cloudReadAt = Date()
+            }
+            // A cloud read of a device it lists online is newer than any Bluetooth read, and proves the
+            // device answers: the last tap's "didn't respond" line no longer describes it.
+            ourRead = nil
+            tapResult = nil
         }
         return next
     }

@@ -24,6 +24,11 @@ final class TuyaCloudListStateTests: XCTestCase {
         XCTAssertEqual(state.dps, ["1": .bool(false)])
     }
 
+    func testAZeroOrNegativeLastReportIsNoReport() throws {
+        XCTAssertNil(TuyaCloudListState.parse(try object(#"{"devId":"d1","dpMaxTime":0}"#)).lastReport)
+        XCTAssertNil(TuyaCloudListState.parse(try object(#"{"devId":"d1","dpMaxTime":"-5"}"#)).lastReport)
+    }
+
     func testAnEntryWithNoneOfThemIsEmpty() throws {
         let state = TuyaCloudListState.parse(try object(#"{"devId":"d1"}"#))
         XCTAssertNil(state.online)

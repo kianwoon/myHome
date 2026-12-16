@@ -187,7 +187,8 @@ extension HomeContext {
 
     /// Turns a room off and never on: what the confirmation dialog runs. Keep-on items stay on.
     func turnRoomOff(_ room: HomeRoom) {
-        guard canSwitch(room), !isBusy(room) else { return }
+        // An explicit off tries every device with a power switch, one that is not confirmed included.
+        guard canSetPower(room), !isBusy(room) else { return }
         Task { await setRoom(room, to: false) }
     }
 }

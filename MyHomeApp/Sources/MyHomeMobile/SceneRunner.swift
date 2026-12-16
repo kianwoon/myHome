@@ -40,7 +40,11 @@ struct SceneRunner {
                 status = .failed(.skipped)
             } else {
                 status = await execute(step.action, on: target, toolbox: toolbox)
-                if case .failed(let failure) = status, failure.blocksTarget { blocked.insert(step.targetKey) }
+                // A Tuya device that answered on no path after every path was tried is a definite failure too:
+                // its later steps are skipped instead of each waiting out a full tap.
+                if case .failed(let failure) = status, failure.blocksTarget || (failure == .noResponse && isDevice(target)) {
+                    blocked.insert(step.targetKey)
+                }
             }
             outcomes.append(SceneStepOutcome(
                 stepId: step.id, targetKey: step.targetKey,
@@ -48,6 +52,11 @@ struct SceneRunner {
                 summary: options.summary(of: step.action, target: target), status: status))
         }
         return SceneRunResult(sceneName: scene.displayName, outcomes: outcomes, wasStopped: stopped)
+    }
+
+    private func isDevice(_ target: HomeTarget?) -> Bool {
+        if case .item(.device)? = target { return true }
+        return false
     }
 
     /// Sleeps the step's length (held to the configured maximum). It never blocks a target.

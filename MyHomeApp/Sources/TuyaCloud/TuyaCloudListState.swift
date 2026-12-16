@@ -21,7 +21,8 @@ public struct TuyaCloudListState: Sendable, Equatable {
     /// its `dataPointInfo`, a number or a numeric string, `dps` an object or a JSON string.
     static func parse(_ raw: TuyaJSONObject) -> TuyaCloudListState {
         let info = raw["dataPointInfo"]?.objectValue
-        let stamp = (raw["dpMaxTime"] ?? info?["dpMaxTime"]).flatMap(milliseconds)
+        // A device that never reported carries 0: that is "no report", not 1 January 1970.
+        let stamp = (raw["dpMaxTime"] ?? info?["dpMaxTime"]).flatMap(milliseconds).flatMap { $0 > 0 ? $0 : nil }
         var kept: [String: TuyaJSON] = [:]
         var dps = raw["dps"] ?? info?["dps"]
         if case .string(let text)? = dps { dps = try? TuyaJSON.parse(text) }
