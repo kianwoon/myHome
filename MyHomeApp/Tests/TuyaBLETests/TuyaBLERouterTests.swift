@@ -245,7 +245,7 @@ final class TuyaBLERouterTests: XCTestCase {
             _ = try await router.set(credentials: vectors.credentials, dps: on)
             XCTFail("the device never reported the change")
         } catch {
-            XCTAssertEqual(error as? TuyaBLEError, .timeout("device report"))
+            XCTAssertEqual(error as? TuyaBLEError, .notConfirmed, "sent, but the device never reported it")
         }
         XCTAssertTrue(transport.devices[0].disconnected, "a failed link is never reused")
         lock.lock(); behavior = .echoAfterAck; lock.unlock()
@@ -253,6 +253,65 @@ final class TuyaBLERouterTests: XCTestCase {
         XCTAssertEqual(echoed, on)
         XCTAssertEqual(transport.devices.count, 2)
         await router.stop()
+    }
+
+    /// The attempt budget can run out after the write went out (the confirm wait is longer than the
+    /// budget): that is "sent, not confirmed", not "never reached", and exactly one write was sent.
+    func testTheBudgetEndingAfterTheWriteIsNotConfirmedNotATimeout() async throws {
+        let transport = transport(behavior: { .ackOnly })
+        let router = await started(transport, config(attempt: 0.4, confirm: 5))
+        do {
+            _ = try await router.set(credentials: vectors.credentials, dps: on)
+            XCTFail("the device never reported the change")
+        } catch {
+            XCTAssertEqual(error as? TuyaBLEError, .notConfirmed)
+        }
+        XCTAssertEqual(transport.devices[0].messages.filter { $0.code == .sendDPs }.count, 1)
+        await router.stop()
+    }
+
+    /// A budget that ends before the write is still a plain timeout (nothing was sent).
+    func testTheBudgetEndingBeforeTheWriteStaysATimeout() async throws {
+        let transport = transport()
+        transport.connectDelay = 0.5
+        let router = await started(transport, config(attempt: 0.2))
+        do {
+            _ = try await router.set(credentials: vectors.credentials, dps: on)
+            XCTFail("the connect outlasts the attempt budget")
+        } catch {
+            XCTAssertEqual(error as? TuyaBLEError, .timeout("bluetooth attempt"))
+        }
+        await router.stop()
+    }
+
+    func testLastHeardIsTheLastAdvertIgnoringTheWindowAndCommands() async throws {
+        let transport = transport()
+        let router = router(transport)
+        let uuid = vectors.credentials.uuid
+        var seen = await router.lastHeard(uuid: uuid)
+        XCTAssertNil(seen, "not started")
+        await router.start()
+        _ = await waitUntil { transport.hasListener }
+        seen = await router.lastHeard(uuid: uuid)
+        XCTAssertNil(seen, "nothing heard yet")
+        let first = clock.now
+        transport.hear(advert)
+        _ = await waitUntil { await router.isNearby(uuid: uuid) }
+        seen = await router.lastHeard(uuid: uuid)
+        XCTAssertEqual(seen, first)
+        clock.advance(120)
+        let nearby = await router.isNearby(uuid: uuid)
+        XCTAssertFalse(nearby, "past the 30 s route window")
+        seen = await router.lastHeard(uuid: uuid)
+        XCTAssertEqual(seen, first, "the heard time is kept past the window")
+        clock.advance(-120)
+        _ = try await router.set(credentials: vectors.credentials, dps: on)
+        clock.advance(120)
+        seen = await router.lastHeard(uuid: uuid)
+        XCTAssertEqual(seen, first, "an answered command is not an advert")
+        await router.stop()
+        seen = await router.lastHeard(uuid: uuid)
+        XCTAssertNil(seen, "stopped")
     }
 
     func testASilentDeviceFailsWithinTheAttemptBudget() async throws {

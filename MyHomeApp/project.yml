@@ -103,6 +103,8 @@ targets:
         product: HomeSync
       - package: MyHomeCore
         product: DayNight
+      - package: MyHomeCore
+        product: HomeReach
     settings:
       base:
         PRODUCT_NAME: MyHomeMobile

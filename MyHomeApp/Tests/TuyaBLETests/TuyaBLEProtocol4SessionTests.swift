@@ -297,16 +297,19 @@ final class TuyaBLEProtocol4SessionTests: XCTestCase {
         await second.disconnect()
     }
 
-    func testWriteTimesOutWithoutAResponse() async throws {
+    func testWriteWithoutAResponseIsSentNotConfirmed() async throws {
         let device = makeDevice()
         let (session, _) = try await connect(device, response: 0.3)
         device.mute = true
+        let written = LockedFlag()
         do {
-            _ = try await session.set([TuyaBLEDataPoint(id: 1, value: .bool(true))])
-            XCTFail("expected a timeout")
+            _ = try await session.set([TuyaBLEDataPoint(id: 1, value: .bool(true))],
+                                      hooks: TuyaBLEWriteHooks(claim: { true }, written: { written.set() }))
+            XCTFail("expected notConfirmed")
         } catch {
-            guard case TuyaBLEError.timeout = error else { return XCTFail("unexpected \(error)") }
+            XCTAssertEqual(error as? TuyaBLEError, .notConfirmed, "unexpected \(error)")
         }
+        XCTAssertTrue(written.value, "the write went out")
         await session.disconnect()
     }
 

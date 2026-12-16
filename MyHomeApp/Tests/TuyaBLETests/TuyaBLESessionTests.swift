@@ -94,9 +94,9 @@ final class TuyaBLESessionTests: XCTestCase {
         let (session, _) = try await connected(device, config: config(confirm: 0.2))
         do {
             _ = try await session.set([TuyaBLEDataPoint(id: 1, value: .bool(true))])
-            XCTFail("expected a timeout: an ack is not a confirmation")
+            XCTFail("expected notConfirmed: an ack is not a confirmation")
         } catch {
-            XCTAssertEqual(error as? TuyaBLEError, .timeout("device report"))
+            XCTAssertEqual(error as? TuyaBLEError, .notConfirmed, "the frames went out, only the report is missing")
         }
         await session.disconnect()
     }

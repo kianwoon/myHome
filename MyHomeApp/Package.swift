@@ -58,7 +58,10 @@ let package = Package(
         .library(name: "HomeSync", targets: ["HomeSync"]),
         // Day/Night look rule (Foundation only, pure): Day between configured local hours, Night
         // otherwise, independent of the system appearance. Shared with the iOS app.
-        .library(name: "DayNight", targets: ["DayNight"])
+        .library(name: "DayNight", targets: ["DayNight"]),
+        // Reach model (Foundation only, pure): what a device's reachability facts mean (state, power
+        // knowledge, tap outcome) and the one wording table for it. Shared by Mac, iPhone and iPad.
+        .library(name: "HomeReach", targets: ["HomeReach"])
     ],
     dependencies: [
         // Offline speech-to-text, the same engine stack the Pop app ships:
@@ -84,6 +87,7 @@ let package = Package(
                 "CastControl",
                 "HomeAgent",
                 "DayNight",
+                "HomeReach",
                 // The Swift bridge, the app's only backend (HomeBridgeFactory).
                 "NativeBackend",
                 .product(name: "sherpa-onnx", package: "sherpa-onnx"),
@@ -173,6 +177,16 @@ let package = Package(
             name: "DayNightTests",
             dependencies: ["DayNight"],
             path: "Tests/DayNightTests"
+        ),
+        .target(
+            name: "HomeReach",
+            path: "Sources/HomeReach",
+            resources: [.process("Resources")]
+        ),
+        .testTarget(
+            name: "HomeReachTests",
+            dependencies: ["HomeReach"],
+            path: "Tests/HomeReachTests"
         ),
         .testTarget(
             name: "TuyaBLETests",

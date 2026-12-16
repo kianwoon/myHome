@@ -86,4 +86,8 @@ public enum TuyaBLEError: Error, Equatable, Sendable {
     case payloadTooLarge(size: Int, limit: Int)
     /// The device's DEVICE_INFO does not announce Wi-Fi list scanning (combosFlag bit 0 clear or absent).
     case wifiScanUnsupported
+    /// A `set` whose write frames were all sent, but the device gave no confirmation (its report, or for
+    /// protocol 4 its reply) in the time allowed. The change may or may not have happened. Unlike
+    /// `timeout`/`deviceNotFound`/`connectFailed`, the command did reach the radio.
+    case notConfirmed
 }

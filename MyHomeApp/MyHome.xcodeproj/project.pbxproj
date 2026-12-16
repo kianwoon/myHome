@@ -172,7 +172,8 @@
 		B2F12B66001169AD74BC4B47 /* SceneStepRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEB42F1F38644F023914BAD9 /* SceneStepRow.swift */; };
 		B3B78BB70EB1E2A6A54069D7 /* PhoneHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F37CCC50B1938FC52791AFE0 /* PhoneHomeView.swift */; };
 		B6E723036E5D3A37DB635522 /* DayNight in Frameworks */ = {isa = PBXBuildFile; productRef = 9A43FFC8E6FAC952E88C607F /* DayNight */; };
-		B83897D1AB817ECC93E271AB /* MenuContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA216D0C142E0CFF19B47BC6 /* MenuContentView.swift */; };
+		7C1D4E9A2B6F05813A4D7C20 /* HomeReach in Frameworks */ = {isa = PBXBuildFile; productRef = 5E8A3B1D9C7F2046A1B3E5D8 /* HomeReach */; };
+		B83897D1AB817ECC93E271AB /* MenuContentView.swift in Sources */ ={isa = PBXBuildFile; fileRef = EA216D0C142E0CFF19B47BC6 /* MenuContentView.swift */; };
 		B8C2DFF06749DBB98EE6E2B6 /* SessionModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 171A62585042F2E5751B07E2 /* SessionModel.swift */; };
 		B8DF887B6894107B1547C7DD /* GlowTheme.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3FDB77C41C53CBE7F2E7B61D /* GlowTheme.plist */; };
 		B94A95ECB9D108D81FDA8108 /* ItemControlCard+Rows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81D79C5D61713F514F5237DD /* ItemControlCard+Rows.swift */; };
@@ -457,6 +458,7 @@
 				ABA3873BFE4A0FD6751D9EA1 /* RoomFinder in Frameworks */,
 				8F02BC5948469F9888944993 /* HomeSync in Frameworks */,
 				B6E723036E5D3A37DB635522 /* DayNight in Frameworks */,
+				7C1D4E9A2B6F05813A4D7C20 /* HomeReach in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -752,6 +754,7 @@
 				8FE344CE9334086B67589F06 /* RoomFinder */,
 				CB5BB6C0EA812BE15812979F /* HomeSync */,
 				9A43FFC8E6FAC952E88C607F /* DayNight */,
+				5E8A3B1D9C7F2046A1B3E5D8 /* HomeReach */,
 			);
 			productName = MyHomeMobile;
 			productReference = CDB38CF60ED2D1D33C25EFBF /* MyHomeMobile.app */;
@@ -1353,6 +1356,10 @@
 		8FE344CE9334086B67589F06 /* RoomFinder */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = RoomFinder;
+		};
+		5E8A3B1D9C7F2046A1B3E5D8 /* HomeReach */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HomeReach;
 		};
 		9A43FFC8E6FAC952E88C607F /* DayNight */ = {
 			isa = XCSwiftPackageProductDependency;

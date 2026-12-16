@@ -227,5 +227,13 @@ func v4Advertisement(_ vector: [String: Any]) -> TuyaBLEAdvertisement {
                          manufacturerData: vector.bytes("manufacturerHex"))
 }
 
+/// A flag a `@Sendable` closure can raise and a test can read.
+final class LockedFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var raised = false
+    var value: Bool { lock.lock(); defer { lock.unlock() }; return raised }
+    func set() { lock.lock(); raised = true; lock.unlock() }
+}
+
 /// Fixed IV source for reproducible bytes.
 let fixedIV: TuyaBLEIVSource = { [UInt8](repeating: 9, count: 16) }

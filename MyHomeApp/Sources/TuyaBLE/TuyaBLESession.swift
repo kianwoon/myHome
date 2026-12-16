@@ -187,30 +187,58 @@ public actor TuyaBLESession: CustomReflectable {
 
     /// Sends SEND_DPS and returns once the device's own report echoes every DP (within
     /// `confirmTimeout`). The waiter is registered before the write: a report can beat the ack.
-    public func set(_ dataPoints: [TuyaBLEDataPoint]) async throws -> [TuyaBLEDataPoint] {
+    ///
+    /// Once every write frame has gone out, a missing confirmation (timeout) throws `notConfirmed`
+    /// instead of `timeout`; a dropped link still throws `disconnected`, so the caller can tell "sent, not
+    /// confirmed" from "never reached". `hooks` lets a caller gate the write (claim) and learn that it
+    /// went out (written); a refused claim throws before anything is sent.
+    public func set(_ dataPoints: [TuyaBLEDataPoint], hooks: TuyaBLEWriteHooks? = nil) async throws -> [TuyaBLEDataPoint] {
         try ensureOpen()
         guard !dataPoints.isEmpty else { return [] }
-        if expectedProtocol == TuyaBLEWire.protocolVersion4 { return try await setV4(dataPoints) }
+        if expectedProtocol == TuyaBLEWire.protocolVersion4 { return try await setV4(dataPoints, hooks: hooks) }
         let payload = try TuyaBLEDPCodec.encode(dataPoints)
         let waiter = ReportWaiter(remaining: Dictionary(dataPoints.map { ($0.id, $0.value) }) { _, last in last })
         let waiterID = nextWaiterID
         nextWaiterID += 1
         reportWaiters[waiterID] = waiter
         defer { reportWaiters[waiterID] = nil }
+        if let hooks, !hooks.claim() { throw TuyaBLEError.timeout("bluetooth attempt") }
         _ = try await transmit(.sendDPs, payload, responseTo: 0)
-        return try await waiter.outcome.value(timeout: config.confirmTimeout, stage: "device report")
+        hooks?.written()
+        do {
+            return try await waiter.outcome.value(timeout: config.confirmTimeout, stage: "device report")
+        } catch let error as TuyaBLEError where Self.isMissingConfirmation(error) {
+            throw TuyaBLEError.notConfirmed
+        }
+    }
+
+    /// A failure that, after the write went out, only means "no confirmation came back in time".
+    /// A dropped link stays `disconnected`: the caller learns the link is gone.
+    private static func isMissingConfirmation(_ error: TuyaBLEError) -> Bool {
+        if case .timeout = error { return true }
+        return false
     }
 
     /// Protocol 4 write (0x0027). The device's acknowledgement is the confirmation: its response must
     /// answer this request, echo the 5-byte header (version 0 + sequence) and carry result 0. A report
     /// echo is not awaited; the returned DPs are the ones written.
-    private func setV4(_ dataPoints: [TuyaBLEDataPoint]) async throws -> [TuyaBLEDataPoint] {
+    private func setV4(_ dataPoints: [TuyaBLEDataPoint], hooks: TuyaBLEWriteHooks?) async throws -> [TuyaBLEDataPoint] {
         // Like the reference, the datapoint sequence comes from the same counter as the packet sequence.
         let dpSeq = nextSeq
         nextSeq &+= 1
         let payload = try TuyaBLEV4Codec.encodeWrite(seq: dpSeq, dataPoints)
         let header = Array(payload[0..<TuyaBLEV4Codec.writeHeaderSize])
-        let reply = try await request(.sendDPsV4, payload)
+        if let hooks, !hooks.claim() { throw TuyaBLEError.timeout("bluetooth attempt") }
+        let waiter = TuyaBLEOneShot<TuyaBLEMessage>()
+        let seq = try await transmit(.sendDPsV4, payload, responseTo: 0, registering: waiter)
+        defer { responseWaiters[seq] = nil }
+        hooks?.written()
+        let reply: TuyaBLEMessage
+        do {
+            reply = try await waiter.value(timeout: config.responseTimeout, stage: "reply to code \(TuyaBLECode.sendDPsV4.rawValue)")
+        } catch let error as TuyaBLEError where Self.isMissingConfirmation(error) {
+            throw TuyaBLEError.notConfirmed
+        }
         guard reply.code == .sendDPsV4 else { throw TuyaBLEError.badFrame("v4 write reply") }
         try TuyaBLEV4Codec.checkWriteResponse(reply.payload, header: header)
         return dataPoints

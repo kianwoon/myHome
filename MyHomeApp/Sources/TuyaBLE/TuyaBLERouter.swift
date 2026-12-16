@@ -66,6 +66,18 @@ public struct TuyaBLERouterConfig: Sendable, Codable, Equatable {
     }
 }
 
+/// What a caller of `TuyaBLESession.set` can observe about the write: `claim` is asked just before
+/// any frame is sent (false = do not send), `written` is told once all frames have gone out.
+public struct TuyaBLEWriteHooks: Sendable {
+    public let claim: @Sendable () -> Bool
+    public let written: @Sendable () -> Void
+
+    public init(claim: @escaping @Sendable () -> Bool, written: @escaping @Sendable () -> Void) {
+        self.claim = claim
+        self.written = written
+    }
+}
+
 public actor TuyaBLERouter {
     /// One device's serialization state and (while idle) its open session.
     private final class Slot {
@@ -80,7 +92,11 @@ public actor TuyaBLERouter {
     private struct Heard {
         var peripheralID: String
         var protocolVersion: UInt8
+        /// Last advert, or the last time a command was answered (the device is then nearby even
+        /// if it stopped advertising). Drives route choice with `heardWindowSeconds`.
         var at: Date
+        /// Last advert only: what `lastHeard` reports.
+        var advertAt: Date
     }
 
     private let transport: TuyaBLETransport
@@ -158,7 +174,16 @@ public actor TuyaBLERouter {
 
     private func record(_ uuid: String, peripheralID: String, protocolVersion: UInt8) {
         guard running else { return }
-        heard[uuid] = Heard(peripheralID: peripheralID, protocolVersion: protocolVersion, at: now())
+        let seen = now()
+        heard[uuid] = Heard(peripheralID: peripheralID, protocolVersion: protocolVersion, at: seen, advertAt: seen)
+    }
+
+    /// When the last advert from the device was heard; nil when none was heard (or the router is
+    /// stopped). Like `advertisedProtocol` it ignores the heard window, so a caller can apply its own
+    /// longer hold. Only adverts count: an answered command and an open link do not move it.
+    public func lastHeard(uuid: String) -> Date? {
+        guard running else { return nil }
+        return heard[uuid]?.advertAt
     }
 
     /// The Bluetooth protocol (3 or 4) in the last advert heard from the device; nil when none
@@ -190,8 +215,14 @@ public actor TuyaBLERouter {
     /// `attemptTimeoutSeconds`) so the caller can use its next path. Serialized per device:
     /// a second call waits for the first, and reuses its link if still open. A call that gave
     /// up (timed out) never writes afterwards: the caller has moved on to its fallback.
+    /// When the write frames were all sent but the device never confirmed (its report did not come in
+    /// time, or the attempt budget ran out after the write), it throws
+    /// `TuyaBLEError.notConfirmed` instead of a timeout: the change may have happened.
     public func set(credentials: TuyaBLECredentials, dps: [TuyaBLEDataPoint]) async throws -> [TuyaBLEDataPoint] {
-        try await attempt(credentials, op: "set") { session, _ in try await session.set(dps) }
+        try await attempt(credentials, op: "set") { session, attempt in
+            try await session.set(dps, hooks: TuyaBLEWriteHooks(claim: { attempt.claimWrite() },
+                                                                written: { attempt.markWritten() }))
+        }
     }
 
     /// Asks the device for its data points and returns what it reported within
@@ -247,9 +278,28 @@ public actor TuyaBLERouter {
     private final class Attempt: @unchecked Sendable {
         private let lock = NSLock()
         private var gaveUp = false
+        private var wroteFrames = false
         var abandoned: Bool {
             get { lock.lock(); defer { lock.unlock() }; return gaveUp }
             set { lock.lock(); gaveUp = newValue; lock.unlock() }
+        }
+
+        /// The one gate in front of a write: false once the caller gave up, so an abandoned attempt
+        /// never writes. Taken under the same lock as `giveUp`, so the two cannot interleave.
+        func claimWrite() -> Bool {
+            lock.lock(); defer { lock.unlock() }
+            return !gaveUp
+        }
+
+        /// Every write frame has gone out.
+        func markWritten() { lock.lock(); wroteFrames = true; lock.unlock() }
+
+        /// The caller stops waiting. True when the write had already gone out (so the outcome is
+        /// "sent, not confirmed" rather than "never reached").
+        func giveUp() -> Bool {
+            lock.lock(); defer { lock.unlock() }
+            gaveUp = true
+            return wroteFrames
         }
     }
 
@@ -273,10 +323,12 @@ public actor TuyaBLERouter {
             TuyaBLELog.ble.notice("\(tag, privacy: .public) \(op, privacy: .public): done")
             return result
         } catch {
-            attempt.abandoned = true
+            let wrote = attempt.giveUp()
             // Notice level, so a log collect shows which step ran out of time. Errors carry stage
             // names and codes, never keys.
             TuyaBLELog.ble.notice("\(tag, privacy: .public) \(op, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+            // The budget ran out after the write went out: the caller must not read it as "never reached".
+            if wrote, op == "set", case TuyaBLEError.timeout("bluetooth attempt") = error { throw TuyaBLEError.notConfirmed }
             throw error
         }
     }
