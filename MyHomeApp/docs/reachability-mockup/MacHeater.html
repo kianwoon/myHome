@@ -13,8 +13,11 @@ svg{display:block}
 .glass{background:rgba(30,30,36,.52);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
 /* Mac tile: Day glass, dark words (HomeTileView forces the light scheme on Day) */
 .mtile{width:232px;height:136px;box-sizing:border-box;border-radius:20px;padding:12px 14px 12px 20px;display:flex;flex-direction:column;color:#000;
-  background:rgba(255,255,255,.5);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);border:1px solid rgba(255,255,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 10px rgba(0,0,0,.08);position:relative}
+  background:rgba(255,255,255,.34);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);border:1px solid rgba(255,255,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 10px rgba(0,0,0,.08);position:relative}
+/* Selection is ONLY an accent stroke (HomeTileView: strokeBorder accentColor). Lit = ON: stripe + status-colour icon circle. */
 .mtile.sel{outline:3px solid #0A84FF;outline-offset:-3px}
+.mtile.lit::before{content:"";position:absolute;left:7px;top:18px;bottom:18px;width:4px;border-radius:2px;background:#30B0C7;border:.5px solid rgba(0,0,0,.28);box-sizing:border-box;box-shadow:0 0 10px rgba(48,176,199,.45)}
+.mico.lit{background:#30B0C7;color:#000}
 .mico{width:34px;height:34px;border-radius:17px;background:rgba(0,0,0,.09);display:flex;align-items:center;justify-content:center;color:rgba(0,0,0,.85)}
 .mname{margin-top:8px;font-size:14.5px;font-weight:600;line-height:1.2;white-space:nowrap}
 .mstate{margin-top:2px;font-size:12px;line-height:1.2;display:flex;gap:5px;align-items:center;white-space:nowrap;color:rgba(60,60,67,.62)}
@@ -81,19 +84,19 @@ svg{display:block}
     <div class="sec">Rooms</div>
     <a href="#"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#books"/></svg>Study room</a>
     <a href="#"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#bed"/></svg>Master room</a>
-    <a href="#"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#sofa"/></svg>Living room</a>
+    <a href="#" class="cur"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#sofa"/></svg>Living room</a>
     <a href="#"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#fork"/></svg>Dining room</a>
     <a href="#"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#bed"/></svg>Guest room</a>
     <div class="sec">Devices</div>
     <a href="#"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#fanb"/></svg>Fans</a>
-    <a href="#" class="cur"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#therm"/></svg>Climate</a>
+    <a href="#"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#therm"/></svg>Climate</a>
     <a href="#"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#grid"/></svg>Other</a>
     <a href="#" style="margin-top: auto; margin-bottom: 10px"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#gear"/></svg>Settings</a>
   </aside>
 
   <!-- Toolbar: title and summary, then search, Rescan, Details -->
   <header style="position: absolute; left: 210px; right: 0; top: 0; height: 52px; display: flex; align-items: center; padding: 0 14px 0 20px; box-sizing: border-box">
-    <div style="flex: 1; min-width: 0"><div style="font-size: 15px; font-weight: 700; text-shadow: 0 1px 8px rgba(0,0,0,.25)">Climate</div><div style="font-size: 11px; color: rgba(255,255,255,.7)">0 on · 1 device</div></div>
+    <div style="flex: 1; min-width: 0"><div style="font-size: 15px; font-weight: 700; text-shadow: 0 1px 8px rgba(0,0,0,.25)">Living room</div><div style="font-size: 11px; color: rgba(255,255,255,.7)">1 on · 1 unknown</div></div>
     <div class="glass" style="width: 150px; height: 28px; border-radius: 14px; display: flex; align-items: center; gap: 6px; padding: 0 10px; box-sizing: border-box; color: rgba(255,255,255,.7); font-size: 13px"><svg width="13" height="13" viewBox="0 0 24 24"><use href="#search"/></svg>Search</div>
     <div class="glass" style="width: 30px; height: 28px; border-radius: 14px; margin-left: 8px; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24"><use href="#refresh"/></svg></div>
     <div class="glass" style="width: 30px; height: 28px; border-radius: 14px; margin-left: 8px; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24"><use href="#sidebar"/></svg></div>
@@ -101,13 +104,19 @@ svg{display:block}
 
   <!-- Page: one section of fixed-size tiles (HomePageScroll: 28 / 20 padding, 14 gap) -->
   <main style="position: absolute; left: 210px; right: 380px; top: 52px; bottom: 56px; padding: 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
-    <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; text-shadow: 0 1px 8px rgba(0,0,0,.25)"><span>Climate</span><span style="font-weight: 400; color: rgba(255,255,255,.75)">0 of 1 on</span></div>
+    <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; text-shadow: 0 1px 8px rgba(0,0,0,.25)"><span>Living room</span><span style="font-weight: 400; color: rgba(255,255,255,.75)">1 on · 1 unknown</span></div>
     <div style="display: flex; gap: 14px; flex-wrap: wrap">
-      <!-- Heater: S4 on the Mac. Same status words and glyph as the iPhone/iPad tile; glass is not dimmed and the words are not red (R3). -->
+      <!-- Living Fan: on, lit as the real app draws it (stripe + status-colour icon circle) -->
+      <button class="mtile lit">
+        <div class="mico lit"><svg width="17" height="17" viewBox="0 0 24 24"><use href="#fanb"/></svg></div>
+        <div class="mname">Living Fan</div>
+        <div class="mstate">Speed 3</div>
+      </button>
+      <!-- Heater: S4 on the Mac, selected. Unknown is not ON, so the fill and circle are unlit; selection is the accent border only. -->
       <button class="mtile sel">
         <div class="mico"><svg width="17" height="17" viewBox="0 0 24 24"><use href="#therm"/></svg></div>
         <div class="mname">Heater</div>
-        <div class="mstate"><svg width="12" height="12" viewBox="0 0 24 24"><use href="#nosig"/></svg>Not responding</div>
+        <div class="mstate"><svg width="12" height="12" viewBox="0 0 24 24"><use href="#nosig"/></svg>No response</div>
       </button>
     </div>
   </main>
@@ -117,7 +126,7 @@ svg{display:block}
     <!-- Header: badge, name, "room · kind". No power switch: R4 control follows. -->
     <div class="fsec" style="padding: 10px 12px; display: flex; align-items: center; gap: 12px">
       <div style="width:40px;height:40px;border-radius:20px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.7)"><svg width="20" height="20" viewBox="0 0 24 24"><use href="#therm"/></svg></div>
-      <div style="min-width:0"><div style="font-size:13px;font-weight:700">Heater</div><div style="font-size:10px;color:rgba(255,255,255,.6)">No room · Climate</div></div>
+      <div style="min-width:0"><div style="font-size:13px;font-weight:700">Heater</div><div style="font-size:10px;color:rgba(255,255,255,.6)">Living room · Climate</div></div>
     </div>
 
     <!-- 1. Control first: R4 (no switch, two buttons) and R5 ("Unknown": the Mac has no source for the value) -->
@@ -138,7 +147,6 @@ svg{display:block}
           <button class="gbtn row" aria-expanded="true"><span>What to try</span><svg width="16" height="16" viewBox="0 0 24 24" style="transform: rotate(180deg)"><use href="#chev"/></svg></button>
           <div class="steps">
             <div class="step"><b>1</b><span>Take your iPhone next to it and use Connect to Wi‑Fi on its page.</span></div>
-            <div class="step"><b>2</b><span>Move closer: Bluetooth reaches about one room.</span></div>
           </div>
         </div>
       </div>
@@ -146,7 +154,7 @@ svg{display:block}
 
     <!-- 3. Everything else as today -->
     <div class="fsec">
-      <div class="frow"><span>Room</span><span class="sec2">None</span></div>
+      <div class="frow"><span>Room</span><span class="sec2">Living room</span></div>
       <div class="frow"><span>Name</span><span style="display:flex;align-items:center;gap:8px"><span class="sec2">Heater</span><button class="mbtn">Rename…</button></span></div>
     </div>
   </aside>

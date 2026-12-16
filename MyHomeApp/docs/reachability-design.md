@@ -28,6 +28,12 @@ Every line the apps show must come from this table. Nothing may be shown without
 | Cloud's last report from the device | cloud `dpMaxTime` (last data report, ms). This is **not** "offline since". | same | memory | from the first fetch |
 | Heard over Bluetooth by *this* device, when | Mac's Tuya Bluetooth nearby set (not logged today; add a line) | `TuyaBLERoute.nearby` + last heard time | memory | unknown until heard |
 | Last value confirmed, how, when | LAN/cloud/Bluetooth read | cloud/Bluetooth read | memory | none → "Unknown" |
+| Last value the cloud kept | cloud device list (dps) + `dpMaxTime` | same | memory (fetched each launch) | from the first fetch |
+
+**About the cloud's kept value.**
+- When the cloud says offline, its kept value is the last one the device reported.
+- `dpMaxTime` is the time of the device's last report of *any* value, not necessarily this one, so the wording is "at last report": "Was on · at last report 13 Dec".
+- Our own reads take priority over the cloud's kept value. This works on first launch, with no stored history.
 
 Example wording from real data:
 - Heater: "Cloud: offline · last report 20:03, 13 Dec" (dpMaxTime 1797163439827).
@@ -46,11 +52,26 @@ Example wording from real data:
 - On the Mac this alone fixes the Heater: the tap tries the Mac's Bluetooth.
 
 **R4. Unknown state never shows a toggle.** When the value isn't confirmed, the control shows separate **Turn on** and **Turn off** buttons, not a switch sitting at a guessed position. That matters for a heater: a blind toggle could switch it the wrong way.
+- **The tile.** Tapping the tile of an unconfirmed device opens its page (iPhone/iPad) or its panel (Mac). It never toggles.
+- **Voice, scenes and schedules** follow the same rule:
+  - "Turn on the heater" is an explicit on, so it is allowed.
+  - "Toggle" or "switch" on an unconfirmed device asks or refuses.
+  - The result is reported with the tap outcomes below.
+
+**R4a. Every tap ends in one of three outcomes, inside a time budget.**
+- While trying, the control shows "Trying…" for up to `tapBudgetSeconds` (a setting).
+- The outcome is then one of:
+  - **Done:** the device confirmed the new value.
+  - **Sent, not confirmed:** the write went out (for example over Bluetooth) but no confirmation came back before the budget ran out. The value shows as "Unknown", never as the value we asked for.
+  - **Didn't respond · tried …:** nothing reached the device.
 
 **R5. Stale values say so.** An unconfirmed value shows "Was on · 3 days ago" (from the last confirmed read) or "Unknown". It never shows a plain ON or OFF.
 
 **R6. States change on evidence, with a hold.**
-- **S3 (nearby) → S4.** Only after the device hasn't been heard for `nearbyHoldSeconds`, a setting (e.g. 5 minutes), *and* a probe failed. The 30-second heard window alone never flips the screen.
+- **S3 (nearby) → S4.** Only after the device's Bluetooth adverts have been silent for `nearbyHoldSeconds`, a setting (e.g. 5 minutes).
+  - Hearing adverts is passive listening: no connection, so it is allowed under R7.
+  - The 30-second heard window alone never flips the screen.
+  - A failed tap or Check again ends the hold early.
 - **Never "online" from Bluetooth alone.** Being heard over Bluetooth makes a device S3, never S1/S2.
 - **During a probe** the status reads "Checking…".
 
@@ -58,6 +79,10 @@ Example wording from real data:
 - a device page or the Mac panel opens,
 - the person taps Check again, or
 - the person changes a control.
+
+Listening for adverts continues as today: it makes no connection.
+
+**Consequence.** A Bluetooth read goes stale. After `bluetoothValueFreshSeconds` (a setting), the tile changes from "Off" to "Was off · 12 min ago". **This is a user choice (§10):** tiles stop updating over Bluetooth by themselves.
 
 This removes the contention seen on 2026-12-16 (two devices connecting in the same second, reads holding the link while Send waited). It also stops one app from grabbing a fan mid-join while another app is sending to it. The cloud and LAN sweeps stay as they are.
 
@@ -74,8 +99,8 @@ This removes the contention seen on 2026-12-16 (two devices connecting in the sa
 | S1 | Ready · home Wi‑Fi | answered on LAN recently (Mac only) | live value | normal |
 | S2 | Ready · cloud | cloud online | live value | normal |
 | S3 | Nearby | cloud offline/unknown, no LAN, heard over Bluetooth by this device within the hold | value read over Bluetooth, else "Was … · age" / "Unknown"; Bluetooth glyph | work while near; R4 when unconfirmed |
-| S4 | Not responding | no path answered; not heard within the hold | "Not responding"; no-signal glyph | tappable (R3); R4 buttons |
-| S5 | Gone quiet | cloud's last report older than `quietAfterDays` (a setting) | "Last report 25 Feb" | as S4, plus **Hide from Home** |
+| S4 | Not responding | no path answered; not heard within the hold | "No response" (page: "Not responding"); no-signal glyph | tappable (R3); R4 buttons |
+| S5 | Gone quiet | cloud's last report older than `quietAfterDays` (a setting) | "Quiet · 25 Feb" (page: "Last report 25 Feb") | as S4, plus **Hide from Home** |
 
 Devices that are Bluetooth-only (Briturn lights, Kitchen Fan) are S3 when heard and S4 otherwise. Their page says "Bluetooth device · works when you're nearby", and the same wording appears on every app.
 
@@ -84,7 +109,7 @@ Devices that are Bluetooth-only (Briturn lights, Kitchen Fan) are S3 when heard 
 **Tile (all apps):**
 - One status line, with an optional path glyph in the secondary text style.
 - Full size and tappable. No grey-out, no red banner.
-- Status text must fit one line at the narrowest tile ("Not responding", "Last report 25 Feb").
+- Status text must fit one line at the narrowest tile ("No response", "Quiet · 25 Feb") at the real tile metrics. Tiles use the short keys and pages the full ones, on every app; shorten the words, never the tile.
 
 **Device page / Mac panel, in this order:**
 1. **Control first.** It is live, or follows R4/R5. A result line under it after a tap: "Didn't respond · tried cloud and Bluetooth".
@@ -106,6 +131,8 @@ Devices that are Bluetooth-only (Briturn lights, Kitchen Fan) are S3 when heard 
 | reach.checking | Checking… |
 | reach.notResponding | Not responding |
 | reach.lastReport | Last report %@ |
+| reach.tile.quiet | Quiet · %@ |
+| reach.tile.noResponse | No response |
 | reach.wasValue | Was %@ · %@ |
 | reach.unknown | Unknown |
 | reach.connected | Connected · %@ |
@@ -124,20 +151,30 @@ Devices that are Bluetooth-only (Briturn lights, Kitchen Fan) are S3 when heard 
 | Device | Facts (source) | Mac | iPhone near it | iPhone away |
 |---|---|---|---|---|
 | Heater | cloud offline, last report 20:03, 13 Dec; iPhone Bluetooth read 1 value at 17:39 | S4 until a tap tries the Mac's Bluetooth (in range unknown) | S3, "Off" read over Bluetooth, Connect to Wi‑Fi | S4 "Not responding", Turn on / Turn off |
-| Dining Fan | cloud offline, last report 20:12, 13 Dec; cloud value "on" is stale | S4, "Was on · 3 days ago" | S3, Connect to Wi‑Fi | S4 |
+| Dining Fan | cloud offline, last report 20:12, 13 Dec; cloud kept "on" | S4, "Was on · at last report 13 Dec" | S3, Connect to Wi‑Fi | S4, "Was on · at last report 13 Dec" |
 | Master fan | back online 17:45, LAN 192.168.4.40 | S1 | S2 | S2 |
 | Kitchen Fan | Bluetooth-only, never on Wi‑Fi | S4 (Bluetooth device) | S3 (Bluetooth device), Connect to Wi‑Fi | S4 (Bluetooth device) |
-| Air filter | cloud offline, last report 25 Feb | S5 "Last report 25 Feb" | S5 | S5 |
+| Air filter | cloud offline, last report 25 Feb | S5 "Quiet · 25 Feb" | S5 | S5 |
 | Living Fan | online, LAN | S1 | S2 | S2 |
 
-Rooms (real): Study room, Master room, Living room, Dining room, Guest room.
+Rooms (real, from the cloud's room map):
+- Heater and Living Fan: Living room.
+- Dining Fan: Dining room.
+- Master fan and Air filter: Master room.
+- Kitchen Fan: no room.
+
+**Counts.** An unknown device is not counted as off. "0 of 1 on" becomes "1 unknown" in a room or page header.
 
 ## 8. Open, to settle by test (not blocking the design)
 
 1. **Connect to Wi‑Fi's success rate.** It has one success, of unproven cause: the Master fan 17:45, but the 16:23 send did not join. The Dining Fan and Heater sends are the test.
 2. **Mac in Bluetooth range.** Is the Heater in range of the Mac? Add a log line for the Mac's nearby set, and check its 2.5 s connect timeout against the iPhone's 6 s.
 3. **Power cycle.** One real test before "Switch it off at the wall" enters R8.
-4. **Rejoin doc.** `docs/tuya-wifi-rejoin.md` still says no rejoin path exists. Amend it with the 17:45 result.
+4. **Rejoin doc.** Done: `docs/tuya-wifi-rejoin.md` now records the 17:45 result.
+5. **Fans read nothing over Bluetooth.** The Master fan returns 0 data points over Bluetooth. If the Dining Fan is the same product, a fan in S3 always shows "Unknown" or the cloud's kept value, and its control is R4 buttons.
+6. **The Mac's Tuya reach is not logged.** `DeviceStore.swift:385` logs Briturn reach only; Tuya's `tuyaPath` logs nothing. Over 8 h, no Mac line names the Heater or Master fan. Add the line before the live check.
+7. **Mac Bluetooth reads.** The Mac's `tuyaBLE` config has no `statusWindowSeconds` (it is optional, `TuyaBLERouter.swift:28`). Confirm what a Mac status read does without it before R7's on-demand reads rely on it.
+8. **`MyHome-bridge.log`.** It was last written on 8 Dec (the removed Python bridge). Its "arp table unreadable" lines are stale and say nothing about today's Mac.
 
 ## 9. Build plan (after go-ahead)
 
@@ -147,3 +184,10 @@ Rooms (real): Study room, Master room, Living room, Dining room, Guest room.
 4. **Speakers, Cast, Briturn:** feed the same states.
 5. **Phase 2 (optional):** share Bluetooth sightings over HomeSync.
 6. **Live check** on the Heater and Dining Fan, with the Mac and iPhone side by side.
+
+## 10. Your choices
+
+1. **Tiles stop updating over Bluetooth by themselves (R7).** This trades live Bluetooth values on Home for reliable Connect to Wi‑Fi and taps.
+2. **Share Bluetooth sightings between apps (HomeSync, phase 2).** The Mac could then say "Your iPhone reached it at 17:39".
+3. **Hide from Home (S5).** Devices silent for a long time (Air filter, Study light, Main power ×2) can be hidden. They stay in Settings and come back by themselves when they report again.
+4. **Go-ahead to build** (§9).

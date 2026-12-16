@@ -9,9 +9,9 @@ button{font:inherit;color:inherit;border:0;margin:0;cursor:pointer;text-align:le
 svg{display:block}
 .glass{background:rgba(30,30,36,.52);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
 /* Tile: identical on iPhone Home and iPad Home. Status is always ONE line. */
-.tile{min-height:64px;box-sizing:border-box;border-radius:20px;padding:10px;display:flex;align-items:center;gap:8px;transition:background .25s}
+.tile{min-height:64px;box-sizing:border-box;border-radius:20px;padding:10px 12px;display:flex;align-items:center;gap:10px;transition:background .25s}
 .tile.on{background:rgba(255,255,255,.94);color:#000;box-shadow:0 2px 12px rgba(0,0,0,.12)}
-.ico{width:28px;height:28px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;color:#fff}
+.ico{width:32px;height:32px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;color:#fff}
 .tmeta{min-width:0;flex:1}
 .tname{font-size:15px;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tstate{font-size:13px;line-height:1.2;display:flex;gap:4px;align-items:center;white-space:nowrap;color:rgba(255,255,255,.78)}
@@ -44,17 +44,17 @@ svg{display:block}
       <h2 class="sect">Devices</h2>
       <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
         <!-- S2 cloud: live value -->
-        <button class="tile on"><div class="ico" style="color:#30B0C7"><svg width="24" height="24" viewBox="0 0 24 24"><use href="#fan"/></svg></div><div class="tmeta"><div class="tname">Living Fan</div><div class="tstate">Speed 3</div></div></button>
+        <button class="tile on"><div class="ico" style="color:#30B0C7"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#fan"/></svg></div><div class="tmeta"><div class="tname">Living Fan</div><div class="tstate">Speed 3</div></div></button>
         <!-- S2 cloud: live value -->
-        <button class="tile glass"><div class="ico"><svg width="24" height="24" viewBox="0 0 24 24"><use href="#fan"/></svg></div><div class="tmeta"><div class="tname">Master fan</div><div class="tstate">Off</div></div></button>
+        <button class="tile glass"><div class="ico"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#fan"/></svg></div><div class="tmeta"><div class="tname">Master fan</div><div class="tstate">Off</div></div></button>
         <!-- S3 nearby: value read over Bluetooth by this iPhone -->
-        <button class="tile glass"><div class="ico"><svg width="24" height="24" viewBox="0 0 24 24"><use href="#heater"/></svg></div><div class="tmeta"><div class="tname">Heater</div><div class="tstate"><svg width="13" height="13" viewBox="0 0 24 24"><use href="#bt"/></svg>Off</div></div></button>
+        <button class="tile glass"><div class="ico"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#heater"/></svg></div><div class="tmeta"><div class="tname">Heater</div><div class="tstate"><svg width="13" height="13" viewBox="0 0 24 24"><use href="#bt"/></svg>Off</div></div></button>
         <!-- S4 not responding -->
-        <button class="tile glass"><div class="ico"><svg width="24" height="24" viewBox="0 0 24 24"><use href="#fan"/></svg></div><div class="tmeta"><div class="tname">Dining Fan</div><div class="tstate"><svg width="13" height="13" viewBox="0 0 24 24"><use href="#nosig"/></svg>Not responding</div></div></button>
+        <button class="tile glass"><div class="ico"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#fan"/></svg></div><div class="tmeta"><div class="tname">Dining Fan</div><div class="tstate"><svg width="13" height="13" viewBox="0 0 24 24"><use href="#nosig"/></svg>No response</div></div></button>
         <!-- S4 Bluetooth-only device: "Not responding" + Bluetooth glyph -->
-        <button class="tile glass"><div class="ico"><svg width="24" height="24" viewBox="0 0 24 24"><use href="#fan"/></svg></div><div class="tmeta"><div class="tname">Kitchen Fan</div><div class="tstate"><svg width="13" height="13" viewBox="0 0 24 24"><use href="#bt"/></svg>Not responding</div></div></button>
+        <button class="tile glass"><div class="ico"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#fan"/></svg></div><div class="tmeta"><div class="tname">Kitchen Fan</div><div class="tstate"><svg width="13" height="13" viewBox="0 0 24 24"><use href="#bt"/></svg>No response</div></div></button>
         <!-- S5 gone quiet -->
-        <button class="tile glass"><div class="ico"><svg width="24" height="24" viewBox="0 0 24 24"><use href="#filter"/></svg></div><div class="tmeta"><div class="tname">Air filter</div><div class="tstate">Last report 25 Feb</div></div></button>
+        <button class="tile glass"><div class="ico"><svg width="26" height="26" viewBox="0 0 24 24"><use href="#filter"/></svg></div><div class="tmeta"><div class="tname">Air filter</div><div class="tstate">Quiet · 25 Feb</div></div></button>
       </div>
     </section>
   </div>
