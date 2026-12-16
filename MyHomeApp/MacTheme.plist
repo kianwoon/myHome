@@ -60,6 +60,11 @@
 			<key>r</key>
 			<integer>0</integer>
 		</dict>
+		<key>macHUD</key>
+		<dict>
+			<key>radius</key>
+			<integer>12</integer>
+		</dict>
 		<key>macPanel</key>
 		<dict>
 			<key>closeTimeout</key>

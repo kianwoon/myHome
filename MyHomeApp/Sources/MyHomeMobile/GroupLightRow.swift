@@ -25,8 +25,9 @@ struct GroupLightRow: View {
             .padding(.leading, tile.stripeGap)
             .frame(maxWidth: .infinity, alignment: .leading)
             .lightStripe(colour)
-            .glowGlass(in: shape)
+            // Offline dims the content, never the glass (as `TileView`).
             .opacity(row.device.online ? 1 : GlowTheme.metrics.glass.dimmedOpacity)
+            .glowGlass(in: shape)
             .stateMotion(value: lit)
     }
 }

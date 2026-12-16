@@ -77,8 +77,10 @@ struct HomeTileView: View {
             // The stripe is part of the glass's content, as the words are: drawn over the glass it is
             // blurred into it (2026-12-16, real build).
             .overlay { if lit, let look { HomeLightStripe(colour: tint, look: look, night: night) } }
-            .homeGlass(in: shape, interactive: true)
+            // An unavailable tile dims its content, never the glass: glass below full opacity stops
+            // sampling the wallpaper properly (Apple's Liquid Glass guidance).
             .opacity(unavailable ? (look?.glass.dimmedOpacity ?? 1) : 1)
+            .homeGlass(in: shape, interactive: true)
             .overlay { if selected { shape.strokeBorder(Color.accentColor, lineWidth: TileMetrics.selectionWidth) } }
             .contentShape(shape)
             .onTapGesture(perform: select)

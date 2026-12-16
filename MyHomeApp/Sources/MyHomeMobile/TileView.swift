@@ -91,10 +91,12 @@ struct TileView: View {
         // The glass is the face's own (not a background): inside a `GlassEffectContainer` a glass
         // background is drawn over the tile's words. The stripe is part of that content too: drawn
         // over the glass it is blurred into it (2026-12-16, real Mac build).
+        // Offline dims the content, never the glass: glass below full opacity stops sampling the
+        // wallpaper properly (Apple's Liquid Glass guidance).
         face.lightStripe(lit ? tint : nil)
+            .opacity(offline ? glass.dimmedOpacity : 1)
             .glowGlass(in: shape, interactive: true)
             .contentShape(shape)
-            .opacity(offline ? glass.dimmedOpacity : 1)
             .stateMotion(value: lit)
     }
 

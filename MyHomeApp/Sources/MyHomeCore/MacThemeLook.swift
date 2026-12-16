@@ -132,6 +132,11 @@ public struct MacGlowLook: Decodable, Sendable {
         public let closeTimeout: Double
     }
     public let macPanel: MacPanel
+    /// The voice pop-up's Liquid Glass corner radius (points).
+    public struct MacHUD: Decodable, Sendable {
+        public let radius: Double
+    }
+    public let macHUD: MacHUD
     /// The tile's inline slider (design board "Device tiles"): a thin track and a paper thumb. On an
     /// off (glass) tile the track and fill are paper at Night and ink by Day at these opacities; on
     /// a lit tile the track is `onTrack` and the fill the item's own colour.
@@ -222,7 +227,7 @@ public struct MacGlowLook: Decodable, Sendable {
             && unit.allSatisfy { (0...1).contains($0) }
             && settings.sliderWidth > 0 && settings.valueWidth > 0
             && settings.rowSpacing >= 0 && settings.captionSpacing >= 0
-            && macPanel.closeTimeout > 0
+            && macPanel.closeTimeout > 0 && macHUD.radius >= 0
             && tile.radius >= 0 && sceneCard.capsuleHeight > 0 && sceneCard.nameSize > 0 && typeColour.minContrast >= 1 && typeColour.darkenStep >= 0
     }
 }

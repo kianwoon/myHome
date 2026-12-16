@@ -225,7 +225,8 @@ struct HotkeyHUDView: View {
         }
         .padding(12)
         .frame(width: 380, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        // Liquid Glass, as a floating layer above other apps should be (it replaced `.regularMaterial`).
+        .homeGlass(in: RoundedRectangle(cornerRadius: MacTheme.look?.macHUD.radius ?? 0, style: .continuous))
     }
 
     private var confirmButtons: some View {
