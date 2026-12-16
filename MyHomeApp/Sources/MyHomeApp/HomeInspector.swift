@@ -50,7 +50,8 @@ struct HomeInspector: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            HomeIconBadge(systemName: iconName, state: badgeState, diameter: 40)
+            HomeIconBadge(systemName: iconName, state: badgeState, diameter: 40,
+                          kind: entry.isLight ? .light : primary?.kind)
             VStack(alignment: .leading, spacing: 2) {
                 Text(store.title(for: entry)).font(.headline).lineLimit(2)
                 Text(caption).font(.caption).foregroundStyle(.secondary).lineLimit(1)

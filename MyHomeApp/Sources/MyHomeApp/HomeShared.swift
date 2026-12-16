@@ -84,11 +84,14 @@ extension DeviceStore {
     }
 }
 
-/// Round icon badge: filled in the light's colour when lit, accent when on, grey when off.
+/// Round icon badge, the tile's lit icon: filled in the light's colour when lit, in its type's colour
+/// when on (the accent without a kind), grey when off; the glyph in the contrast ink on a filled badge.
 struct HomeIconBadge: View {
     let systemName: String
     let state: HomeRowState
     var diameter: CGFloat = 28
+    /// The type of what the badge stands for; its colour fills the badge while on.
+    var kind: DeviceKind? = nil
 
     var body: some View {
         Image(systemName: systemName)
@@ -99,21 +102,18 @@ struct HomeIconBadge: View {
             .accessibilityHidden(true)
     }
 
-    private var fill: AnyShapeStyle {
+    /// The colour that fills a badge that is lit or on; nil when off.
+    private var onColour: Color? {
         switch state {
-        case .lit(let colour): return AnyShapeStyle(colour)
-        case .on: return AnyShapeStyle(Color.accentColor)
-        case .off, .unavailable: return AnyShapeStyle(.quaternary)
+        case .lit(let colour): return colour
+        case .on: return kind?.statusColour ?? .accentColor
+        case .off, .unavailable: return nil
         }
     }
 
-    private var foreground: AnyShapeStyle {
-        switch state {
-        case .lit: return AnyShapeStyle(Color.black.opacity(0.75))
-        case .on: return AnyShapeStyle(Color.white)
-        case .off, .unavailable: return AnyShapeStyle(.secondary)
-        }
-    }
+    private var fill: AnyShapeStyle { onColour.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.quaternary) }
+
+    private var foreground: AnyShapeStyle { onColour.map { AnyShapeStyle($0.contrastInk) } ?? AnyShapeStyle(.secondary) }
 }
 
 /// Icon, name and one state line. Rows add their control after this.
@@ -124,10 +124,12 @@ struct HomeRowLabel: View {
     let subtitle: String
     /// Battery percent (0...100); nil hides the battery reading.
     var battery: Double? = nil
+    /// The item's type, whose colour fills the badge while on.
+    var kind: DeviceKind? = nil
 
     var body: some View {
         HStack(spacing: 10) {
-            HomeIconBadge(systemName: systemName, state: state)
+            HomeIconBadge(systemName: systemName, state: state, kind: kind)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).lineLimit(1)
                 HStack(spacing: 8) {

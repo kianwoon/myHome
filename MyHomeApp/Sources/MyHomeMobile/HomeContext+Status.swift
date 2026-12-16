@@ -8,7 +8,7 @@ struct OnGlyph: Identifiable, Equatable {
 }
 
 /// One device type a card holds: its icon, and whether something of that type is on (or open).
-/// `tint` is the colour of the glyph on the near-white circle; unused when nothing is lit.
+/// `tint` is the status colour that fills the circle (a tile's lit icon); unused when nothing is lit.
 struct TypeGlyph: Identifiable, Equatable {
     let id: String
     let symbol: String
@@ -118,7 +118,7 @@ extension HomeContext {
             guard let on = isOn(item) else { countUnread(item, layout: layout, into: &status); continue }
             status.switchable = true
             if on, !isOffline(item) {
-                status.on.append(OnGlyph(id: item.key, symbol: layout.icon(for: item), tint: iconColour(item, layout: layout)))
+                status.on.append(OnGlyph(id: item.key, symbol: layout.icon(for: item), tint: statusColour(item, layout: layout)))
             }
         }
         status.types = typeGlyphs(items, layout: layout)
@@ -149,7 +149,7 @@ extension HomeContext {
             let litItem = group.items.first { isLit($0, layout: layout) }
             let shown = litItem ?? group.items[0]
             let glyph = TypeGlyph(id: String(describing: group.kind), symbol: layout.icon(for: shown), lit: litItem != nil,
-                                  tint: litItem.map { iconColour($0, layout: layout) } ?? .clear)
+                                  tint: litItem.map { statusColour($0, layout: layout) } ?? .clear)
             let count = group.items.reduce(0) { $0 + HomeContents.count(of: $1) }
             return (rank: [litItem == nil ? 1 : 0, -count, index], glyph: glyph)
         }

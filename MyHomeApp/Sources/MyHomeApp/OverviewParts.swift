@@ -157,7 +157,7 @@ struct RoomCardsGrid: View {
                 if onKinds.isEmpty {
                     HomeIconBadge(systemName: RoomIcon.icon(for: room), state: .off)
                 } else {
-                    ForEach(onKinds, id: \.self) { HomeIconBadge(systemName: $0.iconName, state: .on) }
+                    ForEach(onKinds, id: \.self) { HomeIconBadge(systemName: $0.iconName, state: .on, kind: $0) }
                 }
             }
             Text(room).font(.headline).lineLimit(1).padding(.top, 4)
