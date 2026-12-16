@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reachability: iPhone Dining Fan page (S4, away)</title>
+<style>
+body{margin:0}
+button{font:inherit;color:inherit;border:0;margin:0;cursor:pointer;text-align:left;background:none;padding:0}
+svg{display:block}
+.glass{background:rgba(30,30,36,.52);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.sect{margin:0;font-size:20px;font-weight:700;color:#fff;display:flex;align-items:center;gap:4px;text-shadow:0 1px 8px rgba(0,0,0,.25)}
+/* Connection section: identical on iPhone page and Mac panel */
+.conn{border-radius:20px;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.fact{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.3;color:rgba(255,255,255,.92)}
+.fact svg{margin-top:2px;flex:0 0 auto;color:rgba(255,255,255,.78)}
+.acts{display:flex;flex-direction:column;gap:8px;border-top:1px solid rgba(255,255,255,.16);padding-top:12px}
+.pbtn,.gbtn{height:44px;border-radius:22px;box-sizing:border-box;padding:0 16px;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px}
+.pbtn{background:rgba(255,255,255,.94);color:#000}
+.gbtn{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.16);color:#fff}
+.gbtn.row{justify-content:space-between}
+.steps{display:flex;flex-direction:column;gap:8px;padding:2px 4px 0;font-size:14px;line-height:1.35;color:rgba(255,255,255,.92)}
+.step{display:flex;gap:10px;align-items:flex-start}
+.step b{width:20px;height:20px;border-radius:10px;background:rgba(255,255,255,.2);font-size:12px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+/* Control card */
+.ctl{border-radius:20px;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.ctl .top{display:flex;align-items:center;gap:12px}
+.ctl .sub{font-size:13px;line-height:1.25;color:rgba(255,255,255,.78);margin-top:2px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.res{font-size:13px;line-height:1.25;display:flex;gap:6px;align-items:center;color:rgba(255,255,255,.78)}
+.res svg{flex:0 0 auto}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="bt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7l11 10-5.5 5V2L17 7 6 17"/></symbol>
+  <symbol id="nosig" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.8a10 10 0 0 1 13 0M9 16.3a5 5 0 0 1 6 0M4 3l16 18"/></symbol>
+  <symbol id="cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M7 19a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 11a4 4 0 0 1-.5 8z"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></symbol>
+</svg>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; color: #fff; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; box-sizing: border-box; background: linear-gradient(180deg,#4C7BAA 0%,#6F93B3 34%,#9C8462 68%,#6A4A2A 100%)">
+  <div style="position: absolute; inset: 0; overflow-y: auto; padding: 56px 20px 120px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <button aria-label="Back" class="glass" style="width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    </div>
+    <div style="margin-top: -4px">
+      <h1 style="margin: 0; font-size: 34px; font-weight: 700; text-shadow: 0 1px 10px rgba(0,0,0,.25)">Dining Fan</h1>
+    </div>
+
+    <!-- 1. Control first: R4 (no toggle; two buttons), R5 (stale value says so) -->
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <div class="glass ctl">
+        <div class="top">
+          <div style="flex: 1; min-width: 0"><div style="font-size: 17px; font-weight: 600">Power</div><div class="sub">Was on · 3 days ago</div></div>
+        </div>
+        <div class="pair">
+          <button class="gbtn" style="justify-content:center">Turn on</button>
+          <button class="gbtn" style="justify-content:center">Turn off</button>
+        </div>
+        <div class="res"><svg width="14" height="14" viewBox="0 0 24 24"><use href="#nosig"/></svg><span>Didn't respond · tried cloud</span></div>
+      </div>
+    </section>
+
+    <!-- 2. Connection: expanded (S4) -->
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <h2 class="sect">Connection</h2>
+      <div class="glass conn">
+        <div class="fact"><svg width="18" height="18" viewBox="0 0 24 24"><use href="#cloud"/></svg><span>Cloud: offline · last report 20:12, 13 Dec</span></div>
+        <div class="fact"><svg width="18" height="18" viewBox="0 0 24 24"><use href="#bt"/></svg><span>Bluetooth: not heard by this iPhone</span></div>
+        <div class="acts">
+          <button class="gbtn">Check again</button>
+          <button class="gbtn row" aria-expanded="true"><span>What to try</span><svg width="16" height="16" viewBox="0 0 24 24" style="transform: rotate(180deg)"><use href="#chev"/></svg></button>
+          <div class="steps">
+            <div class="step"><b>1</b><span>Move closer: Bluetooth reaches about one room.</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <nav aria-label="Sections" class="glass" style="position: absolute; left: 50%; transform: translateX(-50%); bottom: 26px; width: 324px; height: 62px; border-radius: 31px; display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px; box-sizing: border-box">
+    <a href="#" style="color: #fff; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 10px; font-weight: 600">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+    <a href="#" aria-current="page" style="border-radius: 27px; background: rgba(255,255,255,.22); color: #FF9F0A; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 10px; font-weight: 600">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>Rooms</a>
+    <a href="#" style="color: #fff; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 10px; font-weight: 600">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 6.3L21 10l-6.8 1.7L12 18l-2.2-6.3L3 10l6.8-1.7z"/></svg>Scenes</a>
+    <a href="#" style="color: #fff; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 10px; font-weight: 600">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M19 11a7 7 0 0 1-14 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 18v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Voice</a>
+  </nav>
+</div>
+</body>
+</html>

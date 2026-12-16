@@ -22,6 +22,15 @@ are NOT in these AARs; claims about "what the app does" are [?] unless stated.
 
 ## 0. Bottom line
 
+> **Live result, 2026-12-16, overrides the "no non-destructive path" conclusion below.**
+> - **What happened.** The Master fan is protocol 3, Wi‑Fi-first, bound and offline since Dec 7. It rejoined Wi‑Fi after one cmd 28 send over Bluetooth:
+>   - sent 17:45:23, reply status 0;
+>   - no cmd 34 or 30 change while the link was held;
+>   - link released 17:46:23;
+>   - found online, LAN 192.168.4.40, around 17:50.
+> - **Why is still unproven.** A send at 16:23 also got status 0 and had not joined by 16:28. What differed is unknown: the password was not logged then, and background Bluetooth reads were competing for the link. Releasing the link at once (now the default) is a guess, not a proven cause.
+> - **Next test:** the Dining Fan and Heater sends.
+
 1. For a protocol-3 combo (deviceType 301/304/305/306/307, any 3xx) the BLE session class is `P2SecurityProtocolDelegate` (`BLE/bqbqbdd`),
    not the protocol-4 class the old spec traced. [C `BLE/qqdqqpq.java:10-43`]
 2. **Command 28 (`sendWifiInfo`) has exactly one caller in the whole SDK: `PlugPlayActivator.startWifiEnable` (sendChannel 1002).**

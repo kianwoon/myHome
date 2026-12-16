@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reachability: Mac Heater (S4 on the Mac)</title>
+<style>
+/* Built from the real Mac source: HomeWindow (NavigationSplitView: sidebar 170-260, page, inspector 300-560 ideal 360),
+   HomeTileView (232 x 136, radius 20, icon 34, name 14.5, state 12), HomeInspector (grouped Form: header, sections),
+   MacTheme.plist (Day wallpaper, sidebarTint #141E32 at .3, panel widths) and CommandBarView pinned under the window. */
+body{margin:0}
+button{font:inherit;color:inherit;border:0;margin:0;cursor:pointer;text-align:left;background:none;padding:0}
+svg{display:block}
+.glass{background:rgba(30,30,36,.52);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+/* Mac tile: Day glass, dark words (HomeTileView forces the light scheme on Day) */
+.mtile{width:232px;height:136px;box-sizing:border-box;border-radius:20px;padding:12px 14px 12px 20px;display:flex;flex-direction:column;color:#000;
+  background:rgba(255,255,255,.5);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);border:1px solid rgba(255,255,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 10px rgba(0,0,0,.08);position:relative}
+.mtile.sel{outline:3px solid #0A84FF;outline-offset:-3px}
+.mico{width:34px;height:34px;border-radius:17px;background:rgba(0,0,0,.09);display:flex;align-items:center;justify-content:center;color:rgba(0,0,0,.85)}
+.mname{margin-top:8px;font-size:14.5px;font-weight:600;line-height:1.2;white-space:nowrap}
+.mstate{margin-top:2px;font-size:12px;line-height:1.2;display:flex;gap:5px;align-items:center;white-space:nowrap;color:rgba(60,60,67,.62)}
+.mstate svg{flex:0 0 auto}
+/* Sidebar */
+.side a{height:28px;padding:0 10px;border-radius:8px;display:flex;align-items:center;gap:8px;text-decoration:none;color:#fff;font-size:13px}
+.side a.cur{background:rgba(255,255,255,.2);font-weight:500}
+.side a svg{color:rgba(255,255,255,.85)}
+.side .sec{font-size:11px;font-weight:600;color:rgba(255,255,255,.55);padding:14px 10px 4px}
+.tl{width:12px;height:12px;border-radius:6px}
+/* Details panel: grouped Form */
+.fsec{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:0 12px}
+.frow{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:34px;font-size:13px;border-top:1px solid rgba(255,255,255,.08)}
+.frow:first-child{border-top:0}
+.frow .sec2{color:rgba(255,255,255,.6)}
+.mbtn{height:22px;padding:0 10px;border-radius:6px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.12);font-size:12px;display:flex;align-items:center;justify-content:center;color:#fff}
+.mbtn.reg{height:26px;padding:0 14px;font-size:13px;flex:1}
+.sect{margin:0;font-size:20px;font-weight:700;color:#fff;display:flex;align-items:center;gap:4px;text-shadow:0 1px 8px rgba(0,0,0,.25)}
+/* Connection section: identical on iPhone page and Mac panel */
+.conn{border-radius:20px;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.fact{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.3;color:rgba(255,255,255,.92)}
+.fact svg{margin-top:2px;flex:0 0 auto;color:rgba(255,255,255,.78)}
+.acts{display:flex;flex-direction:column;gap:8px;border-top:1px solid rgba(255,255,255,.16);padding-top:12px}
+.pbtn,.gbtn{height:44px;border-radius:22px;box-sizing:border-box;padding:0 16px;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px}
+.pbtn{background:rgba(255,255,255,.94);color:#000}
+.gbtn{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.16);color:#fff}
+.gbtn.row{justify-content:space-between}
+.steps{display:flex;flex-direction:column;gap:8px;padding:2px 4px 0;font-size:14px;line-height:1.35;color:rgba(255,255,255,.92)}
+.step{display:flex;gap:10px;align-items:flex-start}
+.step b{width:20px;height:20px;border-radius:10px;background:rgba(255,255,255,.2);font-size:12px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="therm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M12 9v7"/></symbol>
+  <symbol id="bt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7l11 10-5.5 5V2L17 7 6 17"/></symbol>
+  <symbol id="nosig" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.8a10 10 0 0 1 13 0M9 16.3a5 5 0 0 1 6 0M4 3l16 18"/></symbol>
+  <symbol id="wifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.8a10 10 0 0 1 13 0M9 16.3a5 5 0 0 1 6 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></symbol>
+  <symbol id="cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M7 19a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 11a4 4 0 0 1-.5 8z"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="house" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/></symbol>
+  <symbol id="books" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5.5l3.8-1 3 14.5-3.8 1z" transform="translate(-1 0)"/></symbol>
+  <symbol id="bed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.6"/></symbol>
+  <symbol id="sofa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3zM6 18v2M18 18v2"/></symbol>
+  <symbol id="fork" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M7 3v7a2 2 0 0 0 4 0V3M9 3v18M17 21V3c-2.5 1.5-3 5-3 8h3"/></symbol>
+  <symbol id="fanb" viewBox="0 0 24 24" fill="currentColor"><path d="M10.83 16.38a6.08 6.08 0 0 1-8.62-7l5.41 1.45a6.08 6.08 0 0 1 7-8.62l-1.45 5.41a6.08 6.08 0 0 1 8.62 7l-5.41-1.45a6.08 6.08 0 0 1-7 8.62l1.45-5.41Z"/></symbol>
+  <symbol id="grid" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></symbol>
+  <symbol id="gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></symbol>
+  <symbol id="refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/></symbol>
+  <symbol id="sidebar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M15 5v14"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></symbol>
+  <symbol id="spark" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L21 10l-6.8 1.7L12 18l-2.2-6.3L3 10l6.8-1.7z"/></symbol>
+  <symbol id="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M19 11a7 7 0 0 1-14 0M12 18v4"/></symbol>
+</svg>
+
+<div style="width: 1180px; height: 860px; position: relative; overflow: hidden; color: #fff; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; background: linear-gradient(180deg,#4C7BAA 0%,#6F93B3 34%,#9C8462 68%,#6A4A2A 100%)">
+
+  <!-- Sidebar column: wallpaper under the sidebar tint (#141E32 at .3 by Day) -->
+  <aside class="side" style="position: absolute; left: 0; top: 0; bottom: 56px; width: 210px; background: rgba(20,30,50,.3); border-right: 1px solid rgba(255,255,255,.1); box-sizing: border-box; padding: 52px 10px 0; display: flex; flex-direction: column">
+    <div style="position:absolute; left:16px; top:18px; display:flex; gap:8px"><span class="tl" style="background:#FF5F57"></span><span class="tl" style="background:#FEBC2E"></span><span class="tl" style="background:#28C840"></span></div>
+    <a href="#"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#house"/></svg>Overview</a>
+    <a href="#"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#play"/></svg>Scenes</a>
+    <div class="sec">Rooms</div>
+    <a href="#"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#books"/></svg>Study room</a>
+    <a href="#"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#bed"/></svg>Master room</a>
+    <a href="#"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#sofa"/></svg>Living room</a>
+    <a href="#"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#fork"/></svg>Dining room</a>
+    <a href="#"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#bed"/></svg>Guest room</a>
+    <div class="sec">Devices</div>
+    <a href="#"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#fanb"/></svg>Fans</a>
+    <a href="#" class="cur"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#therm"/></svg>Climate</a>
+    <a href="#"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#grid"/></svg>Other</a>
+    <a href="#" style="margin-top: auto; margin-bottom: 10px"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#gear"/></svg>Settings</a>
+  </aside>
+
+  <!-- Toolbar: title and summary, then search, Rescan, Details -->
+  <header style="position: absolute; left: 210px; right: 0; top: 0; height: 52px; display: flex; align-items: center; padding: 0 14px 0 20px; box-sizing: border-box">
+    <div style="flex: 1; min-width: 0"><div style="font-size: 15px; font-weight: 700; text-shadow: 0 1px 8px rgba(0,0,0,.25)">Climate</div><div style="font-size: 11px; color: rgba(255,255,255,.7)">0 on · 1 device</div></div>
+    <div class="glass" style="width: 150px; height: 28px; border-radius: 14px; display: flex; align-items: center; gap: 6px; padding: 0 10px; box-sizing: border-box; color: rgba(255,255,255,.7); font-size: 13px"><svg width="13" height="13" viewBox="0 0 24 24"><use href="#search"/></svg>Search</div>
+    <div class="glass" style="width: 30px; height: 28px; border-radius: 14px; margin-left: 8px; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24"><use href="#refresh"/></svg></div>
+    <div class="glass" style="width: 30px; height: 28px; border-radius: 14px; margin-left: 8px; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24"><use href="#sidebar"/></svg></div>
+  </header>
+
+  <!-- Page: one section of fixed-size tiles (HomePageScroll: 28 / 20 padding, 14 gap) -->
+  <main style="position: absolute; left: 210px; right: 380px; top: 52px; bottom: 56px; padding: 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; text-shadow: 0 1px 8px rgba(0,0,0,.25)"><span>Climate</span><span style="font-weight: 400; color: rgba(255,255,255,.75)">0 of 1 on</span></div>
+    <div style="display: flex; gap: 14px; flex-wrap: wrap">
+      <!-- Heater: S4 on the Mac. Same status words and glyph as the iPhone/iPad tile; glass is not dimmed and the words are not red (R3). -->
+      <button class="mtile sel">
+        <div class="mico"><svg width="17" height="17" viewBox="0 0 24 24"><use href="#therm"/></svg></div>
+        <div class="mname">Heater</div>
+        <div class="mstate"><svg width="12" height="12" viewBox="0 0 24 24"><use href="#nosig"/></svg>Not responding</div>
+      </button>
+    </div>
+  </main>
+
+  <!-- Details panel (inspector, 360 wide): grouped Form on the sidebar's wallpaper -->
+  <aside style="position: absolute; right: 0; top: 0; bottom: 56px; width: 380px; background: rgba(20,30,50,.3); border-left: 1px solid rgba(255,255,255,.1); box-sizing: border-box; padding: 60px 12px 16px; overflow: hidden; display: flex; flex-direction: column; gap: 14px">
+    <!-- Header: badge, name, "room · kind". No power switch: R4 control follows. -->
+    <div class="fsec" style="padding: 10px 12px; display: flex; align-items: center; gap: 12px">
+      <div style="width:40px;height:40px;border-radius:20px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.7)"><svg width="20" height="20" viewBox="0 0 24 24"><use href="#therm"/></svg></div>
+      <div style="min-width:0"><div style="font-size:13px;font-weight:700">Heater</div><div style="font-size:10px;color:rgba(255,255,255,.6)">No room · Climate</div></div>
+    </div>
+
+    <!-- 1. Control first: R4 (no switch, two buttons) and R5 ("Unknown": the Mac has no source for the value) -->
+    <div class="fsec">
+      <div class="frow"><span>Power</span><span class="sec2">Unknown</span></div>
+      <div class="frow" style="padding: 6px 0; gap: 8px"><button class="mbtn reg">Turn on</button><button class="mbtn reg">Turn off</button></div>
+    </div>
+
+    <!-- 2. Connection: expanded (S4). Same markup and CSS as the iPhone page. -->
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <h2 class="sect">Connection</h2>
+      <div class="glass conn">
+        <div class="fact"><svg width="18" height="18" viewBox="0 0 24 24"><use href="#wifi"/></svg><span>Home Wi‑Fi: no answer</span></div>
+        <div class="fact"><svg width="18" height="18" viewBox="0 0 24 24"><use href="#cloud"/></svg><span>Cloud: offline · last report 20:03, 13 Dec</span></div>
+        <div class="fact"><svg width="18" height="18" viewBox="0 0 24 24"><use href="#bt"/></svg><span>Bluetooth: not heard by this Mac</span></div>
+        <div class="acts">
+          <button class="gbtn">Check again</button>
+          <button class="gbtn row" aria-expanded="true"><span>What to try</span><svg width="16" height="16" viewBox="0 0 24 24" style="transform: rotate(180deg)"><use href="#chev"/></svg></button>
+          <div class="steps">
+            <div class="step"><b>1</b><span>Take your iPhone next to it and use Connect to Wi‑Fi on its page.</span></div>
+            <div class="step"><b>2</b><span>Move closer: Bluetooth reaches about one room.</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Everything else as today -->
+    <div class="fsec">
+      <div class="frow"><span>Room</span><span class="sec2">None</span></div>
+      <div class="frow"><span>Name</span><span style="display:flex;align-items:center;gap:8px"><span class="sec2">Heater</span><button class="mbtn">Rename…</button></span></div>
+    </div>
+  </aside>
+
+  <!-- Command bar, pinned under the whole window -->
+  <footer style="position: absolute; left: 0; right: 0; bottom: 0; height: 56px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: linear-gradient(rgba(20,30,50,.3),rgba(20,30,50,.3)), #6A4A2A; border-top: 1px solid rgba(255,255,255,.12)">
+    <svg width="15" height="15" viewBox="0 0 24 24" style="color:rgba(255,255,255,.6)"><use href="#spark"/></svg>
+    <div style="flex: 1; height: 26px; border-radius: 6px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.14); display: flex; align-items: center; padding: 0 8px; box-sizing: border-box; color: rgba(255,255,255,.5); font-size: 13px">Try “turn off the bedroom lights” or “set the study fan to 50%”</div>
+    <div class="mbtn" style="width: 30px; height: 24px"><svg width="14" height="14" viewBox="0 0 24 24"><use href="#mic"/></svg></div>
+  </footer>
+</div>
+</body>
+</html>
