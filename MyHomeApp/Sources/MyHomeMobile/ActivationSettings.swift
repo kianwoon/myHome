@@ -31,8 +31,15 @@ struct WifiConnectSettings: Decodable, Equatable, Sendable {
     let signalStrongDbm: Int
     /// Readings at or above this (and below strong) show as "OK"; below it, "Weak – may not connect".
     let signalOkDbm: Int
+    /// How many times Send and Scan try the Bluetooth connection when it times out before anything
+    /// was sent (a device at the edge of Bluetooth range often needs a second try). Absent: one try.
+    let connectAttempts: Int?
+
+    /// Tries per Send or Scan (at least one).
+    var connectTries: Int { max(1, connectAttempts ?? 1) }
 
     func validate() throws {
+        if let connectAttempts, connectAttempts < 1 { throw AppConfig.Failure.invalid(CodingKeys.connectAttempts.rawValue) }
         guard signalStrongDbm > signalOkDbm else { throw AppConfig.Failure.invalid(CodingKeys.signalStrongDbm.rawValue) }
         guard pollIntervalSeconds > 0, pollIntervalSeconds.isFinite else {
             throw AppConfig.Failure.invalid(CodingKeys.pollIntervalSeconds.rawValue)
@@ -50,7 +57,7 @@ struct WifiConnectSettings: Decodable, Equatable, Sendable {
     var pollAttempts: Int { max(1, Int((timeoutSeconds / pollIntervalSeconds).rounded(.up))) }
 
     private enum CodingKeys: String, CodingKey {
-        case pollIntervalSeconds, timeoutSeconds, scanCount, scanTimeoutSeconds, signalStrongDbm, signalOkDbm
+        case pollIntervalSeconds, timeoutSeconds, scanCount, scanTimeoutSeconds, signalStrongDbm, signalOkDbm, connectAttempts
     }
 
     /// How a scan reading reads to a person; nil when the device gave none.

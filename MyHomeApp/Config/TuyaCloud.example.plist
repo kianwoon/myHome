@@ -342,7 +342,9 @@
            scanCount            how many nearby networks the device is asked to report ("Scan nearby Wi-Fi")
            scanTimeoutSeconds   how long that scan waits for the device's list
            signalStrongDbm      a scan reading at or above this shows as "Strong"
-           signalOkDbm          at or above this "OK"; below it "Weak – may not connect" -->
+           signalOkDbm          at or above this "OK"; below it "Weak – may not connect"
+           connectAttempts      optional: tries per Send or Scan when the Bluetooth connection times
+                                out before anything was sent (absent: one) -->
 
     <key>wifiConnect</key>
     <dict>
@@ -356,6 +358,8 @@
         <real>15</real>
         <key>signalStrongDbm</key>
         <integer>-67</integer>
+        <key>connectAttempts</key>
+        <integer>4</integer>
         <key>signalOkDbm</key>
         <integer>-75</integer>
     </dict>

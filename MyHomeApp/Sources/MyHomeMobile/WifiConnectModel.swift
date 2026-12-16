@@ -107,8 +107,10 @@ final class WifiConnectModel: ObservableObject {
 
     private func runScan() async {
         do {
-            let found = try await bluetooth.scanWifi(device, count: settings.scanCount,
-                                                     timeoutSeconds: settings.scanTimeoutSeconds)
+            let (bluetooth, device, settings) = (self.bluetooth, self.device, self.settings)
+            let found = try await retryingConnect("wifi scan") {
+                try await bluetooth.scanWifi(device, count: settings.scanCount, timeoutSeconds: settings.scanTimeoutSeconds)
+            }
             guard !Task.isCancelled else { return }
             // Strongest first; a network without a signal reading goes last.
             scan = .results(found.enumerated().sorted { lhs, rhs in
@@ -129,8 +131,11 @@ final class WifiConnectModel: ObservableObject {
             // Inferred, not confirmed against the app: see `TuyaCloudClient.wifiRegion`.
             let region = await service.wifiRegion()
             let wifi = TuyaBLEWifiRequest(ssid: ssid, password: password, env: secket, region: region)
-            status = try await bluetooth.sendWifi(device, wifi: wifi, holdLinkSeconds: settings.timeoutSeconds) { level in
-                try await service.securityConfig(level: level).compactString()
+            let (bluetooth, device, settings) = (self.bluetooth, self.device, self.settings)
+            status = try await retryingConnect("wifi send") {
+                try await bluetooth.sendWifi(device, wifi: wifi, holdLinkSeconds: settings.timeoutSeconds) { level in
+                    try await service.securityConfig(level: level).compactString()
+                }
             }
         } catch {
             guard !Task.isCancelled else { return }
@@ -170,6 +175,26 @@ final class WifiConnectModel: ObservableObject {
     private func readJoinReports() async {
         if let latest = await bluetooth.wifiProgress(device).last { progress = latest }
         if let latest = await bluetooth.wifiJoinResults(device).last { joinResult = latest }
+    }
+
+    /// Runs `operation`, trying again (up to `settings.connectTries` in all) while it fails because
+    /// the Bluetooth connection itself timed out or failed: then nothing reached the device, so a
+    /// retry cannot send twice. Any other error, or the last one, is thrown.
+    private func retryingConnect<T>(_ label: String, _ operation: () async throws -> T) async throws -> T {
+        var tried = 1
+        while true {
+            do { return try await operation() } catch {
+                let beforeSending: Bool
+                switch error {
+                case TuyaBLEError.timeout(let stage): beforeSending = stage == "connection"
+                case TuyaBLEError.connectFailed: beforeSending = true
+                default: beforeSending = false
+                }
+                guard beforeSending, tried < settings.connectTries, !Task.isCancelled else { throw error }
+                Self.log.notice("\(label, privacy: .public): connection failed (try \(tried, privacy: .public) of \(self.settings.connectTries, privacy: .public)), trying again")
+                tried += 1
+            }
+        }
     }
 
     /// A short code for the screen: the cloud's code, or the Bluetooth failure's case name.
