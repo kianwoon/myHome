@@ -84,6 +84,14 @@ cp "$SWIFT_COMPAT_LIB" "$STAGE/MyHome.app/Contents/MacOS/"
 MLX_BUNDLE="$BIN_DIR/mlx-swift_Cmlx.bundle"
 [ -d "$MLX_BUNDLE" ] || { echo "missing $MLX_BUNDLE (MLX backend would abort)" >&2; exit 1; }
 cp -R "$MLX_BUNDLE" "$STAGE/MyHome.app/Contents/Resources/mlx-swift_Cmlx.bundle"
+# Every other SwiftPM resource bundle the app links (e.g. MyHomeApp_HomeReach.bundle, the shared
+# reach wording): Bundle.module traps at first use when its bundle is missing from Resources.
+for RES_BUNDLE in "$BIN_DIR"/MyHomeApp_*.bundle; do
+  [ -d "$RES_BUNDLE" ] || continue
+  case "$RES_BUNDLE" in *Tests.bundle) continue ;; esac
+  cp -R "$RES_BUNDLE" "$STAGE/MyHome.app/Contents/Resources/"
+done
+[ -d "$STAGE/MyHome.app/Contents/Resources/MyHomeApp_HomeReach.bundle" ] || { echo "missing MyHomeApp_HomeReach.bundle (app would trap at first reach text)" >&2; exit 1; }
 cp "$APP_DIR/AppIcon.icns" "$STAGE/MyHome.app/Contents/Resources/AppIcon.icns"
 # Warm/cool white endpoints for a lit Briturn card (GlowLook); the iPhone reads them from asset colour sets.
 cp "$APP_DIR/MacTheme.plist" "$STAGE/MyHome.app/Contents/Resources/MacTheme.plist"
