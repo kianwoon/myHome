@@ -165,10 +165,9 @@ struct HomeTileView: View {
     /// Glass adapts to the wallpaper behind it, so one Day window holds dark and light glass, and a
     /// colour darkened for light glass turned muddy on the dark (2026-12-16, real build).
     private var tint: Color {
-        guard let look else { return .accentColor }
         let kind = entry.isLight ? DeviceKind.light : (device?.kind ?? .light)
         if case .lit(let colour) = state, let rgb = colour.rgb { return GlowLook.color(rgb) }
-        return look.colourName(forKind: kind.rawValue).color
+        return kind.statusColour
     }
 
     /// The inline slider's colours: the phase's glass track, filled in the status colour while the
@@ -264,7 +263,13 @@ struct HomeLightStripe: View {
     }
 }
 
-private extension MacColourName {
+extension DeviceKind {
+    /// The configured colour of this type, as an item of it that is on draws it (tile stripe and icon
+    /// circle, room-card and details badges); the accent when no look is configured.
+    var statusColour: Color { MacTheme.look.map { $0.colourName(forKind: rawValue).color } ?? .accentColor }
+}
+
+extension MacColourName {
     var color: Color {
         switch self {
         case .red: return .red
@@ -284,7 +289,7 @@ private extension MacColourName {
     }
 }
 
-private extension Color {
+extension Color {
     /// White or black, whichever reads better on this colour (iPad `LightTint.foreground(on:)`).
     var contrastInk: Color {
         guard let rgb else { return .primary }

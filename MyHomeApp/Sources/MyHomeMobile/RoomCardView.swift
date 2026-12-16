@@ -87,7 +87,6 @@ struct RoomCardLook: View {
 
     private var m: GlowTheme.Metrics.Rooms { GlowTheme.metrics.rooms }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: m.cardRadius) }
-    private var paper: Color { Color.glow(.paper) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: m.cardSpacing) {
@@ -166,12 +165,13 @@ struct RoomCardLook: View {
         let glyphSize = isTypeCard ? m.typeGlyphSize : m.dotGlyphSize
         return SingleRowLayout(spacing: m.dotSpacing) {
             ForEach(isTypeCard ? Array(status.types.prefix(1)) : status.types) { glyph in
-                Circle().fill(glyph.lit ? paper.opacity(GlowTheme.metrics.tile.onFillOpacity) : Color.primary.opacity(m.offFillOpacity))
+                // Lit: a tile's lit icon (the status colour, the glyph in contrast ink).
+                Circle().fill(glyph.lit ? glyph.tint : Color.primary.opacity(m.offFillOpacity))
                     .glowSquare(size)
                     .overlay {
                         Image(systemName: glyph.symbol)
                             .font(GlowTheme.font(glyphSize, .semibold))
-                            .foregroundStyle(glyph.lit ? AnyShapeStyle(glyph.tint) : AnyShapeStyle(.secondary))
+                            .foregroundStyle(glyph.lit ? AnyShapeStyle(LightTint.foreground(on: glyph.tint)) : AnyShapeStyle(.secondary))
                     }
             }
         }

@@ -76,16 +76,6 @@ extension HomeContext {
         return typeColour(item, layout: layout)
     }
 
-    /// The icon colour of an item that is on (docs/ios27-option-a): a lit light's real colour, made
-    /// legible on light ground; anything else the system colour its type is configured with.
-    func iconColour(_ item: HomeItem, layout: HomeLayout) -> Color {
-        let theme = GlowTheme.metrics.typeColour
-        if let rgb = lightRGB(item) {
-            return GlowTheme.legible(rgb, minContrast: theme.minContrast, step: theme.darkenStep).swiftUI
-        }
-        return GlowTheme.onPaper(typeColour(item, layout: layout))
-    }
-
     /// The configured colour of the item's type. A speaker has no type name: its own
     /// `speakerColour`, else the fallback; light groups and uncategorised devices take the fallback.
     private func typeColour(_ item: HomeItem, layout: HomeLayout) -> Color {

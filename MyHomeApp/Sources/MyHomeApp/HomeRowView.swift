@@ -52,7 +52,8 @@ struct HomeRowView: View {
         HStack(spacing: 12) {
             HomeRowLabel(systemName: isLight ? "lightbulb.fill" : (device?.kind.iconName ?? "lightbulb.fill"),
                          state: rowState, title: title, subtitle: subtitle,
-                         battery: unavailable ? nil : device.flatMap { store.batteryPercent($0) })
+                         battery: unavailable ? nil : device.flatMap { store.batteryPercent($0) },
+                         kind: isLight ? .light : device?.kind)
             Spacer(minLength: 12)
             control.disabled(unavailable)
         }
