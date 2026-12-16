@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import TuyaBLE
 import TuyaCloud
 
@@ -8,6 +9,9 @@ import TuyaCloud
 /// arguments of `start`: they are never stored, logged or put in defaults.
 @MainActor
 final class WifiConnectModel: ObservableObject {
+    /// Same category as the Bluetooth lines, so one log query shows the whole attempt.
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? String(describing: WifiConnectModel.self),
+                                    category: "tuyable")
     enum Phase: Equatable {
         case idle
         /// Cloud lookups and the Bluetooth write.
@@ -63,7 +67,12 @@ final class WifiConnectModel: ObservableObject {
 
     /// Starts one attempt (ignored while one runs). The caller clears its password field afterwards.
     func start(ssid: String, password: String) {
-        guard !isBusy, !isScanning else { return }
+        guard !isBusy, !isScanning else {
+            Self.log.notice("wifi send tapped but ignored: an attempt or scan is running")
+            return
+        }
+        // Never the name or password: only whether a password was typed.
+        Self.log.notice("wifi send tapped, password given \(!password.isEmpty, privacy: .public)")
         phase = .sending
         progress = nil
         joinResult = nil
@@ -130,6 +139,7 @@ final class WifiConnectModel: ObservableObject {
             guard case TuyaBLEError.timeout = error else {
                 if ErrorText.isSession(error) { onSessionExpired() }
                 phase = .failed(code: Self.code(error))
+                Self.log.notice("wifi send failed before the wait: \(Self.code(error), privacy: .public)")
                 return
             }
             status = nil
@@ -145,12 +155,14 @@ final class WifiConnectModel: ObservableObject {
             let listedOnline = flagged ? true : (try? await service.deviceOnline())?[device.id] == true
             if listedOnline {
                 phase = .connected
+                Self.log.notice("wifi send ended: connected")
                 await onFinished()
                 return
             }
         }
         await readJoinReports()
         phase = .notConnected(status: status)
+        Self.log.notice("wifi send ended: not connected, device status \(status.map(String.init) ?? "none", privacy: .public), join result \(self.joinResult.map(String.init) ?? "none", privacy: .public)")
         await onFinished()
     }
 
