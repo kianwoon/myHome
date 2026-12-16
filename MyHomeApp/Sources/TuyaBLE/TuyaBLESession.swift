@@ -78,7 +78,7 @@ public actor TuyaBLESession: CustomReflectable {
         }
         let useV2 = version == TuyaBLEWire.protocolVersion4 && credentials.secKeyBytes != nil && advertisedV2 != false
         let security: TuyaBLESecurity = useV2 ? .v2 : .classic
-        TuyaBLELog.ble.info("connecting: protocol \(version), login flag \(security.loginFlag)")
+        TuyaBLELog.ble.notice("connecting: protocol \(version), login flag \(security.loginFlag)")
         let link = try await transport.connect(target, timeout: config.connectTimeout, protocolVersion: version)
         let session = TuyaBLESession(credentials: credentials, link: link, config: config, protocolVersion: version,
                                      security: security, handshake: handshake)
@@ -154,7 +154,7 @@ public actor TuyaBLESession: CustomReflectable {
         TuyaBLELog.ble.info("handshake: pair reply result \(paired.payload[0])")
         // 0 = paired now, 2 = already paired (the expected answer for a bound device).
         guard paired.payload[0] == 0 || paired.payload[0] == 2 else { throw TuyaBLEError.pairRejected(paired.payload[0]) }
-        TuyaBLELog.ble.info("handshake: logged in and paired")
+        TuyaBLELog.ble.notice("handshake: logged in and paired")
     }
 
     // MARK: - Public API
@@ -243,7 +243,7 @@ public actor TuyaBLESession: CustomReflectable {
         do {
             reply = try await request(code, payload)
         } catch TuyaBLEError.timeout(let stage) where stage.hasPrefix("reply") {
-            TuyaBLELog.ble.info("wifi: no reply from the device")
+            TuyaBLELog.ble.notice("wifi: no reply from the device")
             return nil
         }
         // PSK reply: 2 flag bytes + status. Legacy reply: the status byte alone. Once the data is
@@ -274,7 +274,7 @@ public actor TuyaBLESession: CustomReflectable {
         scanWaiter = waiter
         defer { scanWaiter = nil }
         return try await withTaskCancellationHandler {
-            TuyaBLELog.ble.info("wifi scan: requested")
+            TuyaBLELog.ble.notice("wifi scan: requested")
             // Any answer to the request itself is ignored: the result is the notification.
             try await transmit(.fetchWifiList, payload, responseTo: 0)
             return try await waiter.value(timeout: timeoutSeconds, stage: "wifi scan")
@@ -424,7 +424,7 @@ public actor TuyaBLESession: CustomReflectable {
             return
         }
         let strongest = networks.compactMap(\.rssi).max()
-        TuyaBLELog.ble.info("wifi scan: \(networks.count, privacy: .public) networks, strongest rssi \(strongest.map(String.init) ?? "none", privacy: .public)")
+        TuyaBLELog.ble.notice("wifi scan: \(networks.count, privacy: .public) networks, strongest rssi \(strongest.map(String.init) ?? "none", privacy: .public)")
         let others = TuyaBLEWifiScan.otherEntryKeys(json)
         if !others.isEmpty {
             TuyaBLELog.ble.info("wifi scan: other entry keys \(others.joined(separator: ","), privacy: .public)")

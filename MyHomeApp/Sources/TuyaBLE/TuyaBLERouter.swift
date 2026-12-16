@@ -190,7 +190,8 @@ public actor TuyaBLERouter {
     public func status(credentials: TuyaBLECredentials) async throws -> [TuyaBLEDataPoint] {
         guard let window = config.statusWindowSeconds else { throw TuyaBLEError.invalidValue("statusWindowSeconds") }
         return try await attempt(credentials, extraBudgetSeconds: window) { session, _ in
-            try await session.status(window: window)
+            TuyaBLELog.ble.notice("status: reading over bluetooth")
+            return try await session.status(window: window)
         }
     }
 
@@ -259,6 +260,9 @@ public actor TuyaBLERouter {
             return try await outcome.value(timeout: config.attemptTimeoutSeconds + extraBudgetSeconds, stage: "bluetooth attempt")
         } catch {
             attempt.abandoned = true
+            // Notice level, so a log collect shows which step ran out of time. Errors carry stage
+            // names and codes, never keys.
+            TuyaBLELog.ble.notice("attempt failed: \(String(describing: error), privacy: .public)")
             throw error
         }
     }

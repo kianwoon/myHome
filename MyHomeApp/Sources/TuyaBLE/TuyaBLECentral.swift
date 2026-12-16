@@ -361,7 +361,7 @@ extension TuyaBLECentralTransport: CBCentralManagerDelegate, CBPeripheralDelegat
 
     public func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         let code = (error as NSError?)?.code ?? 0
-        TuyaBLELog.ble.info("link: disconnected, CBError code \(code, privacy: .public)")
+        TuyaBLELog.ble.notice("link: disconnected, CBError code \(code, privacy: .public)")
         registry.removeLink(for: peripheral.identifier)?.closed()
         fail(peripheral.identifier, TuyaBLEError.disconnected)
     }

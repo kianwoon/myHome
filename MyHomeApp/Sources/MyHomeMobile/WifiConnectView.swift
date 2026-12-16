@@ -53,6 +53,7 @@ struct WifiConnectView: View {
             }
         }
         .interactiveDismissDisabled(model.isBusy)
+        .onAppear { model.open() }
         .onDisappear { password = ""; model.cancel() }
     }
 

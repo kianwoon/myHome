@@ -81,7 +81,13 @@ final class WifiConnectModel: ObservableObject {
     }
 
     /// Stops waiting (the sheet closed). Anything already sent to the device stays sent.
+    /// The sheet is showing: the device's background status reads stop until `cancel`.
+    func open() {
+        bluetooth.pauseStatusReads(device, true)
+    }
+
     func cancel() {
+        bluetooth.pauseStatusReads(device, false)
         task?.cancel()
         task = nil
         scanTask?.cancel()
