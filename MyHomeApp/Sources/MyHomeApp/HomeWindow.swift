@@ -277,7 +277,8 @@ struct HomeWindow: View {
     }
 
     private var roomOffTargets: [HomeEntry] {
-        HomeEntryQueries.entriesToTurnOff(in: pageEntries) { store.isOn($0) }
+        // An explicit Off also goes to a Tuya device whose value is not confirmed (it is never switched blind).
+        HomeEntryQueries.entriesToTurnOff(in: pageEntries) { store.turnsOffWithRoom($0) }
     }
 
     private func noteSwitch() {

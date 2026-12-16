@@ -172,6 +172,13 @@ struct ItemControlCard: View {
 
     /// Off asks first for a Keep-on item (the tile's confirmation); on goes straight through.
     private func togglePower() {
+        // A Tuya device flips only a value that is live right now (re-read at the tap, not as drawn): a value
+        // that has aged out sends nothing, and the card redraws into Turn on / Turn off (R4).
+        if case .device = current {
+            guard let live = context.isOn(current) else { return }
+            switchPower(to: !live)
+            return
+        }
         switchPower(to: !(context.isOn(current) ?? false))
     }
 

@@ -2209,6 +2209,7 @@ public final class DeviceStore: ObservableObject {
         optimistic: [String: DPSValue] = [:]
     ) async -> SetDpsResult {
         guard device.hasAddress || (isPlainTuya(device) && isTuyaReachable(device)) else { return .noAddress(bluetoothOnly: isBLEAvailable(for: device)) }
+        if isPlainTuya(device), !(await waitForTapToEnd(device.id)) { return .failed(BridgeError.timeout.localizedDescription, definite: false) }  // one write at a time
         let previousDps = dpsById[device.id]
         let previousOn = isOn[device.id]
         lastSetRejected.remove(device.id)
@@ -2236,6 +2237,7 @@ public final class DeviceStore: ObservableObject {
                 errorText = nil
                 return .applied(echo: echo)
             }
+            noteTuyaSetReply(device, reply: reply, values: values)
             // Reversion rule (invariant): an UNKNOWN outcome is not evidence
             // of failure. Only a definite rejection may undo the user's paint
             // and clear the intent; a thrown transport error or an ambiguous

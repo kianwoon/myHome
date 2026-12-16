@@ -62,7 +62,9 @@ final class DeviceModel: ObservableObject {
     @Published private(set) var cloudReadPower: Bool?
     @Published private(set) var cloudReadAt: Date?
     /// The last power value this app read itself over Bluetooth, with its time.
-    @Published private(set) var ourRead: OurRead?
+    @Published private(set) var ourRead: OurRead? { didSet { scheduleLiveValueExpiry() } }
+    /// Fires when the Bluetooth read above ages out, so every view of this device redraws then.
+    private var liveValueExpiry: Task<Void, Never>?
     /// When a power write went out and was never confirmed: the value is unknown until a newer one arrives.
     @Published private(set) var unconfirmedWriteAt: Date?
     /// When the last tap or Check again found nothing reachable.
@@ -279,6 +281,21 @@ final class DeviceModel: ObservableObject {
 
     /// The device's reach state and what it may claim about its power, now.
     var reach: ReachAssessment { ReachAssessment(reachFacts(), now: Date(), settings: settings.reach) }
+
+    /// A live Bluetooth value ages out `bluetoothValueFreshSeconds` after the read, and nothing else changes
+    /// then: announce it, so the switch redraws into Turn on / Turn off instead of staying as drawn.
+    private func scheduleLiveValueExpiry() {
+        liveValueExpiry?.cancel()
+        liveValueExpiry = nil
+        guard let read = ourRead, read.via == .bluetooth else { return }
+        let delay = read.at.addingTimeInterval(settings.reach.bluetoothValueFreshSeconds).timeIntervalSinceNow
+        guard delay > 0 else { return }
+        liveValueExpiry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            self?.objectWillChange.send()
+        }
+    }
 
     /// A page opening: refreshes what this phone hears, then reads the device (over Bluetooth too,
     /// for a device the cloud lists offline that was heard). Reads "Checking…" only while the device
@@ -549,12 +566,12 @@ final class DeviceModel: ObservableObject {
 
     /// Re-reads the cloud status until it shows `value`; gives up after the configured attempts or
     /// when `deadline` (the tap budget) is reached, and shows the cloud's value. A device the cloud
-    /// lists offline is never confirmed this way: its status is the value it kept, which may already
-    /// equal the one asked for, so the answer is `.unread` at once.
+    /// lists offline, or whose online state is not known, is never confirmed this way: its status is the
+    /// value it kept, which may already equal the one asked for, so the answer is `.unread` at once.
     /// Stops quietly (`.unread`) once a newer write to the same dp has started.
     @discardableResult
     private func confirm(_ dpId: String, _ value: TuyaJSON, seq: Int, deadline: Date) async -> Confirmation {
-        guard cloudOnline != false else { return .unread }
+        guard cloudOnline == true else { return .unread }
         var latest: [String: TuyaJSON]?
         for _ in 0..<settings.statusConfirmAttempts {
             guard Date() < deadline else { break }

@@ -20,17 +20,16 @@ extension DeviceStore {
         recomputeTuyaReach()
         let started = tuyaReach.now()
         lastUserWriteAt[id] = started   // a poll that began before this tap can only carry the old value
-        let budget = tuyaReach.config?.settings.tapBudgetSeconds
-        let payload: [String: Any] = ["cmd": "set", "id": id, "dps": [Self.tuyaPowerDp: on]]
         var reply: [String: Any] = [:]
         var unanswered = false
         do {
-            if let budget { reply = try await bridge.request(payload, timeout: budget) } else { reply = try await bridge.request(payload) }
+            reply = try await sendSet(device, ["cmd": "set", "id": id, "dps": [Self.tuyaPowerDp: on]])
         } catch {
-            unanswered = true   // no answer at all: nothing is known to have been tried, and the write may have landed
+            unanswered = true   // no answer in time: the bridge may still be writing, so it may have landed
         }
-        var outcome = TapOutcome.decide(Self.pathAttempts(reply))
-        if unanswered { noteTuyaUnconfirmedWrite(id) }
+        // No answer is not "nothing responded": a path may have been mid-write when the wait ended. It is
+        // sent, not confirmed, and says nothing against the device (no failed probe, the hold stays).
+        var outcome = unanswered ? TapOutcome.sentNotConfirmed(via: Self.unansweredTapPath) : TapOutcome.decide(Self.pathAttempts(reply))
         switch outcome {
         case .done:
             let via = Self.pathAttempts(reply).first { $0.result == .confirmed }?.path ?? .lan
@@ -41,7 +40,7 @@ extension DeviceStore {
             noteTuyaRead(id, power: on, via: via)
         case .sentNotConfirmed(let via):
             noteTuyaUnconfirmedWrite(id)
-            if via != .bluetooth, let confirmed = await confirmByReadBack(id, on: on, since: started) { outcome = confirmed }
+            if !unanswered, via != .bluetooth, let confirmed = await confirmByReadBack(id, on: on, since: started) { outcome = confirmed }
         case .didNotRespond:
             noteTuyaProbeFailed(id)
         }
@@ -88,12 +87,19 @@ extension DeviceStore {
 
     /// Sends a `set`. A plain Tuya device gets the tap budget (Bluetooth, then LAN, then cloud need more than
     /// the bridge's default timeout); every other device keeps the default.
+    /// The bridge is also told when the wait ends (`deadline`), so it starts no new path after that: the
+    /// store's timeout does not cancel a set that is already running.
     func sendSet(_ device: Device, _ payload: [String: Any]) async throws -> [String: Any] {
         if isPlainTuya(device), let budget = tuyaReach.config?.settings.tapBudgetSeconds {
-            return try await bridge.request(payload, timeout: budget)
+            var timed = payload
+            timed[NativeBridge.setDeadlineKey] = Date().addingTimeInterval(budget).timeIntervalSince1970   // the bridge's own clock
+            return try await bridge.request(timed, timeout: budget)
         }
         return try await bridge.request(payload)
     }
+
+    /// Shown for a tap nobody answered; the path is not known (the bridge tries Bluetooth, LAN, cloud in order).
+    nonisolated static let unansweredTapPath = ReachPath.lan
 
     /// After a write the cloud accepted (or the LAN took without an echo), reads the device's status
     /// a few times, inside the tap budget, to see whether it took the value. Nil when it never showed.
@@ -115,17 +121,40 @@ extension DeviceStore {
 
     nonisolated static let nanosecondsPerSecond: Double = 1_000_000_000
 
-    /// A dp write (fan speed, a setting) that the device confirmed shows which path answered, and a
-    /// confirmed power value is a read of it. A write that was only sent changes nothing here.
+    /// What a write that is not a tap (voice, Shortcuts, a scene, the agent) tells the reach record, for
+    /// an ok reply and a failed one alike: a dp write the device confirmed shows which path answered
+    /// (a confirmed power value is a read of it); a write that went out unconfirmed discards the older
+    /// value (the device may have changed); a write nothing answered notes the failed probe.
     func noteTuyaSetReply(_ device: Device, reply: [String: Any], values: [String: Any]) {
-        guard isPlainTuya(device),
-              let confirmed = Self.pathAttempts(reply).first(where: { $0.result == .confirmed }) else { return }
-        if let power = values[Self.tuyaPowerDp] as? Bool {
-            noteTuyaRead(device.id, power: power, via: confirmed.path)
-        } else if confirmed.path == .lan {
-            let now = tuyaReach.now()
-            updateRecord(device.id) { $0.lanAnsweredAt = now }
+        guard isPlainTuya(device) else { return }
+        let attempts = Self.pathAttempts(reply)
+        switch TapOutcome.decide(attempts) {
+        case .done:
+            guard let confirmed = attempts.first(where: { $0.result == .confirmed }) else { return }
+            if let power = values[Self.tuyaPowerDp] as? Bool {
+                noteTuyaRead(device.id, power: power, via: confirmed.path)
+            } else if confirmed.path == .lan {
+                let now = tuyaReach.now()
+                updateRecord(device.id) { $0.lanAnsweredAt = now }
+            }
+        case .sentNotConfirmed:
+            noteTuyaUnconfirmedWrite(device.id)
+            recomputeTuyaReach()
+        case .didNotRespond:
+            noteTuyaProbeFailed(device.id)
+            recomputeTuyaReach()
         }
+    }
+
+    /// A non-tap write waits for a tap in flight on the same device (two writes must not overlap), for
+    /// at most the tap budget. Returns false when the tap is somehow still running after that.
+    func waitForTapToEnd(_ id: String) async -> Bool {
+        guard tuyaReach.trying.contains(id) else { return true }
+        guard let config = tuyaReach.config else { return false }
+        let step = UInt64(config.confirmReadDelaySeconds * Self.nanosecondsPerSecond)
+        let giveUp = Date().addingTimeInterval(config.settings.tapBudgetSeconds)   // real time, as the tap's own budget
+        while tuyaReach.trying.contains(id), Date() < giveUp { try? await Task.sleep(nanoseconds: step) }
+        return !tuyaReach.trying.contains(id)
     }
 
     /// The line under the control after a tap: nothing when done; "Sent, not confirmed"; "Didn't

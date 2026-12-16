@@ -25,8 +25,11 @@ struct DevicePowerSection: View {
                     if model.trying {
                         ProgressView()
                     } else if power.controlStyle == .toggle {
-                        Toggle("device.power", isOn: Binding(get: { power.countsAsOn }, set: { value in
-                            Task { await model.setPower(value) }
+                        Toggle("device.power", isOn: Binding(get: { power.countsAsOn }, set: { _ in
+                            // Flips the value that is live now, not the one drawn: an aged-out value sends
+                            // nothing and the section redraws into Turn on / Turn off (R4).
+                            guard case .live(let live, _) = model.reach.power else { return }
+                            Task { await model.setPower(!live) }
                         })).labelsHidden()
                     }
                 }

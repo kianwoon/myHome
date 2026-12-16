@@ -90,17 +90,32 @@ extension NativeBridge {
     /// Every reply of `set` (success or failure) also says which paths it tried and how each ended
     /// (`attempts`: `[{path, result}]` in the order tried), so the app can say "Done", "Sent, not
     /// confirmed" or "Didn't respond, tried ..." honestly. A path that was not tried is not listed.
-    func handleSet(_ id: String, dps: TuyaJSON?) async -> TuyaJSONObject {
+    ///
+    /// `deadline` is when the caller stops waiting: no path is started after it (a path already
+    /// running is not cut short, so a write may still land after the caller gave up).
+    func handleSet(_ id: String, dps: TuyaJSON?, deadline: Date? = nil) async -> TuyaJSONObject {
         var attempts: [SetAttempt] = []
-        var reply = await performSet(id, dps: dps, attempts: &attempts)
+        var reply = await performSet(id, dps: dps, deadline: deadline, attempts: &attempts)
         reply[Self.setAttemptsKey] = .array(attempts.map(\.json))
         return reply
     }
 
-    private func performSet(_ id: String, dps: TuyaJSON?, attempts: inout [SetAttempt]) async -> TuyaJSONObject {
+    /// The request key of the time (seconds since 1970) after which a `set` starts no new path.
+    public static let setDeadlineKey = "deadline"
+
+    static func setDeadline(_ value: TuyaJSON?) -> Date? {
+        switch value {
+        case .double(let seconds): return Date(timeIntervalSince1970: seconds)
+        case .int(let seconds): return Date(timeIntervalSince1970: Double(seconds))
+        default: return nil
+        }
+    }
+
+    private func performSet(_ id: String, dps: TuyaJSON?, deadline: Date?, attempts: inout [SetAttempt]) async -> TuyaJSONObject {
         guard let device = entry(id) else { return Reply.failure(texts(.unknownDevice)) }
+        func pastDeadline() -> Bool { deadline.map { Date() >= $0 } ?? false }
         // Bluetooth first when the device is nearby; it needs no LAN address, so it runs before that check.
-        if let requested = dps?.objectValue, !requested.isEmpty {
+        if let requested = dps?.objectValue, !requested.isEmpty, !pastDeadline() {
             switch await bluetoothSet(device, requested) {
             case .confirmed(let served):
                 attempts.append(SetAttempt(path: Self.pathBluetooth, result: Self.resultConfirmed))
@@ -110,12 +125,12 @@ extension NativeBridge {
             case .notTried: break
             }
         }
-        guard device.ip != nil else { return Reply.failure(texts(.noKnownIP)) }
         guard let dps = dps?.objectValue, !dps.isEmpty, let local = BridgeJSON.localDPS(dps) else {
             return Reply.failure(texts(.dpsRequired))
         }
         let started = Date()
-        if exchange.shouldSkipLocal(id) {
+        let hasIP = device.ip != nil
+        if hasIP, exchange.shouldSkipLocal(id), !pastDeadline() {
             let first = await cloudSet(device, dps)
             if case .served(let reply, let via) = first, reply["ok"] != .bool(false) {
                 attempts.append(SetAttempt(path: Self.pathCloud, result: Self.resultNotConfirmed))
@@ -125,20 +140,28 @@ extension NativeBridge {
             attempts.append(SetAttempt(path: Self.pathCloud, result: Self.resultFailed))
         }
         var localError = texts(.setFailed)
-        switch await exchange.set(id: id, dps: local) {
-        case .ok(let outcome):
-            logSet(id, path: "local confirmed=\(outcome.confirmed)", ok: true, echo: outcome.dps != nil, started: started)
-            attempts.append(SetAttempt(path: Self.pathLAN, result: outcome.confirmed ? Self.resultConfirmed : Self.resultNotConfirmed))
-            var pairs: [(String, TuyaJSON)] = []
-            if let echoed = outcome.dps { pairs.append(("dps", .object(BridgeJSON.jsonObject(echoed)))) }
-            pairs.append(("confirmed", .bool(outcome.confirmed)))
-            return Reply.ok(pairs)
-        case .failed(let error):
+        if !hasIP {
+            // No LAN address: the LAN path failed before it started, and the cloud still gets its turn.
             attempts.append(SetAttempt(path: Self.pathLAN, result: Self.resultFailed))
-            localError = localErrorText(error)
-        case .noLocalPath(let reason):
-            localError = noPathText(reason)
+            localError = texts(.noKnownIP)
+        } else {
+            if pastDeadline() { return Reply.failure(localError) }
+            switch await exchange.set(id: id, dps: local) {
+            case .ok(let outcome):
+                logSet(id, path: "local confirmed=\(outcome.confirmed)", ok: true, echo: outcome.dps != nil, started: started)
+                attempts.append(SetAttempt(path: Self.pathLAN, result: outcome.confirmed ? Self.resultConfirmed : Self.resultNotConfirmed))
+                var pairs: [(String, TuyaJSON)] = []
+                if let echoed = outcome.dps { pairs.append(("dps", .object(BridgeJSON.jsonObject(echoed)))) }
+                pairs.append(("confirmed", .bool(outcome.confirmed)))
+                return Reply.ok(pairs)
+            case .failed(let error):
+                attempts.append(SetAttempt(path: Self.pathLAN, result: Self.resultFailed))
+                localError = localErrorText(error)
+            case .noLocalPath(let reason):
+                localError = noPathText(reason)
+            }
         }
+        if pastDeadline() { return Reply.failure(localError) }
         logSet(id, path: "local failed (\(localError)), trying cloud", ok: false, echo: false, started: started)
         switch await cloudSet(device, dps) {
         case .served(var reply, let via):

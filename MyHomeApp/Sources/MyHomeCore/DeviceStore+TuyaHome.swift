@@ -24,6 +24,17 @@ extension DeviceStore {
         return briturnStatus[device.id]?.on == true
     }
 
+    /// Whether "Turn Room Off" sends an Off to the device: whatever is on, and a plain Tuya device with a
+    /// power switch whose value is not confirmed (unknown or "was"). An explicit Off is safe for it and is
+    /// the point; a device that is live off is already off.
+    public func homeTurnsOffWithRoom(_ device: Device) -> Bool {
+        if homeIsOn(device) { return true }
+        guard isPlainTuya(device), tuyaHasPower(device) else { return false }
+        // A device whose spec is known and has no power switch (a sensor) is never written to.
+        if let spec = device.spec, spec[Self.tuyaPowerDp] == nil { return false }
+        return tuyaPower(device).countsAsUnknown
+    }
+
     /// True when dp 1 is a power switch: not a curtain (its dp 1 is an action) and not declared as another type.
     public func tuyaHasPower(_ device: Device) -> Bool {
         guard device.kind != .curtain else { return false }

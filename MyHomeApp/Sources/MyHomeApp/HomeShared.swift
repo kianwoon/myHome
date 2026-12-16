@@ -65,6 +65,9 @@ extension DeviceStore {
 
     func isOn(_ entry: HomeEntry) -> Bool { entry.members.contains { isOn($0) } }
 
+    /// Whether "Turn Room Off" switches this row off: it is on, or a Tuya device in it has no confirmed value.
+    func turnsOffWithRoom(_ entry: HomeEntry) -> Bool { entry.members.contains { homeTurnsOffWithRoom($0) } }
+
     func isUnavailable(_ entry: HomeEntry) -> Bool { entry.members.allSatisfy { isUnavailable($0) } }
 
     /// Row title: a group's name, or the device's display title.

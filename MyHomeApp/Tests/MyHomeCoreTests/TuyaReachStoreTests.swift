@@ -127,13 +127,28 @@ final class TuyaReachStoreTests: XCTestCase {
         XCTAssertNil(store.homeUnknownText([fan]))
     }
 
-    func testTurnOffAllSkipsUnknownDevices() throws {
+    /// "Turn Room Off" is an explicit Off: it includes a device whose power is unknown (never a blind toggle),
+    /// and leaves out one that is live off.
+    func testTurnRoomOffIncludesUnknownDevicesButNotOnesThatAreLiveOff() throws {
         let store = try make()
+        let entries = store.devices.map { HomeEntry.device($0) }
+        func targets() -> [String] {
+            HomeEntryQueries.entriesToTurnOff(in: entries) { entry in entry.members.contains { store.homeTurnsOffWithRoom($0) } }
+                .flatMap(\.members).map(\.id)
+        }
         store.cloudOnlineForTest("fan", true)
         store.noteTuyaRead("fan", power: true, via: .lan)
-        let entries = store.devices.map { HomeEntry.device($0) }
-        let targets = HomeEntryQueries.entriesToTurnOff(in: entries) { entry in entry.members.contains { store.homeIsOn($0) } }
-        XCTAssertEqual(targets.flatMap(\.members).map(\.id), ["fan"], "the unknown heater is never switched blind")
+        XCTAssertEqual(targets(), ["heater", "fan"], "the unknown heater gets an explicit Off, the live-on fan too")
+        store.noteTuyaRead("fan", power: false, via: .lan)
+        XCTAssertEqual(targets(), ["heater"], "a fan that is live off is already off")
+    }
+
+    /// A device whose spec is known and has no power switch (a sensor) is never sent an Off.
+    func testTurnRoomOffNeverWritesToASensor() throws {
+        let sensor = try JSONDecoder().decode(Device.self, from: Data(
+            #"{"id":"sensor","name":"Temp","ip":"192.0.2.13","version":"3.4","category":"wsdcg","online":true,"spec":{"2":{"code":"va_temperature","type":"Integer"}}}"#.utf8))
+        let store = try make(devices: [sensor])
+        XCTAssertFalse(store.homeTurnsOffWithRoom(sensor))
     }
 
     // MARK: - Taps
