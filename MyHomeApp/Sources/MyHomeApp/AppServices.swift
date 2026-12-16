@@ -111,7 +111,7 @@ final class AppServices {
             }
             // "Ignore" / "dismiss" / "算了": the user closing the session (wake or hotkey).
             if VoiceDismiss.isDismissal(text) {
-                AppLog.assistant.info("voice session dismissed by the user")
+                AppLog.assistant.info("voice session dismissed by the user heard=\(text, privacy: .public)")
                 self.assistant.withdrawOpenQuestion()
                 self.hud.abandon()
                 return
@@ -206,6 +206,16 @@ final class AppServices {
     private func runVoice(_ utterance: String) async {
         wake.setPaused(.assistant, true)
         let reply = await assistant.handle(utterance, origin: .voice)
+        // The model judged it a (misheard) dismissal: close like "ignore" does.
+        if reply.kind == .dismissed {
+            AppLog.assistant.info("voice session dismissed by the housekeeper heard=\(utterance, privacy: .public)")
+            followUpTurns = 0
+            followUpQuestion = nil
+            outputGate.settle()
+            hud.abandon()
+            wake.setPaused(.assistant, false)
+            return
+        }
         outputGate.settle()   // the spoken reply must be audible
         let listen = VoiceFollowUp.shouldListen(after: reply.kind, enabled: AppSettings.voiceFollowUpEnabled(),
                                                 turnsSoFar: followUpTurns, maxTurns: AppSettings.voiceFollowUpMaxTurns())

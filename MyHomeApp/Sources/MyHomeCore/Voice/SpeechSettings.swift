@@ -58,8 +58,17 @@ public extension AppSettings {
     /// Off by default: with a long device list Qwen3-ASR echoes the list back
     /// as the transcript. Opt-in only.
     static let defaultSpeechHotwordBias = false
-    /// At most this many hotwords are passed (the decoder prompt is bounded;
-    /// a long list invites the decoder to echo it).
+    /// Pass the voice dismiss words ("ignore", "算了") to Qwen3-ASR ahead of any
+    /// device names, so a short "ignore" is not read as "Inno" / "E no".
+    static let speechDismissHotwordsKey = "speechDismissHotwords"
+    static let defaultSpeechDismissHotwords = true
+    /// How many dismiss words (from the front of the list) are hinted; their
+    /// own budget, so device and room names keep `speechMaxHotwords`.
+    static let speechDismissHotwordLimitKey = "speechDismissHotwordLimit"
+    static let defaultSpeechDismissHotwordLimit = 4
+    static let speechDismissHotwordLimitRange: ClosedRange<Int> = 0...8
+    /// At most this many device / room hotwords are passed (the decoder
+    /// prompt is bounded; a long list invites the decoder to echo it).
     static let speechMaxHotwords = 16
     /// Echo guard: a transcript is rejected when this many distinct hotwords
     /// appear in it...
@@ -161,6 +170,15 @@ public extension AppSettings {
 
     static func speechHotwordBias(from defaults: UserDefaults = .standard) -> Bool {
         defaults.object(forKey: speechHotwordBiasKey) as? Bool ?? defaultSpeechHotwordBias
+    }
+
+    static func speechDismissHotwords(from defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: speechDismissHotwordsKey) as? Bool ?? defaultSpeechDismissHotwords
+    }
+
+    static func speechDismissHotwordLimit(from defaults: UserDefaults = .standard) -> Int {
+        let value = defaults.object(forKey: speechDismissHotwordLimitKey) as? Int ?? defaultSpeechDismissHotwordLimit
+        return min(max(value, speechDismissHotwordLimitRange.lowerBound), speechDismissHotwordLimitRange.upperBound)
     }
 
     static func speechUsePopModels(from defaults: UserDefaults = .standard) -> Bool {

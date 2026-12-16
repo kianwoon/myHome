@@ -34,6 +34,24 @@ final class HotwordEchoTests: XCTestCase {
         XCTAssertFalse(AppSettings.speechHotwordBias(from: suite))
         XCTAssertLessThanOrEqual(AppSettings.speechMaxHotwords, 20)
     }
+
+    func testDismissWordsLeadTheHintsAndShareTheCap() {
+        let suite = UserDefaults(suiteName: "HotwordEchoTests-\(UUID().uuidString)")!
+        XCTAssertTrue(AppSettings.speechDismissHotwords(from: suite), "dismiss words are hinted by default")
+        XCTAssertEqual(AppSettings.speechDismissHotwordLimit(from: suite), AppSettings.defaultSpeechDismissHotwordLimit)
+        suite.set(99, forKey: AppSettings.speechDismissHotwordLimitKey)
+        XCTAssertEqual(AppSettings.speechDismissHotwordLimit(from: suite), AppSettings.speechDismissHotwordLimitRange.upperBound)
+        let picked = HotwordList.select(leading: ["ignore", "Ignore", "cancel", "dismiss"], rest: ["Study Fan", "bath, light", "Attic"],
+                                        limit: 2, leadingLimit: 2)
+        XCTAssertEqual(picked, ["ignore", "cancel", "Attic", "bath light"],
+                       "leading in order, deduped, own cap; devices sorted and keep their full cap")
+        XCTAssertEqual(HotwordList.format(["b", "a, x", "a x"]), "a x,b", "format keeps its sorted, deduped output")
+    }
+
+    func testAShortDismissWordIsNotAnEcho() {
+        let hints = HotwordList.select(leading: ["ignore", "cancel", "dismiss"], rest: ["Study Fan"])
+        XCTAssertFalse(HotwordEcho.isEcho("Ignore.", hotwords: hints, audioSeconds: 1.2))
+    }
 }
 
 final class QwenLanguageTests: XCTestCase {

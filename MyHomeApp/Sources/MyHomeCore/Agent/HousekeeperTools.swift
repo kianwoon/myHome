@@ -57,6 +57,8 @@ public final class HousekeeperTools {
         /// A set the policy wants confirmed: the requests to run on "yes".
         case needsConfirmation(requests: [CommandRequest], description: String)
         case askUser(String)
+        /// The household closed the exchange ("ignore", or a misheard one): end silently.
+        case endConversation
         /// A scene change (save / delete / run) is staged in `sceneAssistant`; this is its question.
         case confirmScene(String)
     }
@@ -64,6 +66,7 @@ public final class HousekeeperTools {
     public enum Name: String, CaseIterable {
         case listDevices = "list_devices", getState = "get_state", count, set, undoLast = "undo_last", now
         case remember, recallNotes = "recall_notes", forget, askUser = "ask_user"
+        case endConversation = "end_conversation"
         case listScenes = "list_scenes", runScene = "run_scene", createScene = "create_scene"
         case updateScene = "update_scene", deleteScene = "delete_scene"
     }
@@ -158,7 +161,7 @@ public final class HousekeeperTools {
         return .object(object)
     }
 
-    public nonisolated static let definitions: [AgentToolDefinition] = [
+    public nonisolated static var definitions: [AgentToolDefinition] { [
         AgentToolDefinition(name: Name.listDevices.rawValue,
                             description: "List devices with their live state, optionally filtered by room (words matched against room and group), kind, or on/off state. The system prompt already lists every device; use this to re-check after changes.",
                             parameters: schema(["room": property("string", "Room or group words, e.g. study"),
@@ -190,7 +193,16 @@ public final class HousekeeperTools {
         AgentToolDefinition(name: Name.askUser.rawValue,
                             description: "Ask the household ONE short question and stop; use it only when the request cannot be settled from the device list and state. This is the only way to ask.",
                             parameters: schema(["question": property("string", "The question")], required: ["question"])),
-    ] + sceneDefinitions
+    ] + sceneDefinitions + [endConversationDefinition()] }
+
+    /// The model's way to close the exchange silently. The household's own
+    /// dismiss words (a setting) are named so a misheard one is recognised.
+    nonisolated static func endConversationDefinition(dismissWords: [String] = AppSettings.voiceDismissWords()) -> AgentToolDefinition {
+        let words = dismissWords.map { "\"\($0)\"" }.joined(separator: ", ")
+        return AgentToolDefinition(name: Name.endConversation.rawValue,
+                                   description: "End a spoken conversation silently: no reply, no question, nothing changed. Call it when the household is closing the exchange rather than asking for anything: one of their dismiss words (\(words)), or a short reading that is most likely one of those words misheard by speech recognition, above all as the answer to your own question. Never call it after a set this turn, and never for a request that is merely hard.",
+                                   parameters: schema([:]))
+    }
 
     // MARK: - Execution
 
@@ -222,6 +234,12 @@ public final class HousekeeperTools {
                 return .error("ask_user needs a question")
             }
             return .askUser(question)
+        case .endConversation:
+            // Only a spoken session can be closed silently; typed or Siri requests need an answer.
+            guard origin == .voice else { return .error("end_conversation is for spoken sessions only; reply instead") }
+            // Changes already made this turn must be reported, not swallowed.
+            guard !hasSideEffects else { return .error("changes were made this turn; reply with what was done instead") }
+            return .endConversation
         case .listScenes, .runScene, .createScene, .updateScene, .deleteScene:
             return await executeScene(name, call.arguments)
         }

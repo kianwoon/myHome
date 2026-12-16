@@ -123,6 +123,7 @@ struct CommandBarView: View {
         case .status, .info: return "info.circle"
         case .planned: return "list.bullet"
         case .error: return "exclamationmark.triangle"
+        case .dismissed: return "xmark.circle"
         }
     }
 

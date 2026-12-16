@@ -272,6 +272,8 @@ public final class SpeechCommandRecognizer: ObservableObject {
         var order = engineOrder()
         if let previous, let index = order.firstIndex(of: previous) { order = Array(order[(index + 1)...]) }
         let hotwords = AppSettings.speechHotwordBias(from: defaults) ? (contextualStrings?() ?? []) : []
+        let dismissWords = AppSettings.speechDismissHotwords(from: defaults)
+            ? Array(AppSettings.voiceDismissWords(from: defaults).prefix(AppSettings.speechDismissHotwordLimit(from: defaults))) : []
         let profile = AppSettings.speechVADProfile(from: defaults)
         let locale = AppSettings.voiceLocale(from: defaults).identifier
         let pinLanguage = defaults.object(forKey: AppSettings.speechQwenPinLanguageKey) as? Bool
@@ -286,6 +288,7 @@ public final class SpeechCommandRecognizer: ObservableObject {
             status = .loadingModel(kind.label)
             let request = SherpaTranscriberFactory.Request(model: model, profile: profile, hotwords: hotwords,
                                                            localeIdentifier: locale,
+                                                           leadingHotwords: dismissWords,
                                                            pinQwenLanguage: pinLanguage,
                                                            qwenExpectedScripts: expectedScripts,
                                                            qwenBackend: backend, mlxDirectory: mlxDirectory)

@@ -9,6 +9,8 @@ import Foundation
 public struct AssistantReply: Equatable {
     public enum Kind: Equatable {
         case executed, needsConfirmation, ambiguous, status, planned, info, error
+        /// The household closed the exchange: nothing to say or show.
+        case dismissed
     }
 
     public let kind: Kind
@@ -102,7 +104,8 @@ public final class AssistantCoordinator: ObservableObject {
         let task = Task { await process(utterance, origin: origin) }
         activeTask = task
         let reply = await task.value
-        replies.append(reply)
+        // A dismissal leaves no row behind (there is nothing to show).
+        if reply.kind != .dismissed { replies.append(reply) }
         AppLog.assistant.info("reply kind=\(String(describing: reply.kind), privacy: .public) source=\(reply.source, privacy: .public) text=\(reply.text, privacy: .public)")
         if reply.kind == .error {
             // Local os_log only: pairs what was heard with the failure, to see which names an accent breaks.
