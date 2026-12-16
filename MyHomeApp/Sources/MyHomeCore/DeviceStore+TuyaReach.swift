@@ -3,7 +3,7 @@ import NativeBackend
 
 extension DeviceStore {
     /// A plain Tuya device: not a Briturn light, speaker or Bluetooth-only entry.
-    func isPlainTuya(_ device: Device) -> Bool {
+    public func isPlainTuya(_ device: Device) -> Bool {
         !isBriturn(device) && !isKEF(device) && !isCast(device) && !device.isBLE
     }
 
@@ -40,6 +40,7 @@ extension DeviceStore {
               reply["ok"] as? Bool == true, let raw = reply[NativeBridge.nearbyReplyKey] as? [Any] else { return }
         let current = Set(raw.compactMap { $0 as? String })
         if current != tuyaNearby { tuyaNearby = current }
+        applyHeardTimes(reply[NativeBridge.nearbyHeardKey])
     }
 
     /// Test seam: replaces the nearby set.

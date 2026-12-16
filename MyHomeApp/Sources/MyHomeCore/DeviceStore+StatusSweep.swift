@@ -58,6 +58,8 @@ extension DeviceStore {
         await briturn
         await speakers
         await castSpeakers
+        // A hold that ran out (nearby for five minutes) changes the decision without any new fact.
+        recomputeTuyaReach()
     }
 
     /// Dashboard category/room/group switch. Cards already render the cached
@@ -161,9 +163,9 @@ extension DeviceStore {
                  detail: "ok=\(dpsBatch.count) failed=\(errorBatch.count) viaCloud=\(viaBatch.values.filter { $0 }.count)")
     }
 
-    func fetchStatus(for id: String) async -> StatusFetch {
+    func fetchStatus(for id: String, timeout: TimeInterval? = nil) async -> StatusFetch {
         do {
-            let reply = try await bridge.request(["cmd": "status", "id": id], timeout: Self.statusRequestTimeout)
+            let reply = try await bridge.request(["cmd": "status", "id": id], timeout: timeout ?? Self.statusRequestTimeout)
             guard reply["ok"] as? Bool == true else {
                 return .failure(reply["error"] as? String ?? "Status failed.")
             }
@@ -222,6 +224,9 @@ extension DeviceStore {
             let nextVia = statusViaCloud.merging(viaCloud) { _, new in new }
             if nextVia != statusViaCloud { statusViaCloud = nextVia }
             loadedStatus.formUnion(dps.keys)
+            for (id, decoded) in dps {
+                noteTuyaRead(id, power: decoded[Self.tuyaPowerDp]?.boolValue, via: viaCloud[id] == true ? .cloud : .lan)
+            }
         }
         var mergedErrors = statusErrors
         for id in dps.keys { mergedErrors[id] = nil }

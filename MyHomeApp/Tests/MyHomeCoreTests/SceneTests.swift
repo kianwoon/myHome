@@ -248,7 +248,7 @@ final class SceneControllerTests: XCTestCase {
         super.setUp()
         bridge = SceneBridge()
         let defaults = UserDefaults(suiteName: "SceneControllerTests-\(UUID())")!
-        store = DeviceStore(bridge: bridge, defaults: defaults)
+        store = DeviceStore(bridge: bridge, defaults: defaults, reachConfig: TestReach.config)
         store.setRosterForTest([fan, lamp])
         store.applyStatus(fan.id, decoded: ["1": .bool(false), "2": .string("custom"), "3": .number(2)])
         store.applyStatus(lamp.id, decoded: ["1": .bool(false), "2": .number(300)])

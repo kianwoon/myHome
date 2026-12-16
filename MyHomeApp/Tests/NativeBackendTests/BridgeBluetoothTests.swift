@@ -28,6 +28,20 @@ final class FakeBluetooth: TuyaBluetoothRouting, @unchecked Sendable {
         if let failing { throw failing }
         return dps
     }
+
+    /// When each uuid's last advert was heard (a uuid not listed was never heard).
+    var heardAt: [String: Date] = [:]
+    func lastHeard(uuid: String) async -> Date? { lock.lock(); defer { lock.unlock() }; return heardAt[uuid] }
+
+    /// What `status` reports, or the error it throws; the uuids it was asked about.
+    var statusPoints: [TuyaBLEDataPoint] = []
+    var statusFailure: TuyaBLEError?
+    private(set) var statusReads: [String] = []
+    func status(credentials: TuyaBLECredentials) async throws -> [TuyaBLEDataPoint] {
+        lock.lock(); statusReads.append(credentials.uuid); let failing = statusFailure; let points = statusPoints; lock.unlock()
+        if let failing { throw failing }
+        return points
+    }
 }
 
 /// `set` tries Bluetooth first when the device is nearby, and otherwise runs the unchanged
@@ -63,7 +77,7 @@ final class BridgeBluetoothTests: XCTestCase {
         ble.nearby = [uuid]
         let rig = try rig(device(), bluetooth: ble)
         let reply = try await rig.send(["cmd": "set", "id": "dev1", "dps": ["1": true, "2": "high"]])
-        assertKeys(reply, ["ok", "dps", "confirmed", "via"])
+        assertKeys(reply, ["ok", "dps", "confirmed", "via", "attempts"])
         XCTAssertEqual(reply["via"] as? String, "bluetooth")
         XCTAssertEqual(reply["confirmed"] as? Bool, true)
         XCTAssertEqual((reply["dps"] as? [String: Any])?["2"] as? String, "high", "echoes what was sent")
@@ -146,7 +160,7 @@ final class BridgeBluetoothTests: XCTestCase {
         let rig = try rig(device(), bluetooth: ble)
         rig.wire.script(set: "192.0.2.10", [.success(["1": .bool(true)])])
         let reply = try await rig.send(["cmd": "set", "id": "dev1", "dps": ["1": true]])
-        assertKeys(reply, ["ok", "dps", "confirmed"])
+        assertKeys(reply, ["ok", "dps", "confirmed", "attempts"])
         XCTAssertNil(reply["via"])
         XCTAssertTrue(ble.sets.isEmpty)
     }
@@ -186,7 +200,7 @@ final class BridgeBluetoothTests: XCTestCase {
         let rig = try rig(device(), bluetooth: nil)
         rig.wire.script(set: "192.0.2.10", [.success(["1": .bool(true)])])
         let reply = try await rig.send(["cmd": "set", "id": "dev1", "dps": ["1": true]])
-        assertKeys(reply, ["ok", "dps", "confirmed"])
+        assertKeys(reply, ["ok", "dps", "confirmed", "attempts"])
     }
 
     func testBridgeStartsScanningAndStopReleasesIt() async throws {
@@ -203,6 +217,9 @@ final class BridgeBluetoothTests: XCTestCase {
         let config = try BridgeConfigFixture.load()
         let ble = try XCTUnwrap(config.backend.tuyaBLE)
         XCTAssertNoThrow(try ble.validate())
-        XCTAssertLessThan(ble.attemptTimeoutSeconds, 6, "leaves room inside the store's 6 s set timeout for the fallback")
+        // The Mac gives a tap `reach.tapBudgetSeconds`; one Bluetooth attempt must leave room in it for the LAN and cloud fallback.
+        let budget = try XCTUnwrap(BridgeConfigFixture.section()["reach"] as? [String: Any])["tapBudgetSeconds"] as? Double
+        XCTAssertLessThan(ble.attemptTimeoutSeconds, try XCTUnwrap(budget))
+        XCTAssertNotNil(ble.statusWindowSeconds, "Bluetooth status reads (Check again) need a status window")
     }
 }

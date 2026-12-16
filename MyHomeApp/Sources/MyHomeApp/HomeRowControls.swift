@@ -147,8 +147,12 @@ struct HomeFanControl: View {
                 .disabled(!speedWritable)
             }
             if showsSwitch {
-                HomeRowSwitch(title: store.displayTitle(for: device), isOn: store.isOn(device)) { on in
-                    Task { await store.dashboardPower(device, to: on) }
+                if store.isPlainTuya(device) {
+                    TuyaPowerControl(device: device, compact: true)
+                } else {
+                    HomeRowSwitch(title: store.displayTitle(for: device), isOn: store.isOn(device)) { on in
+                        Task { await store.dashboardPower(device, to: on) }
+                    }
                 }
             }
         }

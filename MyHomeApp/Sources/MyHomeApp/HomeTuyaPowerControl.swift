@@ -1,0 +1,90 @@
+// The power control of a plain Tuya device (design R3, R4, R4a): a switch while its value is live,
+// separate Turn on and Turn off buttons when it is not (a blind toggle could switch a heater the wrong
+// way), and "Trying…" while a tap is in flight. Every place that writes a Tuya device's power from the
+// Mac window or menu bar uses this one view, so they cannot disagree.
+import SwiftUI
+import MyHomeCore
+
+struct TuyaPowerControl: View {
+    @EnvironmentObject private var store: DeviceStore
+    let device: Device
+    /// Smaller controls for the menu bar and rows.
+    var compact = false
+
+    var body: some View {
+        if store.isTrying(device) {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text(ReachText(.trying).string).font(.caption).foregroundStyle(.secondary)
+            }
+        } else {
+            switch store.tuyaPower(device).controlStyle {
+            case .toggle:
+                Toggle(store.displayTitle(for: device), isOn: Binding(
+                    get: { store.homeIsOn(device) },
+                    set: { on in Task { await store.dashboardPower(device, to: on) } }))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(compact ? .mini : .small)
+            case .onOffButtons:
+                HStack(spacing: 6) {
+                    Button(ReachText(.turnOn).string) { Task { await store.dashboardPower(device, to: true) } }
+                    Button(ReachText(.turnOff).string) { Task { await store.dashboardPower(device, to: false) } }
+                }
+                .controlSize(compact ? .mini : .small)
+            }
+        }
+    }
+}
+
+/// The line under a Tuya device's control after a tap: "Sent · not confirmed", "Didn't respond · tried
+/// cloud and Bluetooth". Empty when the last tap was done or there was none.
+struct TuyaTapResultLine: View {
+    @EnvironmentObject private var store: DeviceStore
+    let device: Device
+
+    var body: some View {
+        if let text = store.tuyaTapResultText(device) {
+            Text(text.string).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// The labels of the Connection section that the shared wording table has no key for. Reach sentences
+/// (statuses, facts, what to try, tap results, Turn on / Turn off) all come from HomeReach.
+enum TuyaConnectionLabels {
+    static let section = "Connection"
+    static let checkAgain = "Check again"
+    static let hideFromHome = "Hide from Home"
+}
+
+/// The panel's Connection section (design section 5): one line when the device is ready; otherwise the
+/// fact lines, Check again, and what to try. Hide from Home when the device has gone quiet.
+struct TuyaConnectionSection: View {
+    @EnvironmentObject private var store: DeviceStore
+    let device: Device
+
+    var body: some View {
+        Section(TuyaConnectionLabels.section) {
+            if let status = store.tuyaPageStatus(device) {
+                Text(status).fontWeight(store.tuyaConnectionIsReady(device) ? .regular : .semibold)
+            }
+            if !store.tuyaConnectionIsReady(device) {
+                ForEach(store.tuyaFactLines(device), id: \.self) { line in
+                    Text(line).font(.callout).foregroundStyle(.secondary)
+                }
+                HStack(spacing: 8) {
+                    Button(TuyaConnectionLabels.checkAgain) { Task { await store.tuyaCheckAgain(device) } }
+                        .disabled(store.tuyaReach.probing.contains(device.id) || store.isTrying(device))
+                    if store.tuyaReach.probing.contains(device.id) { ProgressView().controlSize(.small) }
+                    if store.offersHideFromHome(device) {
+                        Button(TuyaConnectionLabels.hideFromHome) { store.hideFromHome(device) }
+                    }
+                }
+                ForEach(store.tuyaWhatToTry(device), id: \.self) { line in
+                    Text(line).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+}

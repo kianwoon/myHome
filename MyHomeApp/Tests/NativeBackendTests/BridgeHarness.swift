@@ -90,6 +90,12 @@ final class FakeCloud: CloudAccount, @unchecked Sendable {
         if renameFails { throw Failure() }
         lock.lock(); renamed.append(name); lock.unlock()
     }
+    /// What the device list's last-report data says (`deviceReports`); empty by default.
+    var reports: [String: TuyaCloudReport] = [:]
+    func deviceReports(powerDpId: String) async throws -> [String: TuyaCloudReport] {
+        if failing { throw Failure() }
+        return reports
+    }
     func deviceOnline() async throws -> [String: Bool] {
         log("deviceOnline")
         lock.lock(); inFlight += 1; maxInFlight = max(maxInFlight, inFlight); lock.unlock()

@@ -140,6 +140,8 @@ public final class DeviceStore: ObservableObject {
     @Published public internal(set) var cloudOnline: [String: Bool] = [:]
     /// Ids of Tuya devices heard over Bluetooth right now (refreshed on the status poll).
     @Published public internal(set) var tuyaNearby: Set<String> = []
+    /// Reach facts, tap results and hidden devices of plain Tuya devices (DeviceStore+TuyaReachFacts.swift).
+    @Published public internal(set) var tuyaReach: TuyaReachBook
     /// True when the bridge itself cannot reach the Tuya cloud (its cloud client
     /// is unavailable). Distinct from per-device cloud offline: nothing
     /// cloud-backed (schedules, sync) can work until the app is relaunched.
@@ -204,9 +206,10 @@ public final class DeviceStore: ObservableObject {
     /// constants. The constants below are the DEFAULTS; the Settings screen
     /// writes UserDefaults and this initializer snapshots them once.
     public init(bridge: any BridgeSending = HomeBridgeFactory.shared, defaults: UserDefaults = .standard,
-                briturnCloud: BriturnCloudClient = .shared) {
+                briturnCloud: BriturnCloudClient = .shared, reachConfig: ReachConfig? = HomeBridgeFactory.reachConfig()) {
         self.briturnCloud = briturnCloud
         self.bridge = bridge
+        self.tuyaReach = TuyaReachBook(config: reachConfig, defaults: defaults)
         self.pollInterval = AppSettings.pollInterval(from: defaults)
         self.scanWindow = AppSettings.scanWindow(from: defaults)
         if let data = defaults.data(forKey: Self.bleGroupsStorageKey),
@@ -813,7 +816,8 @@ public final class DeviceStore: ObservableObject {
 
     public var onCount: Int {
         devices.filter {
-            isOn[$0.id] == true || briturnStatus[$0.id]?.on == true
+            if isPlainTuya($0) { return tuyaPower($0).countsAsOn }
+            return isOn[$0.id] == true || briturnStatus[$0.id]?.on == true
         }.count
     }
 
@@ -839,6 +843,11 @@ public final class DeviceStore: ObservableObject {
         if isBriturn(device) {
             guard let state = briturnStatus[device.id] else { return nil }
             return hasCurrentBriturnReading(device) ? state.on : nil
+        }
+        // A plain Tuya device's power is claimed only while the reach model says it is live (R4/R5).
+        if isPlainTuya(device) {
+            if case .live(let on, _) = tuyaPower(device) { return on }
+            return nil
         }
         return isOn[device.id] ?? dpsById[device.id]?["1"]?.boolValue
     }
@@ -1880,12 +1889,12 @@ public final class DeviceStore: ObservableObject {
 
     /// Slow-cycle companion to cloudSync: refreshes the cloud connect map that
     /// the card and detail badges read. Failures leave prior values intact.
-    public func refreshCloudStatus() async {
+    public func refreshCloudStatus(timeout: TimeInterval = 90) async {
         // Stamped at the start so a failing or slow bridge call is still
         // throttled to one attempt per recheck interval.
         lastCloudStatusRefresh = Date()
         do {
-            let reply = try await bridge.request(["cmd": "cloudstatus"], timeout: 90)
+            let reply = try await bridge.request(["cmd": "cloudstatus"], timeout: timeout)
             if reply["ok"] as? Bool == true {
                 cloudEnvBroken = false
                 guard let raw = reply["status"] else { return }
@@ -1893,6 +1902,8 @@ public final class DeviceStore: ObservableObject {
                 var statuses = try JSONDecoder().decode([String: Bool].self, from: data)
                 for item in briturnCloudDevices.values { statuses[item.canonicalID] = cloudOnline[item.canonicalID] ?? item.online }
                 cloudOnline = statuses
+                applyCloudReports(from: reply)
+                recomputeTuyaReach()
             } else {
                 // General rule: an env-level cloud failure is a distinct fact
                 // from per-device offline; only a bridge-reported capability
@@ -2111,8 +2122,11 @@ public final class DeviceStore: ObservableObject {
     func applyStatus(
         _ id: String,
         decoded: [String: DPSValue],
-        viaCloud: Bool = false
+        viaCloud: Bool = false,
+        via: ReachPath? = nil,
+        recordsRead: Bool = true
     ) {
+        if recordsRead { noteTuyaStatus(id, decoded: decoded, via: via ?? (viaCloud ? .cloud : .lan)) }
         let resolved = reconciled(id, decoded)
         dpsById[id] = resolved
         statusViaCloud[id] = viaCloud
@@ -2144,7 +2158,9 @@ public final class DeviceStore: ObservableObject {
             if case .failed = await setBriturn(device, on: newValue) { return false }
             return true
         }
-        guard device.hasAddress || (isPlainTuya(device) && isTuyaReachable(device)) else { return false }
+        // A plain Tuya device tries every path and reports how it ended (DeviceStore+TuyaTap.swift).
+        if isPlainTuya(device) { return await tuyaTap(device, on: newValue) == .done }
+        guard device.hasAddress else { return false }
         let previous = power(for: device) ?? false
         let previousDps = dpsById[device.id]
 
@@ -2220,6 +2236,7 @@ public final class DeviceStore: ObservableObject {
             ])
             if reply["ok"] as? Bool == true {
                 let echo = try applyConfirmedReply(device.id, reply: reply)
+                noteTuyaSetReply(device, reply: reply, values: values)
                 errorText = nil
                 return .applied(echo: echo)
             }
@@ -2240,6 +2257,7 @@ public final class DeviceStore: ObservableObject {
             return .failed(message, definite: Self.isDefiniteRejection(message))
         } catch {
             // Unknown outcome: keep optimistic dps and intent in place.
+            if isPlainTuya(device) { noteTuyaUnconfirmedWrite(device.id) }
             errorText = error.localizedDescription
             return .failed(error.localizedDescription, definite: false)
         }
@@ -2268,7 +2286,9 @@ public final class DeviceStore: ObservableObject {
         guard let raw = reply["dps"] else { return nil }
         let decoded = try Self.decodeDps(raw)
         lastSetReply[id] = (decoded, Date())
-        applyStatus(id, decoded: decoded, viaCloud: Self.isRemoteVia(reply["via"]))
+        // A cloud publish that was accepted is not a read of the device; only the device's own answer is.
+        let path = Self.replyPath(reply["via"])
+        applyStatus(id, decoded: decoded, viaCloud: Self.isRemoteVia(reply["via"]), via: path, recordsRead: path != .cloud)
         return decoded
     }
 

@@ -93,7 +93,7 @@ final class BridgeIoTDeviceTests: XCTestCase {
         rig.failLocalSet()
         rig.iot.route("POST", "dev1/commands", IoTReply.ok("true"))
         let reply = try await rig.send(["cmd": "set", "id": "dev1", "dps": ["1": true]])
-        assertKeys(reply, ["ok", "via"])
+        assertKeys(reply, ["ok", "via", "attempts"])
         XCTAssertEqual(reply["via"] as? String, "cloud")
         let sent = try XCTUnwrap(rig.iot.calls("POST", "dev1/commands").first)
         XCTAssertTrue(sent.body.contains(#""code": "switch_1""#), sent.body)
@@ -135,7 +135,7 @@ final class BridgeIoTDeviceTests: XCTestCase {
         rig.failLocalSet()
         rig.iot.route("POST", "dev1/commands", IoTReply.ok("true"))
         let reply = try await rig.send(["cmd": "set", "id": "dev1", "dps": ["1": true, "9": 3]])
-        assertKeys(reply, ["ok", "via", "error"])
+        assertKeys(reply, ["ok", "via", "error", "attempts"])
         XCTAssertEqual(reply["ok"] as? Bool, true)
         XCTAssertEqual(reply["error"] as? String, "no cloud code for dp 9")
     }

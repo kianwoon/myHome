@@ -31,6 +31,10 @@ private struct HomeTileMenu: ViewModifier {
                     }
                 }
                 Button("All Controls…", action: select)
+                // A device that has gone quiet (S5) can leave the Home pages; it stays in Settings.
+                if let device = primary, store.isPlainTuya(device), store.offersHideFromHome(device) {
+                    Button(TuyaConnectionLabels.hideFromHome) { store.hideFromHome(device) }
+                }
                 if speaker != nil {
                     Divider()
                     Button("Remove…", role: .destructive) { confirmRemove = true }

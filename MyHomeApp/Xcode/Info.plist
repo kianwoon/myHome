@@ -194,16 +194,18 @@
 					<key>heardWindowSeconds</key>
 					<real>30</real>
 					<key>connectTimeoutSeconds</key>
-					<real>2.5</real>
+					<real>6</real>
 					<key>responseTimeoutSeconds</key>
-					<real>1.5</real>
+					<real>4</real>
 					<key>confirmTimeoutSeconds</key>
-					<real>1.5</real>
+					<real>4</real>
 					<key>attemptTimeoutSeconds</key>
-					<real>3.5</real>
+					<real>10</real>
 					<key>idleSeconds</key>
 					<real>10</real>
 					<key>disconnectTimeoutSeconds</key>
+					<real>3</real>
+					<key>statusWindowSeconds</key>
 					<real>2</real>
 				</dict>
 			</dict>
@@ -575,6 +577,28 @@
 				<key>noLocalVersion</key>
 				<string>device protocol version is not supported by the native backend</string>
 			</dict>
+		</dict>
+		<!-- The reach model's thresholds (HomeReach ReachSettings), the iPhone's values.
+		     nearbyHoldSeconds, bluetoothValueFreshSeconds, tapBudgetSeconds and lanFreshSeconds are
+		     seconds; quietAfterDays is days. confirmReadDelaySeconds and confirmReadAttempts are the
+		     Mac's own: after a cloud publish is accepted, the status is read back this many times,
+		     this far apart, inside tapBudgetSeconds, to see whether the device took it. -->
+		<key>reach</key>
+		<dict>
+			<key>nearbyHoldSeconds</key>
+			<real>300</real>
+			<key>bluetoothValueFreshSeconds</key>
+			<real>600</real>
+			<key>quietAfterDays</key>
+			<real>30</real>
+			<key>tapBudgetSeconds</key>
+			<real>20</real>
+			<key>lanFreshSeconds</key>
+			<real>600</real>
+			<key>confirmReadDelaySeconds</key>
+			<real>2</real>
+			<key>confirmReadAttempts</key>
+			<integer>3</integer>
 		</dict>
 	</dict>
 	<key>LSMinimumSystemVersion</key>

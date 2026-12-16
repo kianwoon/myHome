@@ -17,6 +17,10 @@ public protocol TuyaBluetoothRouting: Sendable {
     func advertisedProtocol(uuid: String) async -> UInt8?
     /// Writes the data points and returns once the device itself reported them; throws otherwise.
     func set(credentials: TuyaBLECredentials, dps: [TuyaBLEDataPoint]) async throws -> [TuyaBLEDataPoint]
+    /// When the device's last advert was heard, whatever the heard window; nil when none was.
+    func lastHeard(uuid: String) async -> Date?
+    /// Asks the device for its data points over Bluetooth (the router's status window applies).
+    func status(credentials: TuyaBLECredentials) async throws -> [TuyaBLEDataPoint]
 }
 
 extension TuyaBLERouter: TuyaBluetoothRouting {}
@@ -32,6 +36,8 @@ public protocol CloudAccount: Sendable {
     func publishDPS(deviceId: String, dps: TuyaJSONObject) async throws
     func renameDevice(deviceId: String, name: String) async throws
     func deviceOnline() async throws -> [String: Bool]
+    /// Each device's last data report and kept power value, from the App API device list.
+    func deviceReports(powerDpId: String) async throws -> [String: TuyaCloudReport]
     func productSpecs(productIds: [String]) async throws -> [String: TuyaProductSpec]
     func dpLastChange(deviceId: String, dpId: String, lookbackSeconds: Int, limit: Int) async throws -> TuyaDPChange
     func timerList(deviceId: String, category: String?) async throws -> [TuyaTimerEntry]
@@ -44,6 +50,11 @@ public protocol CloudAccount: Sendable {
     func sessionState() async -> TuyaSessionState?
     /// Adopts a persisted session so a restart does not need a new emailed code.
     func restoreSession(sid: String, at: String?, savedAt: TimeInterval?) async -> Bool
+}
+
+extension CloudAccount {
+    /// An account with no report data (a test double) answers none.
+    public func deviceReports(powerDpId: String) async throws -> [String: TuyaCloudReport] { [:] }
 }
 
 extension TuyaCloudClient: CloudAccount {

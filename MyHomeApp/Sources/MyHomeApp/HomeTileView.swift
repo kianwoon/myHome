@@ -59,6 +59,8 @@ struct HomeTileView: View {
     private var unavailable: Bool { state == .unavailable }
     private var device: Device? { entry.device }
     private var isCurtain: Bool { device?.kind == .curtain }
+    /// The icon toggles only a confirmed value (a plain Tuya device); otherwise it selects the tile.
+    private var iconToggles: Bool { device.map { store.tileIconToggles($0) } ?? true }
     /// A reachable item that is on (a curtain: open) takes the light stripe; every tile is glass.
     private var lit: Bool { switch state { case .lit, .on: return true; default: return false } }
     /// Whether the icon switches the item: lights, plugs, fans, KEF; not curtains, Cast or sensors.
@@ -123,12 +125,14 @@ struct HomeTileView: View {
             .frame(width: TileMetrics.iconSize, height: TileMetrics.iconSize)
             .background(Circle().fill(lit ? AnyShapeStyle(tint) : AnyShapeStyle(.quaternary)))
         if switchable && !unavailable {
-            Button { store.setPower(entry, !store.isOn(entry)) } label: { glyph }
+            // A device whose value is not confirmed never toggles from the tile (R4): the click opens its
+            // panel, where Turn on and Turn off are separate buttons.
+            Button { if iconToggles { store.setPower(entry, !store.isOn(entry)) } else { select() } } label: { glyph }
                 .buttonStyle(.plain)
                 .accessibilityLabel(title)
-                .accessibilityValue(store.isOn(entry) ? "On" : "Off")
-                .accessibilityAddTraits(.isToggle)
-                .help(store.isOn(entry) ? "Turn off" : "Turn on")
+                .accessibilityValue(iconToggles ? (store.isOn(entry) ? "On" : "Off") : ReachText(.unknown).string)
+                .accessibilityAddTraits(iconToggles ? [.isToggle] : [])
+                .help(iconToggles ? (store.isOn(entry) ? "Turn off" : "Turn on") : TileMetrics.selectActionName)
         } else {
             glyph.accessibilityHidden(true)
         }

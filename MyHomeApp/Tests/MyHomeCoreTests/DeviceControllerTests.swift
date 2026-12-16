@@ -34,7 +34,7 @@ final class DeviceControllerTests: XCTestCase {
     override func setUp() {
         super.setUp()
         bridge = ScriptedBridge()
-        store = DeviceStore(bridge: bridge, defaults: UserDefaults(suiteName: "DeviceControllerTests-\(UUID())")!)
+        store = DeviceStore(bridge: bridge, defaults: UserDefaults(suiteName: "DeviceControllerTests-\(UUID())")!, reachConfig: TestReach.config)
         store.setRosterForTest([fan, light, light2, unreachable, bulb])
         store.applyStatus(fan.id, decoded: ["1": .bool(false), "2": .string("custom"), "3": .number(2)])
         store.applyStatus(light.id, decoded: ["1": .bool(false), "2": .number(300), "3": .number(500)])
@@ -77,7 +77,8 @@ final class DeviceControllerTests: XCTestCase {
         bridge.handler = { _ in throw Boom() }
         let result = await controller.perform(.power(true), on: DeviceQuery(text: "study fan"), origin: .text)
         guard case .uncertain = result.outcomes[0].status else { return XCTFail("expected uncertain, got \(result.outcomes[0].status)") }
-        XCTAssertEqual(store.power(for: fan), true, "optimistic paint kept for the poll to settle")
+        // The write may have landed, but nothing confirmed it: the value is unknown, never the one we asked for (R5).
+        XCTAssertNil(store.power(for: fan), "an unanswered write leaves the power unknown until a read settles it")
     }
 
     func testContinuousWriteWithoutEchoIsUnverified() async {

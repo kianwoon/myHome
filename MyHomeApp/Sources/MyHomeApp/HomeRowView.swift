@@ -93,8 +93,13 @@ struct HomeRowView: View {
         return first.type.lowercased() == "boolean"
     }
 
+    @ViewBuilder
     private var powerSwitch: some View {
-        HomeRowSwitch(title: title, isOn: store.isOn(entry)) { on in store.setPower(entry, on) }
+        if let device, store.isPlainTuya(device) {
+            TuyaPowerControl(device: device, compact: true)
+        } else {
+            HomeRowSwitch(title: title, isOn: store.isOn(entry)) { on in store.setPower(entry, on) }
+        }
     }
 
     private var lightControl: some View {

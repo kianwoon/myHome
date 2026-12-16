@@ -57,16 +57,23 @@ enum HomeContent {
     static func summary(of page: HomePage, entries: [HomeEntry], store: DeviceStore) -> String {
         if let phrases = MacTheme.phrases {
             let counts = pageCounts(entries, store: store)
-            return phrases.summary(on: counts.on, switchable: counts.switchable, open: counts.open,
-                                   closed: counts.closed, offline: counts.offline)
+            return withUnknown(phrases.summary(on: counts.on, switchable: counts.switchable, open: counts.open,
+                                               closed: counts.closed, offline: counts.offline), entries, store)
         }
         let on = entries.filter { store.isOn($0) }.count
         let devices = entries.reduce(0) { $0 + $1.members.count }
         let groups = entries.filter { if case .lightGroup = $0 { return true } else { return false } }
         if page == .type(.lights), !groups.isEmpty, groups.count == entries.count {
-            return "\(on) of \(groups.count) groups on · \(devices) lights"
+            return withUnknown("\(on) of \(groups.count) groups on · \(devices) lights", entries, store)
         }
-        return "\(on) on · \(devices) device\(devices == 1 ? "" : "s")"
+        return withUnknown("\(on) on · \(devices) device\(devices == 1 ? "" : "s")", entries, store)
+    }
+
+    /// "1 on · 1 unknown": a device whose power is not confirmed is counted as unknown, never as off.
+    @MainActor
+    private static func withUnknown(_ text: String, _ entries: [HomeEntry], _ store: DeviceStore) -> String {
+        guard let unknown = store.homeUnknownText(entries.flatMap(\.members)) else { return text }
+        return text.isEmpty ? unknown : text + " · " + unknown
     }
 
     /// "1 of 3 on", plus the plugs' summed power ("3 of 6 on · 208.3 W") when any is reported.
@@ -75,9 +82,9 @@ enum HomeContent {
         if let phrases = MacTheme.phrases {
             let counts = pageCounts(entries, store: store)
             let on = entries.filter { !$0.members.allSatisfy { $0.kind == .curtain } && store.isOn($0) }
-            return phrases.sectionDetail(on: counts.on, switchableCount: counts.switchable, open: counts.open,
-                                         closed: counts.closed, offline: counts.offline,
-                                         watts: watts(of: on, store: store))
+            return withUnknown(phrases.sectionDetail(on: counts.on, switchableCount: counts.switchable, open: counts.open,
+                                                     closed: counts.closed, offline: counts.offline,
+                                                     watts: watts(of: on, store: store)), entries, store)
         }
         // Covers have no on/off: they are counted open or closed, as on the iPhone/iPad type cards.
         let covers = entries.flatMap(\.members).filter { $0.kind == .curtain }
@@ -94,7 +101,7 @@ enum HomeContent {
             let closed = states.count - open
             parts.append(closed == 0 ? "All open" : open == 0 ? "All closed" : "\(open) open, \(closed) closed")
         }
-        return parts.joined(separator: " · ")
+        return withUnknown(parts.joined(separator: " · "), entries, store)
     }
 
     /// The iPhone's counts: switchable entries (on / total), curtains by position (a curtain with no
@@ -173,7 +180,7 @@ struct HomePageView: View {
         _habits = ObservedObject(wrappedValue: AppServices.shared.habits)
     }
 
-    private var entries: [HomeEntry] { HomeContent.entries(for: page, devices: store.devices) }
+    private var entries: [HomeEntry] { HomeContent.entries(for: page, devices: store.homeDevices) }
 
     var body: some View {
         switch page {

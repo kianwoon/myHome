@@ -381,7 +381,7 @@ final class SceneSchedulerTests: XCTestCase {
 
     func testScheduledRunIsNotLearnedAsAHabit() async {
         let fan = ControlFixtures.device("fan-study", name: "Study Fan", category: "fs", room: "Study room", spec: ControlFixtures.fanSpec)
-        let bridgeStore = DeviceStore(bridge: EchoBridge(), defaults: defaults)
+        let bridgeStore = DeviceStore(bridge: EchoBridge(), defaults: defaults, reachConfig: TestReach.config)
         bridgeStore.setRosterForTest([fan])
         bridgeStore.applyStatus(fan.id, decoded: ["1": .bool(false), "3": .number(2)])
         let controller = DeviceController(store: bridgeStore, config: ControlConfig(verifyTimeout: 0.2, confirmationDeviceThreshold: 20,
@@ -420,7 +420,7 @@ final class SceneTriggerVoiceTests: XCTestCase {
     override func setUp() {
         super.setUp()
         let defaults = UserDefaults(suiteName: "SceneTriggerVoice-\(UUID())")!
-        let store = DeviceStore(bridge: EchoBridge(), defaults: defaults)
+        let store = DeviceStore(bridge: EchoBridge(), defaults: defaults, reachConfig: TestReach.config)
         store.setRosterForTest([fan, lamp])
         let controller = DeviceController(store: store, config: ControlConfig(verifyTimeout: 0.2, confirmationDeviceThreshold: 20,
                                                                              retry: WriteRetryPolicy(maxRetries: 0, backoff: 0.01, minRemaining: 0)))

@@ -50,15 +50,12 @@ extension HomeSection {
 
 extension DeviceStore {
     /// One rule for on / unavailable, shared by every page and the sort order.
-    func isOn(_ device: Device) -> Bool {
-        if isCast(device) || device.kind == .curtain { return false }  // curtains have no on/off
-        if isKEF(device) { return kefPower(for: device) == true }
-        if isOn[device.id] == true { return true }
-        return briturnStatus[device.id]?.on == true
-    }
+    func isOn(_ device: Device) -> Bool { homeIsOn(device) }
 
     func isUnavailable(_ device: Device) -> Bool {
         if isCast(device) || isKEF(device) { return reachability(for: device) == .offline }
+        // A plain Tuya device is never greyed out for being unreachable (R3): its tap tries every path.
+        if isPlainTuya(device) { return false }
         let isBriturnLight = device.category.lowercased() == DeviceGroup.briturnCategory
         let cloudRed = cloudOnline[device.id] == false
             && !(isBriturnLight && reachability(for: device) == .bluetooth)

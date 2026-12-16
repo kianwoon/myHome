@@ -22,7 +22,7 @@ private final class StatusBridge: BridgeSending, @unchecked Sendable {
 @MainActor
 final class DeviceStoreSweepTests: XCTestCase {
     private func makeStore(_ bridge: StatusBridge, plugs: Int) -> DeviceStore {
-        let store = DeviceStore(bridge: bridge, defaults: UserDefaults(suiteName: "DeviceStoreSweepTests-\(UUID())")!)
+        let store = DeviceStore(bridge: bridge, defaults: UserDefaults(suiteName: "DeviceStoreSweepTests-\(UUID())")!, reachConfig: TestReach.config)
         store.bridgeRoster = (0..<plugs).map {
             Device(id: "plug\($0)", name: "Plug \($0)", ip: "192.168.1.\(10 + $0)", version: "3.3",
                    category: "cz", group: nil, online: true)

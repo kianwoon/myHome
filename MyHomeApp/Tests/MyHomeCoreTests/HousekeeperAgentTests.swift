@@ -81,7 +81,7 @@ final class HousekeeperAgentTests: XCTestCase {
     override func setUp() {
         super.setUp()
         bridge = RecordingBridge()
-        store = DeviceStore(bridge: bridge, defaults: UserDefaults(suiteName: "HousekeeperAgentTests-\(UUID())")!)
+        store = DeviceStore(bridge: bridge, defaults: UserDefaults(suiteName: "HousekeeperAgentTests-\(UUID())")!, reachConfig: TestReach.config)
         store.setRosterForTest([fan, plug, computer, livingFan, offline] + lights)
         store.applyStatus(fan.id, decoded: ["1": .bool(false), "3": .number(2)])
         store.applyStatus(livingFan.id, decoded: ["1": .bool(true), "3": .number(3)])

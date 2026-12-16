@@ -26,7 +26,11 @@ struct HomeInspector: View {
 
     var body: some View {
         Form {
-            Section { header }
+            Section {
+                header
+                if let device = plainTuya { TuyaTapResultLine(device: device) }
+            }
+            if let device = plainTuya { TuyaConnectionSection(device: device) }
             if isBriturn {
                 InspectorLightSections(entry: entry)
             } else if let device = primary, isSpeaker {
@@ -58,12 +62,23 @@ struct HomeInspector: View {
             }
             Spacer()
             if hasPower {
-                Toggle(store.title(for: entry), isOn: powerBinding)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .disabled(store.isUnavailable(entry))
+                if let device = plainTuya {
+                    // Control first (design section 5): a switch while live, Turn on / Turn off otherwise.
+                    TuyaPowerControl(device: device)
+                } else {
+                    Toggle(store.title(for: entry), isOn: powerBinding)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .disabled(store.isUnavailable(entry))
+                }
             }
         }
+    }
+
+    /// The device when the panel shows a single plain Tuya device (not a light, speaker or group).
+    private var plainTuya: Device? {
+        guard !isGroup, !isBriturn, !isSpeaker, let device = primary, store.isPlainTuya(device) else { return nil }
+        return device
     }
 
     private var iconName: String {
@@ -98,6 +113,8 @@ struct HomeInspector: View {
     private var hasPower: Bool {
         guard let device = primary, !isSpeaker else { return false }
         if isBriturn { return true }
+        // A plain Tuya device keeps its control even before any value was read (it then shows Turn on / Turn off).
+        if store.isPlainTuya(device) { return store.tuyaHasPower(device) }
         return store.state(for: device).power != nil && device.kind != .curtain
     }
 

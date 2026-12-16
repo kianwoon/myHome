@@ -111,11 +111,11 @@ struct HomeWindow: View {
 
     private var currentPage: HomePage { page ?? .overview }
 
-    private var pageEntries: [HomeEntry] { HomeContent.entries(for: currentPage, devices: store.devices) }
+    private var pageEntries: [HomeEntry] { HomeContent.entries(for: currentPage, devices: store.homeDevices) }
 
     private var selectedEntry: HomeEntry? {
         guard let id = selectedID else { return nil }
-        let all = HomeLayout.app.entries(store.devices)
+        let all = HomeLayout.app.entries(store.homeDevices)
         return all.first { $0.id == id } ?? all.first { entry in entry.members.contains { "device:" + $0.id == id } }
     }
 
@@ -251,7 +251,7 @@ struct HomeWindow: View {
     // MARK: Search and room power
 
     private var searchMatches: [HomeEntry] {
-        HomeEntryQueries.matches(HomeLayout.app.entries(store.devices), query: searchText) { store.title(for: $0) }
+        HomeEntryQueries.matches(HomeLayout.app.entries(store.homeDevices), query: searchText) { store.title(for: $0) }
     }
 
     private func searchIcon(_ entry: HomeEntry) -> String {
@@ -287,7 +287,7 @@ struct HomeWindow: View {
     // MARK: Sidebar
 
     private var sidebar: some View {
-        let rooms = HomeLayout.app.rooms(store.devices)
+        let rooms = HomeLayout.app.rooms(store.homeDevices)
         return List(selection: $page) {
             Label("Overview", systemImage: "house").tag(HomePage.overview)
             Label("Scenes", systemImage: "play.circle")
@@ -304,7 +304,7 @@ struct HomeWindow: View {
             }
             Section("Devices") {
                 ForEach(HomeContent.types) { kind in
-                    let count = HomeContent.deviceCount(of: kind, devices: store.devices)
+                    let count = HomeContent.deviceCount(of: kind, devices: store.homeDevices)
                     if count > 0 {
                         Label(kind.title, systemImage: kind.icon)
                             .badge(count)

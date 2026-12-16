@@ -60,7 +60,7 @@ final class WriteRetryConcurrencyTests: XCTestCase {
     override func setUp() {
         super.setUp()
         bridge = TimedBridge()
-        store = DeviceStore(bridge: bridge, defaults: UserDefaults(suiteName: "WriteRetryConcurrencyTests-\(UUID())")!)
+        store = DeviceStore(bridge: bridge, defaults: UserDefaults(suiteName: "WriteRetryConcurrencyTests-\(UUID())")!, reachConfig: TestReach.config)
         store.setRosterForTest([fan, lamp, curtain])
         store.applyStatus(fan.id, decoded: ["1": .bool(false), "2": .string("custom"), "3": .number(2)])
         store.applyStatus(lamp.id, decoded: ["1": .bool(false), "2": .number(300)])

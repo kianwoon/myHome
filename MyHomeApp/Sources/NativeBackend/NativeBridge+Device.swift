@@ -87,31 +87,54 @@ extension NativeBridge {
 
     // MARK: - set
 
+    /// Every reply of `set` (success or failure) also says which paths it tried and how each ended
+    /// (`attempts`: `[{path, result}]` in the order tried), so the app can say "Done", "Sent, not
+    /// confirmed" or "Didn't respond, tried ..." honestly. A path that was not tried is not listed.
     func handleSet(_ id: String, dps: TuyaJSON?) async -> TuyaJSONObject {
+        var attempts: [SetAttempt] = []
+        var reply = await performSet(id, dps: dps, attempts: &attempts)
+        reply[Self.setAttemptsKey] = .array(attempts.map(\.json))
+        return reply
+    }
+
+    private func performSet(_ id: String, dps: TuyaJSON?, attempts: inout [SetAttempt]) async -> TuyaJSONObject {
         guard let device = entry(id) else { return Reply.failure(texts(.unknownDevice)) }
         // Bluetooth first when the device is nearby; it needs no LAN address, so it runs before that check.
-        if let requested = dps?.objectValue, !requested.isEmpty, let served = await bluetoothSet(device, requested) {
-            return served
+        if let requested = dps?.objectValue, !requested.isEmpty {
+            switch await bluetoothSet(device, requested) {
+            case .confirmed(let served):
+                attempts.append(SetAttempt(path: Self.pathBluetooth, result: Self.resultConfirmed))
+                return served
+            case .notConfirmed: attempts.append(SetAttempt(path: Self.pathBluetooth, result: Self.resultNotConfirmed))
+            case .failed: attempts.append(SetAttempt(path: Self.pathBluetooth, result: Self.resultFailed))
+            case .notTried: break
+            }
         }
         guard device.ip != nil else { return Reply.failure(texts(.noKnownIP)) }
         guard let dps = dps?.objectValue, !dps.isEmpty, let local = BridgeJSON.localDPS(dps) else {
             return Reply.failure(texts(.dpsRequired))
         }
         let started = Date()
-        if exchange.shouldSkipLocal(id), case .served(let reply, let via) = await cloudSet(device, dps),
-           reply["ok"] != .bool(false) {
-            logSet(id, path: "cloud-first via=\(via)", ok: true, echo: reply["dps"] != nil, started: started)
-            return reply
+        if exchange.shouldSkipLocal(id) {
+            let first = await cloudSet(device, dps)
+            if case .served(let reply, let via) = first, reply["ok"] != .bool(false) {
+                attempts.append(SetAttempt(path: Self.pathCloud, result: Self.resultNotConfirmed))
+                logSet(id, path: "cloud-first via=\(via)", ok: true, echo: reply["dps"] != nil, started: started)
+                return reply
+            }
+            attempts.append(SetAttempt(path: Self.pathCloud, result: Self.resultFailed))
         }
         var localError = texts(.setFailed)
         switch await exchange.set(id: id, dps: local) {
         case .ok(let outcome):
             logSet(id, path: "local confirmed=\(outcome.confirmed)", ok: true, echo: outcome.dps != nil, started: started)
+            attempts.append(SetAttempt(path: Self.pathLAN, result: outcome.confirmed ? Self.resultConfirmed : Self.resultNotConfirmed))
             var pairs: [(String, TuyaJSON)] = []
             if let echoed = outcome.dps { pairs.append(("dps", .object(BridgeJSON.jsonObject(echoed)))) }
             pairs.append(("confirmed", .bool(outcome.confirmed)))
             return Reply.ok(pairs)
         case .failed(let error):
+            attempts.append(SetAttempt(path: Self.pathLAN, result: Self.resultFailed))
             localError = localErrorText(error)
         case .noLocalPath(let reason):
             localError = noPathText(reason)
@@ -119,16 +142,47 @@ extension NativeBridge {
         logSet(id, path: "local failed (\(localError)), trying cloud", ok: false, echo: false, started: started)
         switch await cloudSet(device, dps) {
         case .served(var reply, let via):
-            logSet(id, path: "cloud via=\(via)", ok: reply["ok"] != .bool(false), echo: reply["dps"] != nil, started: started)
-            if reply["ok"] == .bool(false) {
+            let accepted = reply["ok"] != .bool(false)
+            // A cloud publish that was accepted only says the cloud has it: the device has not
+            // reported it yet, so it is never "confirmed" here.
+            attempts.append(SetAttempt(path: Self.pathCloud, result: accepted ? Self.resultNotConfirmed : Self.resultFailed))
+            logSet(id, path: "cloud via=\(via)", ok: accepted, echo: reply["dps"] != nil, started: started)
+            if !accepted {
                 // Nothing went upstream: the LOCAL error decides whether the
                 // outcome is unknown (timeout) or a rejection, so it leads.
                 reply["error"] = .string(localError + " (" + (reply["error"]?.stringValue ?? "") + ")")
             }
             return reply
         case .missed(let hint):
+            attempts.append(SetAttempt(path: Self.pathCloud, result: Self.resultFailed))
             logSet(id, path: "cloud missed", ok: false, echo: false, started: started)
             return Reply.failure(localError, hint: hint)
+        }
+    }
+
+    // MARK: - set attempts
+
+    /// The reply key of the paths a set tried.
+    public static let setAttemptsKey = "attempts"
+    public static let attemptPathKey = "path"
+    public static let attemptResultKey = "result"
+    /// Path names in `attempts`.
+    public static let pathLAN = "lan"
+    public static let pathCloud = "cloud"
+    public static let pathBluetooth = "bluetooth"
+    /// Result names in `attempts`: the device confirmed; the write went out but nothing confirmed it;
+    /// nothing reached the device.
+    public static let resultConfirmed = "confirmed"
+    public static let resultNotConfirmed = "notConfirmed"
+    public static let resultFailed = "failed"
+
+    struct SetAttempt {
+        let path: String
+        let result: String
+
+        var json: TuyaJSON {
+            .object(TuyaJSONObject([(NativeBridge.attemptPathKey, .string(path)),
+                                    (NativeBridge.attemptResultKey, .string(result))]))
         }
     }
 

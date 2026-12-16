@@ -144,7 +144,7 @@ final class SmartSceneTests: XCTestCase {
         super.setUp()
         bridge = EchoBridge()
         let defaults = UserDefaults(suiteName: "SmartSceneTests-\(UUID())")!
-        store = DeviceStore(bridge: bridge, defaults: defaults)
+        store = DeviceStore(bridge: bridge, defaults: defaults, reachConfig: TestReach.config)
         store.setRosterForTest([fan, lamp, computer, livingFan, curtain] + lights)
         store.applyStatus(fan.id, decoded: ["1": .bool(false), "3": .number(2)])
         store.applyStatus(livingFan.id, decoded: ["1": .bool(true), "3": .number(3)])

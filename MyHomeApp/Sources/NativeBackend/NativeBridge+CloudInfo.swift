@@ -35,8 +35,33 @@ extension NativeBridge {
             for id in ids {
                 if let online = mapping[id] { status[id] = .bool(online) }
             }
-            return Reply.ok([("status", .object(status))])
+            var pairs: [(String, TuyaJSON)] = [("status", .object(status))]
+            if let reports = await cloudReports(ids: ids) { pairs.append((Self.cloudReportsKey, .object(reports))) }
+            return Reply.ok(pairs)
         }
+    }
+
+    /// The reply key of each device's last cloud report, beside `status`.
+    public static let cloudReportsKey = "reports"
+    /// Inside one report: `dpMaxTime` in milliseconds, and the kept power value.
+    public static let reportLastReportKey = "lastReportMs"
+    public static let reportPowerKey = "power"
+
+    /// The cloud's last report (and kept power) per device, from the App API device list. Best
+    /// effort: no account, a failed call or a list without such data leaves the key out, and the
+    /// reply is otherwise unchanged. The report is a separate fact from online or offline.
+    private func cloudReports(ids: [String]) async -> TuyaJSONObject? {
+        let dpId = config.bridge.defaultDPId
+        guard case .value(let all) = await cloud({ try await $0.deviceReports(powerDpId: dpId) }) else { return nil }
+        var reports = TuyaJSONObject()
+        for id in ids {
+            guard let report = all[id] else { continue }
+            var pairs: [(String, TuyaJSON)] = []
+            if let stamp = report.lastReportMilliseconds { pairs.append((Self.reportLastReportKey, .int(stamp))) }
+            if let power = report.power { pairs.append((Self.reportPowerKey, .bool(power))) }
+            reports[id] = .object(TuyaJSONObject(pairs))
+        }
+        return reports.isEmpty ? nil : reports
     }
 
     /// The devices a request addresses: its `id`, or every roster device.

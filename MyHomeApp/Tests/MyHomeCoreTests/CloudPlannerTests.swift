@@ -59,7 +59,7 @@ final class CloudPlannerTests: XCTestCase {
         session = URLSession(configuration: config)
         MockURLProtocol.seen = []
         MockURLProtocol.handler = nil
-        store = DeviceStore(bridge: EchoBridge(), defaults: UserDefaults(suiteName: "CloudPlannerStore-\(UUID())")!)
+        store = DeviceStore(bridge: EchoBridge(), defaults: UserDefaults(suiteName: "CloudPlannerStore-\(UUID())")!, reachConfig: TestReach.config)
         store.setRosterForTest([fan])
         store.applyStatus(fan.id, decoded: ["1": .bool(false), "3": .number(1)])
         controller = DeviceController(store: store, config: ControlConfig(verifyTimeout: 0.2, confirmationDeviceThreshold: 2))

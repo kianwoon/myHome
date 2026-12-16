@@ -43,32 +43,96 @@ extension NativeBridge {
     public static let nearbyCommand = "tuyanearby"
     public static let nearbyReplyKey = "nearby"
 
-    /// Roster ids of the devices whose uuid the Bluetooth router hears right now. Empty when the
-    /// feature is off. Ids only: no key or uuid leaves the bridge.
+    /// The reply key of when each device's last advert was heard: `{id: seconds since 1970}`. A device
+    /// is listed when it was heard at all, even beyond the heard window, so the app can apply its own
+    /// longer hold; `nearby` keeps listing only the devices inside the window.
+    public static let nearbyHeardKey = "heard"
+
+    /// The command that reads a device's values over Bluetooth (Check again; with taps, the only
+    /// Bluetooth read). Reply: `ok` with `dps` and `via: "bluetooth"`, or a failure.
+    public static let bluetoothStatusCommand = "tuyabtstatus"
+
+    /// Roster ids of the devices whose uuid the Bluetooth router hears right now, and when each was
+    /// last heard. Empty when the feature is off. Ids and times only: no key or uuid leaves the bridge.
     func handleNearby() async -> TuyaJSONObject {
-        guard let bluetooth = deps.tuyaBLE else { return Reply.ok([(Self.nearbyReplyKey, .array([]))]) }
-        let heard = await bluetooth.nearbyUUIDs()
-        let ids = entries().compactMap { entry -> String? in
-            guard let id = entry.id, let uuid = entry.raw["uuid"]?.stringValue, heard.contains(uuid) else { return nil }
-            return id
+        guard let bluetooth = deps.tuyaBLE else {
+            return Reply.ok([(Self.nearbyReplyKey, .array([])), (Self.nearbyHeardKey, .object(TuyaJSONObject()))])
         }
-        return Reply.ok([(Self.nearbyReplyKey, .array(ids.sorted().map { .string($0) }))])
+        let nearby = await bluetooth.nearbyUUIDs()
+        var ids: [String] = []
+        var times = TuyaJSONObject()
+        for entry in entries() {
+            guard let id = entry.id, let uuid = entry.raw["uuid"]?.stringValue, !uuid.isEmpty else { continue }
+            if nearby.contains(uuid) { ids.append(id) }
+            if let at = await bluetooth.lastHeard(uuid: uuid) { times[id] = .double(at.timeIntervalSince1970) }
+        }
+        return Reply.ok([(Self.nearbyReplyKey, .array(ids.sorted().map { .string($0) })),
+                         (Self.nearbyHeardKey, .object(times))])
     }
 
-    func bluetoothSet(_ device: RosterEntry, _ dps: TuyaJSONObject) async -> TuyaJSONObject? {
+    /// One Bluetooth read of a device heard inside the heard window: the values the roster's product
+    /// spec can type, keyed by dp id as the cloud keys them. A device that reports none (a fan that
+    /// says nothing over Bluetooth) answers `ok` with an empty `dps`. Anything that stops the read
+    /// (not heard, no key or uuid, any Bluetooth failure) is a failure reply.
+    func handleBluetoothStatus(_ id: String) async -> TuyaJSONObject {
+        guard let device = entry(id) else { return Reply.failure(texts(.unknownDevice)) }
+        guard let bluetooth = deps.tuyaBLE, let key = device.key, let uuid = device.raw["uuid"]?.stringValue, !uuid.isEmpty,
+              await bluetooth.isNearby(uuid: uuid) else { return Reply.failure(texts(.statusFailed)) }
+        let isV4 = await bluetooth.advertisedProtocol(uuid: uuid) == TuyaBLEWire.protocolVersion4
+        let secKey = isV4 ? await bluetoothSecKey(deviceID: id) : nil
+        let credentials = TuyaBLECredentials(deviceID: id, localKey: key, uuid: uuid, secKey: secKey)
+        let points: [TuyaBLEDataPoint]
+        do { points = try await bluetooth.status(credentials: credentials) } catch {
+            return Reply.failure(texts(.statusFailed))
+        }
+        let spec = device.raw["spec"]?.objectValue
+        var dps = TuyaJSONObject()
+        for point in points {
+            let dpId = String(point.id)
+            let described = spec?[dpId]?.objectValue
+            let range = (described?["values"]?.objectValue?["range"]?.arrayValue ?? []).compactMap(\.stringValue)
+            guard let scalar = TuyaBLECloudDP.scalar(point.value, specType: described?["type"]?.stringValue, enumRange: range)
+            else { continue }
+            switch scalar {
+            case .bool(let flag): dps[dpId] = .bool(flag)
+            case .int(let number): dps[dpId] = .int(number)
+            case .double(let number): dps[dpId] = .double(number)
+            case .string(let text): dps[dpId] = .string(text)
+            }
+        }
+        return Reply.ok([("dps", .object(dps)), ("via", .string(Self.bluetoothSource))])
+    }
+
+    /// How a Bluetooth write ended: the device confirmed it (with the reply to serve), the frames went
+    /// out but nothing confirmed them, the write failed, or Bluetooth was not tried at all (feature off,
+    /// no key or uuid, device not heard, a dp the product spec cannot type).
+    enum BluetoothSetResult {
+        case confirmed(TuyaJSONObject)
+        case notConfirmed
+        case failed
+        case notTried
+    }
+
+    func bluetoothSet(_ device: RosterEntry, _ dps: TuyaJSONObject) async -> BluetoothSetResult {
         guard let bluetooth = deps.tuyaBLE, let id = device.id, let key = device.key,
               let uuid = device.raw["uuid"]?.stringValue, !uuid.isEmpty,
-              let points = bluetoothPoints(device, dps) else { return nil }
-        guard await bluetooth.isNearby(uuid: uuid) else { return nil }
+              let points = bluetoothPoints(device, dps) else { return .notTried }
+        guard await bluetooth.isNearby(uuid: uuid) else { return .notTried }
         // Protocol 4 pairs with the cloud's security key; without one the router fails and the
         // local and cloud paths run as before.
         let isV4 = await bluetooth.advertisedProtocol(uuid: uuid) == TuyaBLEWire.protocolVersion4
         let secKey = isV4 ? await bluetoothSecKey(deviceID: id) : nil
         let credentials = TuyaBLECredentials(deviceID: id, localKey: key, uuid: uuid, secKey: secKey)
-        guard (try? await bluetooth.set(credentials: credentials, dps: points)) != nil else { return nil }
+        do {
+            _ = try await bluetooth.set(credentials: credentials, dps: points)
+        } catch TuyaBLEError.notConfirmed {
+            return .notConfirmed
+        } catch {
+            return .failed
+        }
         // The device confirmed every dp; the reply echoes what was sent, in the request's own terms
         // (an enum goes out as its label, not its wire index).
-        return Reply.ok([("dps", .object(dps)), ("confirmed", .bool(true)), ("via", .string(Self.bluetoothSource))])
+        return .confirmed(Reply.ok([("dps", .object(dps)), ("confirmed", .bool(true)), ("via", .string(Self.bluetoothSource))]))
     }
 
     /// The device's security key: cached, else fetched once from the App API. Only a key of

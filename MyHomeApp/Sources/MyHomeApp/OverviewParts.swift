@@ -133,14 +133,14 @@ struct RoomCardsGrid: View {
 
     var body: some View {
         let layout = HomeLayout.app
-        let rooms = layout.rooms(store.devices)
+        let rooms = layout.rooms(store.homeDevices)
         if !rooms.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Rooms").font(.headline)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 12, alignment: .top)],
                           alignment: .leading, spacing: 12) {
                     ForEach(rooms, id: \.self) { room in
-                        let devices = layout.entries(store.devices).filter { $0.room == room }.flatMap(\.members)
+                        let devices = layout.entries(store.homeDevices).filter { $0.room == room }.flatMap(\.members)
                         Button { onSelect(room) } label: { card(room, devices: devices) }
                             .buttonStyle(.plain)
                     }

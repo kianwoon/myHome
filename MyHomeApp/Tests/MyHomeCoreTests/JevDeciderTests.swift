@@ -267,7 +267,7 @@ final class JevCoordinatorTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        store = DeviceStore(bridge: EchoBridge(), defaults: UserDefaults(suiteName: "JevCoordinatorTests-store-\(UUID())")!)
+        store = DeviceStore(bridge: EchoBridge(), defaults: UserDefaults(suiteName: "JevCoordinatorTests-store-\(UUID())")!, reachConfig: TestReach.config)
         store.setRosterForTest([fan, lamp, lamp2])
         store.applyStatus(fan.id, decoded: ["1": .bool(false), "3": .number(2)])
         store.applyStatus(lamp.id, decoded: ["1": .bool(false), "2": .number(300)])

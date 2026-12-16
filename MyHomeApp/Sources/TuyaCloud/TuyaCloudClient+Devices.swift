@@ -63,6 +63,20 @@ extension TuyaCloudClient {
         return mapping
     }
 
+    /// {device id: last report} from the same list call as `deviceOnline`: the device's last
+    /// data report (`dpMaxTime`) and the power value the cloud kept. A device whose list entry
+    /// carries neither is left out.
+    public func deviceReports(powerDpId: String) async throws -> [String: TuyaCloudReport] {
+        let devices = try await withSessionRetry { try await rawDevices() }
+        var mapping: [String: TuyaCloudReport] = [:]
+        for device in devices {
+            guard let id = device["devId"]?.stringValue, !id.isEmpty,
+                  let report = TuyaCloudReport.parse(device, powerDpId: powerDpId) else { continue }
+            mapping[id] = report
+        }
+        return mapping
+    }
+
     /// {device id: room name} from the home and room list calls. A failing
     /// room is skipped (as in Python); only the home list can throw.
     public func roomMap() async throws -> [String: String] {

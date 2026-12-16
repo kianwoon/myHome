@@ -111,7 +111,7 @@ struct MenuContentView: View {
 
     private var menuRows: [MenuRow] {
         var rows: [MenuRow] = store.briturnGroups.map { MenuRow.group($0) }
-        for device in store.devices {
+        for device in store.homeDevices {
             if device.category.lowercased() == "briturn" {
                 // Grouped lights are represented by their group row; only
                 // ungrouped (incl. BLE-only) lights stand alone.
@@ -242,7 +242,9 @@ struct DeviceRow: View {
     @EnvironmentObject private var store: DeviceStore
     let device: Device
 
-    private var isEnabled: Bool { store.isControllable(for: device) }
+    /// A plain Tuya device is never greyed out (R3): its control tries every path and says how it ended.
+    private var isPlainTuya: Bool { store.isPlainTuya(device) && store.tuyaHasPower(device) }
+    private var isEnabled: Bool { isPlainTuya || store.isControllable(for: device) }
 
     private var power: Bool? { store.power(for: device) }
     /// Briturn lights toggle through cloud/BLE even when the cloud reports no
@@ -251,6 +253,15 @@ struct DeviceRow: View {
 
     private var subtitle: String {
         let state = store.state(for: device)
+        if isPlainTuya {
+            switch store.tuyaTileStatus(device) {
+            case .words(let text): return text
+            case .power(let text, let live):
+                if !live { return text }
+                if device.kind == .plug, let watts = state.wattsText { return watts }
+                return text
+            }
+        }
         if device.kind == .plug, let watts = state.wattsText {
             return watts
         }
@@ -298,12 +309,16 @@ struct DeviceRow: View {
 
             Spacer(minLength: 8)
 
-            Toggle("", isOn: toggleBinding)
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .controlSize(.mini)
-                .disabled(!isEnabled || (!isBriturn && power == nil))
-                .opacity(isEnabled && (isBriturn || power != nil) ? 1 : 0.5)
+            if isPlainTuya {
+                TuyaPowerControl(device: device, compact: true)
+            } else {
+                Toggle("", isOn: toggleBinding)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .disabled(!isEnabled || (!isBriturn && power == nil))
+                    .opacity(isEnabled && (isBriturn || power != nil) ? 1 : 0.5)
+            }
         }
         .padding(.vertical, 4)
         .padding(.horizontal, 4)

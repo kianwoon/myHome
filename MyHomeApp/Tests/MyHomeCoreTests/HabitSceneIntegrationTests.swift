@@ -35,7 +35,7 @@ final class HabitSceneIntegrationTests: XCTestCase {
     override func setUp() {
         super.setUp()
         let defaults = UserDefaults(suiteName: "HabitSceneIntegration-\(UUID())")!
-        store = DeviceStore(bridge: EchoBridge(), defaults: defaults)
+        store = DeviceStore(bridge: EchoBridge(), defaults: defaults, reachConfig: TestReach.config)
         store.setRosterForTest([fan, lamp] + lights)
         store.applyStatus(fan.id, decoded: ["1": .bool(false), "3": .number(2)])
         store.applyStatus(lamp.id, decoded: ["1": .bool(false), "2": .number(300)])

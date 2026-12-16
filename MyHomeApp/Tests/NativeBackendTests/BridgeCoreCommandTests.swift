@@ -96,21 +96,23 @@ final class BridgeCoreCommandTests: XCTestCase {
         let rig = try rig()
         rig.wire.script(set: "192.0.2.10", [.success(["1": .bool(false)])])
         let reply = try await rig.send(["cmd": "set", "id": "dev1", "dps": ["1": false]])
-        assertKeys(reply, ["ok", "dps", "confirmed"])
+        assertKeys(reply, ["ok", "dps", "confirmed", "attempts"])
         XCTAssertEqual(reply["ok"] as? Bool, true)
         XCTAssertEqual((reply["dps"] as? [String: Any])?["1"] as? Bool, false)
         XCTAssertEqual(reply["confirmed"] as? Bool, true)
         XCTAssertNil(reply["via"])
         XCTAssertTrue(rig.cloud.published.isEmpty)
+        XCTAssertEqual(setAttempts(reply), ["lan:confirmed"], "the reply says which path was tried and that the device confirmed")
     }
 
     func testSetFallsBackToAppAPI() async throws {
         let rig = try rig(devices: [Fixture.device(id: "dev1", codes: [("switch_1", "1")])], signedIn: true)
         rig.wire.script(set: "192.0.2.10", [.failure(TuyaLocalError(code: 901, message: "Network Error: Unable to Connect"))])
         let reply = try await rig.send(["cmd": "set", "id": "dev1", "dps": ["1": true]])
-        assertKeys(reply, ["ok", "via"])
+        assertKeys(reply, ["ok", "via", "attempts"])
         XCTAssertEqual(reply["via"] as? String, "appapi")
         XCTAssertEqual(rig.cloud.published.count, 1)
+        XCTAssertEqual(setAttempts(reply), ["lan:failed", "cloud:notConfirmed"], "a cloud publish that was accepted is not the device's confirmation")
     }
 
     func testSetTotalFailureKeepsOriginalLocalError() async throws {
@@ -120,6 +122,7 @@ final class BridgeCoreCommandTests: XCTestCase {
         let reply = try await rig.send(["cmd": "set", "id": "dev1", "dps": ["1": true]])
         XCTAssertEqual(reply["ok"] as? Bool, false)
         XCTAssertEqual(reply["error"] as? String, "Network Error: Unable to Connect: 901")
+        XCTAssertEqual(setAttempts(reply), ["lan:failed", "cloud:failed"], "nothing reached the device: both paths are listed as tried")
     }
 
     func testSetRejectsEmptyDPS() async throws {

@@ -38,12 +38,24 @@ extension DeviceStore {
            let problem = MacTheme.phrases?.groupOfflineText(offline: members.filter { isUnavailable($0) }.count, of: members.count) {
             return problem
         }
-        let power = isOn(entry) ? "On" : "Off"
+        var power = isOn(entry) ? "On" : "Off"
         if case .lightGroup(_, let members) = entry {
             let count = "\(members.count) light\(members.count == 1 ? "" : "s")"
             return [power, whiteOrColour(members), count].compactMap { $0 }.joined(separator: " · ")
         }
         guard let device = entry.device else { return power }
+        // A plain Tuya device says what the reach model may claim: its words (Checking…, No response,
+        // Quiet · 25 Feb), or its power as confirmed ("Was on · 3 days ago", "Unknown" when not).
+        if isPlainTuya(device) {
+            switch tuyaTileStatus(device) {
+            case .words(let text): return text
+            case .power(let text, let live):
+                if tuyaHasPower(device) {
+                    if !live { return text }
+                    power = text
+                }
+            }
+        }
         let state = state(for: device)
         if isKEF(device) {
             let standby = kefPower(for: device) == true ? "Active" : "Standby"
