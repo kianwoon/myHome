@@ -368,6 +368,27 @@
         <key>signalOkDbm</key>
         <integer>-75</integer>
     </dict>
+    <!-- Required. When a device counts as reachable, and how long a reading or a tap may take
+         (docs/reachability-design.md). Every value is a positive number; a missing or bad key fails the launch.
+           nearbyHoldSeconds           a device heard over Bluetooth stays "nearby" this long after its last advert
+           bluetoothValueFreshSeconds  a value read over Bluetooth counts as live this long; then it reads "Was ..."
+           quietAfterDays              a cloud-offline device whose last report is older than this has gone quiet
+                                       (its tile reads "Quiet", and the page offers Hide from Home)
+           tapBudgetSeconds            one tap shows "Trying..." this long at most, then reports how it ended
+           lanFreshSeconds             an answer on home Wi-Fi counts as current this long (Mac only; the iPhone has no such path) -->
+    <key>reach</key>
+    <dict>
+        <key>nearbyHoldSeconds</key>
+        <real>300</real>
+        <key>bluetoothValueFreshSeconds</key>
+        <real>600</real>
+        <key>quietAfterDays</key>
+        <real>30</real>
+        <key>tapBudgetSeconds</key>
+        <real>20</real>
+        <key>lanFreshSeconds</key>
+        <real>600</real>
+    </dict>
     <!-- Optional. Adding a NEW Briturn (LEDnetWF) light over Bluetooth (docs/briturn-add-device.md): the
          nearby screen's "Add..." for a Briturn light. Leave the whole dictionary out and there is no such
          button. Every value is read at runtime.

@@ -6,34 +6,27 @@ struct DeviceView: View {
     @State private var newName = ""
     /// The Wi-Fi sheet's model while it is open (its password field lives in the sheet only).
     @State private var wifi: WifiConnectModel?
+    /// Hides a quiet device from Home (and leaves the page); nil where there is no Home to hide it from.
+    var onHideFromHome: (() -> Void)?
 
     var body: some View {
         List {
-            if model.isOffline {
-                // A Tuya device from the cloud list connects over Wi-Fi; the list carries no other route.
-                GlowSection {
-                    Text("tile.offline").font(.footnote.weight(.semibold)).foregroundStyle(Color.glow(.dangerText))
-                    OfflineNoteView(lastSeen: model.lastSeenOnline, links: [.wifi])
-                }
-            }
-            if model.bleReachable {
-                GlowSection {
-                    Label("device.ble.reachable", systemImage: "antenna.radiowaves.left.and.right")
-                    if model.canConnectWifi {
-                        Button("device.wifi.connect") { wifi = model.makeWifiModel() }
-                    }
-                }
-            }
-            if let errorCode = model.errorCode {
+            // Control first (with how the last tap ended), then the Connection section, then the rest.
+            if model.powerControl != nil { DevicePowerSection(model: model) }
+            DeviceConnectionSection(model: model, onConnectWifi: { wifi = model.makeWifiModel() },
+                                    onHideFromHome: onHideFromHome)
+            if let errorCode = model.errorCode, errorCode != DeviceModel.notConfirmedCode {
                 GlowSection { Text(errorCode).foregroundStyle(Color.glow(.dangerText)) }
             }
             if model.datapoints.isEmpty {
                 GlowSection { Text(model.emptyMessage).foregroundStyle(.secondary) }
             }
             if let translator = model.translator { TranslateNamesRow(translator: translator, names: model.untranslatedNames) }
-            if !model.writableDatapoints.isEmpty {
+            // The power switch is the card at the top, so it is not listed twice.
+            let listed = model.writableDatapoints.filter { $0.dpId != model.powerControl?.dpId }
+            if !listed.isEmpty {
                 GlowSection("device.section.controls") {
-                    ForEach(model.writableDatapoints) { control in
+                    ForEach(listed) { control in
                         DatapointRow(model: model, control: control)
                     }
                 }
@@ -77,9 +70,10 @@ struct DeviceView: View {
         }
         .glowForm()
         .navigationTitle(model.deviceName)
-        .refreshable { await model.load() }
+        .refreshable { await model.checkAgain() }
         .task {
-            await model.load()
+            // A page opening is one of the three moments that read over Bluetooth (R7).
+            await model.openPage()
             await model.loadRooms()
             await model.pollStatusWhileShown()
         }

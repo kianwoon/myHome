@@ -40,7 +40,11 @@ struct SceneRunner {
                 status = .failed(.skipped)
             } else {
                 status = await execute(step.action, on: target, toolbox: toolbox)
-                if case .failed(let failure) = status, failure.blocksTarget { blocked.insert(step.targetKey) }
+                // A Tuya device that answered on no path after every path was tried is a definite failure too:
+                // its later steps are skipped instead of each waiting out a full tap.
+                if case .failed(let failure) = status, failure.blocksTarget || (failure == .noResponse && isDevice(target)) {
+                    blocked.insert(step.targetKey)
+                }
             }
             outcomes.append(SceneStepOutcome(
                 stepId: step.id, targetKey: step.targetKey,
@@ -48,6 +52,11 @@ struct SceneRunner {
                 summary: options.summary(of: step.action, target: target), status: status))
         }
         return SceneRunResult(sceneName: scene.displayName, outcomes: outcomes, wasStopped: stopped)
+    }
+
+    private func isDevice(_ target: HomeTarget?) -> Bool {
+        if case .item(.device)? = target { return true }
+        return false
     }
 
     /// Sleeps the step's length (held to the configured maximum). It never blocks a target.
@@ -93,6 +102,8 @@ struct SceneRunner {
             case "offline": return .failed(.offline)
             case "no_power_control": return .failed(.cannotDo)
             case "busy": return .failed(.busy)
+            // A write that went out but was not confirmed is "sent, not confirmed"; nothing reaching a
+            // Tuya device on any path is "no response".
             case "not_confirmed": return sendFailed(target) ? .failed(.noResponse) : .unconfirmed
             default: return .failed(.noResponse)
             }
@@ -103,9 +114,8 @@ struct SceneRunner {
     /// opposed to a write that went out but was not read back. A room cannot tell.
     private func sendFailed(_ target: HomeTarget) -> Bool {
         switch target {
-        case .item(.device(let row)):
-            guard let code = context.deviceModel(row)?.errorCode else { return false }
-            return code != DeviceModel.notConfirmedCode
+        // A Tuya device says how its write ended itself (`tapResult`): "not_confirmed" is already the unconfirmed case.
+        case .item(.device): return false
         case .item(.lights): return context.briturn.errorCode != nil
         case .item, .room: return false
         }
@@ -113,7 +123,7 @@ struct SceneRunner {
 
     private func write(_ dpId: String, _ value: TuyaJSON, to target: HomeTarget, toolbox: HomeToolbox) async -> SceneStepStatus {
         guard case .item(.device(let row)) = target, let model = context.deviceModel(row) else { return .failed(.cannotDo) }
-        guard context.isReachable(row) else { return .failed(.offline) }
+        // Not refused for being offline: the write tries every path and the outcome says how it ended.
         // The datapoint must still be a writable control of the device, and the value must still fit it.
         guard let control = model.settableDatapoints.first(where: { $0.dpId == dpId && $0.kind != .text }),
               Self.fits(value, control) else { return .failed(.cannotDo) }
@@ -121,6 +131,7 @@ struct SceneRunner {
         case .busy: return .failed(.busy)
         case .keptOn: return .keptOn(names: [target.name], sent: false)
         case .confirmed: return .done
+        case .noResponse: return .failed(.noResponse)
         case .unconfirmed(let code):
             return code == nil || code == DeviceModel.notConfirmedCode ? .unconfirmed : .failed(.noResponse)
         }

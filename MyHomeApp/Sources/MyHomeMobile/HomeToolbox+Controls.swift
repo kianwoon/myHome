@@ -49,7 +49,6 @@ extension HomeToolbox {
         case .target(.item(.cast(let record))):
             return Self.status("no_controls", ["target": .string(record.name)])
         case .target(.item(.device(let row))):
-            guard row.online != false else { return Self.status("offline", ["target": .string(row.device.name)]) }
             guard let model = context.deviceModel(row) else { return Self.status("no_controls") }
             if model.dpValues.isEmpty { await model.load() }
             let controls = model.settableDatapoints.filter { $0.kind != .text }.map { controlJSON($0, model) }
@@ -121,7 +120,6 @@ extension HomeToolbox {
         case .target(let target): resolved = target
         }
         guard case .item(.device(let row)) = resolved else { return Self.status("not_a_device", ["target": .string(resolved.name)]) }
-        guard row.online != false else { return Self.status("offline", ["target": .string(row.device.name)]) }
         guard let model = context.deviceModel(row) else { return Self.status("no_controls") }
         // Action dps (track learning) are left to the device page: one confirmed press, never a voice write.
         let writable = model.settableDatapoints.filter { $0.kind != .text }
@@ -146,6 +144,7 @@ extension HomeToolbox {
         log?.note(resolved)
         var fields: [String: JSONValue] = ["target": .string(row.device.name), "control": .string(datapoint.label)]
         if let shown = Self.shownValue(sent, for: datapoint) { fields["value"] = shown }
+        if outcome == .noResponse { return Self.status("no_response", fields) }
         if case .unconfirmed(let code) = outcome { return Self.status(code ?? "not_confirmed", fields) }
         return Self.status("done", fields)
     }

@@ -13,12 +13,15 @@ extension HomeContext {
     func stateText(_ item: HomeItem, layout: HomeLayout) -> String {
         switch item {
         case .device(let row):
-            if !isReachable(row) { return String(localized: "tile.offline") }
+            // The status words come from the shared reach model (HomeReach): a live value, "Was on · ...",
+            // Unknown, Checking, No response or Quiet. A device with no power switch shows its position
+            // or "Controls" only while something live can read it.
+            let reachText = reachTileStatus(row)
             guard let model = deviceModel(row), model.powerControl != nil else {
+                guard hasLiveReading(row) else { return reachText ?? String(localized: "tile.controls") }
                 return positionText(item, layout: layout) ?? String(localized: "tile.controls")
             }
-            guard let on = model.isOn else { return String(localized: "tile.unknown") }
-            return on ? String(localized: "tile.on") : String(localized: "tile.off")
+            return reachText ?? String(localized: "tile.unknown")
         case .lights(let group):
             // One short status, by priority: a light that cannot be reached ("Offline", "1 of 2 offline"),
             // else "Checking…" until a light reports, "Off", "1 of 2 on" while some are off, and a lit

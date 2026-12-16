@@ -1,5 +1,6 @@
 import BriturnCloud
 import Foundation
+import HomeReach
 import TuyaCloud
 
 /// The writes behind `set_control` and `set_light`, addressed by an already
@@ -15,6 +16,8 @@ extension HomeToolbox {
         case confirmed
         /// Sent, but not confirmed; `code` is the model's error code, if it set one.
         case unconfirmed(code: String?)
+        /// Nothing reached the device on any path.
+        case noResponse
         /// Switching the device's power off was refused: the user set it to Keep on. Nothing was sent.
         case keptOn
     }
@@ -25,9 +28,11 @@ extension HomeToolbox {
         if dpId == model.powerControl?.dpId, value.boolValue == false,
            context.isKeptOn(.device(model.row)) { return .keptOn }
         guard model.busyDp == nil else { return .busy }
-        await model.set(dpId: dpId, value: value)
-        if model.errorCode == nil, model.dpValues[dpId]?.sameValue(as: value) == true { return .confirmed }
-        return .unconfirmed(code: model.errorCode)
+        switch await model.set(dpId: dpId, value: value) {
+        case .done?: return .confirmed
+        case .didNotRespond?: return .noResponse
+        case .sentNotConfirmed?, nil: return .unconfirmed(code: model.errorCode)
+        }
     }
 
     /// What a light change did across the groups it was sent to.

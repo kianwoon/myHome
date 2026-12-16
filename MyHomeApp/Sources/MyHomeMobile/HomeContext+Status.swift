@@ -1,3 +1,4 @@
+import HomeReach
 import SwiftUI
 
 /// One thing that is on, as a room card draws it: its icon in the colour a lit tile gives it.
@@ -26,12 +27,13 @@ struct RoomStatus: Equatable {
     /// Items with a position reading, by side of the configured closed threshold.
     var open = 0
     var closed = 0
-    /// Reachable items with a position dp but no reading yet: counted under neither open nor closed.
+    /// Items with a position dp and a live reading source but no reading yet: counted under neither open nor closed.
     var positionUnread = 0
-    /// Reachable items with a power switch but no reading yet.
-    var powerUnread = 0
-    /// Reachable items with neither a power switch nor a position (their tile says "Controls").
+    /// Tuya devices whose value is not live (unknown, or "was on"): never counted as on or as off.
+    var unknown = 0
+    /// Items with neither a power switch nor a position (their tile says "Controls").
     var controlsOnly = 0
+    /// Speakers that failed to answer (a Tuya device is never "offline": it is unknown).
     var offline = 0
 }
 
@@ -62,10 +64,9 @@ extension RoomStatus {
                 if closed > 0 { parts.append(String(localized: "rooms.status.closed \(closed)")) }
             }
         }
-        if parts.isEmpty {
-            if powerUnread > 0 { parts.append(String(localized: "tile.unknown")) }
-            else if controlsOnly > 0 { parts.append(String(localized: "tile.controls")) }
-        }
+        // "1 unknown", worded by HomeReach: an unconfirmed device is not "off" and not "on".
+        if unknown > 0 { parts.append(ReachText(.countUnknown, [.number(unknown)]).string) }
+        if parts.isEmpty, controlsOnly > 0 { parts.append(String(localized: "tile.controls")) }
         let text = parts.first.map { first in
             parts.dropFirst().reduce(first) { String(localized: "rooms.status.join \($0) \($1)") }
         }
@@ -74,12 +75,13 @@ extension RoomStatus {
 }
 
 extension HomeContext {
-    /// Unreachable, where a tile's state text reads "Offline": a device offline in the cloud and out of
-    /// Bluetooth range, or a speaker that failed to answer. A light group's summary counts its own
+    /// Unreachable, where a tile's state text reads "Offline" in red on dimmed glass: a speaker that
+    /// failed to answer. A Tuya device is never drawn offline (R3: no grey-out, no red banner); its
+    /// reach shows as the tile's status words and glyph. A light group's summary counts its own
     /// offline lights. One rule for the tiles and for every count of them.
     func isOffline(_ item: HomeItem) -> Bool {
         switch item {
-        case .device(let row): return !isReachable(row)
+        case .device: return false
         case .lights: return false
         case .speaker(let record): return speakers.isOn(record.id) == nil && speakers.hasFailed(record.id)
         case .cast(let record): return !casts.isReachable(record.id) && casts.hasFailed(record.id)
@@ -90,7 +92,7 @@ extension HomeContext {
     /// switch; nil for anything else, for a device that is unreachable, and while it has no reading
     /// or `positionCodes` / `closedAtPercent` are not configured.
     func isOpen(_ item: HomeItem, layout: HomeLayout) -> Bool? {
-        guard case .device(let row) = item, isReachable(row), let model = deviceModel(row), model.powerControl == nil,
+        guard case .device(let row) = item, hasLiveReading(row), let model = deviceModel(row), model.powerControl == nil,
               let codes = layout.positionCodes, let closedAt = layout.closedAtPercent else { return nil }
         return model.isOpen(codes: codes, closedAt: closedAt, inverted: layout.positionInverted ?? false)
     }
@@ -98,7 +100,7 @@ extension HomeContext {
     /// How open a reachable device with a position and no power switch is (0...100, after
     /// `positionInverted`); nil for anything else or while it has no reading.
     func openPercent(_ item: HomeItem, layout: HomeLayout) -> Double? {
-        guard case .device(let row) = item, isReachable(row), let model = deviceModel(row), model.powerControl == nil,
+        guard case .device(let row) = item, hasLiveReading(row), let model = deviceModel(row), model.powerControl == nil,
               let codes = layout.positionCodes else { return nil }
         return model.openPercent(codes: codes, inverted: layout.positionInverted ?? false)
     }
@@ -125,19 +127,23 @@ extension HomeContext {
         return status
     }
 
-    /// A reachable device with no on/off reading: open, closed, or one of the "no reading" counts.
+    /// A device with no live on/off reading: unknown when it has a power switch (or nothing live to
+    /// read its position from), else open, closed, or one of the "no reading" counts.
     private func countUnread(_ item: HomeItem, layout: HomeLayout, into status: inout RoomStatus) {
-        guard case .device(let row) = item, isReachable(row), let model = deviceModel(row) else { return }
+        guard case .device(let row) = item, let model = deviceModel(row) else { return }
         if model.powerControl != nil {
-            status.powerUnread += 1
+            status.unknown += 1
         } else if let codes = layout.positionCodes, model.hasPosition(codes: codes) {
+            guard hasLiveReading(row) else { status.unknown += 1; return }
             switch isOpen(item, layout: layout) {
             case .some(true): status.open += 1
             case .some(false): status.closed += 1
             case .none: status.positionUnread += 1
             }
-        } else {
+        } else if hasLiveReading(row) {
             status.controlsOnly += 1
+        } else {
+            status.unknown += 1
         }
     }
 
@@ -162,7 +168,7 @@ extension HomeContext {
     func summaryText(_ items: [HomeItem], layout: HomeLayout) -> String {
         let status = roomStatus(items, layout: layout)
         let offline = status.offline
-        let first = status.switchable || status.open + status.closed > 0
+        let first = status.switchable || status.open + status.closed > 0 || status.unknown > 0
             ? (status.stateLine.text ?? String(localized: "rooms.allOff")) : String(localized: "rooms.allOff")
         guard offline > 0 else { return first }
         let second = String(localized: "rooms.status.offline \(offline)")
@@ -181,7 +187,8 @@ extension HomeContext {
 
     /// Turns a room off and never on: what the confirmation dialog runs. Keep-on items stay on.
     func turnRoomOff(_ room: HomeRoom) {
-        guard canSwitch(room), !isBusy(room) else { return }
+        // An explicit off tries every device with a power switch, one that is not confirmed included.
+        guard canSetPower(room), !isBusy(room) else { return }
         Task { await setRoom(room, to: false) }
     }
 }

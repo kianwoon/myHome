@@ -40,7 +40,10 @@ struct ItemTile: View {
                 }
             }
             .navigationDestination(isPresented: $showDevicePage) {
-                if case .device(let row) = item, let model = context.deviceModel(row) { DeviceView(model: model) }
+                if case .device(let row) = item, let model = context.deviceModel(row) {
+                    DeviceView(model: model, onHideFromHome: context.canHideFromHome(row)
+                               ? { context.hiddenFromHome.hide(row.id); showDevicePage = false } : nil)
+                }
             }
     }
 
@@ -49,7 +52,7 @@ struct ItemTile: View {
                  isOn: context.isLit(item, layout: layout), busy: context.isBusy(item), layout: layout,
                  tint: context.statusColour(item, layout: layout), battery: batteryLevel, offline: isOffline,
                  keptOn: context.isKeptOn(item) && context.canKeepOn(item), problem: hasLightProblem,
-                 updating: isUpdating)
+                 updating: isUpdating, stateGlyph: stateGlyph)
     }
 
     /// One touch owner for the tile: a short tap runs `action`, a held touch opens the card.
@@ -119,8 +122,19 @@ struct ItemTile: View {
     /// still open its card on a hold.
     private var toggleButton: some View {
         tileButton {
+            // A Tuya device whose value is not live is never toggled blind (R4): the tap opens its page.
+            if case .device = item, context.tileTapAction(item) == .openDetails { showDevicePage = true; return }
             guard context.canToggle(item), !context.isBusy(item) else { return }
             tapSwitch(to: !(context.isOn(item) ?? false))
+        }
+    }
+
+    /// The glyph beside a Tuya tile's status words (Bluetooth while heard, no signal when not answering).
+    private var stateGlyph: String? {
+        guard case .device(let row) = item, let glyph = context.reachGlyph(row) else { return nil }
+        switch glyph {
+        case .bluetooth: return metrics.bluetoothSymbol
+        case .noSignal: return metrics.noSignalSymbol
         }
     }
 }

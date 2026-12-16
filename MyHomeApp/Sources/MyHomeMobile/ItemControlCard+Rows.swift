@@ -52,7 +52,10 @@ extension ItemControlCard {
             switch current {
             case .device(let row):
                 if let model = context.deviceModel(row) {
-                    NavigationLink { DeviceView(model: model) } label: {
+                    NavigationLink {
+                        DeviceView(model: model, onHideFromHome: context.canHideFromHome(row)
+                                   ? { context.hiddenFromHome.hide(row.id); dismiss() } : nil)
+                    } label: {
                         Label("menu.controls", systemImage: "slider.horizontal.3")
                     }
                 }

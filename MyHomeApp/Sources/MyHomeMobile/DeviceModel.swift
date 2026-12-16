@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import HomeReach
 import TuyaCloud
 
 /// One boolean datapoint, derived purely from the product spec.
@@ -50,6 +51,28 @@ final class DeviceModel: ObservableObject {
     /// fixed when the model is built.
     @Published private(set) var cloudOnline: Bool?
     @Published private(set) var lastSeenOnline: Date?
+
+    // MARK: Reach facts (docs/reachability-design.md section 2). `reachFacts()` turns them into the
+    // shared model's input; nothing here decides a state.
+    /// The cloud's last report from the device (`dpMaxTime` of the device list) and the power value
+    /// that list kept with it.
+    @Published private(set) var listLastReport: Date?
+    @Published private(set) var listKeptPower: Bool?
+    /// The power value this app read from the cloud while it listed the device online, and when.
+    @Published private(set) var cloudReadPower: Bool?
+    @Published private(set) var cloudReadAt: Date?
+    /// The last power value this app read itself over Bluetooth, with its time.
+    @Published private(set) var ourRead: OurRead?
+    /// When a power write went out and was never confirmed: the value is unknown until a newer one arrives.
+    @Published private(set) var unconfirmedWriteAt: Date?
+    /// When the last tap or Check again found nothing reachable.
+    @Published private(set) var lastProbeFailedAt: Date?
+    /// A page opening or Check again is reading the device now (never the background refresh).
+    @Published private(set) var probing = false
+    /// A power write is in flight: the control shows "Trying…" (bounded by `reach.tapBudgetSeconds`).
+    @Published private(set) var trying = false
+    /// How the last power tap ended; nil while none was made or one is running.
+    @Published private(set) var tapResult: TapOutcome?
 
     let row: DeviceRow
     /// Every shown datapoint (boolean, enum, value, read-only text), by dp id.
@@ -158,14 +181,17 @@ final class DeviceModel: ObservableObject {
         String(localized: row.spec == nil ? "device.empty.nospec" : "device.empty.nocontrols")
     }
 
-    func load() async {
+    /// Reads the device. `bluetoothRead` is true only for what the person asked for (a page opening,
+    /// Check again): the background refresh never connects over Bluetooth (R7), so for a device the
+    /// cloud lists offline it reads nothing and leaves the last values as they were.
+    func load(bluetoothRead: Bool = false) async {
         // Bluetooth reachability first, so an offline (off-network) device shows it is locally
         // controllable without waiting out the cloud status timeout. The green line must not
         // overstate: a write needs the product spec to map the dp, so require a spec too.
         let reachable = await bluetooth?.reachable(row.device) ?? false
         bleReachable = row.spec != nil && reachable
         await readWifiState()
-        await readStatus()
+        await readStatus(bluetoothRead: bluetoothRead)
         await loadOwnerNames()
         requestTranslations()
     }
@@ -181,11 +207,12 @@ final class DeviceModel: ObservableObject {
         rebuildDatapoints(translations: translator?.translations ?? [:])
     }
 
-    /// True when "Connect to Wi-Fi" applies: in Bluetooth range, configured, and the device is not
-    /// on Wi-Fi: the cloud's Wi-Fi flag says so, or (a device whose record has no such flag) the
-    /// cloud lists it offline while it answers over Bluetooth. Both unknown hides it.
+    /// True when "Connect to Wi-Fi" applies: configured, and either the reach model says the device is
+    /// nearby over Bluetooth with a Wi-Fi to join (`ReachFacts.offersConnectToWifi`), or it is in
+    /// Bluetooth range and the cloud's Wi-Fi flag says it is not on Wi-Fi.
     var canConnectWifi: Bool {
-        bleReachable && bluetooth != nil && settings.wifiConnect != nil && (wifiEnabled == false || cloudOnline == false)
+        guard bluetooth != nil, settings.wifiConnect != nil else { return false }
+        return reachFacts().offersConnectToWifi(state: reach.state) || (bleReachable && wifiEnabled == false)
     }
 
     /// A model for the Wi-Fi sheet; nil when the route or the `wifiConnect` settings are missing.
@@ -225,14 +252,65 @@ final class DeviceModel: ObservableObject {
         return true
     }
 
-    /// True when the cloud lists the device offline and it is not in Bluetooth range: the page then
-    /// says when it was last seen and what to check.
-    var isOffline: Bool { cloudOnline == false && !bleReachable }
-
     /// The home refresh hands in the cloud's online flag and the time the app last saw the device online.
     func updateLink(online: Bool?, lastSeen: Date?) {
         if cloudOnline != online { cloudOnline = online }
         if lastSeenOnline != lastSeen { lastSeenOnline = lastSeen }
+    }
+
+    /// Everything this phone knows about the device's reach, as the shared model's input. The iPhone
+    /// has no home-Wi-Fi path, so the LAN facts stay empty. Whether the device is Bluetooth-only is not
+    /// known for a Tuya row (no source in the cloud list or the spec), so it is not claimed.
+    func reachFacts() -> ReachFacts {
+        // A read of the cloud's own status while it lists the device online is newer than the list.
+        let readLive = cloudOnline == true && cloudReadAt != nil
+        var lastReport = listLastReport
+        if readLive, let read = cloudReadAt { lastReport = max(listLastReport ?? read, read) }
+        return ReachFacts(
+            hasLANPath: false, cloudOnline: cloudOnline, cloudLastReport: lastReport,
+            bluetoothHeardAt: bluetooth.flatMap { $0.lastHeard[row.device.uuid] },
+            ourRead: ourRead, cloudKeptPower: readLive ? (cloudReadPower ?? listKeptPower) : listKeptPower,
+            probing: probing, lastProbeFailedAt: lastProbeFailedAt, unconfirmedWriteAt: unconfirmedWriteAt)
+    }
+
+    /// The thresholds of the reach model (from the plist's `reach` section).
+    var reachSettings: ReachSettings { settings.reach }
+
+    /// The device's reach state and what it may claim about its power, now.
+    var reach: ReachAssessment { ReachAssessment(reachFacts(), now: Date(), settings: settings.reach) }
+
+    /// A page opening: refreshes what this phone hears, then reads the device (over Bluetooth too,
+    /// for a device the cloud lists offline that was heard). Reads "Checking…" only while the device
+    /// is not ready, so a live switch does not flicker.
+    func openPage() async {
+        let ready = reach.state.isReady
+        if !ready { probing = true }
+        defer { probing = false }
+        await bluetooth?.refreshNearby(devices: [row.device])
+        await load(bluetoothRead: true)
+    }
+
+    /// Check again: asks the cloud (a fresh device list: online flag, last report, kept value), then reads the
+    /// device over Bluetooth when it was heard. If neither found it, the hold on "nearby" ends (R6).
+    func checkAgain() async {
+        guard !probing else { return }
+        probing = true
+        defer { probing = false }
+        let started = Date()
+        await bluetooth?.refreshNearby(devices: [row.device])
+        await onRenamed()
+        await load(bluetoothRead: true)
+        let readOverBluetooth = ourRead.map { $0.at >= started } ?? false
+        if cloudOnline != true, !readOverBluetooth { lastProbeFailedAt = Date() } else { lastProbeFailedAt = nil }
+    }
+
+    /// The home refresh hands in what the device list said: the last report and the kept power value.
+    /// A nil entry (the list had none, or the refresh failed) leaves what was known.
+    func updateCloudList(_ state: TuyaCloudListState?) {
+        guard let state else { return }
+        if listLastReport != state.lastReport { listLastReport = state.lastReport }
+        let kept = powerControl.flatMap { state.dps[$0.dpId]?.boolValue }
+        if listKeptPower != kept { listKeptPower = kept }
     }
 
     /// The home refresh hands in the latest room map entry (a move made elsewhere shows up).
@@ -279,53 +357,103 @@ final class DeviceModel: ObservableObject {
         await set(dpId: control.dpId, value: .bool(value))
     }
 
-    /// Writes one writable dp. A nearby device is tried over Bluetooth first: when it reports
-    /// the new value itself, that is the confirmation and the cloud is not touched. Otherwise
-    /// (no Bluetooth route, not nearby, any Bluetooth failure) the value is published to the
-    /// cloud, shown, then confirmed against the cloud (whose status lags a publish by a few seconds).
+    /// Writes one writable dp and says how it ended (R4a), or nil when a newer write to the same dp
+    /// took over. A nearby device is tried over Bluetooth first: when it reports the new value itself,
+    /// that is the confirmation. A Bluetooth write that went out unconfirmed is "sent, not confirmed":
+    /// the asked-for value is never shown. Every other path (no Bluetooth route, not nearby, any
+    /// Bluetooth failure) goes on to the cloud: the value is published, then confirmed against the
+    /// cloud (whose status lags a publish by a few seconds). A cloud-offline device that never
+    /// shows the value counts as "didn't respond", not "sent". The whole tap is held to
+    /// `reach.tapBudgetSeconds`.
     ///
     /// Controls stay usable while a write is confirming (a curtain's Stop must work while its
     /// Open is still being checked). A newer write to the same dp supersedes the older one: the
     /// older stops confirming and never resends its value. Sends go out in the order they were made.
-    func set(dpId: String, value: TuyaJSON) async {
+    @discardableResult
+    func set(dpId: String, value: TuyaJSON) async -> TapOutcome? {
         writeSeq += 1
         let seq = writeSeq
         latestWrite[dpId] = seq
         busyDp = dpId
+        let isPower = dpId == powerControl?.dpId
+        if isPower { tapResult = nil; trying = true }
+        let deadline = Date().addingTimeInterval(settings.reach.tapBudgetSeconds)
         defer {
-            if latestWrite[dpId] == seq { latestWrite[dpId] = nil }
+            if latestWrite[dpId] == seq { latestWrite[dpId] = nil; if isPower { trying = false } }
             busyDp = latestWrite.keys.first
         }
-        let sent = await inOrder { await self.send(dpId, value) }
-        guard latestWrite[dpId] == seq else { return }
-        switch sent {
-        case .bluetooth:
+        let sent = await inOrder { await self.send(dpId, value, cloudAfterUnconfirmed: true) }
+        guard latestWrite[dpId] == seq else { return nil }
+        var attempts = sent.attempts
+        if sent.bluetoothConfirmed {
             errorCode = nil
             dpValues[dpId] = value
-            return
-        case .failed(let error):
-            handle(error)
-            await readStatus(own: dpId)
-            return
-        case .cloud:
-            break
-        }
-        errorCode = nil
-        dpValues[dpId] = value
-        // A write the device never applied (a lost frame) reads back as the
-        // old value: publish it again, up to the configured count. Every
-        // writable dp is an absolute value, so a repeat is harmless.
-        var resends = 0
-        while await confirm(dpId, value, seq: seq) == .stillOld, resends < (settings.unconfirmedWriteRetries ?? 0) {
-            resends += 1
-            if let error = await inOrder({ await self.publish(dpId, value) }) {
-                handle(error)
-                return
+        } else if let error = sent.cloudError {
+            // Nothing the cloud took: its error shows unless the device did get the write over Bluetooth.
+            if !attempts.contains(where: { $0.result == .writtenNotConfirmed }) { handle(error) }
+            if cloudOnline != false { await readStatus(own: dpId) }
+        } else {
+            errorCode = nil
+            if cloudOnline != false { dpValues[dpId] = value }
+            // A write the device never applied (a lost frame) reads back as the
+            // old value: publish it again, up to the configured count. Every
+            // writable dp is an absolute value, so a repeat is harmless.
+            var resends = 0
+            var confirmed = await confirm(dpId, value, seq: seq, deadline: deadline)
+            while confirmed == .stillOld, resends < (settings.unconfirmedWriteRetries ?? 0), Date() < deadline {
+                resends += 1
+                if let error = await inOrder({ await self.publish(dpId, value) }) {
+                    handle(error)
+                    attempts.append(PathAttempt(path: .cloud, result: .failed))
+                    break
+                }
+                guard latestWrite[dpId] == seq else { return nil }
+                errorCode = nil
+                if cloudOnline != false { dpValues[dpId] = value }
+                confirmed = await confirm(dpId, value, seq: seq, deadline: deadline)
             }
-            guard latestWrite[dpId] == seq else { return }
-            errorCode = nil
-            dpValues[dpId] = value
+            guard latestWrite[dpId] == seq else { return nil }
+            if !attempts.contains(where: { $0.path == .cloud && $0.result == .failed }) {
+                switch confirmed {
+                case .confirmed: attempts.append(PathAttempt(path: .cloud, result: .confirmed))
+                // A device the cloud lists offline never shows the value: nothing reached it.
+                case .stillOld, .unread:
+                    attempts.append(PathAttempt(path: .cloud, result: cloudOnline == false ? .failed : .writtenNotConfirmed))
+                }
+            }
         }
+        let outcome = TapOutcome.decide(attempts)
+        record(outcome, dpId: dpId, value: value, via: attempts)
+        return outcome
+    }
+
+    /// Keeps what a finished write proved: a confirmed power value is a read (Bluetooth: our own,
+    /// cloud: the kept value), an unconfirmed one makes the value unknown, a failed one ends the hold.
+    private func record(_ outcome: TapOutcome, dpId: String, value: TuyaJSON, via attempts: [PathAttempt]) {
+        let now = Date()
+        let isPower = dpId == powerControl?.dpId
+        switch outcome {
+        case .done:
+            lastProbeFailedAt = nil
+            if isPower {
+                unconfirmedWriteAt = nil
+                if attempts.contains(where: { $0.path == .bluetooth && $0.result == .confirmed }) {
+                    ourRead = OurRead(power: value.boolValue, at: now, via: .bluetooth)
+                } else {
+                    cloudReadPower = value.boolValue
+                    cloudReadAt = now
+                    // The cloud's newer confirmed value beats an older Bluetooth read, which would
+                    // otherwise stay "live" for `bluetoothValueFreshSeconds` and show the old value.
+                    ourRead = nil
+                }
+            }
+        case .sentNotConfirmed:
+            errorCode = Self.notConfirmedCode
+            if isPower { unconfirmedWriteAt = now }
+        case .didNotRespond:
+            lastProbeFailedAt = now
+        }
+        if isPower { tapResult = outcome }
     }
 
     /// True for an action dp (the plist's `actionCodes`): its options are momentary buttons.
@@ -344,27 +472,55 @@ final class DeviceModel: ObservableObject {
     }
 
     /// Sends an action option once: Bluetooth, else one cloud publish. Never confirmed or resent
-    /// (a repeat of "start" mid-way would restart the action) and never kept as the shown value.
+    /// (a repeat of "start" mid-way would restart the action, so a Bluetooth write that went out
+    /// unconfirmed is not sent again over the cloud) and never kept as the shown value.
     /// Then the status is re-read on the confirm schedule so the action's status dp follows.
     func sendAction(dpId: String, value: TuyaJSON) async {
-        if case .failed(let error) = await inOrder({ await self.send(dpId, value) }) {
+        let sent = await inOrder { await self.send(dpId, value, cloudAfterUnconfirmed: false) }
+        if let error = sent.cloudError {
             handle(error)
             return
         }
-        errorCode = nil
+        errorCode = sent.attempts.contains { $0.result == .writtenNotConfirmed } ? Self.notConfirmedCode : nil
         for _ in 0..<settings.statusConfirmAttempts {
             do { try await Task.sleep(for: .seconds(settings.statusConfirmDelaySeconds)) } catch { return }
             await readStatus()
         }
     }
 
-    private enum Sent { case bluetooth, cloud, failed(Error) }
+    /// What one send did, path by path (only the paths actually tried).
+    private struct SendResult {
+        var attempts: [PathAttempt] = []
+        /// The cloud refused the publish (nil: it took it, or it was not asked).
+        var cloudError: Error?
+        var bluetoothConfirmed = false
+    }
 
-    /// One send: Bluetooth when it takes the value, else the cloud.
-    private func send(_ dpId: String, _ value: TuyaJSON) async -> Sent {
-        if await bluetooth?.set(row.device, spec: row.spec, dpId: dpId, value: value) == true { return .bluetooth }
-        if let error = await publish(dpId, value) { return .failed(error) }
-        return .cloud
+    /// One send: Bluetooth when it takes the value, else the cloud. A Bluetooth write that went
+    /// out unconfirmed goes on to the cloud only when `cloudAfterUnconfirmed` (an absolute value may
+    /// be written twice; an action must not).
+    private func send(_ dpId: String, _ value: TuyaJSON, cloudAfterUnconfirmed: Bool) async -> SendResult {
+        var result = SendResult()
+        if let bluetooth {
+            switch await bluetooth.set(row.device, spec: row.spec, dpId: dpId, value: value) {
+            case .confirmed:
+                result.attempts.append(PathAttempt(path: .bluetooth, result: .confirmed))
+                result.bluetoothConfirmed = true
+                return result
+            case .notConfirmed:
+                result.attempts.append(PathAttempt(path: .bluetooth, result: .writtenNotConfirmed))
+                if !cloudAfterUnconfirmed { return result }
+            case .failed:
+                result.attempts.append(PathAttempt(path: .bluetooth, result: .failed))
+            case .notAttempted:
+                break
+            }
+        }
+        if let error = await publish(dpId, value) {
+            result.cloudError = error
+            result.attempts.append(PathAttempt(path: .cloud, result: .failed))
+        }
+        return result
     }
 
     /// One cloud publish; the error, or nil when the cloud took it.
@@ -390,15 +546,19 @@ final class DeviceModel: ObservableObject {
 
     enum Confirmation: Equatable { case confirmed, stillOld, unread }
 
-    /// Re-reads status until the cloud shows `value`; gives up after the
-    /// configured attempts and shows the cloud's value with an error code.
+    /// Re-reads the cloud status until it shows `value`; gives up after the configured attempts or
+    /// when `deadline` (the tap budget) is reached, and shows the cloud's value. A device the cloud
+    /// lists offline is never confirmed this way: its status is the value it kept, which may already
+    /// equal the one asked for, so the answer is `.unread` at once.
     /// Stops quietly (`.unread`) once a newer write to the same dp has started.
     @discardableResult
-    private func confirm(_ dpId: String, _ value: TuyaJSON, seq: Int) async -> Confirmation {
+    private func confirm(_ dpId: String, _ value: TuyaJSON, seq: Int, deadline: Date) async -> Confirmation {
+        guard cloudOnline != false else { return .unread }
         var latest: [String: TuyaJSON]?
         for _ in 0..<settings.statusConfirmAttempts {
+            guard Date() < deadline else { break }
             do { try await Task.sleep(for: .seconds(settings.statusConfirmDelaySeconds)) } catch { return .unread }
-            guard latestWrite[dpId] == seq, let read = await fetchValues(), latestWrite[dpId] == seq else { return .unread }
+            guard latestWrite[dpId] == seq, let read = await fetchCloudValues(), latestWrite[dpId] == seq else { return .unread }
             latest = read
             if let current = read[dpId], current.sameValue(as: value) {
                 adopt(read, own: dpId)
@@ -408,7 +568,6 @@ final class DeviceModel: ObservableObject {
         }
         guard let latest else { return .unread }
         adopt(latest, own: dpId)
-        errorCode = Self.notConfirmedCode
         return .stillOld
     }
 
@@ -423,8 +582,8 @@ final class DeviceModel: ObservableObject {
         }
     }
 
-    private func readStatus(own: String? = nil) async {
-        if let next = await fetchValues() { adopt(next, own: own) }
+    private func readStatus(own: String? = nil, bluetoothRead: Bool = false) async {
+        if let next = await fetchValues(bluetoothRead: bluetoothRead) { adopt(next, own: own) }
     }
 
     /// Shows a cloud read, except that a dp with another write still in flight keeps the value
@@ -437,17 +596,39 @@ final class DeviceModel: ObservableObject {
         dpValues = next
     }
 
-    /// Current values of the shown datapoints; nil (error recorded) when the cloud read fails.
+    /// Current values of the shown datapoints; nil when nothing was read (the cloud read failed,
+    /// error recorded; or a cloud-offline device that no Bluetooth read was asked for or answered).
     /// The one read every caller uses (load, and the check after a write). The cloud keeps the
     /// last values a device sent before it went offline: they are not its state now (a fan
     /// switched off at the wall or by remote still reads "on"). So for a device the cloud calls
-    /// offline the values are only what it reports itself over Bluetooth, else none ("Unknown").
-    private func fetchValues() async -> [String: TuyaJSON]? {
-        let shown = Set(datapoints.map(\.dpId))
+    /// offline the values are only what it reports itself over Bluetooth, and only when the person
+    /// asked (`bluetoothRead`: R7, no background Bluetooth status reads); the kept value is a
+    /// reach fact ("Was on · at last report"), not a read.
+    private func fetchValues(bluetoothRead: Bool) async -> [String: TuyaJSON]? {
         if cloudOnline == false {
-            let read = await bluetooth?.status(row.device, spec: row.spec) ?? [:]
+            guard bluetoothRead, let read = await bluetooth?.status(row.device, spec: row.spec) else { return nil }
+            let shown = Set(datapoints.map(\.dpId))
+            ourRead = OurRead(power: powerControl.flatMap { read[$0.dpId]?.boolValue }, at: Date(), via: .bluetooth)
+            tapResult = nil
             return read.filter { shown.contains($0.key) }
         }
+        guard let next = await fetchCloudValues() else { return nil }
+        if cloudOnline == true {
+            if let power = powerControl {
+                cloudReadPower = next[power.dpId]?.boolValue
+                cloudReadAt = Date()
+            }
+            // A cloud read of a device it lists online is newer than any Bluetooth read, and proves the
+            // device answers: the last tap's "didn't respond" line no longer describes it.
+            ourRead = nil
+            tapResult = nil
+        }
+        return next
+    }
+
+    /// One cloud status read of the shown datapoints, whatever the cloud says about the device being
+    /// online; nil (error recorded) when it fails.
+    private func fetchCloudValues() async -> [String: TuyaJSON]? {
         do {
             let status = try await service.deviceStatus(deviceId: row.device.id)
             var next: [String: TuyaJSON] = [:]

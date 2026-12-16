@@ -1,5 +1,6 @@
 import Foundation
 import HomeAgent
+import HomeReach
 
 /// What the agent's tools and the Siri intents do with the home. Every result
 /// is a short JSON fact (status tokens and names), never prose: the model words
@@ -29,6 +30,8 @@ struct HomeToolbox {
             var fields: [String: JSONValue] = ["name": .string(item.title), "kind": .string(HomeTarget.item(item).kind)]
             if let room = targets.roomName(of: item) { fields["room"] = .string(room) }
             if let on = context.isOn(item) { fields["on"] = .bool(on) }
+            // A Tuya device whose value is not live is not "off": say it is unconfirmed so it is never guessed.
+            else if case .device = item, context.canSetPower(item) { fields["power"] = .string("unconfirmed") }
             if let online = online(item) { fields["online"] = .bool(online) }
             return .object(fields)
         }
@@ -71,26 +74,37 @@ struct HomeToolbox {
 
     private func setPower(_ item: HomeItem, on value: Bool) async -> PowerOutcome {
         if !value, context.isKeptOn(item) { return .refusedKeepOn }
-        if case .device(let row) = item, row.online == false { return .failed("offline") }
+        // A Tuya device is never refused up front for being offline: an explicit on or off tries every path
+        // (R3) and the outcome says how it ended. Only a switch with no power control is refused.
         if case .speaker(let record) = item, context.speakers.hasFailed(record.id) { return .failed("offline") }
-        guard context.isOn(item) != nil else { return .failed("no_power_control") }
+        guard context.canSetPower(item) else { return .failed("no_power_control") }
         guard !context.isBusy(item) else { return .failed("busy") }
         guard await context.setOn(item, value) else { return .refusedKeepOn }
+        if case .device(let row) = item {
+            switch context.deviceModel(row)?.tapResult {
+            case .done?: return .done
+            case .sentNotConfirmed?: return .failed("not_confirmed")
+            case .didNotRespond?: return .failed("no_response")
+            case nil: return .failed("busy")
+            }
+        }
         // Re-read the freshest item (the group's rows change as state arrives).
         let now = context.item(key: item.key).flatMap { context.isOn($0) }
         return now == value ? .done : .failed("not_confirmed")
     }
 
     private func setPower(_ room: HomeRoom, on value: Bool) async -> PowerOutcome {
-        guard context.canSwitch(room) else { return .failed("no_power_control") }
+        guard context.canSetPower(room) else { return .failed("no_power_control") }
         let kept = await context.setRoom(room, to: value)
         // Turning off, the Keep-on items stay on by design: judge the room by the rest.
         let after = (context.room(id: room.id)?.items ?? room.items).filter { value || !context.isKeptOn($0) }
         let counts = context.counts(after)
-        let reached = value ? counts.on == counts.total : counts.on == 0
+        // A device that never confirmed is unknown, not switched: it cannot make the room "done".
+        let unknown = context.unknownCount(after)
+        let reached = (value ? counts.on == counts.total : counts.on == 0) && unknown == 0
         if reached { return kept.isEmpty ? .done : .doneKeeping(kept.map(\.title)) }
         let moved = value ? counts.on > 0 : counts.on < counts.total
-        return moved ? .partial(on: counts.on, of: counts.total) : .failed("not_confirmed")
+        return moved ? .partial(on: counts.on, of: counts.total + unknown) : .failed("not_confirmed")
     }
 
     /// The tool's JSON result for a power request.

@@ -11,6 +11,9 @@ protocol CloudService: Sendable, TuyaActivationService {
     @discardableResult func restoreSession(_ state: TuyaSessionState) async -> Bool
     func devices() async throws -> [TuyaDevice]
     func deviceOnline() async throws -> [String: Bool]
+    /// The device list's view of every device in one call: online flag, last report time and the
+    /// values the cloud kept (the facts the reach model needs).
+    func deviceListStates() async throws -> [String: TuyaCloudListState]
     func roomMap() async throws -> [String: String]
     func productSpecs(productIds: [String]) async throws -> [String: TuyaProductSpec]
     func deviceStatus(deviceId: String) async throws -> TuyaJSONObject
@@ -41,6 +44,11 @@ extension TuyaCloudClient: CloudService {}
 extension CloudService {
     /// A service with no per-device names (test fakes) reports none.
     func deviceDatapointNames(deviceId: String) async throws -> [String: String] { [:] }
+
+    /// A service that only knows the online flags (test fakes) reports no last report and no kept values.
+    func deviceListStates() async throws -> [String: TuyaCloudListState] {
+        try await deviceOnline().mapValues { TuyaCloudListState(online: $0, lastReport: nil, dps: [:]) }
+    }
 }
 
 /// Builds a service for the given account; the real one wraps TuyaCloudClient.
