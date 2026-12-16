@@ -23,7 +23,13 @@ final class DeviceModel: ObservableObject {
     /// Latest value of every shown datapoint, by dp id.
     @Published private(set) var dpValues: [String: TuyaJSON] = [:]
     @Published private(set) var errorCode: String?
+    /// A dp with a write in flight, nil when none. Gates a new power toggle; the dp rows do not use it.
     @Published private(set) var busyDp: String?
+    /// Order of writes; `latestWrite` holds each in-flight dp's newest one.
+    private var writeSeq = 0
+    private var latestWrite: [String: Int] = [:]
+    /// The last queued send, so sends reach the device in the order they were made.
+    private var sendQueue: Task<Void, Never>?
     /// The shown name; starts at the listed name and follows a successful rename, so the title
     /// updates without waiting for a home refresh.
     @Published private(set) var deviceName: String
@@ -277,20 +283,32 @@ final class DeviceModel: ObservableObject {
     /// the new value itself, that is the confirmation and the cloud is not touched. Otherwise
     /// (no Bluetooth route, not nearby, any Bluetooth failure) the value is published to the
     /// cloud, shown, then confirmed against the cloud (whose status lags a publish by a few seconds).
+    ///
+    /// Controls stay usable while a write is confirming (a curtain's Stop must work while its
+    /// Open is still being checked). A newer write to the same dp supersedes the older one: the
+    /// older stops confirming and never resends its value. Sends go out in the order they were made.
     func set(dpId: String, value: TuyaJSON) async {
+        writeSeq += 1
+        let seq = writeSeq
+        latestWrite[dpId] = seq
         busyDp = dpId
-        defer { busyDp = nil }
-        if await bluetooth?.set(row.device, spec: row.spec, dpId: dpId, value: value) == true {
+        defer {
+            if latestWrite[dpId] == seq { latestWrite[dpId] = nil }
+            busyDp = latestWrite.keys.first
+        }
+        let sent = await inOrder { await self.send(dpId, value) }
+        guard latestWrite[dpId] == seq else { return }
+        switch sent {
+        case .bluetooth:
             errorCode = nil
             dpValues[dpId] = value
             return
-        }
-        do {
-            try await service.publishDPS(deviceId: row.device.id, dps: TuyaJSONObject([(dpId, value)]))
-        } catch {
+        case .failed(let error):
             handle(error)
             await readStatus()
             return
+        case .cloud:
+            break
         }
         errorCode = nil
         dpValues[dpId] = value
@@ -298,29 +316,59 @@ final class DeviceModel: ObservableObject {
         // old value: publish it again, up to the configured count. Every
         // writable dp is an absolute value, so a repeat is harmless.
         var resends = 0
-        while await confirm(dpId, value) == .stillOld, resends < (settings.unconfirmedWriteRetries ?? 0) {
+        while await confirm(dpId, value, seq: seq) == .stillOld, resends < (settings.unconfirmedWriteRetries ?? 0) {
             resends += 1
-            do {
-                try await service.publishDPS(deviceId: row.device.id, dps: TuyaJSONObject([(dpId, value)]))
-            } catch {
+            if let error = await inOrder({ await self.publish(dpId, value) }) {
                 handle(error)
                 return
             }
+            guard latestWrite[dpId] == seq else { return }
             errorCode = nil
             dpValues[dpId] = value
         }
+    }
+
+    private enum Sent { case bluetooth, cloud, failed(Error) }
+
+    /// One send: Bluetooth when it takes the value, else the cloud.
+    private func send(_ dpId: String, _ value: TuyaJSON) async -> Sent {
+        if await bluetooth?.set(row.device, spec: row.spec, dpId: dpId, value: value) == true { return .bluetooth }
+        if let error = await publish(dpId, value) { return .failed(error) }
+        return .cloud
+    }
+
+    /// One cloud publish; the error, or nil when the cloud took it.
+    private func publish(_ dpId: String, _ value: TuyaJSON) async -> Error? {
+        do {
+            try await service.publishDPS(deviceId: row.device.id, dps: TuyaJSONObject([(dpId, value)]))
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    /// Runs `operation` after every send queued before it, so taps reach the device in order.
+    private func inOrder<T>(_ operation: @escaping @MainActor () async -> T) async -> T {
+        let previous = sendQueue
+        let task = Task { @MainActor () -> T in
+            await previous?.value
+            return await operation()
+        }
+        sendQueue = Task { _ = await task.value }
+        return await task.value
     }
 
     enum Confirmation: Equatable { case confirmed, stillOld, unread }
 
     /// Re-reads status until the cloud shows `value`; gives up after the
     /// configured attempts and shows the cloud's value with an error code.
+    /// Stops quietly (`.unread`) once a newer write to the same dp has started.
     @discardableResult
-    private func confirm(_ dpId: String, _ value: TuyaJSON) async -> Confirmation {
+    private func confirm(_ dpId: String, _ value: TuyaJSON, seq: Int) async -> Confirmation {
         var latest: [String: TuyaJSON]?
         for _ in 0..<settings.statusConfirmAttempts {
             do { try await Task.sleep(for: .seconds(settings.statusConfirmDelaySeconds)) } catch { return .unread }
-            guard let read = await fetchValues() else { return .unread }
+            guard latestWrite[dpId] == seq, let read = await fetchValues(), latestWrite[dpId] == seq else { return .unread }
             latest = read
             if let current = read[dpId], current.sameValue(as: value) {
                 dpValues = read

@@ -11,7 +11,9 @@ struct DatapointRow: View {
     @State private var confirmAction = false
 
     private var current: TuyaJSON? { model.dpValues[control.dpId] }
-    private var disabled: Bool { model.busyDp != nil || current == nil }
+    /// Only an unread value locks a row: a write in flight never greys out the other controls
+    /// (a curtain's Stop has to work while its Open is still being confirmed).
+    private var disabled: Bool { current == nil }
 
     var body: some View {
         switch control.kind {
