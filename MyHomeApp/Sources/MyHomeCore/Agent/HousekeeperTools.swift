@@ -200,7 +200,7 @@ public final class HousekeeperTools {
     nonisolated static func endConversationDefinition(dismissWords: [String] = AppSettings.voiceDismissWords()) -> AgentToolDefinition {
         let words = dismissWords.map { "\"\($0)\"" }.joined(separator: ", ")
         return AgentToolDefinition(name: Name.endConversation.rawValue,
-                                   description: "End a spoken conversation silently: no reply, no question, nothing changed. Call it when the household is closing the exchange rather than asking for anything: one of their dismiss words (\(words)), or a short reading that is most likely one of those words misheard by speech recognition, above all as the answer to your own question. Never call it after a set this turn, and never for a request that is merely hard.",
+                                   description: "End a spoken conversation silently: no reply, no question, nothing changed. Call it when the household is closing the exchange rather than asking for anything: one of their dismiss words (\(words)), or a short reading that is most likely one of those words misheard by speech recognition. That covers an answer to your own question, and also a whole spoken request of one or two words that names no device, room, scene or action of this house and makes no sense as a request (speech recognition often turns a dismiss word into an unrelated word in another language). Never call it after a set this turn, and never for a request that is merely hard or names something in the house.",
                                    parameters: schema([:]))
     }
 
