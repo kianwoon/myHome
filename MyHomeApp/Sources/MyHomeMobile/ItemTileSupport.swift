@@ -19,8 +19,9 @@ struct TileButtonStyle: PrimitiveButtonStyle {
 
 /// The light stripe of an item that is on: a slim capsule along the glass card's leading edge in the
 /// item's status colour, glowing at Night; by Day a thin dark edge keeps a pale colour visible on the
-/// light glass. Sizes and opacities: GlowTheme.plist `tile.stripe…`. It is drawn over the card, never
-/// as its background (inside a `GlassEffectContainer` the glass would paint over a background).
+/// light glass. Sizes and opacities: GlowTheme.plist `tile.stripe…`. Add it to the card's content
+/// BEFORE the glass, as the words are: a background is painted over by the glass, and an overlay
+/// after the glass is blurred into it.
 struct LightStripe: View {
     let colour: Color
     @Environment(\.colorScheme) private var scheme

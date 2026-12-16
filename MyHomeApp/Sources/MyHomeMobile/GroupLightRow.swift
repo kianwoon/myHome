@@ -26,8 +26,8 @@ struct GroupLightRow: View {
             // Room for the stripe on every row, so the words never move when the light switches.
             .padding(.leading, tile.stripeGap)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glowGlass(in: shape)
             .lightStripe(colour)
+            .glowGlass(in: shape)
             .opacity(row.device.online ? 1 : GlowTheme.metrics.glass.dimmedOpacity)
             .stateMotion(value: lit)
     }
