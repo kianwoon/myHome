@@ -72,8 +72,10 @@ struct HomeTileView: View {
     var body: some View {
         face
             .frame(width: look.map { CGFloat($0.tile.width) }, height: look.map { CGFloat($0.tile.height) }, alignment: .topLeading)
-            .homeGlass(in: shape, interactive: true)
+            // The stripe is part of the glass's content, as the words are: drawn over the glass it is
+            // blurred into it (2026-12-16, real build).
             .overlay { if lit, let look { HomeLightStripe(colour: tint, look: look, night: night) } }
+            .homeGlass(in: shape, interactive: true)
             .opacity(unavailable ? (look?.glass.dimmedOpacity ?? 1) : 1)
             .overlay { if selected { shape.strokeBorder(Color.accentColor, lineWidth: TileMetrics.selectionWidth) } }
             .contentShape(shape)
@@ -240,8 +242,9 @@ enum TileMetrics {
 
 /// The light stripe of a tile that is on (iPad `LightStripe`): a slim capsule along the glass card's
 /// leading edge in the status colour, glowing at Night; by Day a thin dark edge keeps a pale colour
-/// visible on the light glass. Drawn over the card, never as its background (inside a
-/// `GlassEffectContainer` the glass would paint over a background). Sizes: MacTheme.plist `Glow.tile`.
+/// visible on the light glass. Part of the card's content BEFORE the glass, as the words are: a
+/// background is painted over by the glass, and an overlay after it is blurred into it. Sizes:
+/// MacTheme.plist `Glow.tile`.
 struct HomeLightStripe: View {
     let colour: Color
     let look: MacGlowLook

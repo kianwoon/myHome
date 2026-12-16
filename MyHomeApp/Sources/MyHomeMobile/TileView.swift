@@ -87,9 +87,10 @@ struct TileView: View {
 
     var body: some View {
         // The glass is the face's own (not a background): inside a `GlassEffectContainer` a glass
-        // background is drawn over the tile's words. The stripe is drawn over it for the same reason.
-        face.glowGlass(in: shape, interactive: true)
-            .lightStripe(lit ? tint : nil)
+        // background is drawn over the tile's words. The stripe is part of that content too: drawn
+        // over the glass it is blurred into it (2026-12-16, real Mac build).
+        face.lightStripe(lit ? tint : nil)
+            .glowGlass(in: shape, interactive: true)
             .contentShape(shape)
             .opacity(offline ? glass.dimmedOpacity : 1)
             .stateMotion(value: lit)
