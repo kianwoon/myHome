@@ -167,7 +167,9 @@ final class WifiConnectModel: ObservableObject {
         if let ble = error as? TuyaBLEError {
             if case .payloadTooLarge = ble { return "BLE_PAYLOAD_TOO_LARGE" }
             if case .timeout = ble { return "BLE_TIMEOUT" }
-            return "BLE_ERROR"
+            // The case itself (e.g. busy, disconnected, connectFailed("link")): Bluetooth errors
+            // carry stage names and codes only, never keys, and a bare "BLE_ERROR" hid which one.
+            return "BLE_ERROR: \(String(describing: ble))"
         }
         return "UNKNOWN"
     }
