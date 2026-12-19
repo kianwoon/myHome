@@ -230,7 +230,7 @@ struct HomePageView: View {
         ForEach(HomeLayout.app.sections(rows), id: \.section) { group in
             HomeRowsSection(title: group.section.title,
                             detail: HomeContent.sectionDetail(group.entries, store: store),
-                            entries: group.entries, selectedID: $selectedID, onSelect: onSelect)
+                            entries: store.quietLast(group.entries), selectedID: $selectedID, onSelect: onSelect)
         }
     }
 

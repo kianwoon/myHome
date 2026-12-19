@@ -371,6 +371,20 @@ final class TuyaReachStoreTests: XCTestCase {
         XCTAssertFalse(store.offersHideFromHome(fan))
     }
 
+    func testQuietDevicesGoLastAndTheRestKeepTheirOrder() throws {
+        let store = try make()
+        let rows: [HomeEntry] = [.device(heater), .device(fan)]
+        XCTAssertEqual(store.quietLast(rows).map(\.id), rows.map(\.id), "no quiet device: order unchanged")
+        store.cloudOnlineForTest("heater", false)
+        let old = clock.addingTimeInterval(-31 * 86_400).timeIntervalSince1970 * 1000
+        store.applyCloudReports(from: ["reports": ["heater": ["lastReportMs": old]]])
+        XCTAssertEqual(store.quietLast(rows).map(\.id), [rows[1].id, rows[0].id], "the quiet heater goes last")
+        let fresh = clock.addingTimeInterval(60).timeIntervalSince1970 * 1000
+        store.applyCloudReports(from: ["reports": ["heater": ["lastReportMs": fresh]]])
+        store.cloudOnlineForTest("heater", true)
+        XCTAssertEqual(store.quietLast(rows).map(\.id), rows.map(\.id), "a device that wakes goes back")
+    }
+
     // MARK: - Panel lines
 
     func testConnectionSectionIsCollapsedWhenReadyAndExpandedOtherwise() throws {

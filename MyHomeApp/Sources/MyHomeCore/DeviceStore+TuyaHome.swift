@@ -107,6 +107,16 @@ extension DeviceStore {
         reachAssessment(for: device)?.state == .goneQuiet
     }
 
+    /// The same rows with the quiet devices moved to the end, each part in its own order, so a
+    /// room's live devices come first. A device that wakes goes back to its place by itself.
+    public func quietLast(_ entries: [HomeEntry]) -> [HomeEntry] {
+        let isQuiet: (HomeEntry) -> Bool = { entry in
+            guard case .device(let device) = entry else { return false }
+            return self.reachAssessment(for: device)?.state == .goneQuiet
+        }
+        return entries.filter { !isQuiet($0) } + entries.filter(isQuiet)
+    }
+
     /// True while a tap is in flight for the device ("Trying…").
     public func isTrying(_ device: Device) -> Bool { tuyaReach.trying.contains(device.id) }
 }
