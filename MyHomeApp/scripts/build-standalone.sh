@@ -33,6 +33,9 @@ fi
 # Ship guard: a bundle that will replace /Applications/MyHome.app must be built
 # from committed code that equals the release branch on origin. Building from
 # an uncommitted worktree, or one behind origin, silently dropped fixes before.
+# A `ship` release build (SHIP_COMMIT = HEAD, not a preview) may be ahead of
+# origin: it contains every origin commit, and ship pushes it right after the
+# build passes and before it installs, so nothing is dropped or hidden.
 # MYHOME_ALLOW_UNSHIPPED=1 allows a throwaway test build (stamped as such).
 RELEASE_REMOTE="${MYHOME_RELEASE_REMOTE:-origin}"
 RELEASE_BRANCH="${MYHOME_RELEASE_BRANCH:-master}"
@@ -46,7 +49,12 @@ GUARD_ERRORS=""
 [ -n "$GIT_DIRTY" ] && GUARD_ERRORS="${GUARD_ERRORS}  - uncommitted changes:
 $(echo "$GIT_DIRTY" | sed 's/^/      /')
 "
-[ "$GIT_COMMIT" != "$RELEASE_COMMIT" ] && GUARD_ERRORS="${GUARD_ERRORS}  - HEAD ${GIT_COMMIT:0:7} != $RELEASE_REMOTE/$RELEASE_BRANCH ${RELEASE_COMMIT:0:7} (commit, merge, push first)
+SHIP_RELEASE_AHEAD=0
+if [ "${SHIP_COMMIT:-}" = "$GIT_COMMIT" ] && [ -z "${SHIP_PREVIEW:-}" ] \
+   && git -C "$REPO_ROOT" merge-base --is-ancestor "$RELEASE_COMMIT" "$GIT_COMMIT"; then
+  SHIP_RELEASE_AHEAD=1
+fi
+[ "$GIT_COMMIT" != "$RELEASE_COMMIT" ] && [ "$SHIP_RELEASE_AHEAD" = "0" ] && GUARD_ERRORS="${GUARD_ERRORS}  - HEAD ${GIT_COMMIT:0:7} != $RELEASE_REMOTE/$RELEASE_BRANCH ${RELEASE_COMMIT:0:7} (commit, merge, push first)
 "
 SHIP_STATE="release"
 if [ -n "$GUARD_ERRORS" ]; then
