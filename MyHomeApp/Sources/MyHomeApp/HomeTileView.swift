@@ -18,6 +18,7 @@ struct HomeTilesSection: View {
     let entries: [HomeEntry]
     @Binding var selectedID: String?
     var onSelect: () -> Void = {}
+    var dimsQuiet = false
 
     var body: some View {
         let tile = MacTheme.look?.tile
@@ -32,7 +33,7 @@ struct HomeTilesSection: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: width, maximum: width), spacing: spacing, alignment: .topLeading)],
                           alignment: .leading, spacing: spacing) {
                     ForEach(entries) { entry in
-                        HomeTileView(entry: entry, selected: selectedID == entry.id) {
+                        HomeTileView(entry: entry, selected: selectedID == entry.id, dimsQuiet: dimsQuiet) {
                             selectedID = entry.id
                             onSelect()
                         }
@@ -48,6 +49,8 @@ struct HomeTileView: View {
     @ObservedObject private var clock = DayPhaseClock.shared
     let entry: HomeEntry
     let selected: Bool
+    /// A room or type page: a quiet device's tile is dimmed there (Overview shows it as usual).
+    var dimsQuiet = false
     let select: () -> Void
 
     private var look: MacGlowLook? { MacTheme.look }
@@ -77,9 +80,10 @@ struct HomeTileView: View {
             // The stripe is part of the glass's content, as the words are: drawn over the glass it is
             // blurred into it (2026-12-16, real build).
             .overlay { if lit, let look { HomeLightStripe(colour: tint, look: look, night: night) } }
-            // An unavailable tile dims its content, never the glass: the system's glass is drawn the
-            // same on every tile, and a faded glass no longer reads as glass.
-            .opacity(unavailable ? (look?.glass.dimmedOpacity ?? 1) : 1)
+            // An unavailable tile (and a quiet one on a room page, its words in their own colour)
+            // dims its content, never the glass: the system's glass is drawn the same on every
+            // tile, and a faded glass no longer reads as glass.
+            .opacity(unavailable || (dimsQuiet && store.isQuiet(entry)) ? (look?.glass.dimmedOpacity ?? 1) : 1)
             .homeGlass(in: shape, interactive: true)
             .overlay { if selected { shape.strokeBorder(Color.accentColor, lineWidth: TileMetrics.selectionWidth) } }
             .contentShape(shape)

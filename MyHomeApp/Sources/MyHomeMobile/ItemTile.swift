@@ -14,6 +14,8 @@ struct ItemTile: View {
     let layout: HomeLayout
     /// Home's "On now" tiles: a tap turns the item off, whatever kind it is (the card keeps the rest).
     var turnsOff = false
+    /// A room or type page: a quiet device's tile is dimmed there (Home shows it as usual).
+    var dimsQuiet = false
     @State private var showCard = false
     @State private var showPage = false
     @State private var showCast = false
@@ -51,6 +53,7 @@ struct ItemTile: View {
         TileView(icon: layout.icon(for: item), title: item.title, state: context.stateText(item, layout: layout),
                  isOn: context.isLit(item, layout: layout), busy: context.isBusy(item), layout: layout,
                  tint: context.statusColour(item, layout: layout), battery: batteryLevel, offline: isOffline,
+                 dimmed: dimsQuiet && context.isQuiet(item),
                  keptOn: context.isKeptOn(item) && context.canKeepOn(item), problem: hasLightProblem,
                  updating: isUpdating, stateGlyph: stateGlyph)
     }

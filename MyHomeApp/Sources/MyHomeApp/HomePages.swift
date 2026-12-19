@@ -136,11 +136,14 @@ struct HomeRowsSection: View {
     let entries: [HomeEntry]
     @Binding var selectedID: String?
     var onSelect: () -> Void = {}
+    /// A room or type page: quiet device tiles are dimmed.
+    var dimsQuiet = false
 
     var body: some View {
         // The iPad tiles on the wallpaper wherever the look is configured; rows otherwise.
         if MacTheme.look != nil {
-            HomeTilesSection(title: title, detail: detail, entries: entries, selectedID: $selectedID, onSelect: onSelect)
+            HomeTilesSection(title: title, detail: detail, entries: entries, selectedID: $selectedID, onSelect: onSelect,
+                             dimsQuiet: dimsQuiet)
         } else {
             rows
         }
@@ -230,7 +233,8 @@ struct HomePageView: View {
         ForEach(HomeLayout.app.sections(rows), id: \.section) { group in
             HomeRowsSection(title: group.section.title,
                             detail: HomeContent.sectionDetail(group.entries, store: store),
-                            entries: store.quietLast(group.entries), selectedID: $selectedID, onSelect: onSelect)
+                            entries: store.quietLast(group.entries), selectedID: $selectedID, onSelect: onSelect,
+                            dimsQuiet: true)
         }
     }
 

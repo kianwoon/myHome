@@ -93,11 +93,13 @@ extension HomeContext {
     /// The same items with the quiet devices moved to the end, each part in its own order, so a
     /// room's live devices come first. A device that wakes goes back to its place by itself.
     func quietLast(_ items: [HomeItem]) -> [HomeItem] {
-        let isQuiet: (HomeItem) -> Bool = { item in
-            guard case .device(let row) = item else { return false }
-            return self.reach(row)?.state == .goneQuiet
-        }
-        return items.filter { !isQuiet($0) } + items.filter(isQuiet)
+        items.filter { !isQuiet($0) } + items.filter { isQuiet($0) }
+    }
+
+    /// True for a device whose reach has gone quiet (S5); a room page dims its tile.
+    func isQuiet(_ item: HomeItem) -> Bool {
+        guard case .device(let row) = item else { return false }
+        return reach(row)?.state == .goneQuiet
     }
 }
 

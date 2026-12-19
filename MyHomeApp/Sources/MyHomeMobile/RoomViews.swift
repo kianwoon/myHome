@@ -356,7 +356,7 @@ private struct TileGridPage<Trailing: View>: View {
                 titleBlock
                 GlassEffectContainer {
                     EqualHeightGrid(items: items, layout: layout, sizeClass: sizeClass) { item in
-                        ItemTile(context: context, item: item, layout: layout)
+                        ItemTile(context: context, item: item, layout: layout, dimsQuiet: true)
                     }
                 }
                 ErrorLines(context: context)

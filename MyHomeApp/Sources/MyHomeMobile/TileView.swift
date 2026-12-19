@@ -62,6 +62,9 @@ struct TileView: View {
     var battery: Double? = nil
     /// True when the item cannot be reached: its state shows in red on dimmed glass.
     var offline: Bool = false
+    /// True for a quiet device on a room page: its content dims like an offline tile, but its words
+    /// keep their own colour (gone quiet is a known state, not a fault).
+    var dimmed: Bool = false
     /// True when the user marked the item Keep on: a small lock sits beside the state words.
     var keptOn: Bool = false
     /// True when the state words report a problem (a light that cannot be reached): red, semibold,
@@ -91,10 +94,10 @@ struct TileView: View {
         // The glass is the face's own (not a background): inside a `GlassEffectContainer` a glass
         // background is drawn over the tile's words. The stripe is part of that content too: drawn
         // over the glass it is blurred into it (2026-12-16, real Mac build).
-        // Offline dims the content, never the glass: the system's glass is drawn the same on every
-        // tile, and a faded glass no longer reads as glass.
+        // Offline (and a quiet tile on a room page) dims the content, never the glass: the system's
+        // glass is drawn the same on every tile, and a faded glass no longer reads as glass.
         face.lightStripe(lit ? tint : nil)
-            .opacity(offline ? glass.dimmedOpacity : 1)
+            .opacity(offline || dimmed ? glass.dimmedOpacity : 1)
             .glowGlass(in: shape, interactive: true)
             .contentShape(shape)
             .stateMotion(value: lit)

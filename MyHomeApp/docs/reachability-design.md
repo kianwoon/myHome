@@ -109,6 +109,7 @@ Devices that are Bluetooth-only (Briturn lights, Kitchen Fan) are S3 when heard 
 **Tile (all apps):**
 - One status line, with an optional path glyph in the secondary text style.
 - Full size and tappable. No grey-out, no red banner.
+- Exception, Rooms only (user order 2026-12-19): on a room or type page an S5 (gone quiet) tile goes to the end of its room or section and its content is dimmed by the theme's `dimmedOpacity` (never the glass), with its words in their normal colour, not red. It stays tappable. Home, search and the other tile lists show it as usual.
 - Status text must fit one line at the narrowest tile ("No response", "Quiet · 25 Feb") at the real tile metrics. Tiles use the short keys and pages the full ones, on every app; shorten the words, never the tile.
 
 **Device page / Mac panel, in this order:**

@@ -110,11 +110,13 @@ extension DeviceStore {
     /// The same rows with the quiet devices moved to the end, each part in its own order, so a
     /// room's live devices come first. A device that wakes goes back to its place by itself.
     public func quietLast(_ entries: [HomeEntry]) -> [HomeEntry] {
-        let isQuiet: (HomeEntry) -> Bool = { entry in
-            guard case .device(let device) = entry else { return false }
-            return self.reachAssessment(for: device)?.state == .goneQuiet
-        }
-        return entries.filter { !isQuiet($0) } + entries.filter(isQuiet)
+        entries.filter { !isQuiet($0) } + entries.filter { isQuiet($0) }
+    }
+
+    /// True for a device row whose device has gone quiet (S5); a room page dims it.
+    public func isQuiet(_ entry: HomeEntry) -> Bool {
+        guard case .device(let device) = entry else { return false }
+        return reachAssessment(for: device)?.state == .goneQuiet
     }
 
     /// True while a tap is in flight for the device ("Trying…").
