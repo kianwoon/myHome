@@ -89,6 +89,16 @@ extension HomeContext {
 
     /// The favourites Home shows: the same list without the quiet devices the user hid.
     var homeFavoriteItems: [HomeItem] { favoriteItems.filter { !isHiddenFromHome($0) } }
+
+    /// The same items with the quiet devices moved to the end, each part in its own order, so a
+    /// room's live devices come first. A device that wakes goes back to its place by itself.
+    func quietLast(_ items: [HomeItem]) -> [HomeItem] {
+        let isQuiet: (HomeItem) -> Bool = { item in
+            guard case .device(let row) = item else { return false }
+            return self.reach(row)?.state == .goneQuiet
+        }
+        return items.filter { !isQuiet($0) } + items.filter(isQuiet)
+    }
 }
 
 extension ReachPresenter {

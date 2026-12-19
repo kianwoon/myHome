@@ -282,7 +282,7 @@ struct RoomDetailView: View {
 
     var body: some View {
         if let room = context.room(id: roomID) {
-            TileGridPage(context: context, items: room.items, layout: layout, title: Text(verbatim: room.displayName)) {
+            TileGridPage(context: context, items: context.quietLast(room.items), layout: layout, title: Text(verbatim: room.displayName)) {
                 if context.canSwitch(room) { switchCapsule(room) }
             }
         } else {
@@ -327,7 +327,7 @@ struct TypeDetailView: View {
 
     var body: some View {
         let group = HomeTypeGroup.build(context.allItems, types: layout.categoryTypes ?? [:]).first { $0.kind == kind }
-        TileGridPage(context: context, items: group?.items ?? [], layout: layout, title: RoomsTab.header(kind)) { EmptyView() }
+        TileGridPage(context: context, items: context.quietLast(group?.items ?? []), layout: layout, title: RoomsTab.header(kind)) { EmptyView() }
     }
 }
 
