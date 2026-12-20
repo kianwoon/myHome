@@ -504,7 +504,11 @@ public final class MicrophoneWakeCapture: WakeAudioCapturing {
         self.feeder = feeder
         inputDescription = "\(route.currentDescription) \(Int(format.sampleRate))Hz/\(format.channelCount)ch"
         configObserver = NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self, weak engine] _ in
+            // The engine stops itself when its hardware really changed. Binding
+            // a non-default input posts this too while the engine keeps running
+            // (2026-12-20: restarting on that looped ~6×/s); nothing to do then.
+            if engine?.isRunning == true { return }
             self?.restart("input changed")
         }
         serviceObserver = AudioServiceRestartObserver { [weak self] in
