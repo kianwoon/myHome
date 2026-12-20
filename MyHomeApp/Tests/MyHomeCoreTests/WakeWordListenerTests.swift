@@ -1,3 +1,4 @@
+import CoreAudio
 import XCTest
 @testable import MyHomeCore
 
@@ -334,6 +335,43 @@ final class WakeStallMonitorTests: XCTestCase {
         XCTAssertFalse(monitor.isStalled)
         XCTAssertEqual(monitor.silentFor, 4, accuracy: 0.001)
         XCTAssertEqual(monitor.checkInterval, 2.5, accuracy: 0.001)
+    }
+
+    func testDeadSilenceNeedsDigitalSilenceForTheWholeLimit() {
+        let clock = Clock()
+        let monitor = DeadSilenceMonitor(limit: 30, floor: 1e-7, now: { clock.t })
+        clock.t += 20
+        monitor.note([0, 0, 0])
+        XCTAssertFalse(monitor.isDead)
+        clock.t += 10
+        monitor.note([0, -0, 0])
+        XCTAssertTrue(monitor.isDead)
+        // Quiet room noise, far below speech, still counts as sound.
+        monitor.note([0, 2e-5, -1e-5])
+        XCTAssertFalse(monitor.isDead)
+    }
+
+    func testFallbackPicksRealExternalInputFirst() {
+        typealias C = VoiceInputRoute.Candidate
+        let virtualMic = C(id: 1, transport: kAudioDeviceTransportTypeVirtual, inputChannels: 1, alive: true)
+        let speakers = C(id: 2, transport: kAudioDeviceTransportTypeBuiltIn, inputChannels: 0, alive: true)
+        let builtIn = C(id: 3, transport: kAudioDeviceTransportTypeBuiltIn, inputChannels: 1, alive: true)
+        let aggregate = C(id: 4, transport: kAudioDeviceTransportTypeAggregate, inputChannels: 2, alive: true)
+        let usb = C(id: 5, transport: kAudioDeviceTransportTypeUSB, inputChannels: 2, alive: true)
+        let deadUSB = C(id: 6, transport: kAudioDeviceTransportTypeUSB, inputChannels: 2, alive: false)
+        let all = [virtualMic, speakers, builtIn, aggregate, deadUSB, usb]
+        XCTAssertEqual(VoiceInputRoute.pickFallback(all, excluding: [1]), 5)
+        XCTAssertEqual(VoiceInputRoute.pickFallback(all, excluding: [1, 5]), 3)
+        XCTAssertNil(VoiceInputRoute.pickFallback(all, excluding: [1, 3, 5]))
+    }
+
+    func testFallbackSettingsDefaults() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        XCTAssertEqual(AppSettings.wakeWordDeadSilence(from: defaults), 30)
+        XCTAssertEqual(AppSettings.wakeWordSilencePeak(from: defaults), 1e-7)
+        XCTAssertEqual(AppSettings.wakeWordFallbackProbeInterval(from: defaults), 60)
+        defaults.set(1.0, forKey: AppSettings.wakeWordDeadSilenceKey)
+        XCTAssertEqual(AppSettings.wakeWordDeadSilence(from: defaults), AppSettings.wakeWordDeadSilenceRange.lowerBound)
     }
 
     func testStallSettingDefaultsAndClamps() {

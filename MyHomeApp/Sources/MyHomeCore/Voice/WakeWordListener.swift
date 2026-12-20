@@ -368,7 +368,10 @@ public final class WakeWordListener: ObservableObject {
 /// AVAudioEngine tap → PCMFeeder (16 kHz mono). Re-starts itself when the
 /// input device changes (AirPods connect, USB mic unplugged) or the audio
 /// server restarts. If buffers stop arriving it stops and reports through
-/// `onError`, so the listener's retry-with-backoff takes over.
+/// `onError`, so the listener's retry-with-backoff takes over. If buffers
+/// keep coming but carry only digital silence (a virtual mic whose app
+/// stopped), it moves voice input to a real mic via `VoiceInputRoute`, and
+/// returns to the default input once a short probe hears sound on it again.
 public final class MicrophoneWakeCapture: WakeAudioCapturing {
     private var engine: AVAudioEngine?
     private var feeder: PCMFeeder?
@@ -377,12 +380,23 @@ public final class MicrophoneWakeCapture: WakeAudioCapturing {
     private var serviceObserver: AudioServiceRestartObserver?
     private var stallTimer: DispatchSourceTimer?
     private let defaults: UserDefaults
+    private let route: VoiceInputRoute
+    private let probe = DefaultInputProbe()
+    private var probing = false
+    private var nextProbe: TimeInterval = 0
+    /// Inputs found silent since the default was last healthy.
+    private var silentDevices = Set<AudioDeviceID>()
+    /// Every real input was tried and silent: stop hopping until the default recovers.
+    private var noFallbackLeft = false
     public var onError: ((String) -> Void)?
     public private(set) var inputDescription = ""
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults = .standard, route: VoiceInputRoute = .shared) {
         self.defaults = defaults
+        self.route = route
     }
+
+    private static var uptime: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
     /// Main thread: reopen the mic on a fresh engine after `reason`.
     private func restart(_ reason: String) {
@@ -397,35 +411,62 @@ public final class MicrophoneWakeCapture: WakeAudioCapturing {
         }
     }
 
-    private func startStallWatch(_ monitor: WakeStallMonitor) {
+    /// Main thread, every check interval: dead capture, dead silence, way back.
+    private func startWatch(stall: WakeStallMonitor, silence: DeadSilenceMonitor) {
         let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now() + monitor.checkInterval, repeating: monitor.checkInterval)
+        timer.schedule(deadline: .now() + stall.checkInterval, repeating: stall.checkInterval)
         timer.setEventHandler { [weak self] in
-            guard let self, monitor.isStalled else { return }
-            let silent = monitor.silentFor
-            AppLog.assistant.error("wake capture: no audio buffers for \(silent, format: .fixed(precision: 1))s from \(self.inputDescription, privacy: .public)")
-            self.stop()
-            self.onError?("no audio from the microphone for \(Int(silent))s")
+            guard let self else { return }
+            if !silence.isDead { self.noFallbackLeft = false }
+            if stall.isStalled {
+                let silent = stall.silentFor
+                AppLog.assistant.error("wake capture: no audio buffers for \(silent, format: .fixed(precision: 1))s from \(self.inputDescription, privacy: .public)")
+                self.stop()
+                self.onError?("no audio from the microphone for \(Int(silent))s")
+            } else if silence.isDead, !self.noFallbackLeft {
+                self.fallBack(silentFor: silence.silentFor)
+            } else if self.route.fallbackDevice != nil, !self.probing, Self.uptime >= self.nextProbe {
+                self.probeDefault()
+            }
         }
         timer.resume()
         stallTimer = timer
     }
 
-    /// The system default input's name (what AVAudioEngine's input node binds to).
-    static func defaultInputName() -> String {
-        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice,
-                                                 mScope: kAudioObjectPropertyScopeGlobal,
-                                                 mElement: kAudioObjectPropertyElementMain)
-        var device = AudioDeviceID(0)
-        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
-        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device) == noErr,
-              device != 0 else { return "?" }
-        address.mSelector = kAudioObjectPropertyName
-        var name: Unmanaged<CFString>?
-        size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
-        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &name) == noErr,
-              let value = name?.takeRetainedValue() else { return "device \(device)" }
-        return "\(value as String) (id \(device))"
+    /// The bound input carries only digital silence: move to the next real mic.
+    private func fallBack(silentFor: TimeInterval) {
+        if let current = route.fallbackDevice ?? VoiceInputRoute.defaultInputDevice() { silentDevices.insert(current) }
+        var excluding = silentDevices
+        if let defaultID = VoiceInputRoute.defaultInputDevice() { excluding.insert(defaultID) }
+        let silentName = inputDescription
+        guard let next = VoiceInputRoute.pickFallback(VoiceInputRoute.systemCandidates(), excluding: excluding) else {
+            noFallbackLeft = true
+            AppLog.assistant.error("wake capture: \(silentName, privacy: .public) is digitally silent for \(silentFor, format: .fixed(precision: 0))s and no other real microphone has sound; staying on it")
+            return
+        }
+        route.fallbackDevice = next
+        nextProbe = Self.uptime + AppSettings.wakeWordFallbackProbeInterval(from: defaults)
+        restart("digitally silent for \(Int(silentFor))s, falling back to a real mic:")
+    }
+
+    /// On a fallback mic: listen briefly to the default input; go back if it has sound.
+    private func probeDefault() {
+        probing = true
+        probe.run(seconds: AppSettings.wakeWordFallbackProbeListen(from: defaults),
+                  floor: AppSettings.wakeWordSilencePeak(from: defaults)) { [weak self] heard in
+            guard let self else { return }
+            self.probing = false
+            self.nextProbe = Self.uptime + AppSettings.wakeWordFallbackProbeInterval(from: self.defaults)
+            guard heard, self.engine != nil, self.route.fallbackDevice != nil else { return }
+            self.returnToDefault()
+            self.restart("default input has sound again:")
+        }
+    }
+
+    private func returnToDefault() {
+        route.fallbackDevice = nil
+        silentDevices.removeAll()
+        noFallbackLeft = false
     }
 
     private final class Sink: PCMSampleSink {
@@ -438,32 +479,40 @@ public final class MicrophoneWakeCapture: WakeAudioCapturing {
         stop()
         self.onSamples = onSamples
         let engine = AVAudioEngine()
+        route.bind(engine)
         let input = engine.inputNode
         var format = input.outputFormat(forBus: 0)
         if format.sampleRate <= 0 || format.channelCount == 0 { format = input.inputFormat(forBus: 0) }
+        let silence = DeadSilenceMonitor(limit: AppSettings.wakeWordDeadSilence(from: defaults),
+                                         floor: AppSettings.wakeWordSilencePeak(from: defaults))
         guard format.sampleRate > 0, format.channelCount > 0,
-              let feeder = PCMFeeder(tapFormat: format, sink: Sink(onSamples)) else {
+              let feeder = PCMFeeder(tapFormat: format, sink: Sink({ samples in
+                  silence.note(samples)
+                  onSamples(samples)
+              })) else {
             throw NSError(domain: "MyHome.WakeWord", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "no microphone input is available"])
         }
-        let monitor = WakeStallMonitor(limit: AppSettings.wakeWordStall(from: defaults))
+        let stall = WakeStallMonitor(limit: AppSettings.wakeWordStall(from: defaults))
         input.installTap(onBus: 0, bufferSize: SpeechCommandRecognizer.tapBufferSize, format: format) { buffer, _ in
-            monitor.noteBuffer()
+            stall.noteBuffer()
             feeder.feed(buffer)
         }
         engine.prepare()
         do { try engine.start() } catch { input.removeTap(onBus: 0); throw error }
         self.engine = engine
         self.feeder = feeder
-        inputDescription = "\(Self.defaultInputName()) \(Int(format.sampleRate))Hz/\(format.channelCount)ch"
+        inputDescription = "\(route.currentDescription) \(Int(format.sampleRate))Hz/\(format.channelCount)ch"
         configObserver = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
             self?.restart("input changed")
         }
         serviceObserver = AudioServiceRestartObserver { [weak self] in
+            // Device ids are renumbered after a restart: start over on the default.
+            self?.returnToDefault()
             self?.restart("audio service restarted")
         }
-        startStallWatch(monitor)
+        startWatch(stall: stall, silence: silence)
     }
 
     public func stop() {
@@ -473,6 +522,8 @@ public final class MicrophoneWakeCapture: WakeAudioCapturing {
         serviceObserver = nil
         stallTimer?.cancel()
         stallTimer = nil
+        probe.cancel()
+        probing = false
         feeder?.stop()
         if let engine {
             engine.inputNode.removeTap(onBus: 0)

@@ -37,6 +37,42 @@ final class WakeStallMonitor: @unchecked Sendable {
     var checkInterval: TimeInterval { limit / 2 }
 }
 
+/// Digital silence: buffers arrive but every peak is at or below `floor`.
+/// The audio thread calls `note(_:)`; the watchdog asks `isDead`.
+final class DeadSilenceMonitor: @unchecked Sendable {
+    private let limit: TimeInterval
+    private let floor: Float
+    private let now: @Sendable () -> TimeInterval
+    private let lock = NSLock()
+    private var lastSound: TimeInterval
+
+    init(limit: TimeInterval, floor: Float,
+         now: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+        self.limit = limit
+        self.floor = floor
+        self.now = now
+        self.lastSound = now()
+    }
+
+    static func peak(_ samples: [Float]) -> Float {
+        samples.reduce(Float(0)) { max($0, abs($1)) }
+    }
+
+    /// Audio thread.
+    func note(_ samples: [Float]) {
+        guard Self.peak(samples) > floor else { return }
+        let stamp = now()
+        lock.lock(); lastSound = stamp; lock.unlock()
+    }
+
+    var silentFor: TimeInterval {
+        lock.lock(); defer { lock.unlock() }
+        return now() - lastSound
+    }
+
+    var isDead: Bool { silentFor >= limit }
+}
+
 /// Calls `handler` on the main queue whenever the macOS audio server
 /// (coreaudiod) restarts. Every AVAudioEngine opened before that is dead.
 final class AudioServiceRestartObserver {

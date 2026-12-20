@@ -346,6 +346,8 @@ public final class SpeechCommandRecognizer: ObservableObject {
     /// Pop's tap-format fallback: output format, else the hardware format.
     private func startCapture(transcriber: SegmentingTranscriber, kind: SpeechEngineKind, generation current: Int) -> Bool {
         let engine = AVAudioEngine()
+        // Same mic as the wake word: a real one while the default input is dead.
+        VoiceInputRoute.shared.bind(engine)
         let input = engine.inputNode
         var format = input.outputFormat(forBus: 0)
         if format.sampleRate <= 0 || format.channelCount == 0 {

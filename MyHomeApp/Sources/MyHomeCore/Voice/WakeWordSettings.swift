@@ -72,6 +72,44 @@ public extension AppSettings {
         speechClamp(defaults, wakeWordStallKey, defaultWakeWordStall, wakeWordStallRange)
     }
 
+    /// Dead input: buffers keep coming but every sample is digital silence.
+    /// A virtual mic whose feeding app stopped does this (myvoice's loopback
+    /// ring reads silence when its writer stops). A real room never is: 180 s
+    /// of healthy myvoice capture had no exact-zero run over 1 ms and no run
+    /// under 1e-4 over 73 ms (its gate attenuates by 40 dB, never to zero).
+    /// After this long, voice input moves to a real microphone.
+    static let wakeWordDeadSilenceKey = "wakeWordDeadSilenceSeconds"
+    static let defaultWakeWordDeadSilence: Double = 30
+    static let wakeWordDeadSilenceRange: ClosedRange<Double> = 5...600
+    /// Peak at or below this counts as digital silence (about -140 dBFS).
+    static let wakeWordSilencePeakKey = "wakeWordSilencePeak"
+    static let defaultWakeWordSilencePeak: Double = 1e-7
+    static let wakeWordSilencePeakRange: ClosedRange<Double> = 0...0.01
+    /// While on a fallback mic, how often to check whether the default input has sound again.
+    static let wakeWordFallbackProbeIntervalKey = "wakeWordFallbackProbeIntervalSeconds"
+    static let defaultWakeWordFallbackProbeInterval: Double = 60
+    static let wakeWordFallbackProbeIntervalRange: ClosedRange<Double> = 10...3600
+    /// How long each check listens to the default input.
+    static let wakeWordFallbackProbeListenKey = "wakeWordFallbackProbeListenSeconds"
+    static let defaultWakeWordFallbackProbeListen: Double = 2
+    static let wakeWordFallbackProbeListenRange: ClosedRange<Double> = 0.5...10
+
+    static func wakeWordDeadSilence(from defaults: UserDefaults = .standard) -> TimeInterval {
+        speechClamp(defaults, wakeWordDeadSilenceKey, defaultWakeWordDeadSilence, wakeWordDeadSilenceRange)
+    }
+
+    static func wakeWordSilencePeak(from defaults: UserDefaults = .standard) -> Float {
+        Float(speechClamp(defaults, wakeWordSilencePeakKey, defaultWakeWordSilencePeak, wakeWordSilencePeakRange))
+    }
+
+    static func wakeWordFallbackProbeInterval(from defaults: UserDefaults = .standard) -> TimeInterval {
+        speechClamp(defaults, wakeWordFallbackProbeIntervalKey, defaultWakeWordFallbackProbeInterval, wakeWordFallbackProbeIntervalRange)
+    }
+
+    static func wakeWordFallbackProbeListen(from defaults: UserDefaults = .standard) -> TimeInterval {
+        speechClamp(defaults, wakeWordFallbackProbeListenKey, defaultWakeWordFallbackProbeListen, wakeWordFallbackProbeListenRange)
+    }
+
     static func wakeWordMaxPause(from defaults: UserDefaults = .standard) -> TimeInterval {
         speechClamp(defaults, wakeWordMaxPauseKey, defaultWakeWordMaxPause, wakeWordMaxPauseRange)
     }
