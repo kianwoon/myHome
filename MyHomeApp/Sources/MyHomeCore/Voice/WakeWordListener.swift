@@ -366,16 +366,50 @@ public final class WakeWordListener: ObservableObject {
 // MARK: - Microphone
 
 /// AVAudioEngine tap → PCMFeeder (16 kHz mono). Re-starts itself when the
-/// input device changes (AirPods connect, USB mic unplugged).
+/// input device changes (AirPods connect, USB mic unplugged) or the audio
+/// server restarts. If buffers stop arriving it stops and reports through
+/// `onError`, so the listener's retry-with-backoff takes over.
 public final class MicrophoneWakeCapture: WakeAudioCapturing {
     private var engine: AVAudioEngine?
     private var feeder: PCMFeeder?
     private var onSamples: (@Sendable ([Float]) -> Void)?
     private var configObserver: NSObjectProtocol?
+    private var serviceObserver: AudioServiceRestartObserver?
+    private var stallTimer: DispatchSourceTimer?
+    private let defaults: UserDefaults
     public var onError: ((String) -> Void)?
     public private(set) var inputDescription = ""
 
-    public init() {}
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    /// Main thread: reopen the mic on a fresh engine after `reason`.
+    private func restart(_ reason: String) {
+        guard let restart = onSamples else { return }
+        let previous = inputDescription
+        do {
+            try start(onSamples: restart)
+            AppLog.assistant.notice("wake capture: \(reason, privacy: .public) \(previous, privacy: .public) -> \(self.inputDescription, privacy: .public), restarted")
+        } catch {
+            stop()
+            onError?("the microphone could not be reopened after \(reason) (\(error.localizedDescription))")
+        }
+    }
+
+    private func startStallWatch(_ monitor: WakeStallMonitor) {
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now() + monitor.checkInterval, repeating: monitor.checkInterval)
+        timer.setEventHandler { [weak self] in
+            guard let self, monitor.isStalled else { return }
+            let silent = monitor.silentFor
+            AppLog.assistant.error("wake capture: no audio buffers for \(silent, format: .fixed(precision: 1))s from \(self.inputDescription, privacy: .public)")
+            self.stop()
+            self.onError?("no audio from the microphone for \(Int(silent))s")
+        }
+        timer.resume()
+        stallTimer = timer
+    }
 
     /// The system default input's name (what AVAudioEngine's input node binds to).
     static func defaultInputName() -> String {
@@ -412,7 +446,9 @@ public final class MicrophoneWakeCapture: WakeAudioCapturing {
             throw NSError(domain: "MyHome.WakeWord", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "no microphone input is available"])
         }
+        let monitor = WakeStallMonitor(limit: AppSettings.wakeWordStall(from: defaults))
         input.installTap(onBus: 0, bufferSize: SpeechCommandRecognizer.tapBufferSize, format: format) { buffer, _ in
+            monitor.noteBuffer()
             feeder.feed(buffer)
         }
         engine.prepare()
@@ -422,21 +458,21 @@ public final class MicrophoneWakeCapture: WakeAudioCapturing {
         inputDescription = "\(Self.defaultInputName()) \(Int(format.sampleRate))Hz/\(format.channelCount)ch"
         configObserver = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
-            guard let self, let restart = self.onSamples else { return }
-            let previous = self.inputDescription
-            do {
-                try self.start(onSamples: restart)
-                AppLog.assistant.notice("wake capture: input changed \(previous, privacy: .public) -> \(self.inputDescription, privacy: .public), restarted")
-            } catch {
-                self.stop()
-                self.onError?("the new microphone could not be opened (\(error.localizedDescription))")
-            }
+            self?.restart("input changed")
         }
+        serviceObserver = AudioServiceRestartObserver { [weak self] in
+            self?.restart("audio service restarted")
+        }
+        startStallWatch(monitor)
     }
 
     public func stop() {
         if let configObserver { NotificationCenter.default.removeObserver(configObserver) }
         configObserver = nil
+        serviceObserver?.cancel()
+        serviceObserver = nil
+        stallTimer?.cancel()
+        stallTimer = nil
         feeder?.stop()
         if let engine {
             engine.inputNode.removeTap(onBus: 0)

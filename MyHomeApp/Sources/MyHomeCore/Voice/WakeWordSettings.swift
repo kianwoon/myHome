@@ -61,6 +61,17 @@ public extension AppSettings {
     static let defaultWakeWordMaxPause: Double = 90
     static let wakeWordMaxPauseRange: ClosedRange<Double> = 10...600
 
+    /// The mic tap delivers buffers even in silence; none for this long means
+    /// the capture is dead (2026-12-20: coreaudiod restarted and the engine
+    /// went quiet with no configuration-change notice). Restart it then.
+    static let wakeWordStallKey = "wakeWordStallSeconds"
+    static let defaultWakeWordStall: Double = 5
+    static let wakeWordStallRange: ClosedRange<Double> = 2...60
+
+    static func wakeWordStall(from defaults: UserDefaults = .standard) -> TimeInterval {
+        speechClamp(defaults, wakeWordStallKey, defaultWakeWordStall, wakeWordStallRange)
+    }
+
     static func wakeWordMaxPause(from defaults: UserDefaults = .standard) -> TimeInterval {
         speechClamp(defaults, wakeWordMaxPauseKey, defaultWakeWordMaxPause, wakeWordMaxPauseRange)
     }

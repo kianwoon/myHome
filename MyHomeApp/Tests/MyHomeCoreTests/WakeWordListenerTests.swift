@@ -312,3 +312,36 @@ final class WakeWordBoostSettingTests: XCTestCase {
         XCTAssertEqual(AppSettings.wakeWordBoost(from: defaults), AppSettings.wakeWordBoostRange.upperBound)
     }
 }
+
+final class WakeStallMonitorTests: XCTestCase {
+    private final class Clock: @unchecked Sendable { var t: TimeInterval = 50 }
+
+    func testStallsOnlyAfterLimitWithNoBuffers() {
+        let clock = Clock()
+        let monitor = WakeStallMonitor(limit: 5, now: { clock.t })
+        clock.t += 4.9
+        XCTAssertFalse(monitor.isStalled)
+        clock.t += 0.2
+        XCTAssertTrue(monitor.isStalled)
+    }
+
+    func testBufferResetsTheGap() {
+        let clock = Clock()
+        let monitor = WakeStallMonitor(limit: 5, now: { clock.t })
+        clock.t += 4
+        monitor.noteBuffer()
+        clock.t += 4
+        XCTAssertFalse(monitor.isStalled)
+        XCTAssertEqual(monitor.silentFor, 4, accuracy: 0.001)
+        XCTAssertEqual(monitor.checkInterval, 2.5, accuracy: 0.001)
+    }
+
+    func testStallSettingDefaultsAndClamps() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        XCTAssertEqual(AppSettings.wakeWordStall(from: defaults), AppSettings.defaultWakeWordStall)
+        defaults.set(0.1, forKey: AppSettings.wakeWordStallKey)
+        XCTAssertEqual(AppSettings.wakeWordStall(from: defaults), AppSettings.wakeWordStallRange.lowerBound)
+        defaults.set(999.0, forKey: AppSettings.wakeWordStallKey)
+        XCTAssertEqual(AppSettings.wakeWordStall(from: defaults), AppSettings.wakeWordStallRange.upperBound)
+    }
+}
