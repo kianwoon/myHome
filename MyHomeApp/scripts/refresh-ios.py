@@ -22,6 +22,7 @@ When a device gets close to expiry without being re-signed, the script writes
 ATTENTION.txt in its state folder and opens it.
 """
 import datetime
+import fcntl
 import json
 import os
 import plistlib
@@ -38,7 +39,7 @@ KEYS = (
     "MYHOME_IOS_TEAM", "MYHOME_IOS_SCHEME", "MYHOME_IOS_CONFIGURATION", "MYHOME_IOS_SIGN_IDENTITY",
     "MYHOME_REFRESH_BRANCH", "MYHOME_REFRESH_LEAD_HOURS", "MYHOME_REFRESH_ALERT_HOURS",
     "MYHOME_REFRESH_RUN_HOURS", "MYHOME_REFRESH_LABEL", "MYHOME_REFRESH_STATE_DIR",
-    "MYHOME_PROFILES_DIR", "MYHOME_LAUNCH_AGENTS_DIR", "MYHOME_REFRESH_LOCK_STALE_HOURS",
+    "MYHOME_PROFILES_DIR", "MYHOME_LAUNCH_AGENTS_DIR",
     "MYHOME_REFRESH_LOG_MAX_BYTES",
 )
 
@@ -347,18 +348,14 @@ def main():
         return show_status()
     if arg not in ("", "--force"):
         die(f"unknown option {arg} (use --force, --status, --install, --uninstall)")
-    lock = os.path.join(STATE, "lock")
-    try:
-        os.mkdir(lock)
-    except FileExistsError:
-        # A lock left by a run that died long ago is stale.
-        if now().timestamp() - os.path.getmtime(lock) < float(C["MYHOME_REFRESH_LOCK_STALE_HOURS"]) * 3600:
+    # The kernel drops a flock the moment its process ends, however it ends (a restart killed
+    # a run mid-pass on 2026-12-20 and its mkdir lock blocked the next runs for hours).
+    with open(os.path.join(STATE, "refresh.lock"), "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
             return log("another refresh is running; exiting")
-        os.utime(lock)
-    try:
         refresh(arg == "--force")
-    finally:
-        os.rmdir(lock)
 
 
 if __name__ == "__main__":
