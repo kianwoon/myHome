@@ -53,6 +53,13 @@ public extension AppSettings {
     /// Han = English, Chinese, or both in one sentence. Empty = no guard.
     static let speechQwenExpectedScriptsKey = "speechQwenExpectedScripts"
     static let defaultSpeechQwenExpectedScripts = ["Latin", "Han"]
+    /// LANGUAGE GUARD: the languages (Qwen3-ASR names, "English") an
+    /// auto-detected decode may report. Another reported language (German
+    /// "Schwieger" for "speaker") goes the script guard's way: decoded again in
+    /// the voice locale's language, else dropped. Only decoders that report the
+    /// detected language (MLX) apply it. Empty = no language guard.
+    static let speechQwenExpectedLanguagesKey = "speechQwenExpectedLanguages"
+    static let defaultSpeechQwenExpectedLanguages = ["English", "Chinese"]
     /// Pass device and room names to Qwen3-ASR as hotwords.
     static let speechHotwordBiasKey = "speechHotwordBias"
     /// Off by default: with a long device list Qwen3-ASR echoes the list back
@@ -166,6 +173,10 @@ public extension AppSettings {
 
     static func speechQwenExpectedScripts(from defaults: UserDefaults = .standard) -> [String] {
         defaults.stringArray(forKey: speechQwenExpectedScriptsKey) ?? defaultSpeechQwenExpectedScripts
+    }
+
+    static func speechQwenExpectedLanguages(from defaults: UserDefaults = .standard) -> [String] {
+        defaults.stringArray(forKey: speechQwenExpectedLanguagesKey) ?? defaultSpeechQwenExpectedLanguages
     }
 
     static func speechHotwordBias(from defaults: UserDefaults = .standard) -> Bool {

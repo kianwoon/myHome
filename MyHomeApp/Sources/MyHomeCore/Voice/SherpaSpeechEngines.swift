@@ -410,6 +410,8 @@ public enum SherpaTranscriberFactory {
         public var pinQwenLanguage = AppSettings.defaultSpeechQwenPinLanguage
         /// Script guard for an auto-detected Qwen3-ASR read (see `SpeechScriptGuard`).
         public var qwenExpectedScripts = AppSettings.defaultSpeechQwenExpectedScripts
+        /// Language guard for an auto-detected read (MLX only: sherpa-onnx drops the detected language).
+        public var qwenExpectedLanguages = AppSettings.defaultSpeechQwenExpectedLanguages
         public var qwenBackend = AppSettings.defaultSpeechQwenBackend
         /// Directory of the installed MLX model when that backend is usable.
         public var mlxDirectory: URL?
@@ -442,7 +444,8 @@ public enum SherpaTranscriberFactory {
             decoder = cache.queue.sync {
                 MlxQwenDecoder(directory: mlxDir, hotwords: selected,
                                 language: qwenLanguage, expectedScripts: guardScripts,
-                                fallbackLanguage: fallbackLanguage)
+                                fallbackLanguage: fallbackLanguage,
+                                expectedLanguages: qwenLanguage.isEmpty ? request.qwenExpectedLanguages : [])
             }
         }
         if request.model.kind == .qwenAsr, request.qwenBackend == AppSettings.speechBackendMlx, decoder == nil {

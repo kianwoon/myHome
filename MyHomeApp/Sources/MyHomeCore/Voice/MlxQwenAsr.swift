@@ -123,9 +123,11 @@ final class MlxQwenDecoder: OfflineSpeechDecoder, @unchecked Sendable {
     /// foreign reading is decoded again in.
     private let expectedScripts: [String]
     private let fallbackLanguage: String
+    /// Language guard (auto-detect only): the languages the model may report.
+    private let expectedLanguages: [String]
 
     init?(directory: URL, hotwords: [String], language: String? = nil,
-          expectedScripts: [String] = [], fallbackLanguage: String = "") {
+          expectedScripts: [String] = [], fallbackLanguage: String = "", expectedLanguages: [String] = []) {
         guard MlxQwenStore.isInstalled(at: directory),
               let model = MlxQwenContext.shared.model(directory: directory) else { return nil }
         self.model = model
@@ -133,17 +135,21 @@ final class MlxQwenDecoder: OfflineSpeechDecoder, @unchecked Sendable {
         self.language = (language?.isEmpty ?? true) ? nil : language
         self.expectedScripts = expectedScripts
         self.fallbackLanguage = fallbackLanguage
+        self.expectedLanguages = expectedLanguages
     }
 
     func decode(_ samples: [Float], sampleRate: Int) -> String {
         let audio = MLXArray(samples)
-        let read = { (language: String?) in
-            self.model.generate(audio: audio, context: self.context, language: language).text
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+        let read = { (language: String?) -> (text: String, language: String?) in
+            let output = self.model.generate(audio: audio, context: self.context, language: language)
+            return (output.text.trimmingCharacters(in: .whitespacesAndNewlines), output.language)
         }
         let first = read(language)
-        guard language == nil else { return first }
-        return SpeechScriptGuard.apply(first: first, expected: expectedScripts, fallbackLanguage: fallbackLanguage,
-                                       engine: AppSettings.speechBackendMlx) { read($0) }
+        guard language == nil else { return first.text }
+        return SpeechScriptGuard.apply(first: first.text, expected: expectedScripts, fallbackLanguage: fallbackLanguage,
+                                       engine: AppSettings.speechBackendMlx,
+                                       detectedLanguage: first.language, expectedLanguages: expectedLanguages) {
+            read($0).text
+        }
     }
 }

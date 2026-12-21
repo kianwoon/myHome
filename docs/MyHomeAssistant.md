@@ -196,6 +196,12 @@ Apple's `SFSpeechRecognizer` is no longer used (the Speech framework is not link
   back to the sherpa-onnx decoder. Measured here: ~6 s one-time load, 0.28 s to decode a 1.3 s
   command. The language pin does not apply to MLX; hotwords go in the decoder prompt. A
   bundled app must ship `mlx-swift_Cmlx.bundle` (Metal kernels) next to the binary.
+* **Foreign-reading guards** (`SpeechScriptGuard.swift`, auto-detect only): a reading with a
+  letter outside `speechQwenExpectedScripts` (Latin, Han), or one whose detected language is
+  outside `speechQwenExpectedLanguages` (English, Chinese), is decoded again in the voice
+  locale's language; still foreign or empty = dropped. The language check needs the decoder's
+  detected language, which only MLX reports (sherpa-onnx drops it). Outcomes are logged as
+  `speech script guard … detected=<language>`.
 * **Models** are looked up in `~/Library/Application Support/MyHome/speech/{qwenasr,sensevoice}`
   first, then (read-only, `speechUsePopModels`) in Pop's
   `~/Library/Application Support/Pop/{qwenasr,sensevoice}`. A usability gate (size floors,

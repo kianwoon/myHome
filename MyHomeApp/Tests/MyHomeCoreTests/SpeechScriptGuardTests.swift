@@ -60,6 +60,53 @@ final class SpeechScriptGuardTests: XCTestCase {
         XCTAssertEqual(calls, 0)
     }
 
+    // 2026-12-21: "speaker" came back as German "Schwieger" — Latin script, so
+    // only the reported language can catch it.
+    func testUnexpectedDetectedLanguageIsRedecodedEvenInAnExpectedScript() {
+        var asked: [String] = []
+        let result = SpeechScriptGuard.resolve(first: "Schwieger.", expected: enZh, fallbackLanguage: "English",
+                                               detectedLanguage: "German", expectedLanguages: ["English", "Chinese"]) {
+            asked.append($0); return "Speaker."
+        }
+        XCTAssertEqual(asked, ["English"])
+        XCTAssertEqual(result.text, "Speaker.")
+        XCTAssertEqual(result.outcome, .forced)
+    }
+
+    func testExpectedDetectedLanguageIsKeptCaseInsensitively() {
+        var calls = 0
+        for language in ["English", "chinese", " Chinese "] {
+            let result = SpeechScriptGuard.resolve(first: "打开 speaker", expected: enZh, fallbackLanguage: "English",
+                                                   detectedLanguage: language, expectedLanguages: ["English", "Chinese"]) {
+                _ in calls += 1; return "x"
+            }
+            XCTAssertEqual(result.outcome, .kept, language)
+        }
+        XCTAssertEqual(calls, 0)
+    }
+
+    func testNoDetectedLanguageOrEmptyListLeavesTheScriptCheckAlone() {
+        XCTAssertFalse(SpeechScriptGuard.hasUnexpectedLanguage(nil, expected: ["English"]))
+        XCTAssertFalse(SpeechScriptGuard.hasUnexpectedLanguage("", expected: ["English"]))
+        XCTAssertFalse(SpeechScriptGuard.hasUnexpectedLanguage("German", expected: []))
+        XCTAssertFalse(SpeechScriptGuard.hasUnexpectedLanguage("German", expected: [" "]))
+        XCTAssertTrue(SpeechScriptGuard.hasUnexpectedLanguage("German", expected: ["English"]))
+    }
+
+    func testUnexpectedLanguageWithAForeignRedecodeIsDropped() {
+        let result = SpeechScriptGuard.resolve(first: "Schwieger.", expected: enZh, fallbackLanguage: "English",
+                                               detectedLanguage: "German", expectedLanguages: ["English"]) { _ in "  " }
+        XCTAssertEqual(result.text, "")
+        XCTAssertEqual(result.outcome, .dropped)
+    }
+
+    func testExpectedLanguagesDefaultToEnglishAndChinese() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        XCTAssertEqual(AppSettings.speechQwenExpectedLanguages(from: defaults), ["English", "Chinese"])
+        defaults.set([String](), forKey: AppSettings.speechQwenExpectedLanguagesKey)
+        XCTAssertEqual(AppSettings.speechQwenExpectedLanguages(from: defaults), [])
+    }
+
     func testSettingsDefaultToAutoDetectWithEnglishAndChinese() {
         let defaults = UserDefaults(suiteName: UUID().uuidString)!
         XCTAssertFalse(AppSettings.defaultSpeechQwenPinLanguage)
