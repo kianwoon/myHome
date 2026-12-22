@@ -20,6 +20,8 @@ private final class ScriptedTransport: AgentTransport {
     var unavailableReason: String?
     var toolWire: AgentToolWire = .native
     var requestTimeout: TimeInterval = 10
+    var conversationID: String?
+    var conversationIDs: [String?] = []
     var turns: [AgentTurn] = []
     var script: (([AgentMessage], [AgentToolDefinition]) -> AgentTurn)?
     var seen: [[AgentMessage]] = []
@@ -28,6 +30,7 @@ private final class ScriptedTransport: AgentTransport {
 
     func complete(_ messages: [AgentMessage], tools: [AgentToolDefinition]) async throws -> AgentTurn {
         seen.append(messages)
+        conversationIDs.append(conversationID)
         if hangs { try await Task.sleep(nanoseconds: 3_600_000_000_000) }
         if let error { throw error }
         if let script { return script(messages, tools) }
@@ -110,6 +113,25 @@ final class HousekeeperAgentTests: XCTestCase {
 
     private func level(_ tail: String) -> Int? {
         controller.summary(for: lights.first { $0.id.hasSuffix(tail) }!).levelPercent
+    }
+
+    // MARK: Conversation id
+
+    func testEveryRoundOfAConversationCarriesOneIDAndForgetStartsANewOne() async {
+        transport.turns = [
+            AgentTurn(text: "", toolCalls: [call("count", ["kind": .string("light"), "state": .string("on")])]),
+            AgentTurn(text: "Six are on."),
+            AgentTurn(text: "Very good."),
+        ]
+        _ = await agent.run("how many lights are on", origin: .text)
+        _ = await agent.run("thanks", origin: .text)
+        let ids = transport.conversationIDs.compactMap { $0 }
+        XCTAssertEqual(ids.count, 3)
+        XCTAssertEqual(Set(ids).count, 1, "tool rounds and the follow-up share the conversation's id")
+        agent.forget()
+        transport.turns = [AgentTurn(text: "Hello.")]
+        _ = await agent.run("hello", origin: .text)
+        XCTAssertNotEqual(transport.conversationIDs.last ?? nil, ids.first, "a forgotten conversation is a new one")
     }
 
     // MARK: Acceptance

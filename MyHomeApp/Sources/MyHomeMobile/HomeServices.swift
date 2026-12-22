@@ -136,7 +136,8 @@ final class HomeServices {
 
     /// A runner for the selected model with the home tools; throws what the
     /// factory throws (Apple unavailable, missing key, ...) or `AgentFailure`.
-    func makeRunner(log: HomeActionLog? = nil) throws -> HomeAgentRunner {
+    /// `conversationID` keeps one id across a conversation's requests (nil = a one-off request).
+    func makeRunner(log: HomeActionLog? = nil, conversationID: String? = nil) throws -> HomeAgentRunner {
         guard let models = models, let voice = voice, let settings = try? agentSettings.get() else {
             throw AgentFailure.notConfigured
         }
@@ -146,7 +147,7 @@ final class HomeServices {
         if selected.needsSharingConsent { throw AgentFailure.sharingNotAllowed(selected.displayName) }
         return try AgentEngineFactory.makeRunner(
             config: models.config, settings: settings, tools: HomeAgentTools.make(context: context, voice: voice, log: log),
-            keys: models.keys, session: .shared)
+            keys: models.keys, session: .shared, conversationID: conversationID)
     }
 
     /// Earlier exchanges as the messages the runner takes, newest `limit` turns only.

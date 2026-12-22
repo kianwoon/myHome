@@ -207,5 +207,16 @@ public protocol AgentTransport: AnyObject {
     var toolWire: AgentToolWire { get }
     /// Bound on one request; the agent sets it from its limits each turn.
     var requestTimeout: TimeInterval { get set }
+    /// The current conversation's id, sent with every request when a conversation header is
+    /// configured (ConversationHeader). The agent sets it when a conversation starts.
+    var conversationID: String? { get set }
     func complete(_ messages: [AgentMessage], tools: [AgentToolDefinition]) async throws -> AgentTurn
+}
+
+public extension AgentTransport {
+    /// Transports that send no conversation id (test doubles, on-device) keep none.
+    var conversationID: String? {
+        get { nil }
+        set {}
+    }
 }

@@ -32,6 +32,8 @@ final class VoiceModel: ObservableObject {
     private let services: HomeServices
     private let voice: VoiceConfig
     private var pressTask: Task<Void, Never>?
+    /// One id per conversation (sent to providers that require it); a cleared screen starts a new one.
+    private var conversationID = ConversationHeader.newID()
 
     init(services: HomeServices, voice: VoiceConfig) {
         self.services = services
@@ -77,7 +79,7 @@ final class VoiceModel: ObservableObject {
         let index = turns.count - 1
         do {
             let log = HomeActionLog()
-            let reply = try await services.makeRunner(log: log).run(request, history: history)
+            let reply = try await services.makeRunner(log: log, conversationID: conversationID).run(request, history: history)
             turns[index].reply = reply.spokenText
             turns[index].detail = reply.detailText
             turns[index].itemKeys = log.keys
@@ -92,6 +94,7 @@ final class VoiceModel: ObservableObject {
         speaker.stop()
         turns = []
         issue = nil
+        conversationID = ConversationHeader.newID()
     }
 
     private func present(_ error: Error) {

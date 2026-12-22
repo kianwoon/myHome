@@ -145,6 +145,40 @@ final class OpenAICompatibleTransportTests: XCTestCase {
         XCTAssertTrue(StubURLProtocol.requests.isEmpty)
     }
 
+    func testConversationHeaderIsSentOnlyWhenConfiguredAndStaysStable() async throws {
+        let header = "X-Test-Conversation"
+        StubURLProtocol.handler = { _, _ in (200, self.json(["choices": [["message": ["content": "hi"]]]])) }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubURLProtocol.self]
+        let transport = OpenAICompatibleTransport(provider: provider, keys: keys, session: URLSession(configuration: configuration),
+                                                  requestTimeout: 7, conversationHeader: header, conversationID: "conv-9")
+        _ = try await transport.complete([.user("go")], tools: [])
+        _ = try await transport.complete([.user("go")], tools: [])
+        XCTAssertEqual(StubURLProtocol.requests.map { $0.request.value(forHTTPHeaderField: header) }, ["conv-9", "conv-9"])
+
+        StubURLProtocol.requests = []
+        let fresh = OpenAICompatibleTransport(provider: provider, keys: keys, session: URLSession(configuration: configuration),
+                                              requestTimeout: 7, conversationHeader: header)
+        _ = try await fresh.complete([.user("go")], tools: [])
+        let minted = try XCTUnwrap(StubURLProtocol.requests.first?.request.value(forHTTPHeaderField: header))
+        XCTAssertNotEqual(minted, "conv-9", "no caller id = a new conversation")
+
+        StubURLProtocol.requests = []
+        _ = try await makeTransport().complete([.user("go")], tools: [])
+        XCTAssertNil(StubURLProtocol.requests.first?.request.value(forHTTPHeaderField: header), "no header name configured = none sent")
+    }
+
+    func testAgentSettingsReadTheOptionalConversationHeader() throws {
+        var agent: [String: Any] = [
+            "systemPrompt": "be brief", "maxSteps": 5, "maxToolCalls": 9, "requestTimeoutSeconds": 20.0, "spokenMaxCharacters": 120,
+            "toolMessages": ["budgetReached": "b", "unknownTool": "u", "errorPrefix": "E:"], "presets": [[String: Any]](),
+        ]
+        XCTAssertNil(try HomeAgentSettings(plistRoot: ["agent": agent], agentKey: "agent").conversationHeader,
+                     "an older plist without the key still loads")
+        agent["conversationHeader"] = "X-Test-Conversation"
+        XCTAssertEqual(try HomeAgentSettings(plistRoot: ["agent": agent], agentKey: "agent").conversationHeader, "X-Test-Conversation")
+    }
+
     func testProviderWithoutKeychainAccountSendsNoAuthorization() async throws {
         provider.keychainAccount = nil
         StubURLProtocol.handler = { _, _ in (200, self.json(["choices": [["message": ["content": "hi"]]]])) }
