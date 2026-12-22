@@ -28,7 +28,7 @@ struct PadVoiceCard: View {
                 } else if let reply = model.turns.last?.reply {
                     Text(reply)
                         .font(GlowTheme.font(m.replySize, .regular))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.glassSubtext)
                         .lineLimit(m.replyLines)
                 }
             }

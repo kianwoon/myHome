@@ -29,7 +29,7 @@ struct OfflineNoteView: View {
             ForEach(links, id: \.self) { link in Text(link.tip) }
         }
         .font(.footnote)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.glassSubtext)
         .multilineTextAlignment(centered ? .center : .leading)
         .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
     }

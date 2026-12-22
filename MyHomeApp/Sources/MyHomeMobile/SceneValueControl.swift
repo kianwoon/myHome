@@ -22,7 +22,7 @@ struct SceneValueControl: View {
             if let control = options.datapoints(for: target).first(where: { $0.dpId == dpId }) {
                 datapointControl(control, value: value)
             } else {
-                Text(dpId).foregroundStyle(.secondary)
+                Text(dpId).foregroundStyle(.glassSubtext)
             }
         case .light(let look):
             lightControl(look)

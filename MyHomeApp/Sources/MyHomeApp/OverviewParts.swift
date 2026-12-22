@@ -106,7 +106,7 @@ struct SceneStrip: View {
                 }
                 Text("\(count) action\(count == 1 ? "" : "s")")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.homeGlassSubtext)
                     .lineLimit(1)
             }
             Spacer(minLength: 6)
@@ -163,11 +163,11 @@ struct RoomCardsGrid: View {
             Text(room).font(.headline).lineLimit(1).padding(.top, 4)
             Text(RoomSummary.text(for: devices))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.homeGlassSubtext)
                 .lineLimit(2, reservesSpace: true)
             Text(status(onDevices))
                 .font(.callout.weight(onDevices.isEmpty ? .regular : .semibold))
-                .foregroundStyle(onDevices.isEmpty ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+                .foregroundStyle(onDevices.isEmpty ? .homeGlassSubtext : Color.primary)
                 .monospacedDigit()
                 .padding(.top, 6)
         }

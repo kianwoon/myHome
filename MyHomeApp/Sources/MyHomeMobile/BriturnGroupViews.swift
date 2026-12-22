@@ -23,7 +23,7 @@ struct BriturnGroupView: View {
             HStack {
                 VStack(alignment: .leading) {
                     Text(group.displayTitle)
-                    Text(group.summary).font(.caption).foregroundStyle(.secondary)
+                    Text(group.summary).font(.caption).foregroundStyle(.glassSubtext)
                 }
                 Spacer()
                 if group.isStale { BriturnUpdatingMark() }
@@ -62,7 +62,7 @@ struct BriturnUnknownPower: View {
             if loading {
                 ProgressView().controlSize(.small)
             } else {
-                Text("—").foregroundStyle(.secondary)
+                Text("—").foregroundStyle(.glassSubtext)
             }
         }
         .accessibilityLabel("tile.unknown")
@@ -115,7 +115,7 @@ struct BriturnRowView: View {
                 if !suffix.isEmpty {
                     Text(suffix)
                         .font(group.hasDuplicateName(row) ? .caption.monospaced() : .caption2.monospaced())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.glassSubtext)
                 }
             }
             Spacer()

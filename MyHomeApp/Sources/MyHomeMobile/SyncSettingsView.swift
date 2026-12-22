@@ -11,7 +11,7 @@ struct SyncSettingsView: View {
         List {
             GlowSection {
                 if let name = engine.folderName {
-                    LabeledContent("sync.folder") { Text(name).foregroundStyle(.secondary) }
+                    LabeledContent("sync.folder") { Text(name).foregroundStyle(.glassSubtext) }
                     status
                     Button("sync.syncNow") { Task { await engine.sync() } }
                         .disabled(engine.isSyncing)
@@ -32,14 +32,14 @@ struct SyncSettingsView: View {
     /// "Syncing", the last error in plain words, or when it last synced.
     @ViewBuilder private var status: some View {
         if engine.isSyncing {
-            Text("sync.syncing").foregroundStyle(.secondary)
+            Text("sync.syncing").foregroundStyle(.glassSubtext)
         } else if let failure = engine.failure {
-            Text(message(failure)).foregroundStyle(.secondary)
+            Text(message(failure)).foregroundStyle(.glassSubtext)
         } else if let date = engine.lastSynced {
             let relative = Self.lastSyncedText(date)
-            Text("sync.lastSynced \(relative)").foregroundStyle(.secondary)
+            Text("sync.lastSynced \(relative)").foregroundStyle(.glassSubtext)
         } else {
-            Text("sync.never").foregroundStyle(.secondary)
+            Text("sync.never").foregroundStyle(.glassSubtext)
         }
     }
 

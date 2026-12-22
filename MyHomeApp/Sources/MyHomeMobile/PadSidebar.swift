@@ -55,7 +55,7 @@ struct PadSidebar: View {
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
-    private var subtext: Color { .secondary }
+    private var subtext: Color { .glassSubtext }
 
     /// The chosen section's symbol: the accent the tab bar uses for its selected item.
     private var selectedTint: Color { GlowTheme.systemColour(named: GlowTheme.metrics.tabBar.accentName) ?? .accentColor }

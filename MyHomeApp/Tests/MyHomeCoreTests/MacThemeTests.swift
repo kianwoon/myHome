@@ -94,6 +94,7 @@ final class MacThemeTests: XCTestCase {
         }
         try same(look.glass.dimmedOpacity, "glass", "dimmedOpacity")
         try same(look.glass.subtextOpacity, "glass", "subtextOpacity")
+        try same(look.glass.glassSubtextOpacity, "glass", "glassSubtextOpacity")
         try same(look.glass.textShadowOpacity, "glass", "textShadowOpacity")
         try same(look.glass.textShadowBlur, "glass", "textShadowBlur")
         try same(look.glass.textShadowOffsetY, "glass", "textShadowOffsetY")

@@ -11,7 +11,7 @@ struct ConfigMissingView: View {
                 .font(.title2.bold())
             Text(detail)
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.glassSubtext)
         }
         .padding()
     }

@@ -77,7 +77,7 @@ struct GlowSearchField: View {
         HStack(spacing: m.searchSpacing) {
             Image(systemName: "magnifyingglass")
                 .font(GlowTheme.font(m.searchGlyph, .semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.glassSubtext)
                 .accessibilityHidden(true)
             // The system draws a TextField prompt in its own placeholder colour (a style set on the
             // prompt is ignored), too faint on light glass, so the placeholder is drawn here.

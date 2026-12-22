@@ -101,7 +101,7 @@ struct RoomCardLook: View {
                 if let contents {
                     Text(contents)
                         .font(GlowTheme.font(m.contentsSize, .regular))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.glassSubtext)
                         .lineLimit(3)
                         .multilineTextAlignment(.leading)
                         .padding(.top, m.contentsTopPadding)
@@ -112,9 +112,8 @@ struct RoomCardLook: View {
         .padding(m.cardPadding)
         // Grows to the row's height, so the cards of a row match the tallest (`EqualHeightGrid`).
         .frame(maxWidth: .infinity, minHeight: m.cardHeight, maxHeight: .infinity, alignment: .topLeading)
-        // The glass is the card's own, as on a tile, so its grey words and its circles are drawn as the
-        // tiles' are. On clear glass the grey reads better than over a glass background (iPadOS 27: 3.5:1
-        // against 2.5:1); on tinted glass it is about the same (3:1).
+        // The glass is the card's own, as on a tile, so its words and its circles are drawn as the
+        // tiles' are.
         .glowGlass(in: shape, interactive: true)
         .contentShape(shape)
         .stateMotion(value: status)
@@ -131,7 +130,7 @@ struct RoomCardLook: View {
         } else if status.switchable {
             Text("rooms.allOff")
                 .font(GlowTheme.font(m.summarySize, .regular))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.glassSubtext)
         }
     }
 
@@ -141,7 +140,7 @@ struct RoomCardLook: View {
         let lit = !status.on.isEmpty || status.open > 0
         // The pieces are joined as `Text`, so each takes only a weight; the one scaled font goes on the line.
         let words = line.text.map {
-            Text($0).fontWeight(lit ? .bold : .regular).foregroundStyle(lit ? .primary : .secondary)
+            Text($0).fontWeight(lit ? .bold : .regular).foregroundStyle(lit ? Color.primary : .glassSubtext)
         }
         let offline = line.offline > 0
             ? Text("rooms.status.offline \(line.offline)")
@@ -150,7 +149,7 @@ struct RoomCardLook: View {
         Group {
             switch (words, offline) {
             case (let words?, let offline?):
-                words + Text("rooms.status.separator").fontWeight(.regular).foregroundStyle(.secondary) + offline
+                words + Text("rooms.status.separator").fontWeight(.regular).foregroundStyle(.glassSubtext) + offline
             case (let only?, nil): only
             case (nil, let only?): only
             case (nil, nil): EmptyView()

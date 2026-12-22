@@ -85,7 +85,7 @@ struct SortLightsSheet: View {
                 Text(verbatim: group.displayTitle)
                 Text("rooms.contents.lights \(group.rows.count)")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.glassSubtext)
             }
             Spacer(minLength: 0)
             Picker("menu.room", selection: binding(group)) {

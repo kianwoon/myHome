@@ -208,6 +208,8 @@
 	<dict>
 		<key>dimmedOpacity</key>
 		<real>0.78000000000000003</real>
+		<key>glassSubtextOpacity</key>
+		<real>0.9</real>
 		<key>subtextOpacity</key>
 		<real>0.75</real>
 		<key>textShadowBlur</key>
@@ -990,6 +992,8 @@
 		<real>0.80000000000000004</real>
 		<key>photoMaxPixels</key>
 		<integer>2400</integer>
+		<key>photoNightScrimOpacity</key>
+		<real>0.6</real>
 		<key>photoScrimOpacity</key>
 		<real>0.34999999999999998</real>
 	</dict>

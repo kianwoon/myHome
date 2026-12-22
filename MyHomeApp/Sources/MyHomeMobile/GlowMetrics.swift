@@ -120,6 +120,9 @@ extension GlowTheme {
             let photoMaxPixels: Int
             let photoJPEGQuality: Double
             let photoScrimOpacity: Double
+            /// The scrim by Night: stronger, because the words on night glass are white and a bright
+            /// picture leaves them nothing to stand out from.
+            let photoNightScrimOpacity: Double
             /// How each choice is stored under that key; an Apple wallpaper is the prefix and its id.
             let dayNightChoice: String
             let photoChoice: String
@@ -166,8 +169,10 @@ extension GlowTheme {
         struct Glass: Decodable {
             /// An offline tile: how faint its glass and text are.
             let dimmedOpacity: Double
-            /// Secondary white text and glyphs on glass or the wallpaper (a state line, a summary).
+            /// Secondary white text straight on the wallpaper (a summary under a title).
             let subtextOpacity: Double
+            /// Secondary words on glass (a state line, a card's contents): `Color.glassSubtext`.
+            let glassSubtextOpacity: Double
             /// Text on the wallpaper itself (the screen title, section and room labels) is shadowed so
             /// it reads over the lighter parts of the day gradient.
             let textShadowOpacity: Double

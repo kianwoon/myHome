@@ -29,7 +29,7 @@ struct SceneStepRow: View {
                 Label("scene.wait.seconds \(held)", systemImage: "clock")
             }
         } else {
-            Label("scene.wait.seconds \(seconds)", systemImage: "clock").foregroundStyle(.secondary)
+            Label("scene.wait.seconds \(seconds)", systemImage: "clock").foregroundStyle(.glassSubtext)
         }
     }
 
@@ -59,7 +59,7 @@ struct SceneStepRow: View {
                     onChange(MobileSceneStep(id: step.id, targetKey: step.targetKey, action: changed))
                 }
             } else {
-                Text("scene.action.unsupported").foregroundStyle(.secondary)
+                Text("scene.action.unsupported").foregroundStyle(.glassSubtext)
             }
         }
     }

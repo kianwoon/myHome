@@ -90,8 +90,8 @@ struct ModelSettingsView: View {
     private func status(_ provider: ModelProvider) -> Color {
         switch provider.kind {
         // Only a problem is coloured (red); an available model is plain.
-        case .appleOnDevice: return store.appleUnavailable == nil ? .secondary : Color.glow(.dangerText)
-        case .openAICompatible: return store.hasKey(provider) ? .secondary : Color.glow(.dangerText)
+        case .appleOnDevice: return store.appleUnavailable == nil ? .glassSubtext : Color.glow(.dangerText)
+        case .openAICompatible: return store.hasKey(provider) ? .glassSubtext : Color.glow(.dangerText)
         }
     }
 }

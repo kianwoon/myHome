@@ -42,7 +42,7 @@ struct DatapointRow: View {
     private func actionRow(_ options: [String]) -> some View {
         VStack(alignment: .leading) {
             LabeledContent(control.label) {
-                if let status = model.actionStatus(for: control) { Text(status).foregroundStyle(.secondary) }
+                if let status = model.actionStatus(for: control) { Text(status).foregroundStyle(.glassSubtext) }
             }
             HStack {
                 ForEach(options, id: \.self) { option in

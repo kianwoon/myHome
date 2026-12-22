@@ -26,6 +26,8 @@ public struct MacGlowLook: Decodable, Sendable {
     public struct Glass: Decodable, Sendable {
         public let dimmedOpacity: Double
         public let subtextOpacity: Double
+        /// Secondary words on glass (a tile's state line), as on the iPhone and iPad.
+        public let glassSubtextOpacity: Double
         public let textShadowOpacity: Double
         public let textShadowBlur: Double
         public let textShadowOffsetY: Double
@@ -219,7 +221,7 @@ public struct MacGlowLook: Decodable, Sendable {
     private var isValid: Bool {
         let colours = wallpaper.light + wallpaper.dark + [tileSubtext]
         let unit: [Double] = colours.flatMap { [$0.r, $0.g, $0.b] }
-            + [glass.dimmedOpacity, glass.subtextOpacity, glass.textShadowOpacity, glass.borderOpacity, tile.onFillOpacity, tile.onShadowOpacity,
+            + [glass.dimmedOpacity, glass.subtextOpacity, glass.glassSubtextOpacity, glass.textShadowOpacity, glass.borderOpacity, tile.onFillOpacity, tile.onShadowOpacity,
                tile.stripeGlowNightOpacity, tile.stripeGlowDayOpacity, tile.stripeEdgeDayOpacity]
         return wallpaper.light.count == wallpaper.lightStops.count && wallpaper.dark.count == wallpaper.darkStops.count
             && wallpaper.light.count >= 2 && wallpaper.dark.count >= 2

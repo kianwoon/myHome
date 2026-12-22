@@ -38,7 +38,7 @@ struct SceneCard: View {
                         .lineLimit(1)
                     Text(detail)
                         .font(GlowTheme.font(m.detailSize, .regular))
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Color.glassSubtext)
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

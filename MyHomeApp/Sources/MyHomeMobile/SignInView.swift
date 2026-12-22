@@ -13,7 +13,7 @@ struct SignInView: View {
     var body: some View {
         Form {
             GlowSection {
-                Text("tuya.signin.explain").foregroundStyle(.secondary)
+                Text("tuya.signin.explain").foregroundStyle(.glassSubtext)
             }
             GlowSection("tuya.signin.account") {
                 GlassTextField("common.email", text: $email)

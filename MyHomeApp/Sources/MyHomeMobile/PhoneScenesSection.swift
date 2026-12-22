@@ -83,7 +83,7 @@ struct PhoneScenesSection: View {
                 if let detail {
                     Text(detail)
                         .font(GlowTheme.font(tile.stateSize, .regular))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.glassSubtext)
                         .lineLimit(1)
                 }
             }

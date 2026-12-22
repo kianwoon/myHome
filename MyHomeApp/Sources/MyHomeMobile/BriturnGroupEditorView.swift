@@ -76,14 +76,14 @@ struct BriturnGroupEditorView: View {
         return Button { model.toggle(row) } label: {
             HStack {
                 Image(systemName: model.isTicked(row) ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(model.isTicked(row) ? Color.primary : Color.secondary)
+                    .foregroundStyle(model.isTicked(row) ? Color.primary : Color.glassSubtext)
                 BriturnLightGlyph(symbol: lightSymbol, tint: nil)
                 VStack(alignment: .leading) {
                     Text(briturn.displayName(of: row))
                     if let other {
-                        Text("group.editor.inOtherGroup \(other)").font(.caption).foregroundStyle(.secondary)
+                        Text("group.editor.inOtherGroup \(other)").font(.caption).foregroundStyle(.glassSubtext)
                     } else if !suffix(row).isEmpty {
-                        Text(suffix(row)).font(.caption2.monospaced()).foregroundStyle(.secondary)
+                        Text(suffix(row)).font(.caption2.monospaced()).foregroundStyle(.glassSubtext)
                     }
                 }
                 Spacer()

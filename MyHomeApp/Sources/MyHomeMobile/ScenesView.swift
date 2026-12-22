@@ -107,7 +107,7 @@ struct SceneWaitingText: View {
                 Text(endsAt, style: .timer).monospacedDigit()
             }
             .font(.callout)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.glassSubtext)
         }
     }
 }
@@ -119,6 +119,6 @@ struct SceneResultText: View {
     var body: some View {
         Text(result.detailText)
             .font(.callout)
-            .foregroundStyle(result.allSent ? Color.secondary : Color.glow(.dangerText))
+            .foregroundStyle(result.allSent ? Color.glassSubtext : Color.glow(.dangerText))
     }
 }

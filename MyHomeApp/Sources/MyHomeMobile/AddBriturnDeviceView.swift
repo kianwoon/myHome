@@ -95,7 +95,7 @@ struct AddBriturnDeviceView: View {
                 Label("wifi.hint.weak", systemImage: "exclamationmark.triangle")
                     .font(.footnote).foregroundStyle(Color.glow(.dangerText))
             }
-            Text("wifi.hint.24ghz").font(.footnote).foregroundStyle(.secondary)
+            Text("wifi.hint.24ghz").font(.footnote).foregroundStyle(.glassSubtext)
             Button("wifi.scan") { model.scanWifi() }
                 .disabled(model.isRunning)
             scanView
@@ -114,11 +114,11 @@ struct AddBriturnDeviceView: View {
         if let code = model.scanError {
             VStack(alignment: .leading, spacing: 4) {
                 Label("wifi.scan.failed", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.glow(.dangerText))
-                Text(code).font(.footnote).foregroundStyle(.secondary)
+                Text(code).font(.footnote).foregroundStyle(.glassSubtext)
             }
         } else if let networks = model.networks {
             if networks.isEmpty {
-                Text("wifi.scan.none").foregroundStyle(.secondary)
+                Text("wifi.scan.none").foregroundStyle(.glassSubtext)
             } else {
                 ForEach(Array(networks.enumerated()), id: \.offset) { _, network in
                     Button { ssid = network.ssid } label: {
@@ -148,9 +148,9 @@ struct AddBriturnDeviceView: View {
     @ViewBuilder private func signalLabel(_ signal: WifiConnectSettings.Signal?) -> some View {
         switch signal {
         case .strong: Label("wifi.signal.strong", systemImage: "wifi")
-        case .ok: Label("wifi.signal.ok", systemImage: "wifi.exclamationmark").foregroundStyle(.secondary)
+        case .ok: Label("wifi.signal.ok", systemImage: "wifi.exclamationmark").foregroundStyle(.glassSubtext)
         case .weak: Label("wifi.signal.weak", systemImage: "wifi.slash").foregroundStyle(Color.glow(.dangerText))
-        case nil: Text("wifi.scan.signal.none").foregroundStyle(.secondary)
+        case nil: Text("wifi.scan.signal.none").foregroundStyle(.glassSubtext)
         }
     }
 
@@ -161,9 +161,9 @@ struct AddBriturnDeviceView: View {
             Button("addb.ble.add") { model.addBluetoothOnly() }
                 .disabled(model.isRunning || !model.canAddBluetoothOnly)
             if model.report == nil {
-                Text("addb.ble.needsCheck").font(.footnote).foregroundStyle(.secondary)
+                Text("addb.ble.needsCheck").font(.footnote).foregroundStyle(.glassSubtext)
             } else if model.report?.supportsBluetoothOnly == false {
-                Text("addb.ble.unsupported").font(.footnote).foregroundStyle(.secondary)
+                Text("addb.ble.unsupported").font(.footnote).foregroundStyle(.glassSubtext)
             }
         } header: {
             Text("addb.step.ble")
@@ -186,7 +186,7 @@ struct AddBriturnDeviceView: View {
             GlowSection {
                 Label(failureTitle(failure), systemImage: "xmark.circle.fill").foregroundStyle(Color.glow(.dangerText))
                 if let detail = failureDetail(failure) {
-                    Text(detail).font(.footnote).foregroundStyle(.secondary)
+                    Text(detail).font(.footnote).foregroundStyle(.glassSubtext)
                 }
                 if model.onAccount {
                     Label("addb.inHome", systemImage: "checkmark.circle")

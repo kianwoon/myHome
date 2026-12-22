@@ -88,7 +88,7 @@ struct SpeakerPage: View {
                 HStack {
                     Text("speaker.volume")
                     Spacer()
-                    Text(volumeText).monospacedDigit().foregroundStyle(.secondary)
+                    Text(volumeText).monospacedDigit().foregroundStyle(.glassSubtext)
                 }
                 Slider(value: Binding(get: { preview ?? Double(state?.volume ?? 0) },
                                       set: { value in

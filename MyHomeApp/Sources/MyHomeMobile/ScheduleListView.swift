@@ -28,7 +28,7 @@ struct ScheduleListView: View {
                 GlowSection { Text(errorCode).foregroundStyle(Color.glow(.dangerText)) }
             }
             if model.items.isEmpty && !model.loading {
-                GlowSection { Text("schedule.empty").foregroundStyle(.secondary) }
+                GlowSection { Text("schedule.empty").foregroundStyle(.glassSubtext) }
             }
             GlowSection {
                 ForEach(model.items) { item in
@@ -121,14 +121,14 @@ private struct ScheduleRow: View {
             VStack(alignment: .leading) {
                 Text(timeText).font(.title2)
                 if !item.aliasName.isEmpty { Text(item.aliasName).font(.subheadline) }
-                Text(ScheduleText.repeatSummary(item.days)).font(.subheadline).foregroundStyle(.secondary)
-                Text(ScheduleText.action(of: item, spec: spec)).font(.subheadline).foregroundStyle(.secondary)
+                Text(ScheduleText.repeatSummary(item.days)).font(.subheadline).foregroundStyle(.glassSubtext)
+                Text(ScheduleText.action(of: item, spec: spec)).font(.subheadline).foregroundStyle(.glassSubtext)
             }
             Spacer()
             Toggle(isOn: Binding(get: { item.enabled }, set: onToggle)) { EmptyView() }
                 .labelsHidden()
                 .disabled(busy)
         }
-        .foregroundStyle(item.enabled ? .primary : .secondary)
+        .foregroundStyle(item.enabled ? Color.primary : .glassSubtext)
     }
 }

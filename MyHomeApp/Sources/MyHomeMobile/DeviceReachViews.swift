@@ -19,7 +19,7 @@ struct DevicePowerSection: View {
                 HStack(spacing: tile.contentSpacing) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("device.power").font(.headline)
-                        Text(valueLine(power)).font(.footnote).foregroundStyle(.secondary)
+                        Text(valueLine(power)).font(.footnote).foregroundStyle(.glassSubtext)
                     }
                     Spacer(minLength: 0)
                     if model.trying {
@@ -70,7 +70,7 @@ struct DevicePowerSection: View {
             }
             Text(text.string).font(.footnote)
         }
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.glassSubtext)
     }
 }
 

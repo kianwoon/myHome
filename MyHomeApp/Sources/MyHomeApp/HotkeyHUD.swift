@@ -203,7 +203,7 @@ struct HotkeyHUDView: View {
                     Text(speech.isListening ? "Listening…" : "Getting ready…").font(.headline)
                 }
                 if !speech.transcript.isEmpty {
-                    Text(speech.transcript).font(.callout).foregroundStyle(.secondary).lineLimit(3)
+                    Text(speech.transcript).font(.callout).foregroundStyle(.homeGlassSubtext).lineLimit(3)
                 }
                 if let notice = hud.outputNotice {
                     Label(notice, systemImage: "speaker.slash").font(.caption).foregroundStyle(.orange)

@@ -108,7 +108,7 @@ struct PhoneHomeContent: View {
                 .accessibilityHidden(true)
             Text("home.favorites.empty")
                 .font(GlowTheme.font(hint.textSize, .regular))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.glassSubtext)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, hint.horizontalPadding)

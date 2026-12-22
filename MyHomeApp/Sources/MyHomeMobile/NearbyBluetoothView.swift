@@ -201,7 +201,7 @@ struct NearbyBluetoothView: View {
             HStack {
                 Text(light.name).font(.headline)
                 Spacer()
-                Text("nearby.rssi \(light.rssi)").foregroundStyle(.secondary)
+                Text("nearby.rssi \(light.rssi)").foregroundStyle(.glassSubtext)
             }
             Button("nearby.add") {
                 addingBriturn = AddBriturnDeviceModel(light: light, briturn: context.briturn)
@@ -293,7 +293,7 @@ struct NearbyBluetoothView: View {
                 HStack {
                     if let name = device.localName, !name.isEmpty { Text(name) } else { Text("nearby.unnamed") }
                     Spacer()
-                    Text("nearby.rssi \(device.rssi)").foregroundStyle(.secondary)
+                    Text("nearby.rssi \(device.rssi)").foregroundStyle(.glassSubtext)
                 }
                 .font(.headline)
                 badge(device)
@@ -307,7 +307,7 @@ struct NearbyBluetoothView: View {
                     Text(device.lastHeard, style: .relative)
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.glassSubtext)
                 if isOpen {
                     Text(TuyaBLENearbyReport.detailLines(device, knownNames: knownNames).joined(separator: "\n"))
                         .font(.caption.monospaced())
@@ -324,10 +324,10 @@ struct NearbyBluetoothView: View {
             if let name = knownNames[uuid] {
                 Label("nearby.inHome \(name)", systemImage: "checkmark.circle.fill")
             } else {
-                Label("nearby.notAdded", systemImage: "plus.circle").foregroundStyle(.secondary)
+                Label("nearby.notAdded", systemImage: "plus.circle").foregroundStyle(.glassSubtext)
             }
         } else {
-            Label("nearby.unknown", systemImage: "questionmark.circle").foregroundStyle(.secondary)
+            Label("nearby.unknown", systemImage: "questionmark.circle").foregroundStyle(.glassSubtext)
         }
     }
 }

@@ -11,7 +11,7 @@ struct BriturnSignInView: View {
     var body: some View {
         Form {
             GlowSection {
-                Text("briturn.signin.explain").foregroundStyle(.secondary)
+                Text("briturn.signin.explain").foregroundStyle(.glassSubtext)
             }
             GlowSection("briturn.signin.account") {
                 GlassTextField("common.email", text: $email)

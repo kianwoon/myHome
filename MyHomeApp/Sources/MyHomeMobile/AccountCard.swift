@@ -43,7 +43,7 @@ struct AccountCard<Destination: View>: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(name).font(GlowTheme.font(rooms.nameSize, .bold)).foregroundStyle(.primary)
-                    Text(controls).font(GlowTheme.font(rooms.contentsSize, .regular)).foregroundStyle(.secondary)
+                    Text(controls).font(GlowTheme.font(rooms.contentsSize, .regular)).foregroundStyle(.glassSubtext)
                 }
                 Spacer(minLength: 0)
             }
@@ -59,7 +59,7 @@ struct AccountCard<Destination: View>: View {
         let font = GlowTheme.font(rooms.contentsSize, .regular)
         switch status {
         case .notConnected:
-            Text("accounts.status.notConnected").font(font).foregroundStyle(.secondary)
+            Text("accounts.status.notConnected").font(font).foregroundStyle(.glassSubtext)
         case .unavailable:
             Text("accounts.status.unavailable").font(font).foregroundStyle(Color.glow(.dangerText))
         case .account(let masked):

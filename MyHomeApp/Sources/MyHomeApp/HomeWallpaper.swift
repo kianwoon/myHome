@@ -71,6 +71,13 @@ struct HomeWallpaper: View {
     }
 }
 
+extension ShapeStyle where Self == Color {
+    /// Secondary words on glass, as on the iPhone and iPad (`glassSubtext`): the system's grey is made
+    /// for plain backgrounds and is hard to read on glass. The system's grey when no look is configured.
+    static var homeGlassSubtext: Color {
+        MacTheme.look.map { Color.primary.opacity($0.glass.glassSubtextOpacity) } ?? .secondary
+    }
+}
 
 extension View {
     /// The system's Liquid Glass in `shape`, as the iPad draws it (`glowGlass`): no tint of ours, so the

@@ -151,7 +151,7 @@ struct HomeTileView: View {
                 .foregroundStyle(stateStyle)
                 .lineLimit(1)
             if !unavailable, let percent = device.flatMap({ store.batteryPercent($0) }) {
-                HomeBatteryLabel(percent: percent).font(.system(size: TileMetrics.stateSize))
+                HomeBatteryLabel(percent: percent, ink: .homeGlassSubtext).font(.system(size: TileMetrics.stateSize))
             }
         }
     }
@@ -164,7 +164,7 @@ struct HomeTileView: View {
         if unavailable || problem, let danger = look?.dangerText {
             return AnyShapeStyle((clock.phase == .day ? danger.light : danger.dark).color)
         }
-        return AnyShapeStyle(.secondary)
+        return AnyShapeStyle(.homeGlassSubtext)
     }
 
     /// Night glass (dark words) unless it is Day; no phase (no day hours set) draws as Night.

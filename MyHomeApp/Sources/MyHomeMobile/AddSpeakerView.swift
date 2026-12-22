@@ -66,11 +66,11 @@ struct AddSpeakerView: View {
                     Image(systemName: layout.speakerSymbol)
                     VStack(alignment: .leading) {
                         Text(speaker.identity.model)
-                        Text(speaker.address).font(.caption).foregroundStyle(.secondary)
+                        Text(speaker.address).font(.caption).foregroundStyle(.glassSubtext)
                     }
                     Spacer()
                     if context.speakers.record(speaker.id) != nil {
-                        Text("speaker.add.added").foregroundStyle(.secondary)
+                        Text("speaker.add.added").foregroundStyle(.glassSubtext)
                     } else {
                         Button("speaker.add.button") {
                             add(speaker.identity, address: speaker.address)
@@ -84,22 +84,22 @@ struct AddSpeakerView: View {
                     VStack(alignment: .leading) {
                         Text(speaker.name)
                         if !speaker.model.isEmpty {
-                            Text(speaker.model).font(.caption).foregroundStyle(.secondary)
+                            Text(speaker.model).font(.caption).foregroundStyle(.glassSubtext)
                         }
                         if speaker.isGroup {
-                            Text("speaker.add.group").font(.caption).foregroundStyle(.secondary)
+                            Text("speaker.add.group").font(.caption).foregroundStyle(.glassSubtext)
                         }
                     }
                     Spacer()
                     if context.casts.record(CastProtocol.idPrefix + speaker.deviceID) != nil {
-                        Text("speaker.add.added").foregroundStyle(.secondary)
+                        Text("speaker.add.added").foregroundStyle(.glassSubtext)
                     } else {
                         Button("speaker.add.button") { addCast(speaker) }
                     }
                 }
             }
             if scanned, found.isEmpty, foundCast.isEmpty, !scanning {
-                Text("speaker.add.none").font(.footnote).foregroundStyle(.secondary)
+                Text("speaker.add.none").font(.footnote).foregroundStyle(.glassSubtext)
             }
             Button("speaker.add.scan") { Task { await scan() } }.disabled(scanning)
         }
@@ -138,7 +138,7 @@ struct AddSpeakerView: View {
                 ForEach(saved) { record in
                     VStack(alignment: .leading) {
                         Text(record.name)
-                        Text(record.address).font(.caption).foregroundStyle(.secondary)
+                        Text(record.address).font(.caption).foregroundStyle(.glassSubtext)
                     }
                 }
                 .onDelete { offsets in
@@ -148,7 +148,7 @@ struct AddSpeakerView: View {
                     VStack(alignment: .leading) {
                         Text(record.name)
                         if !record.model.isEmpty {
-                            Text(record.model).font(.caption).foregroundStyle(.secondary)
+                            Text(record.model).font(.caption).foregroundStyle(.glassSubtext)
                         }
                     }
                 }

@@ -54,6 +54,12 @@ struct WallpaperGradient: View {
 private struct WallpaperPhoto: View {
     let image: UIImage
     @Environment(\.wallpaperWindow) private var window
+    @Environment(\.colorScheme) private var scheme
+
+    private var scrim: Double {
+        let m = GlowTheme.metrics.wallpaper
+        return scheme == .dark ? m.photoNightScrimOpacity : m.photoScrimOpacity
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -65,7 +71,7 @@ private struct WallpaperPhoto: View {
             } ?? .zero
             ZStack {
                 Image(uiImage: image).resizable().scaledToFill()
-                Color.glow(.ink).opacity(GlowTheme.metrics.wallpaper.photoScrimOpacity)
+                Color.glow(.ink).opacity(scrim)
             }
             .frame(width: canvas.width, height: canvas.height)
             .clipped()
@@ -112,6 +118,13 @@ private struct GlowProminent<S: Shape>: ViewModifier {
             words.glassEffect(Glass.regular.tint(fill).interactive(), in: shape)
         }
     }
+}
+
+extension ShapeStyle where Self == Color {
+    /// Secondary words on glass (a tile's state, a card's contents, a row's detail). Not the system's
+    /// `.secondary`: that grey is made for plain backgrounds and takes on the colour behind clear
+    /// glass (2.5:1 to 4.9:1 on Apple's wallpapers, 2026-12-22; small text needs 4.5:1).
+    static var glassSubtext: Color { Color.primary.opacity(GlowTheme.metrics.glass.glassSubtextOpacity) }
 }
 
 extension View {

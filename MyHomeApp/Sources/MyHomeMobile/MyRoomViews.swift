@@ -86,7 +86,7 @@ struct MyRoomNotice: View {
                         .accessibilityHidden(true)
                     Text(notice == .nothingHeard ? LocalizedStringKey("myRoom.none") : LocalizedStringKey("myRoom.bluetooth"))
                         .font(GlowTheme.font(hint.textSize, .regular))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.glassSubtext)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if notice == .bluetoothUnavailable {

@@ -85,10 +85,10 @@ struct TileView: View {
     /// A reachable item that is on takes the light stripe; every tile is glass.
     private var lit: Bool { isOn && !offline }
 
-    /// The words take the system's own foreground styles, so the glass keeps them readable in
-    /// whatever Liquid Glass setting is on; only a lit icon takes the status colour (`litIcon`).
+    /// The words take the system's own ink (black by Day, white by Night), the state line a little
+    /// lighter; only a lit icon takes the status colour (`litIcon`).
     private var nameInk: Color { .primary }
-    private var stateInk: Color { .secondary }
+    private var stateInk: Color { .glassSubtext }
 
     var body: some View {
         // The glass is the face's own (not a background): inside a `GlassEffectContainer` a glass

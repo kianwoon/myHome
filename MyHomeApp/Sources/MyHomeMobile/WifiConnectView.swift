@@ -65,7 +65,7 @@ struct WifiConnectView: View {
             HStack { ProgressView(); Text("wifi.scan.scanning") }
         case .results(let networks):
             if networks.isEmpty {
-                Text("wifi.scan.none").foregroundStyle(.secondary)
+                Text("wifi.scan.none").foregroundStyle(.glassSubtext)
             } else {
                 ForEach(Array(networks.enumerated()), id: \.offset) { _, network in
                     Button { ssid = network.ssid } label: {
@@ -79,11 +79,11 @@ struct WifiConnectView: View {
                 }
             }
         case .unsupported:
-            Text("wifi.scan.unsupported").foregroundStyle(.secondary)
+            Text("wifi.scan.unsupported").foregroundStyle(.glassSubtext)
         case .failed(let code):
             VStack(alignment: .leading, spacing: 4) {
                 Label("wifi.scan.failed", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.glow(.dangerText))
-                Text(code).font(.footnote).foregroundStyle(.secondary)
+                Text(code).font(.footnote).foregroundStyle(.glassSubtext)
             }
         }
     }
@@ -99,16 +99,16 @@ struct WifiConnectView: View {
     @ViewBuilder private func signalLabel(_ signal: WifiConnectSettings.Signal?) -> some View {
         switch signal {
         case .strong: Label("wifi.signal.strong", systemImage: "wifi")
-        case .ok: Label("wifi.signal.ok", systemImage: "wifi.exclamationmark").foregroundStyle(.secondary)
+        case .ok: Label("wifi.signal.ok", systemImage: "wifi.exclamationmark").foregroundStyle(.glassSubtext)
         case .weak: Label("wifi.signal.weak", systemImage: "wifi.slash").foregroundStyle(Color.glow(.dangerText))
-        case nil: Text("wifi.scan.signal.none").foregroundStyle(.secondary)
+        case nil: Text("wifi.scan.signal.none").foregroundStyle(.glassSubtext)
         }
     }
 
     @ViewBuilder private var resultView: some View {
         switch model.phase {
         case .idle:
-            Text("wifi.hint.24ghz").foregroundStyle(.secondary)
+            Text("wifi.hint.24ghz").foregroundStyle(.glassSubtext)
         case .sending:
             Label("wifi.sending", systemImage: "antenna.radiowaves.left.and.right")
         case .waiting:
@@ -119,14 +119,14 @@ struct WifiConnectView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Label("wifi.notConnected", systemImage: "xmark.circle.fill").foregroundStyle(Color.glow(.dangerText))
                 Text("wifi.stillBluetooth").font(.footnote)
-                Text(chosenSignal == .weak ? "wifi.hint.weak" : "wifi.hint.24ghz").font(.footnote).foregroundStyle(.secondary)
-                Text(statusText(status)).font(.caption2).foregroundStyle(.tertiary)
-                Text(progressText).font(.caption2).foregroundStyle(.tertiary)
+                Text(chosenSignal == .weak ? "wifi.hint.weak" : "wifi.hint.24ghz").font(.footnote).foregroundStyle(.glassSubtext)
+                Text(statusText(status)).font(.caption2).foregroundStyle(.glassSubtext)
+                Text(progressText).font(.caption2).foregroundStyle(.glassSubtext)
             }
         case .failed(let code):
             VStack(alignment: .leading, spacing: 4) {
                 Label("wifi.failed", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.glow(.dangerText))
-                Text(code).font(.footnote).foregroundStyle(.secondary)
+                Text(code).font(.footnote).foregroundStyle(.glassSubtext)
             }
         }
     }

@@ -18,7 +18,7 @@ private struct VoiceBubble: View {
     var body: some View {
         Text(text)
             .font(GlowTheme.font(m.textSize, .regular))
-            .foregroundStyle(provisional ? Color.secondary : Color.primary)
+            .foregroundStyle(provisional ? Color.glassSubtext : Color.primary)
             .multilineTextAlignment(.leading)
             .padding(.horizontal, m.bubbleHorizontalPadding)
             .padding(.vertical, m.bubbleVerticalPadding)

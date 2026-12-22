@@ -106,7 +106,7 @@ struct ItemControlCard: View {
                         .lineLimit(tile.nameLines)
                     Text(context.stateText(current, layout: layout))
                         .font(GlowTheme.font(tile.stateSize, .regular))
-                        .foregroundStyle(problem ? Color.glow(.dangerText) : Color.secondary)
+                        .foregroundStyle(problem ? Color.glow(.dangerText) : Color.glassSubtext)
                         .lineLimit(tile.nameLines)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

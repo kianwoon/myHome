@@ -30,7 +30,7 @@ struct ScheduleEditView: View {
                 GlowSection("schedule.repeat") { weekdayButtons }
                 GlowSection("schedule.action") {
                     if actions.isEmpty {
-                        Text("schedule.noactions").foregroundStyle(.secondary)
+                        Text("schedule.noactions").foregroundStyle(.glassSubtext)
                     } else {
                         Picker("schedule.action.control", selection: $dpId) {
                             ForEach(actions) { Text($0.label).tag($0.dpId) }

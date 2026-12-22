@@ -42,6 +42,8 @@
 			<real>1</real>
 			<key>dimmedOpacity</key>
 			<real>0.78000000000000003</real>
+			<key>glassSubtextOpacity</key>
+			<real>0.9</real>
 			<key>subtextOpacity</key>
 			<real>0.75</real>
 			<key>textShadowBlur</key>

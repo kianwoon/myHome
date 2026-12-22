@@ -147,6 +147,8 @@ struct HomeRowLabel: View {
 /// A battery glyph filled to the level and the percent; red at or below the configured low level.
 struct HomeBatteryLabel: View {
     let percent: Double
+    /// Its colour while not low; on glass, `homeGlassSubtext`.
+    var ink: Color = .secondary
 
     private var low: Bool {
         MacTheme.readingRules?.batteryLowPercent.map { percent <= $0 } ?? false
@@ -159,7 +161,7 @@ struct HomeBatteryLabel: View {
             Image(systemName: "battery.100percent", variableValue: percent / 100)
         }
         .labelStyle(.titleAndIcon)
-        .foregroundStyle(low ? AnyShapeStyle(Color.red) : AnyShapeStyle(.secondary))
+        .foregroundStyle(low ? Color.red : ink)
         .accessibilityLabel("Battery \(Int(percent.rounded())) percent")
     }
 }

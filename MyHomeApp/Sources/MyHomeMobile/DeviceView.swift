@@ -19,7 +19,7 @@ struct DeviceView: View {
                 GlowSection { Text(errorCode).foregroundStyle(Color.glow(.dangerText)) }
             }
             if model.datapoints.isEmpty {
-                GlowSection { Text(model.emptyMessage).foregroundStyle(.secondary) }
+                GlowSection { Text(model.emptyMessage).foregroundStyle(.glassSubtext) }
             }
             if let translator = model.translator { TranslateNamesRow(translator: translator, names: model.untranslatedNames) }
             // The power switch is the card at the top, so it is not listed twice.
