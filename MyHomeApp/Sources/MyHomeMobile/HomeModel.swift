@@ -37,7 +37,12 @@ final class HomeModel: ObservableObject {
     /// over it (`TuyaRoomPlacements`): a room whose own request failed must not
     /// drop its devices into "Other" for that refresh, but a complete read that
     /// leaves a device out does, as every other app shows it.
-    private(set) var rooms: [String: String]
+    private var rooms: [String: String]
+    /// The last room each device was ever seen in, kept across launches and after `rooms` drops it.
+    /// Adding a device again gives it a new cloud record in no room, and the add can take several
+    /// tries with refreshes in between, so its old room is only known from here.
+    private var lastRooms: [String: String]
+    static let lastRoomsDefaultsKey = "myhome.tuyaLastRooms"
     private var online: [String: Bool] = [:]
     /// What the last device list said about each device: its last report and the values it kept.
     /// Kept across failed refreshes; handed to each model, which keeps them as reach facts.
@@ -62,7 +67,9 @@ final class HomeModel: ObservableObject {
         self.defaults = defaults
         seenStore = DeviceSeenStore(defaults: defaults)
         seenOnline = seenStore.load()
-        rooms = defaults.dictionary(forKey: Self.roomsDefaultsKey) as? [String: String] ?? [:]
+        let saved = defaults.dictionary(forKey: Self.roomsDefaultsKey) as? [String: String] ?? [:]
+        rooms = saved
+        lastRooms = (defaults.dictionary(forKey: Self.lastRoomsDefaultsKey) as? [String: String] ?? [:]).merging(saved) { $1 }
         self.service = service
         self.settings = settings
         self.onSessionExpired = onSessionExpired
@@ -92,7 +99,9 @@ final class HomeModel: ObservableObject {
             var decorationError: Error?
             do {
                 rooms = try await service.roomPlacements().merged(over: rooms, listed: devices.map(\.id))
+                lastRooms.merge(rooms) { $1 }
                 defaults.set(rooms, forKey: Self.roomsDefaultsKey)
+                defaults.set(lastRooms, forKey: Self.lastRoomsDefaultsKey)
             } catch { decorationError = error }
             do {
                 let states = try await service.deviceListStates()
@@ -142,6 +151,9 @@ final class HomeModel: ObservableObject {
         await refresh()
         return true
     }
+
+    /// The room a device was last seen in, even when the cloud has it in none now.
+    func lastRoom(of id: String) -> String? { lastRooms[id] }
 
     /// The shared model for `row`; nil for a device the last refresh did not list.
     func model(for row: DeviceRow) -> DeviceModel? { models[row.id] }

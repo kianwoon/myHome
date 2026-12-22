@@ -22,9 +22,6 @@ final class AddTuyaDeviceModel: ObservableObject {
     private let log = TuyaBLEActivationLog()
     private var activator: TuyaBLEActivator?
     private var task: Task<Void, Never>?
-    /// The rooms known before this add. Adding a device again gives it a new cloud record in no
-    /// room, under the same device id, so its old room is only known from here.
-    private let roomsBefore: [String: String]
 
     @Published private(set) var running: Stage?
     /// Steps in the order they started, with their latest status.
@@ -47,7 +44,6 @@ final class AddTuyaDeviceModel: ObservableObject {
         self.current = device
         self.context = context
         self.settings = settings
-        roomsBefore = context.tuya?.rooms ?? [:]
     }
 
     /// Follows the nearby scan: keeps the latest advert of this device.
@@ -145,11 +141,11 @@ final class AddTuyaDeviceModel: ObservableObject {
         await syncFlags()
     }
 
-    /// Puts a device that was in a room before it was reset back into that room. The device is
-    /// already added by now, so a failure is only logged: it then shows under "Other", and its
-    /// page can still move it.
+    /// Puts a device that was in a room before it was reset back into that room (the cloud gives it
+    /// the same device id again). The device is already added by now, so a failure is only logged:
+    /// it then shows under "Other", and its page can still move it.
     private func restoreRoom(devID: String) async {
-        guard let name = roomsBefore[devID], let service = context.session.service else { return }
+        guard let name = context.tuya?.lastRoom(of: devID), let service = context.session.service else { return }
         do {
             guard let room = try await service.rooms().first(where: { $0.name == name }) else {
                 log.add("room: the earlier room no longer exists")

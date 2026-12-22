@@ -89,9 +89,13 @@ extension TuyaCloudClient {
         let locations = try await deviceCall(TuyaCall("tuya.m.location.list", version: config.apiVersion))
         guard let homes = locations.arrayValue else { throw TuyaCloudError.badResponse() }
         var mapping: [String: String] = [:]
-        var complete = true
+        // An account with no home listed says nothing about where its devices are.
+        var complete = !homes.isEmpty
         for home in homes {
-            guard let groupId = home.objectValue?["groupId"], groupId.isTruthy else { continue }
+            guard let groupId = home.objectValue?["groupId"], groupId.isTruthy else {
+                complete = false
+                continue
+            }
             let roomList = try? await deviceCall(TuyaCall(
                 "thing.m.room.list", version: Self.roomListVersion,
                 payload: ["gid": groupId]))

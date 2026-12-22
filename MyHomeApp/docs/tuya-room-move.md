@@ -132,7 +132,9 @@ anywhere.
 3. Same call, `parentId` = Guest room -> `true`. Re-read is byte-identical to the snapshot.
 
 So the server moves (no separate delete needed, no duplicate) and the app-API session is entitled.
-Not yet tested: a device that is in no room.
+2026-12-22: it also places a device that is in no room (Kitchen Fan -> Dining room; no other device
+changed). Adding a device again over Bluetooth leaves it in no room, under the same device id (seen
+once, 2026-12-13), so the app puts it back in its last known room.
 
 ## Implementation
 

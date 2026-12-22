@@ -80,6 +80,15 @@ final class TuyaRoomMoveTests: XCTestCase {
         XCTAssertEqual(partial, TuyaRoomPlacements(rooms: ["a": "Kitchen"], complete: false))
     }
 
+    func testPlacementsWithoutAReadableHomeAreNotComplete() async throws {
+        for homes: TuyaJSON in [[], [["name": "no id"]]] {
+            let client = try makeClient(transport: replies([["success": true, "result": homes]]))
+            _ = await client.restoreSession(sid: "sid-fake-0123456789")
+            let read = try await client.roomPlacements()
+            XCTAssertEqual(read, TuyaRoomPlacements(rooms: [:], complete: false))
+        }
+    }
+
     func testMergeDropsOnlyWhatACompleteReadLeavesOut() {
         let remembered = ["a": "Hall", "b": "Hall", "removed": "Hall"]
         let whole = TuyaRoomPlacements(rooms: ["a": "Kitchen"], complete: true)
