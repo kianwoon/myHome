@@ -958,6 +958,16 @@
 	</dict>
 	<key>wallpaper</key>
 	<dict>
+		<key>appleChoicePrefix</key>
+		<string>apple:</string>
+		<key>appleFolder</key>
+		<string>AppleWallpapers</string>
+		<key>appleManifest</key>
+		<string>manifest.json</string>
+		<key>dayNightChoice</key>
+		<string>dayNight</string>
+		<key>photoChoice</key>
+		<string>photo</string>
 		<key>choiceDefaultsKey</key>
 		<string>wallpaperChoice</string>
 		<key>darkStops</key>

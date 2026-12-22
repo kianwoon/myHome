@@ -13,7 +13,7 @@ name: MyHome
 options:
   bundleIdPrefix: com.myhome
   deploymentTarget:
-    macOS: "14.0"
+    macOS: "26.0"
   createIntermediateGroups: true
   generateEmptyDirectories: false
   groupSortPosition: top
@@ -80,6 +80,13 @@ targets:
           dest="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/TuyaCloud.plist"
           mkdir -p "$(dirname "$dest")"
           if [ -f "$src" ]; then cp "$src" "$dest"; else rm -f "$dest"; fi
+      # Apple's wallpapers (gitignored; made by scripts/make-apple-wallpapers.swift).
+      - name: Bundle AppleWallpapers if present
+        basedOnDependencyAnalysis: false
+        script: |
+          src="${SRCROOT}/Config/AppleWallpapers"
+          dest="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/AppleWallpapers"
+          if [ -d "$src" ]; then rsync -a --delete "$src/" "$dest/"; else rm -rf "$dest"; fi
     dependencies:
       - package: MyHomeCore
         product: TuyaCloud

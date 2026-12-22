@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The screen backdrop (docs/ios27-option-a): the day board's gradient in light appearance and the
-/// night board's in dark, or the user's own photo (`WallpaperStore`) under a dark scrim in both.
+/// night board's in dark, or a picture (the user's photo or one of Apple's wallpapers, from
+/// `WallpaperStore`) under a dark scrim in both.
 /// Gradient colours are the `GlowWallpaper*` colour sets, where each stop sits is
 /// `GlowTheme.Metrics.Wallpaper`. Fills whatever it is the background of, safe areas included.
 struct GlowWallpaper: View {
@@ -15,7 +16,7 @@ struct GlowWallpaper: View {
 
     var body: some View {
         Group {
-            if let photo = store.activePhoto {
+            if let photo = store.activePhoto(scheme) {
                 WallpaperPhoto(image: photo)
             } else {
                 WallpaperGradient(scheme: scheme)

@@ -2,9 +2,10 @@ import PhotosUI
 import SwiftUI
 
 /// The Wallpaper sheet (docs/ios27-option-a/WallpaperOptionA.dc.html), opened from the Accounts
-/// screen: "Day and night" (the default; its preview shows the day gradient beside the night one) or
-/// "Your photo", picked with the system Photos picker (which needs no permission). The chosen one
-/// has a white outline and a check badge. The photo is stored by `WallpaperStore`.
+/// screen: "Day and night" (the default; its preview shows the day gradient beside the night one),
+/// "Your photo", picked with the system Photos picker (which needs no permission), and Apple's own
+/// wallpapers when this build carries them. The chosen one has a white outline and a check badge.
+/// `WallpaperStore` keeps the choice and the photo.
 struct WallpaperSheet: View {
     @ObservedObject private var store = WallpaperStore.shared
     @Environment(\.dismiss) private var dismiss
@@ -14,21 +15,27 @@ struct WallpaperSheet: View {
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: m.previewRadius) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: m.contentSpacing) {
-            header
-            Text("wallpaper.explanation")
-                .font(GlowTheme.font(m.explanationSize, .regular))
-                .wallpaperText(m.explanationOpacity)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: m.gridSpacing, alignment: .top), count: m.columns),
-                      spacing: m.gridSpacing) {
-                dayNightChoice
-                photoChoice
+        ScrollView {
+            VStack(alignment: .leading, spacing: m.contentSpacing) {
+                Text("wallpaper.explanation")
+                    .font(GlowTheme.font(m.explanationSize, .regular))
+                    .wallpaperText(m.explanationOpacity)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: m.gridSpacing, alignment: .top), count: m.columns),
+                          spacing: m.gridSpacing) {
+                    dayNightChoice
+                    photoChoice
+                    ForEach(store.appleWallpapers) { appleChoice($0) }
+                }
             }
-            Spacer(minLength: 0)
+            .padding(.horizontal, m.sidePadding)
+            .padding(.top, m.contentSpacing)
         }
-        .padding(.horizontal, m.sidePadding)
-        .padding(.top, m.topPadding)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // A bar, so the cards fade out under it as they do under the system's own bars.
+        .safeAreaBar(edge: .top, spacing: 0) {
+            header
+                .padding(.horizontal, m.sidePadding)
+                .padding(.top, m.topPadding)
+        }
         .background { GlowWallpaper() }
         .fontDesign(GlowTheme.fontDesign)
         .onChange(of: picked) { _, item in
@@ -88,6 +95,36 @@ struct WallpaperSheet: View {
         .accessibilityAddTraits(store.choice == .photo ? .isSelected : [])
     }
 
+    /// One of Apple's wallpapers. One with a night picture shows it on the right half, as "Day and
+    /// night" does.
+    private func appleChoice(_ wallpaper: AppleWallpaper) -> some View {
+        let choice = WallpaperStore.Choice.apple(id: wallpaper.id)
+        return Button { store.choose(choice) } label: {
+            self.choice(name: LocalizedStringKey(wallpaper.name),
+                        detail: wallpaper.dark == nil ? "wallpaper.apple.detail" : "wallpaper.apple.dayNight.detail",
+                        selected: store.choice == choice) {
+                ZStack {
+                    applePreview(wallpaper.lightThumb)
+                    if let dark = wallpaper.darkThumb {
+                        applePreview(dark).mask {
+                            HStack(spacing: 0) {
+                                Color.clear
+                                Color.glow(.ink)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(store.choice == choice ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private func applePreview(_ file: String) -> some View {
+        if let picture = store.applePicture(file) { Image(uiImage: picture).resizable().scaledToFill() }
+    }
+
     /// The glass tile with an image icon and a dashed edge, shown until a photo is chosen.
     private var placeholder: some View {
         Image(systemName: "photo")
@@ -105,9 +142,10 @@ struct WallpaperSheet: View {
     private func choice<Preview: View>(name: LocalizedStringKey, detail: LocalizedStringKey, selected: Bool,
                                        @ViewBuilder preview: () -> Preview) -> some View {
         VStack(alignment: .leading, spacing: m.textSpacing) {
-            preview()
-                .frame(maxWidth: .infinity)
+            // The card sets the size: a wide picture is cropped to it, never widens it.
+            Color.clear
                 .frame(height: m.previewHeight)
+                .overlay { preview() }
                 .clipShape(shape)
                 .overlay(alignment: .topTrailing) { if selected { badge } }
                 .overlay {

@@ -1,0 +1,12 @@
+{
+  "macFolders": ["/System/Library/Desktop Pictures"],
+  "runtimePlatform": "iOS",
+  "runtimeFolders": ["Library/Wallpaper/Collections"],
+  "extension": "heic",
+  "excludedPathParts": [".thumbnail", ".ca/"],
+  "lightSuffix": "_Light",
+  "darkSuffix": "_Dark",
+  "minimumPixels": 2000,
+  "thumbnailPixels": 700,
+  "outputFolder": "Config/AppleWallpapers"
+}

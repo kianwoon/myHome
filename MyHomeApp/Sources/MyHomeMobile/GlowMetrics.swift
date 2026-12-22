@@ -120,6 +120,13 @@ extension GlowTheme {
             let photoMaxPixels: Int
             let photoJPEGQuality: Double
             let photoScrimOpacity: Double
+            /// How each choice is stored under that key; an Apple wallpaper is the prefix and its id.
+            let dayNightChoice: String
+            let photoChoice: String
+            let appleChoicePrefix: String
+            /// The bundled folder of Apple's wallpapers and the list of them inside it.
+            let appleFolder: String
+            let appleManifest: String
         }
 
         /// The Wallpaper sheet (docs/ios27-option-a/WallpaperOptionA.dc.html).
