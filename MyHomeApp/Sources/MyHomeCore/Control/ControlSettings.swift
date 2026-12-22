@@ -364,6 +364,14 @@ public extension AppSettings {
         return defaults.string(forKey: key)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 
+    /// Name of the header that carries a conversation id on every cloud-model request (some
+    /// providers refuse requests without one). User configuration only: unset = no header.
+    static let plannerConversationHeaderKey = "plannerConversationHeader"
+
+    static func plannerConversationHeader(from defaults: UserDefaults = .standard) -> String? {
+        ConversationHeader.name(defaults.string(forKey: plannerConversationHeaderKey))
+    }
+
     static func anthropicAPIVersion(from defaults: UserDefaults = .standard) -> String {
         let stored = defaults.string(forKey: anthropicAPIVersionKey)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return stored.isEmpty ? defaultAnthropicAPIVersion : stored

@@ -127,6 +127,7 @@ public final class HousekeeperAgent {
         memory.maxTurns = limits.memoryTurns
         memory.idleTimeout = limits.memoryIdle
         memory.expireIfIdle(now: started)
+        transport.conversationID = memory.id
         tools.beginTurn()
         tools.origin = origin
         // The snapshot must be the real condition: stale readings are refreshed first (bounded).

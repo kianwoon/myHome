@@ -47,9 +47,13 @@ public struct HomeAgentSettings: Codable, Equatable, Sendable {
     public var maxTokens: Int?
     public var toolMessages: AgentToolMessages
     public var presets: [Preset]
+    /// Optional name of the header that carries the conversation id on every
+    /// OpenAI-compatible request (some providers refuse requests without one).
+    /// Absent = no header.
+    public var conversationHeader: String?
 
     public init(systemPrompt: String, maxSteps: Int, maxToolCalls: Int, requestTimeoutSeconds: Double, spokenMaxCharacters: Int,
-                maxTokens: Int? = nil, toolMessages: AgentToolMessages, presets: [Preset] = []) {
+                maxTokens: Int? = nil, toolMessages: AgentToolMessages, presets: [Preset] = [], conversationHeader: String? = nil) {
         self.systemPrompt = systemPrompt
         self.maxSteps = maxSteps
         self.maxToolCalls = maxToolCalls
@@ -58,6 +62,7 @@ public struct HomeAgentSettings: Codable, Equatable, Sendable {
         self.maxTokens = maxTokens
         self.toolMessages = toolMessages
         self.presets = presets
+        self.conversationHeader = conversationHeader
     }
 
     /// From the decoded plist root (the file's top-level dictionary) and the key of its agent dictionary.

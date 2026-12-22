@@ -5,8 +5,9 @@ import Foundation
 
 public enum AgentEngineFactory {
     @MainActor
+    /// `conversationID` is the caller's conversation (nil = a new one for this engine).
     public static func makeEngine(for provider: ModelProvider, settings: HomeAgentSettings, keys: AgentKeyStore,
-                                  session: URLSession) throws -> AgentEngine {
+                                  session: URLSession, conversationID: String? = nil) throws -> AgentEngine {
         switch provider.kind {
         case .appleOnDevice:
             if let reason = AppleOnDeviceAvailability.check() { throw HomeAgentError.modelUnavailable(reason) }
@@ -16,7 +17,8 @@ public enum AgentEngineFactory {
             throw HomeAgentError.modelUnavailable(.frameworkMissing)
         case .openAICompatible:
             let transport = OpenAICompatibleTransport(provider: provider, keys: keys, session: session,
-                                                      requestTimeout: settings.requestTimeoutSeconds, maxTokens: settings.maxTokens)
+                                                      requestTimeout: settings.requestTimeoutSeconds, maxTokens: settings.maxTokens,
+                                                      conversationHeader: settings.conversationHeader, conversationID: conversationID)
             if let failure = transport.unavailableFailure { throw failure }
             return TransportLoopEngine(transport: transport)
         }
@@ -25,8 +27,8 @@ public enum AgentEngineFactory {
     /// A runner for the config's selected provider.
     @MainActor
     public static func makeRunner(config: ModelProviderConfig, settings: HomeAgentSettings, tools: [AgentTool],
-                                  keys: AgentKeyStore, session: URLSession) throws -> HomeAgentRunner {
-        let engine = try makeEngine(for: config.selected, settings: settings, keys: keys, session: session)
+                                  keys: AgentKeyStore, session: URLSession, conversationID: String? = nil) throws -> HomeAgentRunner {
+        let engine = try makeEngine(for: config.selected, settings: settings, keys: keys, session: session, conversationID: conversationID)
         return HomeAgentRunner(engine: engine, settings: settings, tools: tools)
     }
 }

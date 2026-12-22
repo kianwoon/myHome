@@ -29,7 +29,8 @@ enum AgentHTTP {
         }
     }
 
-    static func request(context: Context, body: [String: Any], timeout: TimeInterval) throws -> URLRequest {
+    /// `conversationID` is the agent's conversation; nil sends a fresh one (when a header is configured).
+    static func request(context: Context, body: [String: Any], timeout: TimeInterval, conversationID: String? = nil) throws -> URLRequest {
         var request = URLRequest(url: try CloudPlanner.endpoint(for: context.config), timeoutInterval: timeout)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "content-type")
@@ -42,6 +43,7 @@ enum AgentHTTP {
             guard APIKeySanitizer.isHeaderSafe(key) else { throw AgentTransportError.unavailable("the API key contains characters that cannot be sent in a header") }
             request.setValue("Bearer \(key)", forHTTPHeaderField: "authorization")
         }
+        ConversationHeader.apply(name: context.config.conversationHeader, id: conversationID, to: &request)
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         return request
     }

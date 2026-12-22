@@ -640,6 +640,13 @@
         <real>30</real>
         <key>spokenMaxCharacters</key>
         <integer>200</integer>
+        <!-- Optional. Header that carries one id per conversation on every
+             OpenAI-compatible request; some providers refuse requests without
+             it (Command Code's Provider API wants CommandCode-Session-Id from
+             2026-12-23). Leave the key out to send none. The Mac app reads the
+             same name from its plannerConversationHeader setting. -->
+        <key>conversationHeader</key>
+        <string>CommandCode-Session-Id</string>
         <key>toolMessages</key>
         <dict>
             <key>budgetReached</key>

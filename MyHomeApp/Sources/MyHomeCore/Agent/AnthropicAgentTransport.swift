@@ -10,6 +10,8 @@ public final class AnthropicAgentTransport: AgentTransport {
     private let secrets: SecretStore
     private let session: URLSession
     public var requestTimeout: TimeInterval
+    /// The agent's current conversation (sent when a conversation header is configured).
+    public var conversationID: String?
     public var maxTokensOverride: Int?
     private(set) var fellBackToText = false
     private let preferred: AppSettings.ToolCallMode?
@@ -61,7 +63,7 @@ public final class AnthropicAgentTransport: AgentTransport {
     private func send(_ messages: [AgentMessage], tools: [AgentToolDefinition], wire: AgentToolWire, context: AgentHTTP.Context) async throws -> AgentTurn {
         let body = Self.body(messages: messages, tools: tools, wire: wire, model: context.config.model,
                              maxTokens: maxTokensOverride ?? context.config.maxTokens)
-        let request = try AgentHTTP.request(context: context, body: body, timeout: requestTimeout)
+        let request = try AgentHTTP.request(context: context, body: body, timeout: requestTimeout, conversationID: conversationID)
         let root = try await AgentHTTP.send(request, session: session, key: context.key)
         return try Self.turn(from: root, wire: wire)
     }

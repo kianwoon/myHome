@@ -20,6 +20,8 @@ public struct ConversationMemory: Equatable, Sendable {
     public private(set) var lastActivity: Date?
     /// The question the assistant is waiting on (ask_user), if any.
     public private(set) var pendingQuestion: String?
+    /// This conversation's id for providers that require one; a new one after every clear.
+    public private(set) var id = ConversationHeader.newID()
 
     public init(maxTurns: Int = AppSettings.defaultHousekeeperMemoryTurns, idleTimeout: TimeInterval = AppSettings.defaultHousekeeperMemoryIdle) {
         self.maxTurns = maxTurns
@@ -38,6 +40,7 @@ public struct ConversationMemory: Equatable, Sendable {
         turns = []
         pendingQuestion = nil
         lastActivity = nil
+        id = ConversationHeader.newID()
     }
 
     public mutating func record(user: String, assistant: String, actions: [String], at now: Date) {

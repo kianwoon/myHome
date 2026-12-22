@@ -31,6 +31,8 @@ public final class CloudPlanner: NaturalLanguagePlanner {
         var maxDevices: Int
         var toolOutputBudget: Int
         var instructions: String
+        /// Header for the conversation id (nil = none sent).
+        var conversationHeader: String? = nil
 
         static func fromDefaults(_ defaults: UserDefaults, provider: AppSettings.PlannerProvider) -> Config {
             Config(provider: provider,
@@ -42,7 +44,8 @@ public final class CloudPlanner: NaturalLanguagePlanner {
                    catalogueBudget: AppSettings.cloudCatalogueBudget(from: defaults),
                    maxDevices: AppSettings.cloudMaxDevices(from: defaults),
                    toolOutputBudget: AppSettings.plannerToolOutputBudget(from: defaults),
-                   instructions: AppSettings.plannerInstructions(from: defaults, fallback: CloudPlanner.defaultInstructions))
+                   instructions: AppSettings.plannerInstructions(from: defaults, fallback: CloudPlanner.defaultInstructions),
+                   conversationHeader: AppSettings.plannerConversationHeader(from: defaults))
         }
     }
 
@@ -222,6 +225,8 @@ public final class CloudPlanner: NaturalLanguagePlanner {
             body = ["model": config.model, "max_completion_tokens": config.maxTokens,
                     "messages": [["role": "system", "content": system], ["role": "user", "content": user]]]
         }
+        // Each plan is its own one-request conversation.
+        ConversationHeader.apply(name: config.conversationHeader, id: nil, to: &request)
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         return request
     }

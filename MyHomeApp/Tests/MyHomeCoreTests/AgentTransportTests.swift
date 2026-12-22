@@ -235,4 +235,71 @@ final class AgentTransportTests: XCTestCase {
         XCTAssertEqual(none, .noToolCall("No tools here."))
         XCTAssertEqual(defaults.string(forKey: AppSettings.housekeeperProbedModeKey), "text", "an inconclusive probe keeps the last good record")
     }
+
+    // MARK: Conversation header
+
+    private static let testHeader = "X-Test-Conversation"
+
+    func testConversationHeaderCarriesTheAgentsIDOnEveryRequestWhenConfigured() async throws {
+        let transport = openAI()
+        defaults.set(Self.testHeader, forKey: AppSettings.plannerConversationHeaderKey)
+        transport.conversationID = "conv-1"
+        var seen: [String?] = []
+        AgentMockURLProtocol.handler = { request, _ in
+            seen.append(request.value(forHTTPHeaderField: Self.testHeader))
+            return (200, openAIReply(content: "Done."))
+        }
+        _ = try await transport.complete([.user("go")], tools: [tool])
+        _ = try await transport.complete([.user("again")], tools: [tool])
+        XCTAssertEqual(seen, ["conv-1", "conv-1"], "one stable id for the whole conversation")
+    }
+
+    func testNoConversationHeaderUnlessConfigured() async throws {
+        let transport = openAI()
+        transport.conversationID = "conv-1"
+        var seen: [String: String] = [:]
+        AgentMockURLProtocol.handler = { request, _ in
+            seen = request.allHTTPHeaderFields ?? [:]
+            return (200, openAIReply(content: "Done."))
+        }
+        _ = try await transport.complete([.user("go")], tools: [tool])
+        XCTAssertFalse(seen.values.contains("conv-1"), "nothing is sent when no header name is set")
+    }
+
+    func testAnthropicWireSendsTheConversationHeaderToo() async throws {
+        configure(.anthropic)
+        defaults.set(Self.testHeader, forKey: AppSettings.plannerConversationHeaderKey)
+        let transport = AnthropicAgentTransport(defaults: defaults, secrets: secrets, session: session, requestTimeout: 5)
+        transport.conversationID = "conv-2"
+        var seen: String?
+        AgentMockURLProtocol.handler = { request, _ in
+            seen = request.value(forHTTPHeaderField: Self.testHeader)
+            return (200, json(["content": [["type": "text", "text": "Done."]], "stop_reason": "end_turn"]))
+        }
+        _ = try await transport.complete([.user("go")], tools: [])
+        XCTAssertEqual(seen, "conv-2")
+    }
+
+    @MainActor
+    func testPlannerRequestGetsAFreshConversationIDAndInvalidNamesAreIgnored() throws {
+        var config = CloudPlanner.Config.fromDefaults(defaults, provider: .openAICompatible)
+        config.model = "m"
+        config.conversationHeader = Self.testHeader
+        let first = try CloudPlanner.buildRequest(config: config, key: nil, system: "s", user: "u")
+        let second = try CloudPlanner.buildRequest(config: config, key: nil, system: "s", user: "u")
+        let a = try XCTUnwrap(first.value(forHTTPHeaderField: Self.testHeader))
+        let b = try XCTUnwrap(second.value(forHTTPHeaderField: Self.testHeader))
+        XCTAssertNotEqual(a, b, "each plan is its own conversation")
+        defaults.set("bad header name", forKey: AppSettings.plannerConversationHeaderKey)
+        XCTAssertNil(AppSettings.plannerConversationHeader(from: defaults), "a name that is not an HTTP token is ignored")
+    }
+
+    func testConversationMemoryKeepsItsIDUntilCleared() {
+        var memory = ConversationMemory()
+        let id = memory.id
+        memory.record(user: "u", assistant: "a", actions: [], at: Date())
+        XCTAssertEqual(memory.id, id)
+        memory.clear()
+        XCTAssertNotEqual(memory.id, id, "a new conversation gets a new id")
+    }
 }

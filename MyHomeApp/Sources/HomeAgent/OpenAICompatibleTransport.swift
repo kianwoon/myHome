@@ -15,15 +15,22 @@ public final class OpenAICompatibleTransport: AgentTransport {
     private let keys: AgentKeyStore
     private let session: URLSession
     private let maxTokens: Int?
+    /// Configured name of the conversation-id header (nil = none sent).
+    private let conversationHeader: String?
     public var requestTimeout: TimeInterval
+    public var conversationID: String?
 
-    /// `maxTokens` nil leaves the limit to the provider.
-    public init(provider: ModelProvider, keys: AgentKeyStore, session: URLSession, requestTimeout: TimeInterval, maxTokens: Int? = nil) {
+    /// `maxTokens` nil leaves the limit to the provider. `conversationID` nil starts a new
+    /// conversation (one id for every request this transport sends).
+    public init(provider: ModelProvider, keys: AgentKeyStore, session: URLSession, requestTimeout: TimeInterval, maxTokens: Int? = nil,
+                conversationHeader: String? = nil, conversationID: String? = nil) {
         self.provider = provider
         self.keys = keys
         self.session = session
         self.requestTimeout = requestTimeout
         self.maxTokens = maxTokens
+        self.conversationHeader = conversationHeader
+        self.conversationID = conversationID ?? ConversationHeader.newID()
     }
 
     public var toolWire: AgentToolWire { .native }
@@ -60,6 +67,7 @@ public final class OpenAICompatibleTransport: AgentTransport {
         if let account = provider.keychainAccount, let key = keys.key(account: account), !key.isEmpty {
             request.setValue("Bearer \(key)", forHTTPHeaderField: "authorization")
         }
+        ConversationHeader.apply(name: conversationHeader, id: conversationID, to: &request)
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         return request
     }
