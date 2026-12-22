@@ -39,8 +39,7 @@ struct ModelSettingsView: View {
             }
         }
         .glowForm()
-        .navigationTitle("model.settings.title")
-        .navigationBarTitleDisplayMode(.inline)
+        .glowTitle("model.settings.title")
         .sheet(item: $editing) { form in ProviderFormView(store: store, editing: form.provider) }
         .sharingConsentAlert($asking) { provider in
             store.grantConsent(provider)

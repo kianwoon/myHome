@@ -44,8 +44,7 @@ struct ProviderFormView: View {
                 if keyFailed { GlowSection { Text("model.form.keyFailed").foregroundStyle(Color.glow(.dangerText)) } }
             }
             .glowForm()
-            .navigationTitle(editing == nil ? "model.add" : "model.edit")
-            .navigationBarTitleDisplayMode(.inline)
+            .glowTitle(editing == nil ? "model.add" : "model.edit")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("common.cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

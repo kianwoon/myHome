@@ -128,8 +128,8 @@ struct MainTabView: View {
 
     /// Regular width (iPad): the sections in a sidebar, the chosen one in the detail column.
     private func sidebarLayout(_ layout: HomeLayout) -> some View {
-        // A fixed sidebar column and the section beside it (docs/glow-mockup/iPadHome.dc.html), not the
-        // system split view, whose sidebar chrome cannot be drawn to the mockup. Each section keeps
+        // A fixed sidebar column and the section beside it (docs/ios27-option-a/iPadHomeOptionA.dc.html), not
+        // the system split view, whose sidebar chrome cannot be drawn to the mockup. Each section keeps
         // its own navigation stack.
         HStack(spacing: 0) {
             PadSidebar(context: context, layout: layout, selection: $section, onAccounts: onAccounts,
@@ -146,13 +146,17 @@ struct MainTabView: View {
         }
         // The wallpaper behind the whole window, the sidebar's glass included. It only changes down
         // the screen, so each section's own wallpaper (`glowScreen`) meets it without a seam.
-        .background { GlowWallpaper() }
+        // This one fills the window itself, so it lays the photo out over its own frame.
+        .background { GlowWallpaper().environment(\.wallpaperWindow, nil) }
         // A photo wallpaper is laid out once over the whole window, so every section's own wallpaper
         // shows its part of the same picture.
         .coordinateSpace(name: GlowWallpaper.windowSpace)
         .background {
-            Color.clear.ignoresSafeArea()
+            // Measured inside `ignoresSafeArea`: outside it the frame leaves the safe areas out, and the
+            // photo stops short of the window's top and bottom.
+            Color.clear
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(GlowWallpaper.windowSpace)) } action: { windowFrame = $0 }
+                .ignoresSafeArea()
         }
         .environment(\.wallpaperWindow, windowFrame)
         .tint(.primary)

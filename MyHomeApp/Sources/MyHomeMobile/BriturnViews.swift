@@ -36,8 +36,7 @@ struct BriturnSignInView: View {
             }
         }
         .glowForm()
-        .navigationTitle("briturn.signin.title")
-        .navigationBarTitleDisplayMode(.inline)
+        .glowTitle("briturn.signin.title")
         .disabled(model.signingIn)
         .onChange(of: model.phase) { _, phase in
             if case .signedIn = phase {

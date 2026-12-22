@@ -67,8 +67,7 @@ struct SortLightsSheet: View {
                 }
             }
             .glowForm()
-            .navigationTitle("rooms.sort.title")
-            .navigationBarTitleDisplayMode(.inline)
+            .glowTitle("rooms.sort.title")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("common.cancel") { dismiss() }

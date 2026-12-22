@@ -42,8 +42,7 @@ struct AddBriturnDeviceView: View {
                 resultSection
             }
             .glowForm()
-            .navigationTitle("addb.title")
-            .navigationBarTitleDisplayMode(.inline)
+            .glowTitle("addb.title")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("accounts.done") { finish() }

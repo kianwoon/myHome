@@ -96,12 +96,12 @@ struct OnNowSection: View {
                 Text("home.allOff").font(GlowTheme.font(pill.textSize, .semibold))
             }
             .foregroundStyle(.primary)
+            .opacity(disabled ? pill.disabledOpacity : 1)
             .padding(.horizontal, pill.horizontalPadding)
             .glowMinHeight(pill.height)
-            .glowGlass(in: Capsule(), interactive: true)
-            .opacity(disabled ? pill.disabledOpacity : 1)
+            .glowGlass(in: Capsule(), interactive: !disabled)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassLabelButtonStyle())
         .disabled(disabled)
     }
 }

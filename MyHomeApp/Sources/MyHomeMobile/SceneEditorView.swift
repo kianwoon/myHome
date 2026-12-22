@@ -58,8 +58,7 @@ struct SceneEditorView: View {
                 }
             }
             .glowForm()
-            .navigationTitle(scene.displayName)
-            .navigationBarTitleDisplayMode(.inline)
+            .glowTitle(Text(verbatim: scene.displayName))
             .toolbar { if !scene.steps.isEmpty { EditButton() } }
         }
     }

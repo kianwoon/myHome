@@ -2,7 +2,7 @@ import SwiftUI
 
 /// One scene as a full-width card (docs/ios27-option-a/ScenesOptionA.dc.html), on the Scenes tab and
 /// the iPad Home. Idle: glass, the scene's icon in a translucent circle, its name, "N actions" and a
-/// near-white "Run" capsule. Running: the card stays glass and takes the tiles' light stripe in the
+/// prominent "Run" capsule. Running: the card stays glass and takes the tiles' light stripe in the
 /// app's accent colour, the icon on a solid accent circle, "Running, step X of Y", a "Stop" capsule
 /// and a segmented progress bar (a full segment per step reached). `onEdit`, when given, is what
 /// tapping the rest of the card does.
@@ -72,14 +72,18 @@ struct SceneCard: View {
     /// "Run", or "Stop" while this scene runs. Another scene's run, or a scene with no steps, disables Run.
     private var button: some View {
         Button { if running { runs.stop() } else { runs.start(scene) } } label: {
-            Text(running ? "scenes.stop" : "scenes.run")
+            let words = Text(running ? "scenes.stop" : "scenes.run")
                 .font(GlowTheme.font(m.capsuleTextSize, .semibold))
-                .foregroundStyle(running ? Color.primary : Color.glow(.ink))
                 .padding(.horizontal, m.capsulePadding)
                 .glowMinHeight(m.capsuleHeight)
-                .background(running ? Color.primary.opacity(m.stopFillOpacity)
-                                    : Color.glow(.paper).opacity(tile.onFillOpacity), in: Capsule())
-                .contentShape(Capsule())
+            Group {
+                if running {
+                    words.foregroundStyle(.primary).glowGlassFill(in: Capsule())
+                } else {
+                    words.glowProminent(in: Capsule(), onGlass: true)
+                }
+            }
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .disabled(!running && (runs.isRunning || scene.steps.isEmpty))

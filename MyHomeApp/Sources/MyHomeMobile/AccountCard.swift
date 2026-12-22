@@ -81,17 +81,15 @@ struct AccountCard<Destination: View>: View {
         }
     }
 
-    /// A full-width capsule: near-white with black text for the main action (as a lit tile), glass
-    /// with white text otherwise.
+    /// A full-width capsule on the card's glass: prominent for the main action, the system fill otherwise.
     @ViewBuilder private func capsule(_ title: LocalizedStringKey, lit: Bool) -> some View {
         let label = Text(title)
             .font(GlowTheme.font(m.buttonTextSize, .semibold))
-            .foregroundStyle(lit ? Color.glow(.ink) : Color.primary)
             .frame(maxWidth: .infinity, minHeight: m.buttonHeight)
         if lit {
-            label.background(paper.opacity(GlowTheme.metrics.tile.onFillOpacity), in: Capsule()).contentShape(Capsule())
+            label.glowProminent(in: Capsule(), onGlass: true).contentShape(Capsule())
         } else {
-            label.glowGlass(in: Capsule(), interactive: true).contentShape(Capsule())
+            label.foregroundStyle(.primary).glowGlassFill(in: Capsule()).contentShape(Capsule())
         }
     }
 }

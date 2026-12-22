@@ -40,8 +40,7 @@ struct ScheduleEditView: View {
                 }
             }
             .glowForm()
-            .navigationTitle(item == nil ? Text("schedule.new.title") : Text("schedule.edit.title"))
-            .navigationBarTitleDisplayMode(.inline)
+            .glowTitle(item == nil ? Text("schedule.new.title") : Text("schedule.edit.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("schedule.cancel") { dismiss() }

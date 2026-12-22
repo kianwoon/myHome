@@ -50,10 +50,7 @@ struct AccountsView: View {
             }
             .glowScreen()
             .sheet(isPresented: $showWallpaper) { WallpaperSheet() }
-            .navigationTitle("accounts.nav.title")
-            // The bar sits on the wallpaper: white in both appearances.
-            .toolbarColorScheme(.dark, for: .navigationBar)
-            .navigationBarTitleDisplayMode(.inline)
+            .glowTitle("accounts.nav.title")
             .toolbar(onDone == nil ? .hidden : .automatic, for: .navigationBar)
             .toolbar {
                 if let onDone = onDone {

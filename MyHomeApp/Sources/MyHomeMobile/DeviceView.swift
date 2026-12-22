@@ -69,7 +69,7 @@ struct DeviceView: View {
             }
         }
         .glowForm()
-        .navigationTitle(model.deviceName)
+        .glowTitle(Text(verbatim: model.deviceName))
         .refreshable { await model.checkAgain() }
         .task {
             // A page opening is one of the three moments that read over Bluetooth (R7).

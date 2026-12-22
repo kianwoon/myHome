@@ -286,11 +286,10 @@ struct RoomDetailView: View {
                 if context.canSwitch(room) { switchCapsule(room) }
             }
         } else {
-            // The system bar stays here (no custom back button); its items are white on the wallpaper.
+            // The system bar stays here (no custom back button).
             ContentUnavailableView("rooms.gone", systemImage: layout.roomIcon)
                 .environment(\.colorScheme, .dark)
                 .glowScreen()
-                .toolbarColorScheme(.dark, for: .navigationBar)
         }
     }
 
@@ -308,12 +307,12 @@ struct RoomDetailView: View {
                 Text(title).font(GlowTheme.font(detail.capsuleTextSize, .semibold))
             }
             .foregroundStyle(.primary)
+            .opacity(busy ? GlowTheme.metrics.controls.disabledOpacity : 1)
             .padding(.horizontal, detail.capsuleHorizontalPadding)
             .glowMinHeight(detail.capsuleHeight)
-            .glowGlass(in: Capsule(), interactive: true)
-            .opacity(busy ? GlowTheme.metrics.controls.disabledOpacity : 1)
+            .glowGlass(in: Capsule(), interactive: !busy)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassLabelButtonStyle())
         .disabled(busy)
         .roomOffDialog(context: context, room: room, isPresented: $confirmOff)
     }

@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The iPad's sidebar (docs/glow-mockup/iPadHome.dc.html): the app's name with its mark, a row per
-/// section (the chosen one in a light pill), a scrolling list of the home's rooms with how many
-/// things are on in each, and the Accounts button at the bottom. It is a fixed column, not the
-/// system sidebar. A room row opens that room's screen in the Rooms section.
+/// The iPad's sidebar (docs/ios27-option-a/iPadHomeOptionA.dc.html): a glass column with the app's name
+/// and mark, a row per section (the chosen one on the system fill), a scrolling list of the home's
+/// rooms with how many things are on in each, and the Accounts button at the bottom. It is a fixed
+/// column, not the system sidebar. A room row opens that room's screen in the Rooms section.
 struct PadSidebar: View {
     @ObservedObject var context: HomeContext
     let layout: HomeLayout
@@ -20,6 +20,20 @@ struct PadSidebar: View {
     private var m: GlowTheme.Metrics.Pad.Sidebar { GlowTheme.metrics.pad.sidebar }
 
     var body: some View {
+        // Glass over the window's wallpaper, edge to edge, as iPadOS 27 draws its own sidebars (seen in
+        // Settings); the mockup's floating panel is the iPadOS 26 look. The glass is the column's own,
+        // grown over the safe areas, not a background: on a glass background the system fill behind the
+        // chosen row does not show and the grey words wash out.
+        GeometryReader { window in
+            column
+                .padding(window.safeAreaInsets)
+                .glowGlass(in: Rectangle())
+                .ignoresSafeArea()
+        }
+        .frame(width: m.width)
+    }
+
+    private var column: some View {
         VStack(alignment: .leading, spacing: m.spacing) {
             brand
             nav
@@ -39,13 +53,11 @@ struct PadSidebar: View {
         .padding(.bottom, m.bottomPadding)
         .frame(width: m.width)
         .frame(maxHeight: .infinity, alignment: .top)
-        // Glass over the window's wallpaper, edge to edge.
-        .background { Rectangle().fill(.clear).glowGlass(in: Rectangle()).ignoresSafeArea() }
     }
 
     private var subtext: Color { .secondary }
 
-    /// The chosen section's tint: the accent the tab bar uses for its selected item.
+    /// The chosen section's symbol: the accent the tab bar uses for its selected item.
     private var selectedTint: Color { GlowTheme.systemColour(named: GlowTheme.metrics.tabBar.accentName) ?? .accentColor }
 
     private var brand: some View {
@@ -73,15 +85,17 @@ struct PadSidebar: View {
                         Image(systemName: item.symbol)
                             .font(GlowTheme.font(m.rowGlyph, chosen ? .heavy : .semibold))
                             .glowSquare(m.rowGlyph)
+                            .foregroundStyle(chosen ? selectedTint : Color.primary)
                         Text(item.title)
                             .font(GlowTheme.font(m.rowSize, chosen ? .heavy : .bold))
                         Spacer(minLength: 0)
                     }
-                    .foregroundStyle(chosen ? selectedTint : Color.primary)
+                    // The words stay `.primary` when chosen, as in the system's sidebars: the accent is
+                    // hard to read on clear glass over a photo.
+                    .foregroundStyle(Color.primary)
                     .padding(.horizontal, m.rowHorizontalPadding)
                     .glowMinHeight(m.rowHeight)
-                    .background(Color.glow(.paper).opacity(chosen ? m.selectedOpacity : 0),
-                                in: RoundedRectangle(cornerRadius: m.rowRadius))
+                    .glowGlassFill(in: RoundedRectangle(cornerRadius: m.rowRadius), active: chosen)
                     .contentShape(RoundedRectangle(cornerRadius: m.rowRadius))
                 }
                 .buttonStyle(.plain)
@@ -121,8 +135,7 @@ struct PadSidebar: View {
             }
             .padding(.horizontal, m.rowHorizontalPadding)
             .glowMinHeight(m.roomHeight)
-            .background(Color.glow(.paper).opacity(open ? m.selectedOpacity : 0),
-                        in: RoundedRectangle(cornerRadius: m.roomRadius))
+            .glowGlassFill(in: RoundedRectangle(cornerRadius: m.roomRadius), active: open)
             .contentShape(RoundedRectangle(cornerRadius: m.roomRadius))
         }
         .buttonStyle(.plain)
@@ -149,7 +162,6 @@ struct PadSidebar: View {
                     .font(GlowTheme.font(m.accountsGlyph, .semibold))
                     .foregroundStyle(.primary)
                     .glowSquare(m.accountsAvatar)
-                    .background(Color.glow(.paper).opacity(m.selectedOpacity), in: Circle())
                     .accessibilityHidden(true)
                 Text("home.accounts")
                     .font(GlowTheme.font(m.accountsSize, .bold))
@@ -158,7 +170,7 @@ struct PadSidebar: View {
             }
             .padding(.horizontal, m.accountsPadding)
             .glowMinHeight(m.accountsHeight)
-            .glowGlass(in: RoundedRectangle(cornerRadius: m.accountsRadius), interactive: true)
+            .glowGlassFill(in: RoundedRectangle(cornerRadius: m.accountsRadius))
             .contentShape(RoundedRectangle(cornerRadius: m.accountsRadius))
         }
         .buttonStyle(.plain)

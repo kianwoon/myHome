@@ -537,8 +537,6 @@
 			<real>16</real>
 			<key>rowSpacing</key>
 			<real>12</real>
-			<key>selectedOpacity</key>
-			<real>0.14000000000000001</real>
 			<key>spacing</key>
 			<real>6</real>
 			<key>topPadding</key>
@@ -706,8 +704,6 @@
 		<real>4</real>
 		<key>spacing</key>
 		<real>10</real>
-		<key>stopFillOpacity</key>
-		<real>0.080000000000000002</real>
 	</dict>
 	<key>screen</key>
 	<dict>

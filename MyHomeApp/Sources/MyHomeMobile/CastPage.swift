@@ -37,8 +37,7 @@ struct CastPage: View {
                 }
             }
             .glowForm()
-            .navigationTitle(model.record(id)?.name ?? "")
-            .navigationBarTitleDisplayMode(.inline)
+            .glowTitle(Text(verbatim: model.record(id)?.name ?? ""))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("accounts.done") { dismiss() }

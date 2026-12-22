@@ -1,20 +1,32 @@
 import SwiftUI
 
 /// The Option A look for a `Form` or `List` (docs/ios27-option-a): the wallpaper behind it, every row on
-/// system glass (see `GlowSection`), the navigation bar white over the wallpaper. The rows follow the
-/// real appearance, as on Accounts: light glass with black words in light mode, dark glass with white
-/// words in dark mode.
+/// system glass (see `GlowSection`). The rows and the bar's buttons follow the real appearance: light
+/// glass with black words in light mode, dark glass with white words in dark mode, as every other round
+/// button in the app. The bar's title sits on the wallpaper, so it is white (`glowTitle`).
 private struct GlowForm: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .glowScreen()
-            .toolbarColorScheme(.dark, for: .navigationBar)
-    }
+    func body(content: Content) -> some View { content.glowScreen() }
 }
 
 extension View {
     /// Turns a `Form` / `List` (and the screen it fills) into the Option A look; see `GlowForm`.
     func glowForm() -> some View { modifier(GlowForm()) }
+
+    /// The bar title of a screen on the wallpaper: drawn by us in the wallpaper's white, because the
+    /// system's own title is black by Day. `navigationTitle` still names the screen for the Back
+    /// button and VoiceOver.
+    func glowTitle(_ title: Text) -> some View {
+        navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    title.font(.headline).lineLimit(1).wallpaperText().accessibilityAddTraits(.isHeader)
+                }
+            }
+    }
+
+    /// `glowTitle` for a localized title.
+    func glowTitle(_ key: LocalizedStringKey) -> some View { glowTitle(Text(key)) }
 }
 
 /// A `Section` for a `glowForm()` list: its rows sit on system glass (a list row background is set per

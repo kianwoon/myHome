@@ -26,6 +26,7 @@ struct GlowRoundLabel: View {
     var glyphSize: Double?
     var fillOpacity: Double = 1
     var glass = false
+    @Environment(\.isEnabled) private var isEnabled
 
     private var m: GlowTheme.Metrics.Controls { GlowTheme.metrics.controls }
 
@@ -35,7 +36,9 @@ struct GlowRoundLabel: View {
             .foregroundStyle(glass ? Color.primary : Color.glow(glyph))
             .glowSquare(m.roundSize)
         if glass {
-            face.glowGlass(in: Circle(), interactive: true).contentShape(Circle())
+            // Disabled dims the symbol, never the glass (a faded glass no longer reads as glass).
+            face.opacity(isEnabled ? 1 : m.disabledOpacity)
+                .glowGlass(in: Circle(), interactive: isEnabled).contentShape(Circle())
         } else {
             face
                 .background(Color.glow(.raised).opacity(fillOpacity), in: Circle())
@@ -56,11 +59,11 @@ struct GlowRoundButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        let button = Button(action: action) {
             GlowRoundLabel(symbol: symbol, glyph: glyph, glyphSize: glyphSize, fillOpacity: fillOpacity, glass: glass)
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(label))
+        if glass { button.buttonStyle(GlassLabelButtonStyle()) } else { button.buttonStyle(.plain) }
     }
 }
 
@@ -93,7 +96,7 @@ struct GlowSearchField: View {
 }
 
 /// A segmented control in the Glow look: the chosen option sits in a light pill. On the wallpaper
-/// (`glass`) it is a glass capsule whose chosen segment is near-white with black text, as a lit tile.
+/// (`glass`) it is a glass capsule whose chosen segment takes the system fill, as the tab bar's does.
 struct GlowSegmented<Option: Hashable>: View {
     let options: [Option]
     @Binding var selection: Option
@@ -138,9 +141,9 @@ struct GlowSegmented<Option: Hashable>: View {
         if glass {
             Text(text)
                 .font(GlowTheme.font(m.glassSegmentTextSize, .semibold))
-                .foregroundStyle(selected ? Color.glow(.ink) : Color.primary)
+                .foregroundStyle(.primary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(selected ? Color.glow(.paper).opacity(GlowTheme.metrics.tile.onFillOpacity) : .clear, in: Capsule())
+                .glowGlassFill(in: Capsule(), active: selected)
                 .contentShape(Capsule())
         } else {
             Text(text)

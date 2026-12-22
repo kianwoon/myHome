@@ -32,7 +32,6 @@ extension GlowTheme.Metrics {
             let rowSpacing: Double
             let rowGlyph: Double
             let rowSize: Double
-            let selectedOpacity: Double
             let roomsTopSpacing: Double
             let roomsHorizontalPadding: Double
             let roomsBottomSpacing: Double

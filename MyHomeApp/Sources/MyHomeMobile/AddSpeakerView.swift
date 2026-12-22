@@ -34,8 +34,7 @@ struct AddSpeakerView: View {
                 savedSection
             }
             .glowForm()
-            .navigationTitle("speaker.add.title")
-            .navigationBarTitleDisplayMode(.inline)
+            .glowTitle("speaker.add.title")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("accounts.done") { dismiss() }

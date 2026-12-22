@@ -52,7 +52,7 @@ struct DevicePowerSection: View {
                         .font(GlowTheme.font(tile.stateSize, .semibold))
                         .frame(maxWidth: .infinity)
                         .glowMinHeight(tile.pillHeight)
-                        .glowGlass(in: Capsule(), interactive: true)
+                        .glowGlassFill(in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)

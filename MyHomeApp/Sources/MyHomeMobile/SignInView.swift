@@ -34,8 +34,7 @@ struct SignInView: View {
             }
         }
         .glowForm()
-        .navigationTitle("tuya.signin.title")
-        .navigationBarTitleDisplayMode(.inline)
+        .glowTitle("tuya.signin.title")
         .disabled(session.busy)
         .onAppear {
             if email.isEmpty { email = session.knownEmail }

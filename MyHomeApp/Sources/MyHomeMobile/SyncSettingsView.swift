@@ -25,8 +25,7 @@ struct SyncSettingsView: View {
             }
         }
         .glowForm()
-        .navigationTitle("sync.title")
-        .navigationBarTitleDisplayMode(.inline)
+        .glowTitle("sync.title")
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { engine.chooseFolder($0) }
     }
 

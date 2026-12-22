@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The iPad Home's voice card (docs/ios27-option-a/iPadHomeOptionA.dc.html): a glass card with a
-/// near-white circle holding the mic and "Hold to talk". Holding the mic records and sends the
+/// prominent circle holding the mic and "Hold to talk". Holding the mic records and sends the
 /// request right here, through the Voice screen's own model (`VoiceModel`, `VoiceMicButton`), and the
 /// reply's short spoken text shows under the title; a tap anywhere else on the card opens the Voice
 /// section for the whole conversation.
@@ -16,7 +16,7 @@ struct PadVoiceCard: View {
         HStack(spacing: m.spacing) {
             VoiceMicButton(listener: model.listener, busy: model.busy,
                            onPress: model.pressBegan, onRelease: model.pressEnded,
-                           size: m.circle, glyph: m.glyph)
+                           size: m.circle, glyph: m.glyph, onGlass: true)
             VStack(alignment: .leading, spacing: m.textSpacing) {
                 Text("voice.mic")
                     .font(GlowTheme.font(m.titleSize, .semibold))

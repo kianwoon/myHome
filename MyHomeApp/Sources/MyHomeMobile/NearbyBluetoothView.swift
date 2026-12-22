@@ -97,8 +97,7 @@ struct NearbyBluetoothView: View {
         NavigationStack {
             content
                 .glowForm()
-                .navigationTitle("nearby.title")
-                .navigationBarTitleDisplayMode(.inline)
+                .glowTitle("nearby.title")
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("accounts.done") { dismiss() }

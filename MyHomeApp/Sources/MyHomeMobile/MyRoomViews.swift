@@ -23,12 +23,13 @@ struct MyRoomButton: View {
                     .lineLimit(1)
             }
             .foregroundStyle(.primary)
+            .opacity(model.finding ? GlowTheme.metrics.controls.disabledOpacity : 1)
             .padding(.horizontal, m.horizontalPadding)
             .glowMinHeight(GlowTheme.metrics.phone.capsuleHeight)
-            .glowGlass(in: Capsule(), interactive: true)
+            .glowGlass(in: Capsule(), interactive: !model.finding)
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassLabelButtonStyle())
         .disabled(model.finding)
     }
 }

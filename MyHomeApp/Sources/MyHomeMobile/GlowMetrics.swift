@@ -251,8 +251,6 @@ extension GlowTheme {
             let capsuleHeight: Double
             let capsulePadding: Double
             let capsuleTextSize: Double
-            /// The fill of the Stop capsule on the near-white running card, as black at this opacity.
-            let stopFillOpacity: Double
             let progressHeight: Double
             let progressSpacing: Double
             let progressRadius: Double

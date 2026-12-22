@@ -65,7 +65,6 @@ private struct VoiceScreen: View {
                 Spacer(minLength: 0)
                 GlowRoundButton(symbol: "trash", label: "voice.clear", glass: true) { model.clear() }
                     .disabled(model.turns.isEmpty)
-                    .opacity(model.turns.isEmpty ? controls.disabledOpacity : 1)
                 GlowRoundButton(symbol: "slider.horizontal.3", label: "voice.settings", glass: true) { showSettings = true }
             }
             GlowTitle(key: "voice.title").padding(.top, -controls.titleOverlap)
@@ -129,14 +128,13 @@ private struct VoiceScreen: View {
         Button(action: sendTyped) {
             Image(systemName: "arrow.up")
                 .font(GlowTheme.font(m.sendGlyph, .bold))
-                .foregroundStyle(Color.glow(.ink))
+                .opacity(canSend ? 1 : controls.disabledOpacity)
                 .glowSquare(m.micSize)
-                .background(Color.glow(.paper).opacity(GlowTheme.metrics.tile.onFillOpacity), in: Circle())
+                .glowProminent(in: Circle(), onGlass: false)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .disabled(!canSend)
-        .opacity(canSend ? 1 : controls.disabledOpacity)
         .accessibilityLabel("voice.send")
     }
 

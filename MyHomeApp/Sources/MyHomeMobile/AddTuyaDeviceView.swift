@@ -73,8 +73,7 @@ struct AddTuyaDeviceView: View {
                 }
             }
             .glowForm()
-            .navigationTitle("add.title")
-            .navigationBarTitleDisplayMode(.inline)
+            .glowTitle("add.title")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("accounts.done") {

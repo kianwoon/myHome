@@ -44,8 +44,7 @@ struct WifiConnectView: View {
                 GlowSection { resultView }
             }
             .glowForm()
-            .navigationTitle("wifi.title")
-            .navigationBarTitleDisplayMode(.inline)
+            .glowTitle("wifi.title")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("accounts.done") { finish() }

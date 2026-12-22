@@ -131,7 +131,7 @@ struct ItemControlCard: View {
                         .font(GlowTheme.font(tile.stateSize, .semibold))
                         .frame(maxWidth: .infinity)
                         .glowMinHeight(tile.cardPowerSize)
-                        .glowGlass(in: Capsule(), interactive: true)
+                        .glowGlassFill(in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -147,7 +147,7 @@ struct ItemControlCard: View {
         return false
     }
 
-    /// Glass always; on, the glyph sits on a solid circle of the status colour (the tile's lit icon).
+    /// Off, the system fill on the row's glass; on, a solid circle of the status colour (the tile's lit icon).
     @ViewBuilder private var powerButton: some View {
         let size = tile.cardPowerSize
         let on = context.isOn(current) == true
@@ -159,7 +159,7 @@ struct ItemControlCard: View {
                 .font(GlowTheme.font(tile.cardPowerGlyph, .semibold))
                 .glowSquare(size)
                 .litIcon(colour)
-                .glowGlass(in: Circle(), interactive: true)
+                .glowGlassFill(in: Circle(), active: colour == nil)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

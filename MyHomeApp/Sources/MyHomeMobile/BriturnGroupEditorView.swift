@@ -36,8 +36,7 @@ struct BriturnGroupEditorView: View {
                 }
             }
             .glowForm()
-            .navigationTitle("group.editor.title")
-            .navigationBarTitleDisplayMode(.inline)
+            .glowTitle("group.editor.title")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("common.cancel") { dismiss() }.disabled(model.saving)

@@ -112,9 +112,10 @@ struct RoomCardLook: View {
         .padding(m.cardPadding)
         // Grows to the row's height, so the cards of a row match the tallest (`EqualHeightGrid`).
         .frame(maxWidth: .infinity, minHeight: m.cardHeight, maxHeight: .infinity, alignment: .topLeading)
-        // Glass as a background (no `GlassEffectContainer`), so the circles keep their own colours
-        // instead of taking the glass's vibrant foreground.
-        .background { shape.fill(.clear).glowGlass(in: shape, interactive: true) }
+        // The glass is the card's own, as on a tile, so its grey words and its circles are drawn as the
+        // tiles' are. On clear glass the grey reads better than over a glass background (iPadOS 27: 3.5:1
+        // against 2.5:1); on tinted glass it is about the same (3:1).
+        .glowGlass(in: shape, interactive: true)
         .contentShape(shape)
         .stateMotion(value: status)
     }

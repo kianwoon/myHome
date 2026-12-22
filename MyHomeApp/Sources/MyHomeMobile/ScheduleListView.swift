@@ -43,7 +43,7 @@ struct ScheduleListView: View {
             }
         }
         .glowForm()
-        .navigationTitle("schedule.title")
+        .glowTitle("schedule.title")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("schedule.add", systemImage: "plus") { sheet = .add }

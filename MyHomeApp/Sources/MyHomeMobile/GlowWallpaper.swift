@@ -25,6 +25,9 @@ struct GlowWallpaper: View {
         // without growing the view's own layout.
         .clipped()
         .ignoresSafeArea()
+        // A backdrop never takes a touch. A photo is laid out over the whole window, and clipping hides
+        // the rest of it but still lets it catch taps: the iPad's sidebar was dead under a photo.
+        .allowsHitTesting(false)
     }
 }
 
@@ -85,12 +88,52 @@ extension EnvironmentValues {
     }
 }
 
+/// A button whose label is interactive glass: the glass itself answers the touch, and the label dims its
+/// own words when disabled. The system's `.plain` style would fade the glass along with them.
+struct GlassLabelButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label }
+}
+
+/// See `glowProminent`. The colours are the theme's own, not `.primary`: on glass the system draws
+/// `.primary` as a fill in translucent grey (seen on the iPad's voice card, iOS 27).
+private struct GlowProminent<S: Shape>: ViewModifier {
+    let shape: S
+    let onGlass: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let night = scheme == .dark
+        let fill = Color.glow(night ? .paper : .ink)
+        let words = content.foregroundStyle(Color.glow(night ? .ink : .paper))
+        if onGlass {
+            words.background(fill, in: shape)
+        } else {
+            words.glassEffect(Glass.regular.tint(fill).interactive(), in: shape)
+        }
+    }
+}
+
 extension View {
-    /// Real iOS 26 glass in `shape`, exactly as the system draws it: no tint of ours, so the user's
-    /// Liquid Glass setting (Clear or Tinted) and Reduce Transparency decide the look. `interactive`
-    /// makes it react to touch.
+    /// Real system glass in `shape`, exactly as the system draws it: no tint of ours, so the user's
+    /// Liquid Glass slider (Settings, Appearance; iOS 27) and Reduce Transparency decide the look, live.
+    /// `interactive` makes it react to touch. For a surface on the wallpaper only: what sits on glass
+    /// takes a fill (`glowGlassFill`, `glowProminent(onGlass:)`), never a second layer of glass.
     func glowGlass(in shape: some Shape, interactive: Bool = false) -> some View {
         glassEffect(interactive ? Glass.regular.interactive() : Glass.regular, in: shape)
+    }
+
+    /// A quiet button or the chosen row / segment on a glass surface: the system's own fill, which
+    /// darkens light glass and lightens dark glass, so it shows at both ends of the Liquid Glass slider
+    /// (a white fill disappears on Tinted day glass). `active` false draws nothing.
+    func glowGlassFill(in shape: some Shape, active: Bool = true) -> some View {
+        background(active ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear), in: shape)
+    }
+
+    /// The one main action of a surface (talk, send, Run, Connect): ink with paper words by Day, paper
+    /// with ink words by Night, so it stands out at both ends of the Liquid Glass slider. Straight on
+    /// the wallpaper it is tinted system glass; on a glass card (`onGlass`) a fill of the same colour.
+    func glowProminent(in shape: some Shape, onGlass: Bool) -> some View {
+        modifier(GlowProminent(shape: shape, onGlass: onGlass))
     }
 
     /// Text that sits straight on the wallpaper: white, with a soft shadow so it reads on the
