@@ -153,7 +153,9 @@ public enum SyncMigration {
             document.aliases[id] = SyncRecord(value: name, modifiedAt: stamp, deviceID: deviceID, fresh: true)
         }
         for (id, json) in state.scenes where document.scenes[id]?.value == nil {
-            document.scenes[id] = SyncRecord(value: json, modifiedAt: stamp, deviceID: deviceID, fresh: true)
+            // Not `stamp`: the first device to sync writes its records as ordinary ones, and a scene
+            // nobody recorded an edit for would then beat another device's real, earlier edit.
+            document.scenes[id] = SyncRecord(value: json, modifiedAt: .distantPast, deviceID: deviceID, fresh: true)
         }
         return document
     }

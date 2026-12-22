@@ -152,9 +152,12 @@ final class SharedSceneTests: XCTestCase {
         XCTAssertEqual(updated.name, "Office")
         XCTAssertEqual(updated.sharedExtras, scene.sharedExtras)
         let after = try XCTUnwrap(try json(coding.data(updated))["steps"]?.arrayValue)
-        for kept in before.suffix(3) {
-            XCTAssertTrue(after.contains { $0["action"] == kept["action"] && $0["targetKey"] == kept["targetKey"] }, "\(kept)")
-        }
+        // Every step, in order: also the speakers this Mac does not have.
+        XCTAssertEqual(after.map { [$0["targetKey"], $0["action"]] }, before.map { [$0["targetKey"], $0["action"]] })
+
+        edit.replaceAll = [.device(fan.id, .power(true))]
+        guard case .success(let question) = assistant.sceneAssistant.stageUpdate(scene, edit: edit) else { return XCTFail("not staged") }
+        XCTAssertTrue(question.contains("removes 3 steps only your iPhone or iPad can run"), question)
     }
 
     func testASceneStoredBeforeSyncStillDecodes() throws {

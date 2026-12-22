@@ -233,7 +233,9 @@ public final class SceneAssistant: ObservableObject {
         var items = edit.replaceAll ?? expanded(scene.steps)
         for (target, capability) in edit.remove {
             items.removeAll { item in
-                if case .kept(let step) = item { return step.deviceId == target && capability == nil }
+                if case .kept(let step) = item {
+                    return step.deviceId == target && (capability == nil || step.action.command?.capability == capability)
+                }
                 guard case .device(let id, let command) = item else { return false }
                 return id == target && (capability == nil || command.capability == capability)
             }
@@ -269,6 +271,10 @@ public final class SceneAssistant: ObservableObject {
         var preview = Self.withTriggers(Self.withPhrases(draft.preview, phrases: phrases), triggers: triggers)
         // allow-hardcode: spoken UI copy.
         if triggers.isEmpty, !scene.triggers.isEmpty { preview += ", no longer runs automatically" }
+        // Replacing every step also takes away those only the iPhone or iPad can run: said before the yes.
+        let lost = edit.replaceAll == nil ? 0 : scene.deviceSteps.filter { !controller.canRun($0) }.count
+        // allow-hardcode: spoken UI copy.
+        if lost > 0 { preview += ", removes \(lost) \(lost == 1 ? "step" : "steps") only your iPhone or iPad can run" }
         return .success("Update \(preview). Save?")
     }
 
@@ -309,7 +315,9 @@ public final class SceneAssistant: ObservableObject {
     private func expanded(_ steps: [SceneStep]) -> [SceneDraftItem] {
         steps.flatMap { step -> [SceneDraftItem] in
             if let seconds = step.waitSeconds { return [.wait(seconds)] }
-            guard controller.canRun(step), let command = controller.shownAction(for: step).command else { return [.kept(step)] }
+            // A step for a device this Mac does not know (yet) is kept too: the iPhone or iPad may know it.
+            guard controller.canRun(step), controller.sceneOptions(forTarget: step.deviceId) != nil,
+                  let command = controller.shownAction(for: step).command else { return [.kept(step)] }
             guard let group = SceneStep.groupName(of: step.deviceId) else { return [.device(step.deviceId, command)] }
             let members = controller.briturnMembers(ofGroup: group)
             return members.isEmpty ? [.device(step.deviceId, command)] : members.map { .device($0.id, command) }

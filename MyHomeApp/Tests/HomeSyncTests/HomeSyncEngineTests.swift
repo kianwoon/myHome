@@ -58,6 +58,18 @@ final class HomeSyncEngineTests: XCTestCase {
         XCTAssertEqual(pad.stores.scenes, [id.uuidString: new], "a copy with no recorded edit gives way")
     }
 
+    func testAnUnrecordedSceneNeverBeatsARecordedOneEvenWhenItSyncsFirst() async throws {
+        let id = UUID()
+        let edited = Data(#"{"name":"edited"}"#.utf8), copy = Data(#"{"name":"copy"}"#.utf8)
+        let phone = try makeDevice(), mac = try makeDevice()
+        phone.stores.scenes = [id.uuidString: edited]
+        phone.ledger.noteScene(id: id, json: edited)
+        mac.stores.scenes = [id.uuidString: copy]
+        for device in [mac, phone, mac] { await device.engine.sync() }
+        XCTAssertEqual(phone.stores.scenes, [id.uuidString: edited])
+        XCTAssertEqual(mac.stores.scenes, [id.uuidString: edited])
+    }
+
     func testAnAppWithOnlyScenesPassesTheRestOnUntouched() async throws {
         let stamp = Date(timeIntervalSince1970: 1_765_000_000)
         let on = SyncRecord(value: true, modifiedAt: stamp, deviceID: "phone")
