@@ -148,7 +148,7 @@ try? fm.removeItem(at: staging)
 do { try fm.createDirectory(at: staging, withIntermediateDirectories: true) } catch { fail("\(error)") }
 
 var entries: [Entry] = []
-for name in order.sorted() {
+for name in order.sorted(by: { $0.localizedStandardCompare($1) == .orderedAscending }) {
     guard let pair = found[name], let light = pair.light ?? pair.dark else { continue }
     let id = name.lowercased().replacingOccurrences(of: " ", with: "-")
     func save(_ frame: Frame, _ version: String) -> (full: String, thumb: String) {
