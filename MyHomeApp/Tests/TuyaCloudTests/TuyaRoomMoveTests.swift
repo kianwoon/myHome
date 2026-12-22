@@ -62,6 +62,34 @@ final class TuyaRoomMoveTests: XCTestCase {
         XCTAssertEqual(rooms, [TuyaRoom(id: 70, name: "Kitchen"), TuyaRoom(id: 80, name: "Hall")])
     }
 
+    private func placements(secondRoom: TuyaJSON) async throws -> TuyaRoomPlacements {
+        let client = try makeClient(transport: replies([
+            ["success": true, "result": [["groupId": 5]]],
+            ["success": true, "result": [["id": 70, "name": "Kitchen"], ["id": 71, "name": "Hall"]]],
+            ["success": true, "result": ["deviceSortList": [["bizType": 6, "bizId": "a"]]]],
+            secondRoom
+        ]))
+        _ = await client.restoreSession(sid: "sid-fake-0123456789")
+        return try await client.roomPlacements()
+    }
+
+    func testPlacementsAreCompleteOnlyWhenEveryRoomAnswers() async throws {
+        let whole = try await placements(secondRoom: ["success": true, "result": ["deviceSortList": []]])
+        XCTAssertEqual(whole, TuyaRoomPlacements(rooms: ["a": "Kitchen"], complete: true))
+        let partial = try await placements(secondRoom: ["success": false, "errorCode": "SOME_ROOM_ERROR"])
+        XCTAssertEqual(partial, TuyaRoomPlacements(rooms: ["a": "Kitchen"], complete: false))
+    }
+
+    func testMergeDropsOnlyWhatACompleteReadLeavesOut() {
+        let remembered = ["a": "Hall", "b": "Hall", "removed": "Hall"]
+        let whole = TuyaRoomPlacements(rooms: ["a": "Kitchen"], complete: true)
+        XCTAssertEqual(whole.merged(over: remembered, listed: ["a", "b"]), ["a": "Kitchen", "removed": "Hall"],
+                       "a device no longer on the account keeps its room for when it is added again")
+        let partial = TuyaRoomPlacements(rooms: ["a": "Kitchen"], complete: false)
+        XCTAssertEqual(partial.merged(over: remembered, listed: ["a", "b"]),
+                       ["a": "Kitchen", "b": "Hall", "removed": "Hall"])
+    }
+
     func testRoomsThrowsWhenARoomListFails() async throws {
         let client = try makeClient(transport: replies([
             ["success": true, "result": [["groupId": 5]]],

@@ -71,15 +71,18 @@ extension NativeBridge {
     /// The roster field that carries a device's display name.
     static let nameField = "name"
 
-    /// Overwrites roster rooms from the cloud's map; devices the cloud does not
-    /// place keep their local room. Returns how many entries changed.
-    func applyCloudRooms(_ mapping: [String: String]) throws -> Int {
+    /// Brings roster rooms in line with the cloud. A device the cloud listed but a
+    /// complete read places nowhere loses its room, as the iPhone and iPad show it;
+    /// devices that are not the cloud's (`listed`) keep theirs. Returns how many changed.
+    func applyCloudRooms(_ placements: TuyaRoomPlacements, listed: Set<String>) throws -> Int {
         var updated = 0
         try roster.update { fresh in
             for index in fresh.indices {
-                guard case .object(var object) = fresh[index], let id = object["id"]?.stringValue,
-                      let room = mapping[id], !room.isEmpty, object["room"]?.stringValue != room else { continue }
-                object["room"] = .string(room)
+                guard case .object(var object) = fresh[index], let id = object["id"]?.stringValue else { continue }
+                let current = object["room"]?.stringValue.flatMap { $0.isEmpty ? nil : $0 }
+                let room = listed.contains(id) && placements.isUnplaced(id) ? nil : placements.rooms[id] ?? current
+                guard room != current else { continue }
+                object["room"] = room.map { .string($0) }
                 fresh[index] = .object(object)
                 updated += 1
             }
@@ -118,8 +121,9 @@ extension NativeBridge {
         do { counts = try mergeCloudRoster(devices, prune: true) } catch { return writeFailure(error) }
         // Rooms are additive metadata: a failed fetch never undoes the merge.
         var rooms = 0
-        let mapping = await roomMap(devices: devices, source: source ?? Self.appAPISource)
-        if !mapping.isEmpty { rooms = (try? applyCloudRooms(mapping)) ?? 0 }
+        if let placements = await roomPlacements(devices: devices, source: source ?? Self.appAPISource) {
+            rooms = (try? applyCloudRooms(placements, listed: Set(devices.map(\.id)))) ?? 0
+        }
         return Reply.ok([
             ("source", .string(source ?? Self.appAPISource)), ("renamed", .int(counts.renamed)),
             ("added", .int(counts.added)), ("pruned", .int(counts.pruned)),

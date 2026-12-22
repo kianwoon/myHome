@@ -12,6 +12,7 @@ public enum BridgeTextKey: String, CaseIterable, Sendable {
     // rename / setroom / list.
     case missingName, nameLength, missingRoom, roomEmptyRejected, roomLength, devicesWriteFailed
     case cloudRenameFailed
+    case cloudRoomRequired, cloudRoomUnknown, cloudRoomFailed
     // Cloud and account.
     case signinRequired, appAPINotConfigured, badResponse, cloudStatusFailed, specFetchFailed
     case syncEmpty, cloudRequestFailed, appAPIUnavailable

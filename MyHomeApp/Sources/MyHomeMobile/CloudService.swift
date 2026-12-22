@@ -14,7 +14,7 @@ protocol CloudService: Sendable, TuyaActivationService {
     /// The device list's view of every device in one call: online flag, last report time and the
     /// values the cloud kept (the facts the reach model needs).
     func deviceListStates() async throws -> [String: TuyaCloudListState]
-    func roomMap() async throws -> [String: String]
+    func roomPlacements() async throws -> TuyaRoomPlacements
     func productSpecs(productIds: [String]) async throws -> [String: TuyaProductSpec]
     func deviceStatus(deviceId: String) async throws -> TuyaJSONObject
     func deviceSecKey(deviceId: String) async throws -> String?

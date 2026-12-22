@@ -25,15 +25,21 @@ extension NativeBridge {
         return Reply.ok([("devices", .array(devices))])
     }
 
-    /// Free-text room metadata for any roster device; empty clears it.
-    func handleSetRoom(_ request: TuyaJSONObject) -> TuyaJSONObject {
+    /// Moves a Tuya device upstream first (the account owns its room, so the iPhone and iPad see the
+    /// move and the next cloudsync does not undo it), then mirrors the room into the roster. For any
+    /// other roster device, or with no signed-in account, the room is the roster's own free text and
+    /// empty clears it.
+    func handleSetRoom(_ request: TuyaJSONObject) async -> TuyaJSONObject {
         guard let id = request.string("id"), !id.isEmpty else { return Reply.failure(texts(.missingDeviceId)) }
         guard let room = request.string("room") else { return Reply.failure(texts(.missingRoom)) }
         let stripped = room.trimmingCharacters(in: .whitespacesAndNewlines)
         let limit = config.bridge.roomMaxLength
         if stripped.isEmpty && !room.isEmpty { return Reply.failure(texts.format(.roomEmptyRejected, limit)) }
         if stripped.count > limit { return Reply.failure(texts.format(.roomLength, limit)) }
-        guard entry(id) != nil else { return Reply.failure(texts(.unknownDevice)) }
+        guard let device = entry(id) else { return Reply.failure(texts(.unknownDevice)) }
+        if device.isCloudListed, appAPI.isSessionReady, let refusal = await moveUpstream(id: id, room: stripped) {
+            return refusal
+        }
         do {
             try roster.update { list in
                 for index in list.indices {
@@ -46,6 +52,22 @@ extension NativeBridge {
             return writeFailure(error)
         }
         return Reply.ok([("id", .string(id)), ("room", .string(stripped))])
+    }
+
+    /// Moves a device into the account's room of that name; nil when it moved, else the failure reply.
+    /// The app API has no known way to take a device out of every room (docs/tuya-room-move.md).
+    private func moveUpstream(id: String, room name: String) async -> TuyaJSONObject? {
+        guard !name.isEmpty else { return Reply.failure(texts(.cloudRoomRequired)) }
+        guard let account = await appAPI.account() else { return Reply.failure(texts(.cloudRoomFailed)) }
+        do {
+            guard let room = try await account.rooms().first(where: { $0.name == name }) else {
+                return Reply.failure(texts(.cloudRoomUnknown))
+            }
+            try await account.moveDevice(deviceId: id, toRoom: room.id)
+            return nil
+        } catch {
+            return Reply.failure(texts(.cloudRoomFailed))
+        }
     }
 
     /// Renames upstream first (the cloud owns names), then mirrors the accepted

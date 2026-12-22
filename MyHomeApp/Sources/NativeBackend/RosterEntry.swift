@@ -23,6 +23,9 @@ public struct RosterEntry: Sendable, Equatable, CustomStringConvertible, CustomD
 
     public var id: String? { raw["id"]?.stringValue }
 
+    /// The Tuya account listed this device at the last sync.
+    public var isCloudListed: Bool { raw["cloud"]?.boolValue == true }
+
     /// The LAN address; an empty string counts as none, as Python truthiness does.
     public var ip: String? {
         guard let text = raw["ip"]?.stringValue, !text.isEmpty else { return nil }

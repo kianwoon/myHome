@@ -60,17 +60,22 @@ extension NativeBridge {
     /// device id -> room name. A roster the App API listed is placed by the App
     /// API; one IoT Core listed goes through the shared dispatch: IoT Core's home
     /// and room endpoints, retried against the App API. An empty map is a valid
-    /// answer (a home with no rooms); a failure just leaves rooms alone.
-    func roomMap(devices: [CloudRosterDevice], source: String) async -> [String: String] {
+    /// answer (a home with no rooms); nil is a failure, which leaves rooms alone.
+    /// IoT Core's walk skips what fails without saying so, so it is never complete.
+    func roomPlacements(devices: [CloudRosterDevice], source: String) async -> TuyaRoomPlacements? {
         if source == Self.appAPISource {
-            guard let account = await appAPI.account(), let mapping = try? await account.roomMap() else { return [:] }
-            return mapping
+            return try? await appAPI.account()?.roomPlacements()
         }
-        let outcome: RemoteOutcome<[String: String]> = await remote(
-            iot: { await self.iotRoomMap($0, devices: devices) },
-            appAPI: { try await $0.roomMap() })
-        if case .value(let mapping, _) = outcome { return mapping }
-        return [:]
+        let outcome: RemoteOutcome<TuyaRoomPlacements> = await remote(
+            iot: { client in
+                switch await self.iotRoomMap(client, devices: devices) {
+                case .value(let mapping): return .value(TuyaRoomPlacements(rooms: mapping, complete: false))
+                case .failure(let failure): return .failure(failure)
+                }
+            },
+            appAPI: { try await $0.roomPlacements() })
+        if case .value(let placements, _) = outcome { return placements }
+        return nil
     }
 
     /// bridge.py `_primary_room_map`: the account uid from the roster (one detail

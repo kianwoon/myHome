@@ -120,6 +120,61 @@ final class BridgeCloudCommandTests: XCTestCase {
         XCTAssertEqual(second["total"] as? Int, 2)
     }
 
+    private func room(of id: String, _ rig: BridgeRig) async throws -> String? {
+        let listed = try await rig.send(["cmd": "list"])
+        return (listed["devices"] as? [[String: Any]])?.first { $0["id"] as? String == id }?["room"] as? String
+    }
+
+    /// The Kitchen Fan case: added again, it is in no room upstream while this Mac still had the old one.
+    func testCloudSyncDropsARoomTheAccountNoLongerHas() async throws {
+        // A category the account does not own is never pruned for being missing from its list.
+        let light = TuyaJSON.object(TuyaJSONObject([("id", .string("light")), ("category", .string("briturn"))]))
+        let rig = try signedInRig(devices: [Fixture.device(id: "dev1"), light])
+        rig.cloud.deviceList = [cloudDevice("dev1")]
+        _ = try await rig.send(["cmd": "setroom", "id": "dev1", "room": "Hall"])
+        _ = try await rig.send(["cmd": "setroom", "id": "light", "room": "Hall"])
+        rig.cloud.roomsComplete = false
+        _ = try await rig.send(["cmd": "cloudsync"])
+        let partial = try await room(of: "dev1", rig)
+        XCTAssertEqual(partial, "Hall", "a partial read must not drop a room")
+        rig.cloud.roomsComplete = true
+        let reply = try await rig.send(["cmd": "cloudsync"])
+        XCTAssertEqual(reply["rooms"] as? Int, 1)
+        let dropped = try await room(of: "dev1", rig)
+        XCTAssertNil(dropped)
+        let own = try await room(of: "light", rig)
+        XCTAssertEqual(own, "Hall", "a device that is not the account's keeps its own room")
+    }
+
+    func testSetRoomMovesATuyaDeviceInTheAccount() async throws {
+        let rig = try signedInRig()
+        rig.cloud.deviceList = [cloudDevice("dev1")]
+        rig.cloud.rooms = ["dev1": "Hall"]
+        _ = try await rig.send(["cmd": "cloudsync"])
+        let reply = try await rig.send(["cmd": "setroom", "id": "dev1", "room": "Kitchen"])
+        XCTAssertEqual(reply["ok"] as? Bool, true)
+        XCTAssertEqual(rig.cloud.moved, ["dev1": 70])
+        let now = try await room(of: "dev1", rig)
+        XCTAssertEqual(now, "Kitchen")
+    }
+
+    func testSetRoomKeepsTheOldRoomWhenTheAccountDoesNotMoveIt() async throws {
+        let rig = try signedInRig()
+        rig.cloud.deviceList = [cloudDevice("dev1")]
+        rig.cloud.rooms = ["dev1": "Hall"]
+        _ = try await rig.send(["cmd": "cloudsync"])
+        let unknown = try await rig.send(["cmd": "setroom", "id": "dev1", "room": "Attic"])
+        XCTAssertEqual(unknown["error"] as? String, rig.config.texts(.cloudRoomUnknown))
+        let cleared = try await rig.send(["cmd": "setroom", "id": "dev1", "room": ""])
+        XCTAssertEqual(cleared["error"] as? String, rig.config.texts(.cloudRoomRequired))
+        rig.cloud.moveFails = true
+        let refused = try await rig.send(["cmd": "setroom", "id": "dev1", "room": "Kitchen"])
+        XCTAssertEqual(refused["error"] as? String, rig.config.texts(.cloudRoomFailed))
+        XCTAssertTrue(rig.cloud.moved.isEmpty)
+        let now = try await room(of: "dev1", rig)
+        XCTAssertEqual(now, "Hall")
+    }
+
     func testCloudSyncEmptyListIsAnError() async throws {
         let rig = try signedInRig()
         rig.iot.route("GET", "associated-users/devices", #"{"success": true, "result": {"devices": [], "has_more": false}}"#)

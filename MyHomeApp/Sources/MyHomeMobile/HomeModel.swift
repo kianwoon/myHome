@@ -33,10 +33,11 @@ final class HomeModel: ObservableObject {
     private var models: [String: DeviceModel] = [:]
     private var forwards: [String: AnyCancellable] = [:]
     /// Last successfully loaded lookups, kept across failed refreshes.
-    /// {device id: room name}, kept across launches. Each fresh room map is
-    /// merged over it: the cloud call skips any room whose own request fails,
-    /// and those devices must not fall into "Other" for that refresh.
-    private var rooms: [String: String]
+    /// {device id: room name}, kept across launches. Each fresh read is merged
+    /// over it (`TuyaRoomPlacements`): a room whose own request failed must not
+    /// drop its devices into "Other" for that refresh, but a complete read that
+    /// leaves a device out does, as every other app shows it.
+    private(set) var rooms: [String: String]
     private var online: [String: Bool] = [:]
     /// What the last device list said about each device: its last report and the values it kept.
     /// Kept across failed refreshes; handed to each model, which keeps them as reach facts.
@@ -90,7 +91,7 @@ final class HomeModel: ObservableObject {
             // A failed lookup keeps the last known values rather than wiping them.
             var decorationError: Error?
             do {
-                rooms.merge(try await service.roomMap()) { $1 }
+                rooms = try await service.roomPlacements().merged(over: rooms, listed: devices.map(\.id))
                 defaults.set(rooms, forKey: Self.roomsDefaultsKey)
             } catch { decorationError = error }
             do {

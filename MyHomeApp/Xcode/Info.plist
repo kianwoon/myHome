@@ -484,6 +484,12 @@
 				<string>devices write failed: </string>
 				<key>cloudRenameFailed</key>
 				<string>cloud rename failed</string>
+				<key>cloudRoomRequired</key>
+				<string>A Tuya device can be moved to another room, but not taken out of every room.</string>
+				<key>cloudRoomUnknown</key>
+				<string>That room isn't in your Tuya account, so this device can't be moved there.</string>
+				<key>cloudRoomFailed</key>
+				<string>Couldn't move it: your Tuya account didn't accept the change. It's still in its old room.</string>
 				<key>signinRequired</key>
 				<string>signin_required</string>
 				<key>appAPINotConfigured</key>

@@ -29,7 +29,9 @@ extension TuyaBLERouter: TuyaBluetoothRouting {}
 /// tests substitute a fake, so no command test ever reaches the cloud.
 public protocol CloudAccount: Sendable {
     func devices() async throws -> [TuyaDevice]
-    func roomMap() async throws -> [String: String]
+    func roomPlacements() async throws -> TuyaRoomPlacements
+    func rooms() async throws -> [TuyaRoom]
+    func moveDevice(deviceId: String, toRoom roomId: Int) async throws
     func deviceStatus(deviceId: String) async throws -> TuyaJSONObject
     /// The Bluetooth Security V2 key of a device (a secret); nil when the cloud record has none.
     func deviceSecKey(deviceId: String) async throws -> String?

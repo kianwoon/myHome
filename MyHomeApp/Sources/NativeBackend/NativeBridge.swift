@@ -79,7 +79,7 @@ public final class NativeBridge: @unchecked Sendable {
         case "status": return await withDeviceId(request) { await self.handleStatus($0) }
         case "set": return await withDeviceId(request) { await self.handleSet($0, dps: request["dps"], deadline: Self.setDeadline(request[Self.setDeadlineKey])) }
         case "rename": return await handleRename(request)
-        case "setroom": return handleSetRoom(request)
+        case "setroom": return await handleSetRoom(request)
         case "rescan": return await handleRescan(request)
         case "cloudsync": return await handleCloudSync()
         case "cloudstatus": return await handleCloudStatus(request)

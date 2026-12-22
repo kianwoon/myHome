@@ -83,3 +83,28 @@ public struct TuyaRoom: Sendable, Hashable, Identifiable {
         self.name = name
     }
 }
+
+/// Which room the cloud says each device is in, {device id: room name}.
+public struct TuyaRoomPlacements: Sendable, Equatable {
+    public let rooms: [String: String]
+    /// Every room answered, so a device missing from `rooms` is in no room.
+    public let complete: Bool
+
+    public init(rooms: [String: String], complete: Bool) {
+        self.rooms = rooms
+        self.complete = complete
+    }
+
+    /// Whether the cloud says this device is in no room (a partial read never says so).
+    public func isUnplaced(_ deviceId: String) -> Bool {
+        complete && rooms[deviceId] == nil
+    }
+
+    /// The remembered rooms brought up to date. A `listed` device the cloud places nowhere loses its
+    /// remembered room; one that is not on the account keeps it, for when it is added again.
+    public func merged(over remembered: [String: String], listed: [String]) -> [String: String] {
+        var result = remembered.merging(rooms) { $1 }
+        for id in listed where isUnplaced(id) { result[id] = nil }
+        return result
+    }
+}

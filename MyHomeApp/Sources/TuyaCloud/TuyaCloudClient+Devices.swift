@@ -80,20 +80,29 @@ extension TuyaCloudClient {
     /// {device id: room name} from the home and room list calls. A failing
     /// room is skipped (as in Python); only the home list can throw.
     public func roomMap() async throws -> [String: String] {
+        try await roomPlacements().rooms
+    }
+
+    /// `roomMap` plus whether every room answered. Only a complete read says that a device it
+    /// leaves out is in no room.
+    public func roomPlacements() async throws -> TuyaRoomPlacements {
         let locations = try await deviceCall(TuyaCall("tuya.m.location.list", version: config.apiVersion))
         guard let homes = locations.arrayValue else { throw TuyaCloudError.badResponse() }
         var mapping: [String: String] = [:]
+        var complete = true
         for home in homes {
             guard let groupId = home.objectValue?["groupId"], groupId.isTruthy else { continue }
             let roomList = try? await deviceCall(TuyaCall(
                 "thing.m.room.list", version: Self.roomListVersion,
                 payload: ["gid": groupId]))
+            if roomList?.arrayValue == nil { complete = false }
             for room in roomList?.arrayValue ?? [] {
                 guard let object = room.objectValue, let roomId = object["id"], !roomId.isNull,
                       let roomName = object["name"]?.stringValue, !roomName.isEmpty else { continue }
                 let data = try? await deviceCall(TuyaCall(
                     "m.life.app.room.data.list", version: Self.roomDataVersion,
                     payload: ["roomId": roomId, "gid": groupId]))
+                if data?.objectValue == nil { complete = false }
                 for member in data?.objectValue?["deviceSortList"]?.arrayValue ?? [] {
                     guard let entry = member.objectValue, entry["bizType"] == .int(Self.roomDeviceBizType),
                           let deviceId = entry["bizId"]?.stringValue, !deviceId.isEmpty else { continue }
@@ -101,7 +110,7 @@ extension TuyaCloudClient {
                 }
             }
         }
-        return mapping
+        return TuyaRoomPlacements(rooms: mapping, complete: complete)
     }
 
     // MARK: - Device actions

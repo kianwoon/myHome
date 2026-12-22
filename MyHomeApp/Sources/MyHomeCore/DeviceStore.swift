@@ -1528,7 +1528,7 @@ public final class DeviceStore: ObservableObject {
                 "cmd": "setroom",
                 "id": id,
                 "room": value
-            ], timeout: 10)
+            ], timeout: 20)
             guard reply["ok"] as? Bool == true else {
                 statusErrors[id] = reply["error"] as? String ?? "Room assign failed."
                 return false

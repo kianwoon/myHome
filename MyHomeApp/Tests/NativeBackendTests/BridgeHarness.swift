@@ -67,7 +67,21 @@ final class FakeCloud: CloudAccount, @unchecked Sendable {
         if failing { throw Failure() }
         return deviceList
     }
-    func roomMap() async throws -> [String: String] { log("roomMap"); return rooms }
+    /// Whether `roomPlacements` says every room answered.
+    var roomsComplete = true
+    /// The account's rooms `moveDevice` can target.
+    var roomList: [TuyaRoom] = [TuyaRoom(id: 70, name: "Kitchen")]
+    var moveFails = false
+    private(set) var moved: [String: Int] = [:]
+    func roomPlacements() async throws -> TuyaRoomPlacements {
+        log("roomPlacements"); return TuyaRoomPlacements(rooms: rooms, complete: roomsComplete)
+    }
+    func rooms() async throws -> [TuyaRoom] { log("rooms"); return roomList }
+    func moveDevice(deviceId: String, toRoom roomId: Int) async throws {
+        log("moveDevice")
+        if moveFails { throw Failure() }
+        lock.lock(); moved[deviceId] = roomId; lock.unlock()
+    }
     func deviceStatus(deviceId: String) async throws -> TuyaJSONObject {
         log("deviceStatus")
         guard let dps = statusDPS else { throw Failure() }
