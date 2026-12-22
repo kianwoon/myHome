@@ -1,4 +1,5 @@
 import Foundation
+import KEFControl
 import TuyaCloud
 
 /// Runs a scene's steps one after another, in the listed order. Never in
@@ -85,7 +86,27 @@ struct SceneRunner {
         case .power(let on): return status(await toolbox.setPower(target, on: on), target: target)
         case .datapoint(let dpId, let value): return await write(dpId, value, to: target, toolbox: toolbox)
         case .light(let look): return await adjust(look, target: target, toolbox: toolbox)
+        case .input(let input): return await write(.input(KEFInput(wireValue: input)), to: target)
+        case .volume(let level): return await write(.volume(level), to: target)
+        case .mute(let muted): return await write(.mute(muted), to: target)
         case .wait, .unsupported: return .failed(.cannotDo)
+        }
+    }
+
+    /// One speaker command, through the speaker model's own write and read-back.
+    private func write(_ action: KEFAction, to target: HomeTarget) async -> SceneStepStatus {
+        guard let id = SceneOptions(context: context).speakerId(target) else { return .failed(.cannotDo) }
+        switch await context.speakers.write(id, action) {
+        case .confirmed, .superseded: return .done
+        case .mismatch, .unconfirmed: return .unconfirmed
+        case .failed(let error):
+            switch error {
+            case .standbyBlocksWrite: return .failed(.standby)
+            case .volumeOutOfRange, .unsupportedInput, .unsupportedModel: return .failed(.cannotDo)
+            case .rejected, .authenticationRequired: return .failed(.refused)
+            case .invalidAddress, .timeout, .unreachable, .malformedResponse:
+                return .failed(context.speakers.hasFailed(id) ? .offline : .noResponse)
+            }
         }
     }
 

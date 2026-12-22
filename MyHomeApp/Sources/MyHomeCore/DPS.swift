@@ -7,7 +7,7 @@ import Foundation
 /// enum string, or even an array/object. Decoding never throws on shape, so
 /// unexpected payloads fall through to a readable raw rendering instead of
 /// crashing a force-cast.
-public enum DPSValue: Codable, Hashable, CustomStringConvertible {
+public enum DPSValue: Codable, Hashable, Sendable, CustomStringConvertible {
     case bool(Bool)
     case number(Double)
     case string(String)

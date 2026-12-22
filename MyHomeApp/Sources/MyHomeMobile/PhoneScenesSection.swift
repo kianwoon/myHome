@@ -47,7 +47,7 @@ struct PhoneScenesSection: View {
         let running = runs.runningId == item.id
         let detail = running
             ? String(localized: "scenes.running \(runs.runningStep ?? 1) \(item.steps.count)")
-            : String(localized: "scenes.actions \(item.steps.count)")
+            : String(localized: "scenes.actions \(item.actionCount)")
         // Tapping the running scene stops it.
         return Button { if running { runs.stop() } else { runs.start(item) } } label: {
             face(icon: item.icon ?? scene.defaultIcon, name: item.displayName, detail: detail)

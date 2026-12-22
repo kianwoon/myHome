@@ -1,0 +1,102 @@
+import XCTest
+@testable import HomeSync
+
+/// An app that only has scenes (the Mac).
+@MainActor
+private final class ScenesOnly: SyncStores {
+    var scenes: [String: Data] = [:]
+    func syncState() -> SyncLocalState { SyncLocalState(scenes: scenes) }
+    func applySynced(_ merged: SyncDocument) {
+        let changes = merged.sceneChanges
+        for change in changes.live { scenes[change.id.uuidString] = change.json }
+        for id in changes.deleted { scenes[id.uuidString] = nil }
+    }
+    var syncBackupKeys: [String] { [] }
+}
+
+/// Whole rounds through a real file in a temporary folder.
+@MainActor
+final class HomeSyncEngineTests: XCTestCase {
+    private var folder: URL!
+    // A quiet time longer than the test: only the rounds awaited here run.
+    private let info: [String: Any] = [SyncConfig.fileNameKey: "sync-test.json", SyncConfig.debounceKey: 3600.0]
+    private var file: URL { folder.appendingPathComponent("sync-test.json") }
+
+    override func setUpWithError() throws {
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("HomeSyncEngineTests-\(UUID())")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    override func tearDown() { try? FileManager.default.removeItem(at: folder) }
+
+    private func makeDevice() throws -> (engine: HomeSyncEngine, ledger: SyncLedger, stores: ScenesOnly) {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "HomeSyncEngineTests-\(UUID())"))
+        let ledger = SyncLedger(defaults: defaults)
+        let stores = ScenesOnly()
+        let engine = HomeSyncEngine(config: try XCTUnwrap(SyncConfig(info: info)), ledger: ledger, stores: stores, defaults: defaults)
+        // The bookmark is what chooseFolder saves; set directly so each round is awaited here.
+        defaults.set(try folder.bookmarkData(), forKey: HomeSyncEngine.bookmarkKey)
+        return (engine, ledger, stores)
+    }
+
+    func testARecordedEditBeatsAnOlderOneAndAnUnrecordedCopy() async throws {
+        let id = UUID()
+        let old = Data(#"{"name":"four"}"#.utf8), new = Data(#"{"name":"six"}"#.utf8)
+        let phone = try makeDevice(), mac = try makeDevice()
+        phone.stores.scenes = [id.uuidString: old]
+        phone.ledger.noteScene(id: id, json: old)
+        mac.stores.scenes = [id.uuidString: new]
+        mac.ledger.noteScene(id: id, json: new)
+        for device in [phone, mac, phone] { await device.engine.sync() }
+        XCTAssertNil(phone.engine.failure)
+        XCTAssertEqual(phone.stores.scenes, [id.uuidString: new])
+        XCTAssertEqual(mac.stores.scenes, [id.uuidString: new])
+
+        let pad = try makeDevice()
+        pad.stores.scenes = [id.uuidString: old]
+        await pad.engine.sync()
+        XCTAssertEqual(pad.stores.scenes, [id.uuidString: new], "a copy with no recorded edit gives way")
+    }
+
+    func testAnAppWithOnlyScenesPassesTheRestOnUntouched() async throws {
+        let stamp = Date(timeIntervalSince1970: 1_765_000_000)
+        let on = SyncRecord(value: true, modifiedAt: stamp, deviceID: "phone")
+        let room = SyncRecord(value: "Study", modifiedAt: stamp, deviceID: "phone")
+        let name = SyncRecord(value: "Desk", modifiedAt: stamp, deviceID: "phone")
+        let remote = SyncDocument(favorites: ["tuya:a": on], keepOn: ["tuya:b": on], assignments: ["g": room], aliases: ["l": name])
+        try SyncCodec.encode(remote).write(to: file)
+
+        let mac = try makeDevice()
+        let id = UUID()
+        mac.stores.scenes = [id.uuidString: Data(#"{"name":"new"}"#.utf8)]
+        mac.ledger.noteScene(id: id, json: mac.stores.scenes[id.uuidString])
+        await mac.engine.sync()
+        mac.ledger.noteScene(id: id, json: nil)
+        mac.stores.scenes = [:]
+        await mac.engine.sync()
+
+        let written = try SyncCodec.decode(Data(contentsOf: file))
+        XCTAssertEqual(written.favorites, remote.favorites)
+        XCTAssertEqual(written.keepOn, remote.keepOn)
+        XCTAssertEqual(written.assignments, remote.assignments)
+        XCTAssertEqual(written.aliases, remote.aliases)
+        XCTAssertEqual(written.sceneChanges.deleted, [id])
+    }
+
+    func testAnUnreadableFileChangesNothing() async throws {
+        try Data("not a sync file".utf8).write(to: file)
+        let mac = try makeDevice()
+        let scenes = [UUID().uuidString: Data("{}".utf8)]
+        mac.stores.scenes = scenes
+        await mac.engine.sync()
+        XCTAssertEqual(mac.engine.failure, .couldntRead)
+        XCTAssertEqual(mac.stores.scenes, scenes)
+        XCTAssertEqual(try Data(contentsOf: file), Data("not a sync file".utf8))
+    }
+
+    func testConfigNeedsBothKeys() {
+        XCTAssertNil(SyncConfig(info: nil))
+        XCTAssertNil(SyncConfig(info: [SyncConfig.fileNameKey: "a.json"]))
+        XCTAssertNil(SyncConfig(info: [SyncConfig.fileNameKey: "", SyncConfig.debounceKey: 1]))
+    }
+}

@@ -40,8 +40,11 @@ public struct SyncRecord<Value: Codable & Equatable>: Codable, Equatable {
 /// Favorites and Keep on are a bool per item key; assignments a room per group id (nil = back to its own
 /// room); scenes the scene's JSON per scene UUID, carried as opaque bytes; aliases a name per light id.
 public struct SyncDocument: Codable, Equatable {
-    /// The only layout this build reads or writes. A file with another version is left alone.
-    public static let currentVersion = 1
+    /// The layout this build writes. 2: a scene may hold speaker steps and the Mac's phrases and times,
+    /// which a build that only knows 1 would drop when it saves; such a build leaves a newer file alone.
+    public static let currentVersion = 2
+    /// The layouts this build reads. A file with another version is left alone.
+    public static let readableVersions = 1...currentVersion
 
     public var version: Int
     public var favorites: [String: SyncRecord<Bool>]
@@ -103,7 +106,7 @@ public enum SyncCodec {
 
     public static func decode(_ data: Data) throws -> SyncDocument {
         guard let header = try? JSONDecoder().decode(Header.self, from: data) else { throw Failure.unreadable }
-        guard header.version == SyncDocument.currentVersion else { throw Failure.unsupportedVersion(header.version) }
+        guard SyncDocument.readableVersions.contains(header.version) else { throw Failure.unsupportedVersion(header.version) }
         guard let document = try? JSONDecoder().decode(SyncDocument.self, from: data) else { throw Failure.unreadable }
         return document
     }

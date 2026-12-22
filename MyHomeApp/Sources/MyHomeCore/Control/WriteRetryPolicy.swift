@@ -38,7 +38,7 @@ public struct WriteRetryPolicy: Equatable, Sendable {
     /// Exhaustive on purpose: a new command must decide explicitly.
     public static func isIdempotent(_ command: DeviceCommand) -> Bool {
         switch command {
-        case .power, .level, .color, .colorTemperature, .mode, .fanSpeed, .cover, .volume, .mute, .input:
+        case .power, .level, .color, .colorTemperature, .mode, .fanSpeed, .cover, .volume, .mute, .input, .datapoint:
             return true
         case .play, .playback:
             // Starting a stream twice restarts or re-queues it; "resume" after

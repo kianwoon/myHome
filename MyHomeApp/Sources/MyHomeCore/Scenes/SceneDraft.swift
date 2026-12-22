@@ -13,6 +13,8 @@ import Foundation
 public enum SceneDraftItem {
     case device(String, DeviceCommand)
     case wait(Int)
+    /// A step the Mac only keeps for the user's other devices: it goes back in place, untouched.
+    case kept(SceneStep)
 }
 
 public struct SceneDraft: Equatable, Sendable {
@@ -52,6 +54,10 @@ public struct SceneDraft: Equatable, Sendable {
                 steps += collapse(singles, controller: controller)
                 singles = []
                 steps.append(.wait(seconds: seconds))
+            case .kept(let step):
+                steps += collapse(singles, controller: controller)
+                singles = []
+                steps.append(step)
             case .device(let target, let command):
                 guard controller.sceneOptions(forTarget: target) != nil else {
                     unsupported.append(unknownTargetText(target, controller: controller))
@@ -139,7 +145,7 @@ public struct SceneDraft: Equatable, Sendable {
         var byDevice: [String: [String]] = [:]
         for step in steps {
             if byDevice[step.deviceId] == nil { order.append(step.deviceId) }
-            byDevice[step.deviceId, default: []].append(phrase(step.action))
+            byDevice[step.deviceId, default: []].append(phrase(controller.shownAction(for: step)))
         }
         return order.map { id in
             // allow-hardcode: spoken UI copy for a step whose device is gone.

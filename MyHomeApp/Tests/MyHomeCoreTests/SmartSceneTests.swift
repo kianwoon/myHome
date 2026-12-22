@@ -55,7 +55,7 @@ final class SmartSceneModelTests: XCTestCase {
         let decoded = try JSONDecoder().decode(HomeScene.self, from: JSONEncoder().encode(scene))
         XCTAssertEqual(decoded, scene)
         XCTAssertEqual(decoded.steps.map(\.action.command), [.cover(.open), .cover(.stop)])
-        XCTAssertEqual(SceneAction.cover(.close).capability, .openClose)
+        XCTAssertEqual(SceneAction.cover(.close).command?.capability, .openClose)
         XCTAssertEqual(SceneAction(.cover(.close)), .cover(.close))
         XCTAssertNil(SceneAction(.color(RGB(red: 1, green: 2, blue: 3))))
         XCTAssertNil(SceneAction(.colorTemperature(30)))

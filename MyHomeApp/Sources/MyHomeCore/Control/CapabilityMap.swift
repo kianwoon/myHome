@@ -180,7 +180,48 @@ public enum CapabilityMap {
             // never writes; colour stays Briturn-only until a verified encoder
             // exists.
             return .failure(.unsupported(.color))
+
+        case .datapoint(let dpId, let value):
+            return datapointPlan(dpId, value, profile: profile)
         }
+    }
+
+    /// A data point written as given: only one the device's own spec declares writable, and only a
+    /// value that fits it.
+    private static func datapointPlan(_ dpId: String, _ value: DPSValue, profile: DeviceProfile) -> Result<WritePlan, Rejection> {
+        guard !profile.state.capabilities.isEmpty else { return .failure(.needsStatus(.datapoint)) }
+        guard let declared = capability(profile, dpId: dpId), declared.isWritable else { return .failure(.unsupported(.datapoint)) }
+        switch (declared.kind, value) {
+        case (.boolean, .bool):
+            break
+        case (.enumeration, .string(let option)):
+            guard declared.range.contains(option) else { return .failure(.unknownMode(option, options: declared.range)) }
+        case (.integer, .number(let number)):
+            if let lower = declared.minValue, let upper = declared.maxValue, number < lower || number > upper {
+                return .failure(.outOfRange(.datapoint, lower: Int(lower), upper: Int(upper)))
+            }
+        default:
+            return .failure(.unsupported(.datapoint))
+        }
+        return .success(.tuya(dpId: dpId, value: value))
+    }
+
+    /// The everyday command that writes exactly this data point and value on this device ("open" for a
+    /// curtain's action), so a shared step can be shown in the Mac's own words. nil when there is none.
+    public static func everydayCommand(for plan: WritePlan, profile: DeviceProfile) -> DeviceCommand? {
+        guard case .tuya(_, let value) = plan else { return nil }
+        var candidates: [DeviceCommand] = []
+        switch value {
+        case .bool(let on): candidates = [.power(on)]
+        case .string(let option):
+            candidates = CoverAction.allCases.map(DeviceCommand.cover) + [.mode(option)]
+            if let target = fanSpeedTarget(profile) { candidates += (Int(target.range.lowerBound)...Int(target.range.upperBound)).map(DeviceCommand.fanSpeed) }
+        case .number(let number):
+            if let gear = Int(exactly: number) { candidates.append(.fanSpeed(gear)) }
+            candidates += Percent.range.map(DeviceCommand.level)
+        case .array, .object, .null: break
+        }
+        return candidates.first { Self.plan($0, for: profile) == .success(plan) }
     }
 
     /// The published-state condition that proves a plan landed.
@@ -235,6 +276,7 @@ public enum CapabilityMap {
         case .volume: return .failure(.unsupported(.volume))
         case .mute: return .failure(.unsupported(.mute))
         case .input: return .failure(.unsupported(.input))
+        case .datapoint: return .failure(.unsupported(.datapoint))
         }
     }
 
@@ -257,6 +299,7 @@ public enum CapabilityMap {
         case .mode: return .failure(.unsupported(.mode))
         case .fanSpeed: return .failure(.unsupported(.fanSpeed))
         case .cover: return .failure(.unsupported(.openClose))
+        case .datapoint: return .failure(.unsupported(.datapoint))
         case .play(let spoken):
             guard let preset = CastRadioPreset.resolve(spoken, in: profile.castPresets, lastPlayed: profile.castLastPlayed), let source = preset.source else {
                 // No saved station: any non-generic phrase becomes a YouTube search ("play jazz music").
@@ -302,6 +345,7 @@ public enum CapabilityMap {
         case .mode: return .failure(.unsupported(.mode))
         case .fanSpeed: return .failure(.unsupported(.fanSpeed))
         case .cover: return .failure(.unsupported(.openClose))
+        case .datapoint: return .failure(.unsupported(.datapoint))
         case .play, .playback: return .failure(.unsupported(.media))
         }
     }

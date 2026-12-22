@@ -6,6 +6,7 @@
 //
 // Named HomeScene (not Scene) because SwiftUI.Scene is in scope in the app target.
 import Foundation
+import HomeSync
 
 /// The commands a scene step may carry: a Codable, editor-friendly subset of
 /// DeviceCommand (no colour or media — those have no scene editor yet).
@@ -20,8 +21,14 @@ public enum SceneAction: Equatable, Hashable, Codable, Sendable {
     case input(String)
     /// Curtains and blinds. Added after v1: a stored scene without it still decodes.
     case cover(CoverAction)
+    /// A Tuya data point written as given: how the iPhone and iPad save every step that is not power.
+    case datapoint(dpId: String, value: DPSValue)
+    /// A step from another of the user's devices that the Mac cannot run (a light colour, or something
+    /// newer). Its JSON is kept as it came, so saving the scene here does not take it away from them.
+    case kept(SyncJSON)
 
-    public var command: DeviceCommand {
+    /// nil for a step the Mac can only keep.
+    public var command: DeviceCommand? {
         switch self {
         case .power(let on): return .power(on)
         case .level(let percent): return .level(percent)
@@ -31,6 +38,8 @@ public enum SceneAction: Equatable, Hashable, Codable, Sendable {
         case .mute(let muted): return .mute(muted)
         case .input(let name): return .input(name)
         case .cover(let action): return .cover(action)
+        case .datapoint(let dpId, let value): return .datapoint(dpId: dpId, value: value)
+        case .kept: return nil
         }
     }
 
@@ -45,11 +54,13 @@ public enum SceneAction: Equatable, Hashable, Codable, Sendable {
         case .mute(let muted): self = .mute(muted)
         case .input(let name): self = .input(name)
         case .cover(let action): self = .cover(action)
+        case .datapoint(let dpId, let value): self = .datapoint(dpId: dpId, value: value)
         case .color, .colorTemperature, .play, .playback: return nil
         }
     }
 
-    public var capability: SemanticCapability { command.capability }
+    // allow-hardcode: UI copy for a step made on another device.
+    public static let keptText = "can't run on this Mac"
 
     /// Short editor / HUD wording: "turn on", "level 50%", "input analog".
     public var summary: String {
@@ -62,6 +73,8 @@ public enum SceneAction: Equatable, Hashable, Codable, Sendable {
         case .mute(let muted): return muted ? "mute" : "unmute"
         case .input(let name): return "input \(KEFInput(wireValue: name).labelOrRaw(name))"
         case .cover(let action): return action.rawValue
+        case .datapoint(_, let value): return "set to \(value.description)"
+        case .kept: return Self.keptText
         }
     }
 }
@@ -111,6 +124,12 @@ public struct SceneStep: Identifiable, Equatable, Hashable, Codable, Sendable {
         target.hasPrefix(groupPrefix) ? String(target.dropFirst(groupPrefix.count)) : nil
     }
 
+    /// How group names are compared, and named in a shared scene: the iPhone keys a group by its
+    /// trimmed, lower-cased name.
+    public static func groupKey(_ group: String) -> String {
+        group.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
     public init(id: UUID = UUID(), deviceId: String, action: SceneAction) {
         self.id = id
         self.deviceId = deviceId
@@ -151,16 +170,21 @@ public struct HomeScene: Identifiable, Equatable, Hashable, Codable, Sendable {
     public var steps: [SceneStep]
     /// "Run automatically" times. Added after v2: a stored scene without the key decodes with none.
     public var triggers: [SceneTrigger]
+    /// What the shared scene holds that the Mac has no use for (the iPhone's icon), kept so saving
+    /// the scene here writes it back. Added after v3: a stored scene without the key has none.
+    public var sharedExtras: [String: SyncJSON]
 
-    public init(id: UUID = UUID(), name: String, phrases: [String] = [], steps: [SceneStep] = [], triggers: [SceneTrigger] = []) {
+    public init(id: UUID = UUID(), name: String, phrases: [String] = [], steps: [SceneStep] = [], triggers: [SceneTrigger] = [],
+                sharedExtras: [String: SyncJSON] = [:]) {
         self.id = id
         self.name = name
         self.phrases = phrases
         self.steps = steps
         self.triggers = triggers
+        self.sharedExtras = sharedExtras
     }
 
-    private enum CodingKeys: String, CodingKey { case id, name, phrases, steps, triggers }
+    private enum CodingKeys: String, CodingKey { case id, name, phrases, steps, triggers, sharedExtras }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -169,6 +193,7 @@ public struct HomeScene: Identifiable, Equatable, Hashable, Codable, Sendable {
         phrases = try container.decodeIfPresent([String].self, forKey: .phrases) ?? []
         steps = try container.decode([SceneStep].self, forKey: .steps)
         triggers = try container.decodeIfPresent([SceneTrigger].self, forKey: .triggers) ?? []
+        sharedExtras = try container.decodeIfPresent([String: SyncJSON].self, forKey: .sharedExtras) ?? [:]
     }
 
     /// Triggers that can fire: enabled with at least one day.

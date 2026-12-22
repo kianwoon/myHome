@@ -1,5 +1,6 @@
 import BriturnCloud
 import Foundation
+import KEFControl
 import TuyaCloud
 
 /// What a scene step can do to a target, read only from the target's own data:
@@ -19,6 +20,8 @@ struct SceneOptions {
         case power
         case datapoint(String)
         case light(LightKind)
+        /// Speakers.
+        case input, volume, mute
     }
 
     /// Targets grouped for a picker: rooms, light groups, then devices, each sorted by name.
@@ -58,7 +61,21 @@ struct SceneOptions {
             if group.supportsWhite { list.append(.light(.white)) }
             if group.supportsColour { list.append(.light(.colour)) }
         }
+        if speakerId(target) != nil { list += [.input, .volume, .mute] }
         return list
+    }
+
+    /// The speaker a step targets; nil for anything else.
+    func speakerId(_ target: HomeTarget?) -> String? {
+        guard case .item(.speaker(let record))? = target else { return nil }
+        return record.id
+    }
+
+    /// The volumes a speaker takes: the configured range, held to the speaker's own ceiling.
+    func volumeRange(_ target: HomeTarget?) -> ClosedRange<Int> {
+        let range = context.speakers.config.volumeRange
+        guard let id = speakerId(target) else { return range.lowerBound...range.upperBound }
+        return range.lowerBound...max(context.speakers.volumeCeiling(id), range.lowerBound)
     }
 
     /// Whether the target has a power switch, regardless of whether it is reachable right now.
@@ -90,6 +107,9 @@ struct SceneOptions {
         case .light(.brightness): return .light(.brightness)
         case .light(.white): return .light(.white)
         case .light(.colour): return .light(.colour)
+        case .input: return .input
+        case .volume: return .volume
+        case .mute: return .mute
         // A wait is not a choice on a target; the editor gives it its own row.
         case .wait, .unsupported: return nil
         }
@@ -102,6 +122,9 @@ struct SceneOptions {
         case .light(.brightness): return String(localized: "scene.choice.brightness")
         case .light(.white): return String(localized: "scene.choice.white")
         case .light(.colour): return String(localized: "scene.choice.colour")
+        case .input: return String(localized: "speaker.input")
+        case .volume: return String(localized: "speaker.volume")
+        case .mute: return String(localized: "speaker.mute")
         }
     }
 
@@ -111,13 +134,22 @@ struct SceneOptions {
         switch choice {
         case .power: return .power(true)
         case .datapoint(let dpId):
-            guard let control = datapoints(for: target).first(where: { $0.dpId == dpId }) else { return .unsupported }
+            guard let control = datapoints(for: target).first(where: { $0.dpId == dpId }) else { return .blank }
             return .datapoint(dpId: dpId, value: ScheduleEditView.defaultValue(for: control))
         case .light(.brightness): return .light(.brightness(percent.upperBound))
         case .light(.white): return .light(.white(cct: (percent.lowerBound + percent.upperBound) / 2, brightness: percent.upperBound))
         case .light(.colour):
             let full = BriturnControlRange.channelMax
             return .light(.colour(hex: BriturnColour.hex((full, full, full)), brightness: percent.upperBound))
+        // A speaker step starts from what the speaker plays and how loud it is now.
+        case .input:
+            let now = speakerId(target).flatMap { context.speakers.state($0)?.input }
+            return (now ?? KEFInput.selectable.first).map { .input($0.wireValue) } ?? .blank
+        case .volume:
+            let range = volumeRange(target)
+            let now = speakerId(target).flatMap { context.speakers.state($0)?.volume }
+            return .volume(now ?? (range.lowerBound + range.upperBound) / 2)
+        case .mute: return .mute(true)
         }
     }
 
@@ -133,6 +165,12 @@ struct SceneOptions {
         case .light(.brightness(let level)): return String(localized: "scene.light.brightness \(level)")
         case .light(.white(let cct, let level)): return String(localized: "scene.light.white \(cct) \(level)")
         case .light(.colour(let hex, let level)): return String(localized: "scene.light.colour \(hex) \(level)")
+        case .input(let input):
+            return String(localized: "scene.summary.datapoint \(title(of: .input, target: target)) \(KEFInput(wireValue: input).label)")
+        case .volume(let level):
+            return String(localized: "scene.summary.datapoint \(title(of: .volume, target: target)) \(String(localized: "scene.percent \(level)"))")
+        case .mute(let muted):
+            return String(localized: "scene.summary.datapoint \(title(of: .mute, target: target)) \(Self.onOff(muted))")
         case .wait(let seconds): return String(localized: "scene.summary.wait \(seconds)")
         case .unsupported: return String(localized: "scene.action.unsupported")
         }

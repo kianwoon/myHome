@@ -37,6 +37,8 @@ public struct HabitCommandRecord: Codable, Equatable, Hashable, Sendable {
         case .volume(let value): self.init(kind: "volume", number: value)
         case .mute(let on): self.init(kind: "mute", number: on ? 1 : 0)
         case .input(let name): self.init(kind: "input", text: name)
+        // Only scenes send these, and scene runs are not logged; it reads back as nothing.
+        case .datapoint(let dpId, _): self.init(kind: "datapoint", text: dpId)
         }
     }
 

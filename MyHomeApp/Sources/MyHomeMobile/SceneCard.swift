@@ -55,7 +55,7 @@ struct SceneCard: View {
     private var detail: String {
         running
             ? String(localized: "scenes.running.step \(runs.runningStep ?? 1) \(scene.steps.count)")
-            : String(localized: "scenes.actions \(scene.steps.count)")
+            : String(localized: "scenes.actions \(scene.actionCount)")
     }
 
     /// The scene's glyph in a translucent circle; on a solid accent circle while the scene runs (a lit

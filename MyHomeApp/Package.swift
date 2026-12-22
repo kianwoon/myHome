@@ -53,8 +53,9 @@ let package = Package(
         // "My Room": picks the room the phone is in from Bluetooth signal strengths (Foundation only,
         // pure, so it can be unit tested). Shared with the iOS app.
         .library(name: "RoomFinder", targets: ["RoomFinder"]),
-        // Merge of the user's synced stores (favorites, Keep on, room assignments, scenes) kept in one
-        // JSON file the iOS app shares between devices (Foundation only, so it can be unit tested).
+        // Sync of the user's stores (favorites, Keep on, room assignments, scenes) through one JSON file
+        // in iCloud Drive: the merge, the engine and the shared scene layout. Shared by Mac, iPhone and
+        // iPad (the Mac takes part with its scenes only). Foundation and Combine, so it can be unit tested.
         .library(name: "HomeSync", targets: ["HomeSync"]),
         // Day/Night look rule (Foundation only, pure): Day between configured local hours, Night
         // otherwise, independent of the system appearance. Shared with the iOS app.
@@ -88,6 +89,7 @@ let package = Package(
                 "HomeAgent",
                 "DayNight",
                 "HomeReach",
+                "HomeSync",
                 // The Swift bridge, the app's only backend (HomeBridgeFactory).
                 "NativeBackend",
                 .product(name: "sherpa-onnx", package: "sherpa-onnx"),
@@ -252,7 +254,7 @@ let package = Package(
         ),
         .testTarget(
             name: "MyHomeCoreTests",
-            dependencies: ["MyHomeCore", "BriturnCloud", "BriturnBLE", "KEFControl", "CastControl", "NativeBackend", "TuyaLocal"],
+            dependencies: ["MyHomeCore", "BriturnCloud", "BriturnBLE", "KEFControl", "CastControl", "NativeBackend", "TuyaLocal", "HomeSync"],
             path: "Tests/MyHomeCoreTests",
             // Jev decision envelopes (shapes from Pop's fixtures, fake ids only).
             resources: [.copy("Fixtures")]

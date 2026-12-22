@@ -1,4 +1,5 @@
 import Foundation
+import HomeSync
 
 /// Which devices / light groups the user starred. Keys are `HomeItem.key`
 /// values (kind-prefixed, so a device and a group can never collide).

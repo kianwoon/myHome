@@ -27,6 +27,9 @@ public enum SemanticCapability: String, CaseIterable, Codable, Hashable, Sendabl
     case mute
     /// Speaker source selection (Wi-Fi, TV, Optical …).
     case input
+    /// One data point written as given (a scene step made on the iPhone or iPad). Never listed as
+    /// something a device "can do": the write is checked against the device's own spec instead.
+    case datapoint
 }
 
 public enum PlaybackAction: String, CaseIterable, Codable, Hashable, Sendable {
@@ -67,6 +70,8 @@ public enum DeviceCommand: Equatable, Hashable, Sendable {
     case mute(Bool)
     /// Spoken/wire input name, validated by CapabilityMap against the speaker's sources.
     case input(String)
+    /// A Tuya data point and its raw value, exactly as a shared scene names them.
+    case datapoint(dpId: String, value: DPSValue)
 
     public var capability: SemanticCapability {
         switch self {
@@ -81,6 +86,7 @@ public enum DeviceCommand: Equatable, Hashable, Sendable {
         case .volume: return .volume
         case .mute: return .mute
         case .input: return .input
+        case .datapoint: return .datapoint
         }
     }
 

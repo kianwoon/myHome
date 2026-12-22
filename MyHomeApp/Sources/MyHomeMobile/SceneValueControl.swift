@@ -1,4 +1,5 @@
 import BriturnCloud
+import KEFControl
 import SwiftUI
 import TuyaCloud
 
@@ -26,6 +27,12 @@ struct SceneValueControl: View {
             }
         case .light(let look):
             lightControl(look)
+        case .input(let input):
+            inputPicker(input)
+        case .volume(let level):
+            percentSlider("speaker.volume", level, in: options.volumeRange(target)) { onChange(.volume($0)) }
+        case .mute(let muted):
+            onOffPicker(muted) { onChange(.mute($0)) }
         case .wait, .unsupported:
             EmptyView()
         }
@@ -37,6 +44,18 @@ struct SceneValueControl: View {
             Text(SceneOptions.onOff(false)).tag(false)
         }
         .pickerStyle(.segmented)
+    }
+
+    // MARK: - Speakers
+
+    /// The same inputs as the speaker's own page, plus the saved one when it is not among them.
+    private func inputPicker(_ saved: String) -> some View {
+        Picker("scene.step.value", selection: Binding(get: { saved }, set: { onChange(.input($0)) })) {
+            if !KEFInput.selectable.contains(where: { $0.wireValue == saved }) {
+                Text(KEFInput(wireValue: saved).label).tag(saved)
+            }
+            ForEach(KEFInput.selectable, id: \.wireValue) { Text($0.label).tag($0.wireValue) }
+        }
     }
 
     // MARK: - Datapoints
@@ -86,11 +105,14 @@ struct SceneValueControl: View {
         }
     }
 
-    private func percentSlider(_ title: LocalizedStringKey, _ level: Int, change: @escaping (Int) -> Void) -> some View {
-        VStack(alignment: .leading) {
+    /// `range` nil = the whole percent range.
+    private func percentSlider(_ title: LocalizedStringKey, _ level: Int, in range: ClosedRange<Int>? = nil,
+                               change: @escaping (Int) -> Void) -> some View {
+        let held = range ?? percent
+        return VStack(alignment: .leading) {
             LabeledContent(title, value: String(localized: "scene.percent \(level)"))
             Slider(value: Binding(get: { Double(level) }, set: { change(Int($0.rounded())) }),
-                   in: Double(percent.lowerBound)...Double(percent.upperBound), step: 1)
+                   in: Double(held.lowerBound)...Double(max(held.upperBound, held.lowerBound + 1)), step: 1)
         }
     }
 

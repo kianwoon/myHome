@@ -129,10 +129,13 @@ extension HousekeeperTools {
         case .success(let found): scene = found
         case .failure(let problem): return .error(problem.message)
         }
-        guard let first = scene.deviceSteps.first else { return .error("\(scene.displayName) has no steps") }
+        guard !scene.deviceSteps.isEmpty else { return .error("\(scene.displayName) has no steps") }
+        guard let command = scene.deviceSteps.lazy.compactMap(\.action.command).first else {
+            return .error("\(scene.displayName) has no step this Mac can run")
+        }
         // The policy over the scene's devices, as one multi-device set would be judged.
         let targets = sceneAssistant.targets(of: scene)
-        if let reason = policy.confirmationReason(for: targets, command: first.action.command, handles: handles) {
+        if let reason = policy.confirmationReason(for: targets, command: command, handles: handles) {
             clearPendingConfirmation()
             return .confirmScene(sceneAssistant.stageRun(scene, reason: reason))
         }
@@ -305,6 +308,7 @@ extension HousekeeperTools {
         for item in items.reversed() {
             switch item {
             case .wait: return false
+            case .kept: continue
             case .device(let target, let command): if target == id && command == .power(true) { return true }
             }
         }

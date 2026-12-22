@@ -145,13 +145,17 @@ final class SceneStagedRun {
             let report: SceneStepReport
             if blocked || Task.isCancelled {
                 report = SceneStepReport(status: .failed(.skipped), deviceName: knownName)
-            } else {
-                report = await executor.executeSceneStep(step.action.command, deviceId: deviceId, origin: origin)
+            } else if let command = step.action.command {
+                report = await executor.executeSceneStep(command, deviceId: deviceId, origin: origin)
                 if let reported = report.deviceName { knownName = reported }
                 // Only a definite failure blocks the device's next steps. A
                 // transport failure with an unknown outcome (a speaker slow to
                 // wake) may still have landed, so the next step is tried.
                 if case .failed(let failure) = report.status, failure != .noResponse { blocked = true }
+            } else {
+                // Made on another device and only kept here: said, never skipped in silence. Nothing
+                // was tried on the device, so its other steps still run.
+                report = SceneStepReport(status: .failed(.cannotDo), deviceName: knownName, detail: step.action.summary)
             }
             outcomes.append((index, SceneStepOutcome(stepId: step.id, deviceId: deviceId, deviceName: knownName ?? SceneRunner.unknownDeviceName,
                                                      action: step.action, status: report.status, detail: report.detail)))

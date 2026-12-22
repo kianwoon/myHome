@@ -1,4 +1,5 @@
 import Foundation
+import HomeSync
 import os
 
 /// The user's scenes, persisted as one JSON blob in UserDefaults. Owned by

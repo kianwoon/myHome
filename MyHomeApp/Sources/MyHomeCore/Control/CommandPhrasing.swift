@@ -21,6 +21,7 @@ public enum CommandPhrasing {
         case .volume(let percent): return "Set \(target) volume to \(percent)%"
         case .mute(let muted): return "\(muted ? "Mute" : "Unmute") \(target)"
         case .input(let name): return "Switch \(target) to \(name)"
+        case .datapoint(_, let value): return "Set \(target) to \(value.description)"
         }
     }
 

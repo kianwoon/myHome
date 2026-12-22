@@ -152,7 +152,7 @@ final class HabitSceneIntegrationTests: XCTestCase {
         }
         let advisor = HabitAdvisor(log: history, dismissals: HabitDismissals(fileURL: nil),
                                    config: { HabitConfig(calendar: self.calendar) },
-                                   sceneSets: { [weak self] in (self?.scenes.scenes ?? []).map { $0.steps.map { ($0.deviceId, $0.action.command) } } },
+                                   sceneSets: { [weak self] in (self?.scenes.scenes ?? []).map { $0.steps.compactMap { step in step.action.command.map { (step.deviceId, $0) } } } },
                                    isEnabled: { true }, debounce: 0.05, maxSuggestions: 5, mineAtLaunch: false)
         await advisor.refresh()
         return advisor
@@ -182,7 +182,7 @@ final class HabitSceneIntegrationTests: XCTestCase {
         }
         let advisor = HabitAdvisor(log: history, dismissals: HabitDismissals(fileURL: nil),
                                    config: { HabitConfig(calendar: self.calendar) },
-                                   sceneSets: { [weak self] in (self?.scenes.scenes ?? []).map { $0.steps.map { ($0.deviceId, $0.action.command) } } },
+                                   sceneSets: { [weak self] in (self?.scenes.scenes ?? []).map { $0.steps.compactMap { step in step.action.command.map { (step.deviceId, $0) } } } },
                                    isEnabled: { true }, debounce: 0.05, maxSuggestions: 5, mineAtLaunch: false)
         await advisor.refresh()
         return advisor

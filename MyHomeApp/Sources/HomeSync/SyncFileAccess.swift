@@ -1,5 +1,4 @@
 import Foundation
-import HomeSync
 
 /// Unresolved iCloud conflict versions of the sync file, kept to mark resolved after a good write.
 final class SyncConflictVersions: @unchecked Sendable {

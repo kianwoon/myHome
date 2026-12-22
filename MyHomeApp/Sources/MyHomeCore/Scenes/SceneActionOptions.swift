@@ -38,7 +38,14 @@ extension DeviceController {
     /// Briturn lights sharing a group (each is named after its room, so six
     /// "study room" lights would read as six identical entries).
     func briturnMembers(ofGroup group: String) -> [Device] {
-        store.devices.filter { store.isBriturn($0) && $0.group == group }
+        let key = SceneStep.groupKey(group)
+        return store.devices.filter { store.isBriturn($0) && $0.group.map(SceneStep.groupKey) == key }
+    }
+
+    /// The device menu's own id for a step's target: a shared scene names a light group in lower case.
+    public func sceneMenuTarget(_ target: String) -> String {
+        guard let group = SceneStep.groupName(of: target), let name = briturnMembers(ofGroup: group).first?.group else { return target }
+        return SceneStep.groupTarget(name)
     }
 
     /// The device menu: one entry per Briturn group ("study room lights (6)"),

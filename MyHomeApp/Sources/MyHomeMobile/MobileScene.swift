@@ -1,10 +1,13 @@
 import BriturnCloud
 import Foundation
+import HomeSync
 import TuyaCloud
 
 /// A named list of steps the user runs with one tap (or by voice). Stored as
 /// JSON, so decoding is forgiving: a missing field takes a default and a step
-/// it cannot read is dropped instead of emptying every scene.
+/// it cannot read is dropped instead of emptying every scene. The same JSON is
+/// shared with the Mac, so what this app does not use (`extras`: the Mac's
+/// phrases and times) is kept and written back.
 struct MobileScene: Codable, Identifiable, Equatable {
     var id: UUID
     var name: String
@@ -12,6 +15,8 @@ struct MobileScene: Codable, Identifiable, Equatable {
     /// SF Symbol name chosen in the editor; nil (and any scene saved before icons) takes the
     /// theme's default icon.
     var icon: String?
+    /// Fields written by another app that this one has no use for.
+    private(set) var extras = SyncExtras()
 
     init(id: UUID = UUID(), name: String = "", steps: [MobileSceneStep] = [], icon: String? = nil) {
         self.id = id
@@ -26,7 +31,10 @@ struct MobileScene: Codable, Identifiable, Equatable {
         return trimmed.isEmpty ? String(localized: "scene.untitled") : trimmed
     }
 
-    private enum Keys: String, CodingKey { case id, name, steps, icon }
+    /// How many actions the scene has, as every app counts them: a wait is not one.
+    var actionCount: Int { steps.filter { !$0.isWait }.count }
+
+    private enum Keys: String, CodingKey, CaseIterable { case id, name, steps, icon }
 
     /// Decodes one step or nothing, so a bad element does not fail the array.
     private struct LossyStep: Decodable {
@@ -41,6 +49,16 @@ struct MobileScene: Codable, Identifiable, Equatable {
         let lossy = (try? container.decodeIfPresent([LossyStep].self, forKey: .steps)) ?? []
         steps = lossy.compactMap(\.step)
         icon = (try? container.decodeIfPresent(String.self, forKey: .icon)).flatMap { $0 }
+        extras = SyncExtras(from: decoder, excluding: Set(Keys.allCases.map(\.rawValue)))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: Keys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try container.encode(steps, forKey: .steps)
+        try container.encodeIfPresent(icon, forKey: .icon)
+        try extras.encode(to: encoder)
     }
 }
 
@@ -73,7 +91,7 @@ struct MobileSceneStep: Codable, Identifiable, Equatable {
         let container = try decoder.container(keyedBy: Keys.self)
         id = (try? container.decodeIfPresent(UUID.self, forKey: .id)) ?? UUID()
         targetKey = (try? container.decodeIfPresent(String.self, forKey: .targetKey)) ?? ""
-        action = (try? container.decodeIfPresent(MobileSceneAction.self, forKey: .action)) ?? .unsupported
+        action = (try? container.decodeIfPresent(MobileSceneAction.self, forKey: .action)) ?? .blank
     }
 }
 
@@ -110,51 +128,72 @@ enum MobileSceneAction: Codable, Equatable {
     case datapoint(dpId: String, value: TuyaJSON)
     /// A light group's brightness, white temperature or colour.
     case light(LightLook)
+    /// A speaker's source, by its wire value ("analog").
+    case input(String)
+    /// A speaker's volume, on its own scale.
+    case volume(Int)
+    /// A speaker muted (true) or unmuted.
+    case mute(Bool)
     /// A pause before the next step. Belongs to no target: its step's `targetKey` is empty.
     case wait(seconds: Int)
-    /// Written by a newer app, or damaged: kept so the user can delete it, never run.
-    case unsupported
+    /// Written by another or a newer app, or damaged. Never run; the JSON is kept as it came, so
+    /// saving the scene here does not take the step away from the app that can run it.
+    case unsupported(SyncJSON)
 
-    private enum Keys: String, CodingKey { case kind, on, dpId, value, look, seconds }
-    private enum Kind: String { case power, datapoint, light, wait }
+    /// No action at all.
+    static let blank = MobileSceneAction.unsupported(.object([:]))
+
+    private enum Keys: String, CodingKey { case kind, on, dpId, value, look, seconds, input, level }
 
     init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: Keys.self)
-        let kind = (try? container.decodeIfPresent(String.self, forKey: .kind)).flatMap { $0 }.flatMap(Kind.init)
-        switch kind {
-        case .power:
-            let on = (try? container.decodeIfPresent(Bool.self, forKey: .on)).flatMap { $0 }
-            self = on.map(MobileSceneAction.power) ?? .unsupported
-        case .datapoint:
-            let dpId = (try? container.decodeIfPresent(String.self, forKey: .dpId)).flatMap { $0 }
-            let value = (try? container.decodeIfPresent(TuyaJSON.self, forKey: .value)).flatMap { $0 }
-            if let dpId = dpId, let value = value { self = .datapoint(dpId: dpId, value: value) } else { self = .unsupported }
-        case .light:
-            let look = (try? container.decodeIfPresent(LightLook.self, forKey: .look)).flatMap { $0 }
-            self = look.map(MobileSceneAction.light) ?? .unsupported
-        case .wait:
-            let seconds = (try? container.decodeIfPresent(Int.self, forKey: .seconds)).flatMap { $0 }
-            self = seconds.map { MobileSceneAction.wait(seconds: $0) } ?? .unsupported
-        case nil:
-            self = .unsupported
+        let raw = try SyncJSON(from: decoder)
+        guard let container = try? decoder.container(keyedBy: Keys.self) else { self = .unsupported(raw); return }
+        func read<Value: Decodable>(_ type: Value.Type, _ key: Keys) -> Value? {
+            (try? container.decodeIfPresent(type, forKey: key)).flatMap { $0 }
         }
+        let known: MobileSceneAction?
+        switch read(String.self, .kind).flatMap(SharedSceneKind.init) {
+        case .power: known = read(Bool.self, .on).map(MobileSceneAction.power)
+        case .datapoint:
+            if let dpId = read(String.self, .dpId), let value = read(TuyaJSON.self, .value) {
+                known = .datapoint(dpId: dpId, value: value)
+            } else { known = nil }
+        case .light: known = read(LightLook.self, .look).map(MobileSceneAction.light)
+        case .input: known = read(String.self, .input).map(MobileSceneAction.input)
+        case .volume: known = read(Int.self, .level).map(MobileSceneAction.volume)
+        case .mute: known = read(Bool.self, .on).map(MobileSceneAction.mute)
+        case .wait: known = read(Int.self, .seconds).map { MobileSceneAction.wait(seconds: $0) }
+        case .mac, nil: known = nil
+        }
+        self = known ?? .unsupported(raw)
     }
 
     func encode(to encoder: Encoder) throws {
+        if case .unsupported(let raw) = self { return try raw.encode(to: encoder) }
         var container = encoder.container(keyedBy: Keys.self)
+        func name(_ kind: SharedSceneKind) throws { try container.encode(kind.rawValue, forKey: .kind) }
         switch self {
         case .power(let on):
-            try container.encode(Kind.power.rawValue, forKey: .kind)
+            try name(.power)
             try container.encode(on, forKey: .on)
         case .datapoint(let dpId, let value):
-            try container.encode(Kind.datapoint.rawValue, forKey: .kind)
+            try name(.datapoint)
             try container.encode(dpId, forKey: .dpId)
             try container.encode(value, forKey: .value)
         case .light(let look):
-            try container.encode(Kind.light.rawValue, forKey: .kind)
+            try name(.light)
             try container.encode(look, forKey: .look)
+        case .input(let input):
+            try name(.input)
+            try container.encode(input, forKey: .input)
+        case .volume(let level):
+            try name(.volume)
+            try container.encode(level, forKey: .level)
+        case .mute(let muted):
+            try name(.mute)
+            try container.encode(muted, forKey: .on)
         case .wait(let seconds):
-            try container.encode(Kind.wait.rawValue, forKey: .kind)
+            try name(.wait)
             try container.encode(seconds, forKey: .seconds)
         case .unsupported:
             break

@@ -7,6 +7,8 @@ enum SceneFailure: Equatable {
     /// The target was already busy with another command.
     case busy
     case refused, offline, cannotDo, notFound
+    /// A speaker that must be on first.
+    case standby
     /// An earlier step on the same target failed, or the run was cancelled.
     case skipped
 
@@ -19,6 +21,7 @@ enum SceneFailure: Equatable {
         case .offline: return String(localized: "scene.phrase.offline")
         case .cannotDo: return String(localized: "scene.phrase.cannotDo")
         case .notFound: return String(localized: "scene.phrase.notFound")
+        case .standby: return String(localized: "scene.phrase.standby")
         case .skipped: return String(localized: "scene.phrase.skipped")
         }
     }

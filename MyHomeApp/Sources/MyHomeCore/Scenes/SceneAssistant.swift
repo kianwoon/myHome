@@ -233,6 +233,7 @@ public final class SceneAssistant: ObservableObject {
         var items = edit.replaceAll ?? expanded(scene.steps)
         for (target, capability) in edit.remove {
             items.removeAll { item in
+                if case .kept(let step) = item { return step.deviceId == target && capability == nil }
                 guard case .device(let id, let command) = item else { return false }
                 return id == target && (capability == nil || command.capability == capability)
             }
@@ -262,7 +263,8 @@ public final class SceneAssistant: ObservableObject {
         // allow-hardcode: spoken UI copy.
         guard draft.hasDeviceSteps else { return .failure(SceneProblem(message: "That would leave \(name) with no steps; delete the scene instead.")) }
         let triggers = Self.editedTriggers(scene.triggers, edit: edit)
-        let updated = HomeScene(id: scene.id, name: name, phrases: phrases, steps: draft.steps, triggers: triggers)
+        let updated = HomeScene(id: scene.id, name: name, phrases: phrases, steps: draft.steps, triggers: triggers,
+                                sharedExtras: scene.sharedExtras)
         staged = .save(updated, replacing: true)
         var preview = Self.withTriggers(Self.withPhrases(draft.preview, phrases: phrases), triggers: triggers)
         // allow-hardcode: spoken UI copy.
@@ -307,9 +309,10 @@ public final class SceneAssistant: ObservableObject {
     private func expanded(_ steps: [SceneStep]) -> [SceneDraftItem] {
         steps.flatMap { step -> [SceneDraftItem] in
             if let seconds = step.waitSeconds { return [.wait(seconds)] }
-            guard let group = SceneStep.groupName(of: step.deviceId) else { return [.device(step.deviceId, step.action.command)] }
+            guard controller.canRun(step), let command = controller.shownAction(for: step).command else { return [.kept(step)] }
+            guard let group = SceneStep.groupName(of: step.deviceId) else { return [.device(step.deviceId, command)] }
             let members = controller.briturnMembers(ofGroup: group)
-            return members.isEmpty ? [.device(step.deviceId, step.action.command)] : members.map { .device($0.id, step.action.command) }
+            return members.isEmpty ? [.device(step.deviceId, command)] : members.map { .device($0.id, command) }
         }
     }
 

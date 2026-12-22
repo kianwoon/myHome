@@ -16,6 +16,8 @@ final class AppServices {
     let assistant: AssistantCoordinator
     /// The user's scenes (Settings → Scenes); spoken, clicked or run from Siri.
     let scenes: SceneStore
+    /// Shares the scenes with the iPhone and iPad through iCloud Drive; nil without the plist keys.
+    let sync: HomeSyncEngine?
     /// Runs scenes at their "Run automatically" times (menu-bar app: armed from launch).
     let scheduler: SceneScheduler
     /// Routines mined from the command log, offered as passive "Save as scene…" cards.
@@ -55,7 +57,11 @@ final class AppServices {
         assistant = AssistantCoordinator(controller: controller,
                                          planner: PlannerFactory.makePlanner(controller: controller, secrets: secrets))
         assistant.jevDecider = PlannerFactory.makeJevDecider(secrets: secrets)
-        scenes = SceneStore()
+        // Every edit is recorded, so scenes can be shared with the iPhone and iPad (Settings → General).
+        let ledger = SyncLedger()
+        scenes = SceneStore(ledger: ledger, coding: controller.sharedSceneCoding)
+        let syncStores = SceneSyncStores(scenes: scenes)
+        sync = SyncConfig(info: Bundle.main.infoDictionary).map { HomeSyncEngine(config: $0, ledger: ledger, stores: syncStores) }
         assistant.scenes = scenes
         scheduler = SceneScheduler(store: scenes, executor: controller)
         // Siri learns scene names from the shortcut parameters.
@@ -65,7 +71,7 @@ final class AppServices {
         controller.habitRecorder = HabitRecorder(log: commandLog)
         let sceneStore = scenes
         let advisor = HabitAdvisor(log: commandLog, sceneSets: {
-            sceneStore.scenes.map { scene in scene.deviceSteps.map { ($0.deviceId, $0.action.command) } }
+            sceneStore.scenes.map { scene in scene.deviceSteps.compactMap { step in step.action.command.map { (step.deviceId, $0) } } }
         })
         habits = advisor
         // A scene saved any way at all (card, voice, editor) takes its routine off the suggestions.
@@ -199,6 +205,19 @@ final class AppServices {
             MainActor.assumeIsolated { self?.wake.setPaused(.sleep, false) }
         }
         startSceneScheduler()
+        startSceneSync()
+    }
+
+    /// Picks up scenes edited on the iPhone or iPad: now, and whenever MyHome comes forward or the Mac wakes.
+    /// An edit made here syncs by itself. Does nothing until a folder is chosen.
+    private func startSceneSync() {
+        guard let sync else { return }
+        let center = NotificationCenter.default
+        let workspace = NSWorkspace.shared.notificationCenter
+        for (source, name) in [(center, NSApplication.didBecomeActiveNotification), (workspace, NSWorkspace.didWakeNotification)] {
+            source.addObserver(forName: name, object: nil, queue: .main) { _ in Task { @MainActor in await sync.sync() } }
+        }
+        Task { await sync.sync() }
     }
 
     // MARK: Voice (shared by the command bar and the hotkey)

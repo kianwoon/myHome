@@ -1,18 +1,18 @@
 import Combine
 import Foundation
-import HomeSync
 import os
 
-/// Where the sync file's name and the quiet time before a sync come from: two keys of `MobileInfo.plist`
-/// (merged into the app's Info.plist). Nothing is assumed when a key is missing: sync is then unavailable.
-struct SyncConfig: Equatable {
-    static let fileNameKey = "MyHomeSyncFileName"
-    static let debounceKey = "MyHomeSyncDebounceSeconds"
+/// Where the sync file's name and the quiet time before a sync come from: two keys of the app's
+/// Info.plist. Nothing is assumed when a key is missing: sync is then unavailable. Every app must
+/// name the same file, or they would not find each other's.
+public struct SyncConfig: Equatable {
+    public static let fileNameKey = "MyHomeSyncFileName"
+    public static let debounceKey = "MyHomeSyncDebounceSeconds"
 
-    let fileName: String
-    let debounceSeconds: TimeInterval
+    public let fileName: String
+    public let debounceSeconds: TimeInterval
 
-    init?(info: [String: Any]?) {
+    public init?(info: [String: Any]?) {
         guard let name = info?[Self.fileNameKey] as? String, !name.isEmpty,
               let debounce = (info?[Self.debounceKey] as? NSNumber)?.doubleValue, debounce >= 0 else { return nil }
         fileName = name
@@ -20,52 +20,55 @@ struct SyncConfig: Equatable {
     }
 }
 
-/// Keeps favorites, Keep on, room assignments, scenes and light names in step with the other device through one JSON
-/// file in a folder the user picked in iCloud Drive (a security-scoped bookmark; no iCloud entitlement).
+/// The app's own stores, as the engine sees them. An app reports only what it holds: anything it has
+/// no store for stays in the ledger and is passed on untouched.
+@MainActor
+public protocol SyncStores: AnyObject {
+    /// What the stores hold right now.
+    func syncState() -> SyncLocalState
+    /// Puts the merged result in the stores, without counting it as a local edit.
+    func applySynced(_ merged: SyncDocument)
+    /// The UserDefaults keys of the stores, copied once before the first sync.
+    var syncBackupKeys: [String] { get }
+}
+
+/// Keeps the user's stores in step with their other devices through one JSON file in a folder the user
+/// picked in iCloud Drive (a bookmark; no iCloud entitlement). Shared by the iPhone, iPad and Mac apps.
 /// Each round: coordinated read -> `SyncMerge.plan` -> apply to the local stores -> coordinated write (only
 /// if the merge changed the file). Any trouble reading skips the round and leaves this device untouched.
 @MainActor
-final class HomeSyncEngine: ObservableObject {
+public final class HomeSyncEngine: ObservableObject {
     /// Why the last round did not complete, in the words the screen shows.
-    enum Failure: Equatable {
+    public enum Failure: String, CaseIterable {
         case folderUnavailable, couldntRead, couldntWrite, waitingForICloud
     }
 
-    static let bookmarkKey = "myhome.sync.folderBookmark"
-    static let folderNameKey = "myhome.sync.folderName"
-    static let lastSyncedKey = "myhome.sync.lastSynced"
-    static let backupKey = "myhome.sync.backup"
+    public static let bookmarkKey = "myhome.sync.folderBookmark"
+    public static let folderNameKey = "myhome.sync.folderName"
+    public static let lastSyncedKey = "myhome.sync.lastSynced"
+    public static let backupKey = "myhome.sync.backup"
 
-    @Published private(set) var folderName: String?
-    @Published private(set) var lastSynced: Date?
-    @Published private(set) var failure: Failure?
-    @Published private(set) var isSyncing = false
+    @Published public private(set) var folderName: String?
+    @Published public private(set) var lastSynced: Date?
+    @Published public private(set) var failure: Failure?
+    @Published public private(set) var isSyncing = false
 
     private let config: SyncConfig
     private let defaults: UserDefaults
     private let ledger: SyncLedger
-    private let favorites: FavoritesStore
-    private let keepOn: KeepOnStore
-    private let assignments: RoomAssignments
-    private let scenes: SceneStore
-    private let briturn: BriturnModel
+    private let stores: SyncStores
     private var debounceTask: Task<Void, Never>?
     private var rerunRequested = false
     private var observer: NSObjectProtocol?
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "", category: "sync")
 
-    var isChosen: Bool { defaults.data(forKey: Self.bookmarkKey) != nil }
+    public var isChosen: Bool { defaults.data(forKey: Self.bookmarkKey) != nil }
 
-    init(config: SyncConfig, ledger: SyncLedger, favorites: FavoritesStore, keepOn: KeepOnStore,
-         assignments: RoomAssignments, scenes: SceneStore, briturn: BriturnModel, defaults: UserDefaults = .standard) {
+    public init(config: SyncConfig, ledger: SyncLedger, stores: SyncStores, defaults: UserDefaults = .standard) {
         self.config = config
         self.defaults = defaults
         self.ledger = ledger
-        self.favorites = favorites
-        self.keepOn = keepOn
-        self.assignments = assignments
-        self.scenes = scenes
-        self.briturn = briturn
+        self.stores = stores
         folderName = defaults.string(forKey: Self.folderNameKey)
         lastSynced = defaults.object(forKey: Self.lastSyncedKey) as? Date
         observer = NotificationCenter.default.addObserver(forName: .syncLocalChange, object: nil, queue: .main) { [weak self] _ in
@@ -79,16 +82,34 @@ final class HomeSyncEngine: ObservableObject {
 
     // MARK: Folder choice
 
-    /// The folder the user picked in the document picker: remember it as a bookmark, then sync.
-    func chooseFolder(_ result: Result<URL, Error>) {
+    // iOS: .minimalBookmark as in Apple's "Providing access to directories"; it has no .withSecurityScope.
+    // Mac: the app is not sandboxed, so a plain bookmark is enough.
+    #if os(macOS)
+    private static let bookmarkOptions: URL.BookmarkCreationOptions = []
+    #else
+    private static let bookmarkOptions: URL.BookmarkCreationOptions = .minimalBookmark
+    #endif
+
+    /// Opens `url` for access, runs nothing when refused. Outside a sandbox (Mac) there is no scope to
+    /// open and the system answers false; the folder is then reachable as it is.
+    private static func beginAccess(_ url: URL) -> (() -> Void)? {
+        if url.startAccessingSecurityScopedResource() { return { url.stopAccessingSecurityScopedResource() } }
+        #if os(macOS)
+        return {}
+        #else
+        return nil
+        #endif
+    }
+
+    /// The folder the user picked: remember it as a bookmark, then sync.
+    public func chooseFolder(_ result: Result<URL, Error>) {
         guard case .success(let url) = result else {
             if case .failure = result { failure = .folderUnavailable }
             return
         }
-        guard url.startAccessingSecurityScopedResource() else { failure = .folderUnavailable; return }
-        defer { url.stopAccessingSecurityScopedResource() }
-        // .minimalBookmark as in Apple's "Providing access to directories"; iOS has no .withSecurityScope.
-        guard let bookmark = try? url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil) else {
+        guard let endAccess = Self.beginAccess(url) else { failure = .folderUnavailable; return }
+        defer { endAccess() }
+        guard let bookmark = try? url.bookmarkData(options: Self.bookmarkOptions, includingResourceValuesForKeys: nil, relativeTo: nil) else {
             failure = .folderUnavailable
             return
         }
@@ -100,7 +121,7 @@ final class HomeSyncEngine: ObservableObject {
     }
 
     /// Forgets the folder. The local stores and the recorded changes stay as they are.
-    func stopSyncing() {
+    public func stopSyncing() {
         debounceTask?.cancel()
         for key in [Self.bookmarkKey, Self.folderNameKey, Self.lastSyncedKey] { defaults.removeObject(forKey: key) }
         folderName = nil
@@ -109,15 +130,15 @@ final class HomeSyncEngine: ObservableObject {
     }
 
     /// The saved folder, opened for access; a stale bookmark is saved again. Nil when it cannot be used.
-    private func openFolder() -> URL? {
+    private func openFolder() -> (url: URL, endAccess: () -> Void)? {
         guard let data = defaults.data(forKey: Self.bookmarkKey) else { return nil }
         var stale = false
         guard let url = try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale),
-              url.startAccessingSecurityScopedResource() else { return nil }
-        if stale, let fresh = try? url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil) {
+              let endAccess = Self.beginAccess(url) else { return nil }
+        if stale, let fresh = try? url.bookmarkData(options: Self.bookmarkOptions, includingResourceValuesForKeys: nil, relativeTo: nil) {
             defaults.set(fresh, forKey: Self.bookmarkKey)
         }
-        return url
+        return (url, endAccess)
     }
 
     // MARK: Triggers
@@ -137,7 +158,7 @@ final class HomeSyncEngine: ObservableObject {
     // MARK: One round
 
     /// Single flight: a call while a round runs asks for one more round afterwards.
-    func sync() async {
+    public func sync() async {
         guard isChosen else { return }
         if isSyncing { rerunRequested = true; return }
         isSyncing = true
@@ -145,7 +166,7 @@ final class HomeSyncEngine: ObservableObject {
         var retriedWrite = false
         repeat {
             rerunRequested = false
-            // The file changed between our read and write (the other device synced at the same time): read again, once.
+            // The file changed between our read and write (another device synced at the same time): read again, once.
             if await runRound() == .writeFailed, !retriedWrite {
                 retriedWrite = true
                 rerunRequested = true
@@ -157,8 +178,8 @@ final class HomeSyncEngine: ObservableObject {
 
     @discardableResult
     private func runRound() async -> RoundResult {
-        guard let folder = openFolder() else { failure = .folderUnavailable; return .done }
-        defer { folder.stopAccessingSecurityScopedResource() }
+        guard let (folder, endAccess) = openFolder() else { failure = .folderUnavailable; return .done }
+        defer { endAccess() }
         backupBeforeFirstSync()
         let access = SyncFileAccess(folder: folder, fileName: config.fileName)
         let outcome = await Task.detached { access.read() }.value
@@ -167,12 +188,13 @@ final class HomeSyncEngine: ObservableObject {
             return .done
         }
         // The local side is built now, after the read, so edits made while it ran are included.
-        let local = SyncMigration.localDocument(ledger: ledger.document, state: localState(), stamp: Date(), deviceID: ledger.deviceID)
+        let local = SyncMigration.localDocument(ledger: ledger.document, state: stores.syncState(), stamp: Date(), deviceID: ledger.deviceID)
         guard case .apply(let merged, let writeNeeded) = SyncMerge.plan(local: local, remote: remote, conflicts: conflicts) else {
             failure = .couldntRead
             return .done
         }
-        apply(merged)
+        stores.applySynced(merged)
+        ledger.replace(with: merged)
         if writeNeeded {
             guard let data = try? SyncCodec.encode(merged) else { failure = .couldntWrite; return .done }
             let wrote = await Task.detached { access.write(data, expectedModified: modified, resolving: conflictVersions) }.value
@@ -187,42 +209,29 @@ final class HomeSyncEngine: ObservableObject {
         return .done
     }
 
-    // MARK: Local stores
-
-    private func localState() -> SyncLocalState {
-        var sceneJSON: [String: Data] = [:]
-        for scene in scenes.scenes { sceneJSON[scene.id.uuidString] = SceneStore.syncJSON(scene) }
-        return SyncLocalState(favorites: favorites.keys, keepOn: keepOn.keys, assignments: assignments.byGroup,
-                              scenes: sceneJSON, aliases: briturn.aliases)
-    }
-
-    /// Puts the merged result in the stores and the ledger, without counting it as a local edit.
-    private func apply(_ merged: SyncDocument) {
-        favorites.applySynced(merged.liveFavorites)
-        keepOn.applySynced(merged.liveKeepOn)
-        assignments.applySynced(merged.liveAssignments)
-        briturn.applySyncedAliases(merged.liveAliases)
-        var upserts: [(at: Date, scene: MobileScene)] = []
-        var deleted = Set<UUID>()
-        for (id, record) in merged.scenes {
-            guard let uuid = UUID(uuidString: id) else { continue }
-            guard let json = record.value else { deleted.insert(uuid); continue }
-            if let scene = try? JSONDecoder().decode(MobileScene.self, from: json) { upserts.append((record.modifiedAt, scene)) }
-        }
-        upserts.sort { ($0.at, $0.scene.id.uuidString) < ($1.at, $1.scene.id.uuidString) }
-        scenes.applySynced(upserts: upserts.map(\.scene), deleted: deleted)
-        ledger.replace(with: merged)
-    }
-
-    /// Before this device's first sync, a copy of the five stores as they are, in a separate key.
+    /// Before this device's first sync, a copy of the stores as they are, in a separate key.
     private func backupBeforeFirstSync() {
         guard defaults.object(forKey: Self.backupKey) == nil else { return }
         var backup: [String: Any] = [:]
-        for key in [FavoritesStore.defaultsKey, KeepOnStore.defaultsKey, RoomAssignments.defaultsKey, SceneStore.defaultsKey,
-                    LightAliasStore.defaultsKey] {
+        for key in stores.syncBackupKeys {
             if let value = defaults.object(forKey: key) { backup[key] = value }
         }
         defaults.set(backup, forKey: Self.backupKey)
         Self.log.info("sync: saved a backup of the stores before the first sync")
+    }
+}
+
+public extension SyncDocument {
+    /// The merged scenes for a store: the live ones oldest change first (so new ones join in a stable
+    /// order) and the ids of the deleted ones. A key that is not a scene id is left out.
+    var sceneChanges: (live: [(id: UUID, json: Data)], deleted: Set<UUID>) {
+        var live: [(at: Date, id: UUID, json: Data)] = []
+        var deleted = Set<UUID>()
+        for (key, record) in scenes {
+            guard let id = UUID(uuidString: key) else { continue }
+            if let json = record.value { live.append((record.modifiedAt, id, json)) } else { deleted.insert(id) }
+        }
+        live.sort { ($0.at, $0.id.uuidString) < ($1.at, $1.id.uuidString) }
+        return (live.map { ($0.id, $0.json) }, deleted)
     }
 }

@@ -11,6 +11,8 @@ import MyHomeCore
 private enum SceneActionKind: String, CaseIterable, Identifiable {
     case powerOn, powerOff, level, fanSpeed, mode, volume, mute, unmute, input
     case coverOpen, coverClose, coverStop
+    /// A step saved on the iPhone or iPad that has no kind of its own here. Shown, never offered.
+    case datapoint, kept
     var id: String { rawValue }
 
     init(_ action: SceneAction) {
@@ -28,6 +30,8 @@ private enum SceneActionKind: String, CaseIterable, Identifiable {
             case .close: self = .coverClose
             case .stop: self = .coverStop
             }
+        case .datapoint: self = .datapoint
+        case .kept: self = .kept
         }
     }
 
@@ -45,10 +49,13 @@ private enum SceneActionKind: String, CaseIterable, Identifiable {
         case .coverOpen: return "Open"
         case .coverClose: return "Close"
         case .coverStop: return "Stop"
+        case .datapoint: return "Set to"
+        case .kept: return SceneAction.keptText
         }
     }
 
-    var capability: SemanticCapability {
+    /// nil for a kind the editor never offers.
+    var capability: SemanticCapability? {
         switch self {
         case .powerOn, .powerOff: return .power
         case .level: return .level
@@ -58,11 +65,13 @@ private enum SceneActionKind: String, CaseIterable, Identifiable {
         case .mute, .unmute: return .mute
         case .input: return .input
         case .coverOpen, .coverClose, .coverStop: return .openClose
+        case .datapoint, .kept: return nil
         }
     }
 
-    /// The kind's starting action for a device, derived from its own ranges and lists.
-    func defaultAction(_ options: SceneActionOptions) -> SceneAction {
+    /// The kind's starting action for a device, derived from its own ranges and lists; nil for a kind
+    /// the editor never offers.
+    func defaultAction(_ options: SceneActionOptions) -> SceneAction? {
         switch self {
         case .powerOn: return .power(true)
         case .powerOff: return .power(false)
@@ -76,6 +85,7 @@ private enum SceneActionKind: String, CaseIterable, Identifiable {
         case .coverOpen: return .cover(.open)
         case .coverClose: return .cover(.close)
         case .coverStop: return .cover(.stop)
+        case .datapoint, .kept: return nil
         }
     }
 }
@@ -170,6 +180,8 @@ struct ScenesSettingsView: View {
                 ForEach(scene.steps) { $step in
                     if step.isWait {
                         waitRow($step, scene: scene)
+                    } else if !controller.canRun(step) {
+                        keptRow(step, scene: scene)
                     } else {
                         stepRow($step, scene: scene)
                     }
@@ -259,24 +271,40 @@ struct ScenesSettingsView: View {
         .buttonStyle(.borderless)
     }
 
+    /// A step made on the iPhone or iPad that the Mac cannot run: named, movable and removable, not editable.
+    private func keptRow(_ step: SceneStep, scene: Binding<HomeScene>) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(controller.sceneDeviceName(step.deviceId) ?? "Missing device")
+            Text(SceneAction.keptText).foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+            Button { move(step.id, by: -1, in: scene) } label: { Image(systemName: "chevron.up") }
+            Button { move(step.id, by: 1, in: scene) } label: { Image(systemName: "chevron.down") }
+            Button { scene.wrappedValue.steps.removeAll { $0.id == step.id } } label: { Image(systemName: "trash") }
+        }
+        .buttonStyle(.borderless)
+    }
+
     private func stepRow(_ step: Binding<SceneStep>, scene: Binding<HomeScene>) -> some View {
+        // The step in the Mac's own words; it is only rewritten when the user changes it.
+        let shown = Binding(get: { controller.shownAction(for: step.wrappedValue) }, set: { step.wrappedValue.action = $0 })
+        let target = controller.sceneMenuTarget(step.wrappedValue.deviceId)
         let options = controller.sceneOptions(forTarget: step.wrappedValue.deviceId) ?? SceneActionOptions()
         let all = targets
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             Picker("Device", selection: deviceBinding(step)) {
-                if !all.contains(where: { $0.id == step.wrappedValue.deviceId }) {
-                    Text("Missing device").tag(step.wrappedValue.deviceId)
+                if !all.contains(where: { $0.id == target }) {
+                    Text("Missing device").tag(target)
                 }
                 ForEach(all) { target in Text(target.label).tag(target.id) }
             }
             .labelsHidden()
             .frame(width: 150)
-            Picker("Action", selection: kindBinding(step, options: options)) {
-                ForEach(kinds(for: options, current: step.wrappedValue.action)) { kind in Text(kind.title).tag(kind) }
+            Picker("Action", selection: kindBinding(shown, options: options)) {
+                ForEach(kinds(for: options, current: shown.wrappedValue)) { kind in Text(kind.title).tag(kind) }
             }
             .labelsHidden()
             .frame(width: 110)
-            valueControl(step.action, options: options)
+            valueControl(shown, options: options)
             Spacer(minLength: 0)
             Button { move(step.wrappedValue.id, by: -1, in: scene) } label: { Image(systemName: "chevron.up") }
             Button { move(step.wrappedValue.id, by: 1, in: scene) } label: { Image(systemName: "chevron.down") }
@@ -294,7 +322,7 @@ struct ScenesSettingsView: View {
 
     private func supportedKinds(_ options: SceneActionOptions) -> [SceneActionKind] {
         SceneActionKind.allCases.filter { kind in
-            guard options.supports(kind.capability) else { return false }
+            guard let capability = kind.capability, options.supports(capability) else { return false }
             if kind == .mode { return !options.modes.isEmpty }
             if kind == .input { return !options.inputs.isEmpty }
             return true
@@ -303,19 +331,24 @@ struct ScenesSettingsView: View {
 
     /// Changing the device keeps the action when the new device can do it, else resets to its first.
     private func deviceBinding(_ step: Binding<SceneStep>) -> Binding<String> {
-        Binding(get: { step.wrappedValue.deviceId }, set: { newId in
-            step.wrappedValue.deviceId = newId
-            guard let options = controller.sceneOptions(forTarget: newId) else { return }
-            let supported = supportedKinds(options)
-            if !supported.contains(SceneActionKind(step.wrappedValue.action)), let first = supported.first {
-                step.wrappedValue.action = first.defaultAction(options)
+        Binding(get: { controller.sceneMenuTarget(step.wrappedValue.deviceId) }, set: { newId in
+            // Read before the device changes: a data point only has a wording on the device it was made for.
+            var edited = step.wrappedValue
+            edited.action = controller.shownAction(for: edited)
+            edited.deviceId = newId
+            if let options = controller.sceneOptions(forTarget: newId) {
+                let supported = supportedKinds(options)
+                if !supported.contains(SceneActionKind(edited.action)), let action = supported.first?.defaultAction(options) {
+                    edited.action = action
+                }
             }
+            step.wrappedValue = edited
         })
     }
 
-    private func kindBinding(_ step: Binding<SceneStep>, options: SceneActionOptions) -> Binding<SceneActionKind> {
-        Binding(get: { SceneActionKind(step.wrappedValue.action) },
-                set: { step.wrappedValue.action = $0.defaultAction(options) })
+    private func kindBinding(_ action: Binding<SceneAction>, options: SceneActionOptions) -> Binding<SceneActionKind> {
+        Binding(get: { SceneActionKind(action.wrappedValue) },
+                set: { if let chosen = $0.defaultAction(options) { action.wrappedValue = chosen } })
     }
 
     @ViewBuilder
@@ -339,7 +372,9 @@ struct ScenesSettingsView: View {
                 ForEach(options.inputs, id: \.value) { Text($0.label).tag($0.value) }
             }
             .labelsHidden()
-        case .power, .mute, .cover:
+        case .datapoint(_, let value):
+            Text(value.description)
+        case .power, .mute, .cover, .kept:
             EmptyView()
         }
     }

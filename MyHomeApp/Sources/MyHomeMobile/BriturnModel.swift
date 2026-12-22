@@ -1,5 +1,6 @@
 import BriturnCloud
 import Foundation
+import HomeSync
 import os
 
 /// One Briturn light row. `isOn` is nil until the cloud has reported a state.

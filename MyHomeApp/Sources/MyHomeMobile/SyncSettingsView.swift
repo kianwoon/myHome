@@ -1,7 +1,8 @@
+import HomeSync
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The Sync screen under Accounts: pick the iCloud Drive folder both devices share, see when it last synced
+/// The Sync screen under Accounts: pick the iCloud Drive folder all devices share, see when it last synced
 /// (or why it did not), and stop. Stopping keeps everything on this device.
 struct SyncSettingsView: View {
     @ObservedObject var engine: HomeSyncEngine

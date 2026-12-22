@@ -179,8 +179,9 @@ final class SyncMergeTests: XCTestCase {
         let bytes = try SyncCodec.encode(doc)
         XCTAssertEqual(try SyncCodec.decode(bytes), doc)
         XCTAssertEqual(try SyncCodec.encode(try SyncCodec.decode(bytes)), bytes)
-        XCTAssertThrowsError(try SyncCodec.decode(Data("{\"version\":2}".utf8))) {
-            XCTAssertEqual($0 as? SyncCodec.Failure, .unsupportedVersion(2))
+        let newer = SyncDocument.currentVersion + 1
+        XCTAssertThrowsError(try SyncCodec.decode(Data("{\"version\":\(newer)}".utf8))) {
+            XCTAssertEqual($0 as? SyncCodec.Failure, .unsupportedVersion(newer))
         }
     }
 
@@ -238,12 +239,21 @@ final class SyncMergeTests: XCTestCase {
         let doc = SyncDocument(aliases: ["light-1": alias("Desk", 5, phone), "light-2": alias(nil, 6, pad)])
         XCTAssertEqual(try SyncCodec.decode(try SyncCodec.encode(doc)), doc)
         let old = Data("{\"version\":1,\"favorites\":{},\"keepOn\":{},\"assignments\":{},\"scenes\":{}}".utf8)
-        XCTAssertEqual(try SyncCodec.decode(old), .empty)
-        XCTAssertEqual(SyncRemote.from(data: old), .document(.empty))
+        XCTAssertEqual(try SyncCodec.decode(old), emptyVersion1)
+        // Read as it is, then written again in the current version, so an older app stops rather than drops steps it cannot read.
+        let (merged, write) = try XCTUnwrap(applied(SyncMerge.plan(local: .empty, remote: SyncRemote.from(data: old))))
+        XCTAssertEqual(merged, .empty)
+        XCTAssertTrue(write)
+    }
+
+    private var emptyVersion1: SyncDocument {
+        var document = SyncDocument.empty
+        document.version = 1
+        return document
     }
 
     func testAFileWithAnUnknownFutureKeyStillDecodes() throws {
         let future = Data("{\"version\":1,\"favorites\":{},\"keepOn\":{},\"assignments\":{},\"scenes\":{},\"aliases\":{},\"somethingNew\":{\"x\":1}}".utf8)
-        XCTAssertEqual(try SyncCodec.decode(future), .empty)
+        XCTAssertEqual(try SyncCodec.decode(future), emptyVersion1)
     }
 }

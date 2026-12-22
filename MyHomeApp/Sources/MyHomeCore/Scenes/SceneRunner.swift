@@ -8,6 +8,7 @@
 // transport outcome still lets the next step try. Only positive evidence counts as done; a write sent
 // without a read-back is "unconfirmed", not a failure.
 import Foundation
+import HomeSync
 
 /// Why a step was not sent.
 public enum SceneFailure: Equatable, Sendable {
@@ -214,15 +215,20 @@ extension DeviceController: SceneStepExecuting {
 
     public func sceneDeviceName(_ deviceId: String) -> String? {
         if let group = SceneStep.groupName(of: deviceId) {
-            let count = briturnMembers(ofGroup: group).count
-            return count == 0 ? nil : Self.groupLabel(group, count: count)
+            let members = briturnMembers(ofGroup: group)
+            return members.isEmpty ? nil : Self.groupLabel(members.first?.group ?? group, count: members.count)
         }
+        // A room the iPhone or iPad named: its own name is all the Mac knows of it.
+        if let room = SharedSceneCoding.foreignRoomName(deviceId) { return room }
         return device(id: deviceId)?.name
     }
 
     /// A group target runs every member in one request, which the resolver
     /// classifies as the Briturn group (one group write, not one per light).
     public func executeSceneStep(_ command: DeviceCommand, deviceId: String, origin: CommandOrigin) async -> SceneStepReport {
+        guard !SharedSceneCoding.isForeign(deviceId) else {
+            return SceneStepReport(status: .failed(.cannotDo), deviceName: sceneDeviceName(deviceId), detail: SceneAction.keptText)
+        }
         let ids = SceneStep.groupName(of: deviceId).map { briturnMembers(ofGroup: $0).map(\.id) } ?? [deviceId]
         guard !ids.isEmpty else { return SceneStepReport(status: .failed(.notFound)) }
         // A scene run is not a fresh habit: keep it out of the command log.

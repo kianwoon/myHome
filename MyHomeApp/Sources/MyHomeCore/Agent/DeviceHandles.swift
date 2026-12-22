@@ -144,6 +144,7 @@ public enum HousekeeperSnapshot {
             case .power: return "power_on/power_off"
             case .mode: return "mode"
             case .color: return "color"
+            case .datapoint: return capability.rawValue
             }
         }.joined(separator: ", ")
     }

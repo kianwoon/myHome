@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import HomeAgent
+import HomeSync
 import TuyaCloud
 
 /// The one bootstrap of the app's models, used by the UI (`RootView`) and by
@@ -63,8 +64,9 @@ final class HomeServices {
         scenes = sceneStore
         // Sync is unavailable (and its settings row hidden) when the app's plist names no sync file.
         sync = SyncConfig(info: Bundle.main.infoDictionary).map {
-            HomeSyncEngine(config: $0, ledger: ledger, favorites: favorites, keepOn: keepOn, assignments: assignments, scenes: sceneStore,
-                           briturn: lights)
+            HomeSyncEngine(config: $0, ledger: ledger,
+                           stores: HomeSyncStores(favorites: favorites, keepOn: keepOn, assignments: assignments, scenes: sceneStore,
+                                                  briturn: lights))
         }
         // Siri learns the scene names as phrase values.
         scenes.onNamesChanged = { MyHomeShortcuts.updateAppShortcutParameters() }

@@ -409,6 +409,10 @@ private struct GeneralSettingsView: View {
                 }
             }
 
+            if let sync = AppServices.shared.sync {
+                SyncSettingsSection(engine: sync)
+            }
+
             Section {
                 Toggle("Notifications on device offline (beta)", isOn: $notifyOffline)
             } footer: {

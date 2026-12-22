@@ -20,6 +20,24 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<!-- Scene sync through iCloud Drive: the same file name as the iPhone and iPad (MobileInfo.plist),
+	     or they would not find each other's. -->
+	<key>MyHomeSyncFileName</key>
+	<string>myhome-sync.json</string>
+	<key>MyHomeSyncDebounceSeconds</key>
+	<real>3</real>
+	<!-- Why a sync did not complete, by HomeSyncEngine.Failure. The iPhone's words (Localizable.xcstrings, sync.error.*). -->
+	<key>MyHomeSyncErrorTexts</key>
+	<dict>
+		<key>couldntRead</key>
+		<string>Couldn't read the sync file, kept this device's settings.</string>
+		<key>folderUnavailable</key>
+		<string>Couldn't open the sync folder, kept this device's settings. Choose the folder again.</string>
+		<key>couldntWrite</key>
+		<string>Couldn't update the sync file. It will try again.</string>
+		<key>waitingForICloud</key>
+		<string>Waiting for iCloud to download the sync file, kept this device's settings.</string>
+	</dict>
 	<key>BriturnCloud</key>
 	<dict>
 		<key>hostTemplate</key>
