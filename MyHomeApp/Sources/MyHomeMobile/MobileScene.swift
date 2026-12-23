@@ -15,6 +15,8 @@ struct MobileScene: Codable, Identifiable, Equatable {
     /// SF Symbol name chosen in the editor; nil (and any scene saved before icons) takes the
     /// theme's default icon.
     var icon: String?
+    /// "Ask before running": starting the scene by tap or Siri asks first.
+    var asksFirst = false
     /// Fields written by another app that this one has no use for.
     private(set) var extras = SyncExtras()
 
@@ -34,7 +36,7 @@ struct MobileScene: Codable, Identifiable, Equatable {
     /// How many actions the scene has, as every app counts them: a wait is not one.
     var actionCount: Int { steps.filter { !$0.isWait }.count }
 
-    private enum Keys: String, CodingKey, CaseIterable { case id, name, steps, icon }
+    private enum Keys: String, CodingKey, CaseIterable { case id, name, steps, icon, asksFirst }
 
     /// Decodes one step or nothing, so a bad element does not fail the array.
     private struct LossyStep: Decodable {
@@ -49,6 +51,7 @@ struct MobileScene: Codable, Identifiable, Equatable {
         let lossy = (try? container.decodeIfPresent([LossyStep].self, forKey: .steps)) ?? []
         steps = lossy.compactMap(\.step)
         icon = (try? container.decodeIfPresent(String.self, forKey: .icon)).flatMap { $0 }
+        asksFirst = (try? container.decodeIfPresent(Bool.self, forKey: .asksFirst)).flatMap { $0 } ?? false
         extras = SyncExtras(from: decoder, excluding: Set(Keys.allCases.map(\.rawValue)))
     }
 
@@ -58,6 +61,8 @@ struct MobileScene: Codable, Identifiable, Equatable {
         try container.encode(name, forKey: .name)
         try container.encode(steps, forKey: .steps)
         try container.encodeIfPresent(icon, forKey: .icon)
+        // Only when on: a scene without it keeps the bytes it had, so it never looks edited.
+        if asksFirst { try container.encode(true, forKey: .asksFirst) }
         try extras.encode(to: encoder)
     }
 }

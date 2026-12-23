@@ -8,6 +8,8 @@ struct PhoneScenesSection: View {
     @ObservedObject var scenes: SceneStore
     @ObservedObject var runs: SceneRunModel
     let onNewScene: () -> Void
+    /// The scene whose "Run?" question is open.
+    @State private var confirmingId: UUID?
 
     /// The one cell of the grid while there are no scenes: the "New scene" tile.
     private struct NewSceneSlot: Identifiable { let id = 0 }
@@ -49,12 +51,14 @@ struct PhoneScenesSection: View {
             ? String(localized: "scenes.running \(runs.runningStep ?? 1) \(item.steps.count)")
             : String(localized: "scenes.actions \(item.actionCount)")
         // Tapping the running scene stops it.
-        return Button { if running { runs.stop() } else { runs.start(item) } } label: {
+        return Button { if running { runs.stop() } else if item.asksFirst { confirmingId = item.id } else { runs.start(item) } } label: {
             face(icon: item.icon ?? scene.defaultIcon, name: item.displayName, detail: detail)
         }
         .buttonStyle(.plain)
         .stateMotion(value: running)
         .disabled((runs.isRunning && !running) || item.steps.isEmpty)
+        .sceneRunDialog(item, runs: runs, isPresented: Binding(
+            get: { confirmingId == item.id }, set: { if !$0, confirmingId == item.id { confirmingId = nil } }))
     }
 
     private var newSceneTile: some View {

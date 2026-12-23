@@ -196,6 +196,8 @@ struct ScenesSettingsView: View {
                 if let result = runModel.result, runModel.runningId == nil {
                     SettingsResultMessage(result.allSent ? .info(result.detailText) : .warning(result.detailText))
                 }
+                Toggle("Ask before running", isOn: scene.asksFirst)
+                SettingsFootnote("Clicking Run shows the action count first. Scheduled times run without asking.")
                 Divider()
                 SceneTriggersEditor(triggers: scene.triggers)
             }
@@ -244,9 +246,9 @@ struct ScenesSettingsView: View {
             SceneWaitCountdown(wait: wait).foregroundStyle(.secondary)
         }
         SceneStopButton(sceneId: id, registry: registry)
-        Button(registry.isRunning(id) ? "Running…" : "Run") {
-            runModel.run(scene, controller: controller)
-        }
+        SceneRunButton(scene: scene, model: runModel, controller: controller, title: registry.isRunning(id) ? "Running…" : "Run")
+        // One per scene: an open question never carries over to the next scene selected.
+        .id(id)
         .disabled(runModel.isRunning || registry.isRunning(id) || scene.deviceSteps.isEmpty)
     }
 

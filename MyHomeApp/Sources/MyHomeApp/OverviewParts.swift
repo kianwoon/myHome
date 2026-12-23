@@ -104,7 +104,7 @@ struct SceneStrip: View {
                 } else {
                     Text(name(scene)).font(.callout.weight(.semibold)).lineLimit(1)
                 }
-                Text("\(count) action\(count == 1 ? "" : "s")")
+                Text(scene.actionsText)
                     .font(.caption)
                     .foregroundStyle(.homeGlassSubtext)
                     .lineLimit(1)
@@ -114,7 +114,7 @@ struct SceneStrip: View {
                 ProgressView().controlSize(.small)
                 SceneStopButton(sceneId: scene.id, registry: registry)
             } else {
-                Button("Run") { model.run(scene, controller: controller) }
+                SceneRunButton(scene: scene, model: model, controller: controller)
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
                     .controlSize(.small)

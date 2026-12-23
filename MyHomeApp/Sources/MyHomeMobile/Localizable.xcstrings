@@ -468,6 +468,9 @@
     "scenes.title" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Scenes" } } } },
     "scenes.add" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Add scene" } } } },
     "scenes.run" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Run" } } } },
+    "scenes.run.confirm %@" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Run %@?" } } } },
+    "scene.asksFirst" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Ask before running" } } } },
+    "scene.asksFirst.note" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Tapping Run shows the action count first. Scheduled times run without asking." } } } },
     "scenes.empty.title" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No scenes yet" } } } },
     "scenes.empty.hint" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Tap + to build a scene: a list of steps that run one after another." } } } },
     "scenes.steps %lld" : { "localizations" : { "en" : { "variations" : { "plural" : {

@@ -40,7 +40,7 @@ public struct SceneOffer: Equatable, Sendable {
 public enum StagedSceneAction: Equatable, Sendable {
     case save(HomeScene, replacing: Bool)
     case delete(HomeScene)
-    /// A scene the model chose to run that the policy wants confirmed.
+    /// A scene to run that asks first, or that the model chose and the policy wants confirmed.
     case run(HomeScene)
 }
 
@@ -305,10 +305,12 @@ public final class SceneAssistant: ObservableObject {
         return "Delete the scene \(scene.displayName) (\(scene.steps.count) \(scene.steps.count == 1 ? "step" : "steps")). Go ahead?"
     }
 
-    public func stageRun(_ scene: HomeScene, reason: String) -> String {
+    /// `reason` is why the policy wants a yes; nil when the scene itself asks first.
+    public func stageRun(_ scene: HomeScene, reason: String?) -> String {
         staged = .run(scene)
+        let why = reason.map { " (\($0))" } ?? ""
         // allow-hardcode: spoken UI copy.
-        return "Run \(scene.displayName): \(SceneDraft.stepsText(scene.steps, controller: controller)) (\(reason)). Go ahead?"
+        return "Run \(scene.displayName): \(SceneDraft.stepsText(scene.steps, controller: controller))\(why). Go ahead?"
     }
 
     /// Group steps back to their lights, so an edit can touch one light and the result re-collapses.

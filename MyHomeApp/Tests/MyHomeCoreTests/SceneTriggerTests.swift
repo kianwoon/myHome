@@ -237,6 +237,18 @@ final class SceneSchedulerTests: XCTestCase {
         XCTAssertEqual(executor.devices.count, 1)
     }
 
+    func testAScheduledRunNeverAsks() async {
+        var scene = addScene("Good night", device: "lamp", hour: 23, minute: 30)
+        scene.asksFirst = true
+        store.update(scene)
+        let scheduler = scheduler()
+        scheduler.start()
+        time.now = date(2026, 11, 30, 23, 30, 1, in: tz)
+        await fireTimer()
+        await scheduler.settle()
+        XCTAssertEqual(executor.devices, ["lamp"])
+    }
+
     func testRelaunchNeverDoubleFires() async {
         addScene("Good night", device: "lamp", hour: 23, minute: 30)
         let first = scheduler()

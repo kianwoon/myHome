@@ -95,6 +95,19 @@ private extension View {
     }
 }
 
+extension View {
+    /// "Run <scene>?" with its action count, for a scene that asks first. Goes on the control that was
+    /// tapped, so the iPad's popover points at it.
+    func sceneRunDialog(_ scene: MobileScene, runs: SceneRunModel, isPresented: Binding<Bool>) -> some View {
+        confirmationDialog("scenes.run.confirm \(scene.displayName)", isPresented: isPresented, titleVisibility: .visible) {
+            Button("scenes.run") { runs.start(scene) }
+            Button("common.cancel", role: .cancel) {}
+        } message: {
+            Text("scenes.actions \(scene.actionCount)")
+        }
+    }
+}
+
 /// "Waiting 0:12" with a live countdown while a scene is in a wait step; nothing otherwise.
 struct SceneWaitingText: View {
     @ObservedObject var runs: SceneRunModel

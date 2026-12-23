@@ -139,6 +139,30 @@ final class SharedSceneTests: XCTestCase {
         XCTAssertNil(record.value, "a deletion is recorded")
     }
 
+    func testAskBeforeRunningIsSharedOnlyWhenOnAndSurvivesEdits() throws {
+        var scene = try XCTUnwrap(SharedSceneCoding.scene(from: Data(phoneScene.utf8)))
+        let before = coding.data(scene)
+        XCTAssertFalse(scene.asksFirst)
+
+        scene.asksFirst = true
+        let shared = try XCTUnwrap(coding.data(scene))
+        XCTAssertEqual(try json(shared)["asksFirst"]?.boolValue, true)
+        XCTAssertEqual(SharedSceneCoding.scene(from: shared)?.asksFirst, true)
+        XCTAssertTrue(try JSONDecoder().decode(HomeScene.self, from: JSONEncoder().encode(scene)).asksFirst)
+
+        let assistant = AssistantCoordinator(controller: controller)
+        assistant.scenes = SceneStore(defaults: defaults, announceDelay: 0)
+        assistant.scenes?.add(scene)
+        var edit = SceneEdit()
+        edit.rename = "Office"
+        _ = assistant.sceneAssistant.stageUpdate(scene, edit: edit)
+        guard case .save(let updated, _)? = assistant.sceneAssistant.staged else { return XCTFail("nothing staged") }
+        XCTAssertTrue(updated.asksFirst)
+
+        scene.asksFirst = false
+        XCTAssertEqual(coding.data(scene), before, "off leaves no trace, so the scene never looks edited")
+    }
+
     func testAssistantEditKeepsWhatTheMacCannotUse() throws {
         let store = SceneStore(defaults: defaults, announceDelay: 0)
         let assistant = AssistantCoordinator(controller: controller)

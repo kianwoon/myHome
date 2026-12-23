@@ -135,7 +135,8 @@ extension HousekeeperTools {
         }
         // The policy over the scene's devices, as one multi-device set would be judged.
         let targets = sceneAssistant.targets(of: scene)
-        if let reason = policy.confirmationReason(for: targets, command: command, handles: handles) {
+        let reason = policy.confirmationReason(for: targets, command: command, handles: handles)
+        if scene.asksFirst || reason != nil {
             clearPendingConfirmation()
             return .confirmScene(sceneAssistant.stageRun(scene, reason: reason))
         }

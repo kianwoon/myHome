@@ -420,6 +420,19 @@ final class SmartSceneTests: XCTestCase {
         XCTAssertTrue(sweep.text.contains("across 2 rooms"), sweep.text)
     }
 
+    func testModelRunOfASceneThatAsksFirstAlwaysAsksOnce() async {
+        var study = HomeScene(name: "Study", steps: [SceneStep(deviceId: fan.id, action: .power(true))])
+        study.asksFirst = true
+        scenes.add(study)
+        model.turns = [AgentTurn(text: "", toolCalls: [toolCall("run_scene", ["scene": .string("Study")])])]
+        let ask = await assistant.handle("I'm going to study", origin: .voice)
+        XCTAssertEqual(ask.kind, .needsConfirmation, ask.text)
+        XCTAssertEqual(store.power(for: fan), false, "nothing runs before the yes")
+        let done = await assistant.handle("yes", origin: .voice)
+        XCTAssertEqual(done.kind, .executed, done.text)
+        XCTAssertEqual(store.power(for: fan), true)
+    }
+
     func testModelRunSceneIsRefusedFromALinkAndReportsFailures() async {
         scenes.add(HomeScene(name: "Study", steps: [SceneStep(deviceId: fan.id, action: .power(true))]))
         model.turns = [AgentTurn(text: "", toolCalls: [toolCall("run_scene", ["scene": .string("Study")])]), AgentTurn(text: "Done.")]

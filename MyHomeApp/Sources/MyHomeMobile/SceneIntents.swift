@@ -60,6 +60,10 @@ struct RunSceneIntent: AppIntent {
         guard let stored = services.scenes.scene(id: scene.id) else {
             return .result(dialog: IntentDialog(LocalizedStringResource("intent.scene.gone")))
         }
+        // Throws when the answer is no, which ends the intent with nothing run.
+        if stored.asksFirst, !stored.steps.isEmpty {
+            try await requestConfirmation(dialog: IntentDialog(LocalizedStringResource("scenes.run.confirm \(stored.displayName)")))
+        }
         await services.prepareForRequest()
         guard let result = await services.sceneRuns.run(stored) else {
             return .result(dialog: IntentDialog(LocalizedStringResource("intent.scene.busy")))

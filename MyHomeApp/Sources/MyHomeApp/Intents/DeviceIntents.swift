@@ -97,7 +97,8 @@ struct ControlHomeIntent: AppIntent {
             throw error
         }
         let done = await assistant.confirmPending()
-        return .result(dialog: IntentDialog(stringLiteral: done?.text ?? reply.text))
+        let result = done ?? reply
+        return .result(dialog: IntentDialog(stringLiteral: result.source == AssistantCoordinator.sceneSource ? result.spokenText : result.text))
     }
 }
 

@@ -35,6 +35,36 @@ final class SceneRunModel: ObservableObject {
     }
 }
 
+extension HomeScene {
+    /// "Run Good night?": the question of a scene that asks first.
+    var runQuestion: String { "Run \(displayName)?" }
+
+    /// "5 actions": the count every scene card shows (a wait is not one).
+    var actionsText: String { "\(deviceSteps.count) action\(deviceSteps.count == 1 ? "" : "s")" }
+}
+
+/// The scene "Run" button of the window's cards and the editor: runs at once, or after "Run X?" when
+/// the scene asks first.
+struct SceneRunButton: View {
+    let scene: HomeScene
+    let model: SceneRunModel
+    let controller: DeviceController
+    var title = "Run"
+    @State private var confirming = false
+
+    var body: some View {
+        Button(title) { if scene.asksFirst { confirming = true } else { run() } }
+            .confirmationDialog(scene.runQuestion, isPresented: $confirming) {
+                Button("Run") { run() }.keyboardShortcut(.defaultAction)
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(scene.actionsText)
+            }
+    }
+
+    private func run() { model.run(scene, controller: controller) }
+}
+
 struct SceneButtonsView: View {
     enum Layout { case menu, window }
 
@@ -45,6 +75,8 @@ struct SceneButtonsView: View {
     @ObservedObject private var registry = SceneRunRegistry.shared
     @ObservedObject private var assistant: AssistantCoordinator
     @ObservedObject private var scheduler: SceneScheduler
+    /// The scene whose "Run X?" row stands in for the menu's buttons.
+    @State private var confirmingId: UUID?
     @State private var naming = false
     @State private var newName = ""
     @State private var namingProblem: String?
@@ -76,12 +108,14 @@ struct SceneButtonsView: View {
         if hasContent {
             VStack(alignment: .leading, spacing: 6) {
                 offerRow
-                if layout == .menu {
+                if layout == .menu, let asking = confirmingId.flatMap(scenes.scene(id:)) {
+                    confirmRow(asking)
+                } else if layout == .menu {
                     HStack(spacing: 8) {
                         ForEach(scenes.scenes) { scene in
                             let noSteps = scene.deviceSteps.isEmpty
                             Button {
-                                model.run(scene, controller: controller)
+                                if scene.asksFirst { confirmingId = scene.id } else { model.run(scene, controller: controller) }
                             } label: {
                                 HStack(spacing: 4) {
                                     if registry.isRunning(scene.id) { ProgressView().controlSize(.mini) }
@@ -117,6 +151,22 @@ struct SceneButtonsView: View {
             }
             .padding(.horizontal, layout == .window ? 14 : 4)
             .padding(.vertical, layout == .window ? 8 : 0)
+            .onDisappear { confirmingId = nil }
+        }
+    }
+
+    /// The question inline: a dialog inside the menu-bar panel can close the panel when focus moves.
+    private func confirmRow(_ scene: HomeScene) -> some View {
+        HStack(spacing: 8) {
+            Text(scene.runQuestion)
+            Text(scene.actionsText).foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+            Button("Cancel") { confirmingId = nil }.keyboardShortcut(.cancelAction)
+            Button("Run") {
+                confirmingId = nil
+                model.run(scene, controller: controller)
+            }
+            .keyboardShortcut(.defaultAction)
         }
     }
 

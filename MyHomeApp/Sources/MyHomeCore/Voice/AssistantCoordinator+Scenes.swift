@@ -21,7 +21,7 @@ extension AssistantCoordinator {
         // never let it fire a scene while a question is open.
         guard housekeeper?.hasPendingQuestion != true else { return nil }
         guard let store = scenes, let scene = SceneMatcher().match(utterance, in: store.scenes) else { return nil }
-        // A scene runs several devices with no "Go ahead?", so it is held to the
+        // A scene runs several devices, usually with no "Go ahead?", so it is held to the
         // same rule as a confirmation: input any local process can inject
         // (myhome://say, --say) may not start it.
         guard origin.canConfirm else {
@@ -32,6 +32,11 @@ extension AssistantCoordinator {
         pending = []
         pendingChoice = nil
         housekeeper?.tools.clearPendingConfirmation()
+        // "Ask before running": the same staged yes as any other scene question. One with nothing to do just says so.
+        if scene.asksFirst, !scene.deviceSteps.isEmpty {
+            let question = sceneAssistant.stageRun(scene, reason: nil)
+            return AssistantReply(kind: .needsConfirmation, text: question, source: Self.sceneSource, spoken: sceneAssistant.spokenQuestion)
+        }
         // Returns after the first stage: a scene with a wait goes on in the registry, so voice never blocks on it.
         let started = await SceneRunRegistry.shared.start(scene, runner: SceneRunner(controller: controller), origin: origin)
         let result = started.first

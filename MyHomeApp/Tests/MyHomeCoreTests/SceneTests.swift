@@ -298,6 +298,27 @@ final class SceneControllerTests: XCTestCase {
         XCTAssertEqual(store.power(for: lamp), true, "the command touched only the fan")
     }
 
+    func testASceneThatAsksFirstWaitsForTheYes() async throws {
+        var study = try XCTUnwrap(assistant.scenes?.scenes.first)
+        study.asksFirst = true
+        assistant.scenes?.update(study)
+
+        let ask = await assistant.handle("start study mode", origin: .voice)
+        XCTAssertEqual(ask.kind, .needsConfirmation, ask.text)
+        XCTAssertEqual(ask.spokenText, "Run Study?")
+        XCTAssertTrue(bridge.setTargets.isEmpty, "nothing runs before the yes")
+
+        _ = await assistant.handle("no", origin: .voice)
+        let late = await assistant.handle("yes", origin: .voice)
+        XCTAssertNotEqual(late.kind, .executed, "a no drops the question")
+        XCTAssertTrue(bridge.setTargets.isEmpty)
+
+        _ = await assistant.handle("start study mode", origin: .voice)
+        let done = await assistant.handle("yes", origin: .voice)
+        XCTAssertEqual(done.kind, .executed, done.text)
+        XCTAssertEqual(bridge.setTargets.count, 2, "each step once")
+    }
+
     func testInjectedOriginsCannotStartAScene() async {
         for origin in [CommandOrigin.url, .diagnostic] {
             let reply = await assistant.handle("study", origin: origin)

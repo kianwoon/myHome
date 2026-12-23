@@ -10,6 +10,7 @@ struct SceneCard: View {
     let scene: MobileScene
     @ObservedObject var runs: SceneRunModel
     var onEdit: (() -> Void)?
+    @State private var confirmRun = false
 
     private var m: GlowTheme.Metrics.SceneCard { GlowTheme.metrics.sceneCard }
     private var tile: GlowTheme.Metrics.Tile { GlowTheme.metrics.tile }
@@ -71,7 +72,7 @@ struct SceneCard: View {
 
     /// "Run", or "Stop" while this scene runs. Another scene's run, or a scene with no steps, disables Run.
     private var button: some View {
-        Button { if running { runs.stop() } else { runs.start(scene) } } label: {
+        Button { if running { runs.stop() } else if scene.asksFirst { confirmRun = true } else { runs.start(scene) } } label: {
             let words = Text(running ? "scenes.stop" : "scenes.run")
                 .font(GlowTheme.font(m.capsuleTextSize, .semibold))
                 .padding(.horizontal, m.capsulePadding)
@@ -87,6 +88,7 @@ struct SceneCard: View {
         }
         .buttonStyle(.plain)
         .disabled(!running && (runs.isRunning || scene.steps.isEmpty))
+        .sceneRunDialog(scene, runs: runs, isPresented: $confirmRun)
     }
 
     /// One segment per step: full up to the step now running, faint after.

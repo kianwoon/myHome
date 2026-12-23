@@ -7,6 +7,7 @@ struct SceneEditorView: View {
     @ObservedObject var scenes: SceneStore
     @ObservedObject var runs: SceneRunModel
     @ObservedObject var context: HomeContext
+    @State private var confirmRun = false
 
     private var options: SceneOptions { SceneOptions(context: context) }
 
@@ -43,14 +44,19 @@ struct SceneEditorView: View {
                     .buttonStyle(.borderless)
                 }
                 GlowSection {
+                    Toggle("scene.asksFirst", isOn: Binding(
+                        get: { scene.asksFirst }, set: { asks in edit { $0.asksFirst = asks } }))
+                } footer: { Text("scene.asksFirst.note") }
+                GlowSection {
                     HStack {
                         if runs.runningId == scene.id {
                             Button("scenes.stop", role: .destructive) { runs.stop() }
                             Spacer()
                             ProgressView()
                         } else {
-                            Button("scenes.run") { runs.start(scene) }
+                            Button("scenes.run") { if scene.asksFirst { confirmRun = true } else { runs.start(scene) } }
                                 .disabled(runs.isRunning || scene.steps.isEmpty)
+                                .sceneRunDialog(scene, runs: runs, isPresented: $confirmRun)
                         }
                     }
                     SceneWaitingText(runs: runs)

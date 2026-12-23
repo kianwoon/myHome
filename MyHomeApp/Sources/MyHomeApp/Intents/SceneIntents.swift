@@ -65,6 +65,10 @@ struct RunSceneIntent: AppIntent {
         guard let stored = services.scenes.scene(id: scene.id) else {
             return .result(dialog: IntentDialog(stringLiteral: "That scene no longer exists."))
         }
+        // Throws when the answer is no, which ends the intent with nothing run.
+        if stored.asksFirst, !stored.deviceSteps.isEmpty {
+            try await requestConfirmation(dialog: IntentDialog(stringLiteral: stored.runQuestion))
+        }
         // Returns after the first stage: a scene with a wait goes on in the registry.
         let started = await SceneRunRegistry.shared.start(stored, runner: SceneRunner(controller: services.controller), origin: .siri)
         return .result(dialog: IntentDialog(stringLiteral: started.spokenText))

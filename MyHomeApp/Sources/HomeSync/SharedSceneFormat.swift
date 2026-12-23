@@ -12,6 +12,8 @@ public enum SharedSceneKey {
     public static let phrases = "phrases"
     /// "Run automatically" times (the Mac runs them; the others only carry them).
     public static let triggers = "triggers"
+    /// "Ask before running". Written only when it is on, so a scene without it keeps its bytes.
+    public static let asksFirst = "asksFirst"
     public static let targetKey = "targetKey"
     public static let action = "action"
     public static let kind = "kind"

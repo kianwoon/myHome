@@ -148,6 +148,14 @@ public struct SceneStep: Identifiable, Equatable, Hashable, Codable, Sendable {
 }
 
 public extension HomeScene {
+    /// "Ask before running": starting the scene by click, voice or Siri asks first; its own times never do.
+    /// Kept in `sharedExtras`, so it travels with the scene, survives every edit, and is honoured even when
+    /// it arrived while this Mac ran a version that did not know it. Off removes the key.
+    var asksFirst: Bool {
+        get { sharedExtras[SharedSceneKey.asksFirst]?.boolValue ?? false }
+        set { sharedExtras[SharedSceneKey.asksFirst] = newValue ? .bool(true) : nil }
+    }
+
     /// Device steps only: the steps that name a device.
     var deviceSteps: [SceneStep] { steps.filter { !$0.isWait } }
 
@@ -170,7 +178,7 @@ public struct HomeScene: Identifiable, Equatable, Hashable, Codable, Sendable {
     public var steps: [SceneStep]
     /// "Run automatically" times. Added after v2: a stored scene without the key decodes with none.
     public var triggers: [SceneTrigger]
-    /// What the shared scene holds that the Mac has no use for (the iPhone's icon), kept so saving
+    /// What the shared scene holds that has no field here (the iPhone's icon, `asksFirst`), kept so saving
     /// the scene here writes it back. Added after v3: a stored scene without the key has none.
     public var sharedExtras: [String: SyncJSON]
 
