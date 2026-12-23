@@ -26,6 +26,9 @@ struct HomeWindow: View {
     @State private var pinnedWidth: CGFloat?
     /// False while the window grows to open the panel; the panel's loads wait for it.
     @State private var panelSettled = true
+    /// True while the window shrinks back after the panel closed. Longer than the pin, which goes as
+    /// soon as the page has its width back.
+    @State private var panelClosing = false
 
     /// Re-pin the content at the column's next width (full screen entered or left with the panel open).
     @State private var repinOnNextWidth = false
@@ -79,6 +82,7 @@ struct HomeWindow: View {
         guard fullScreen != isFullScreen else { return }
         isFullScreen = fullScreen
         pinnedWidth = nil
+        panelClosing = false
         repinOnNextWidth = showInspector
     }
     @State private var searchText = ""
@@ -199,11 +203,13 @@ struct HomeWindow: View {
                                         onCannotGrow: { pinnedWidth = nil },
                                         onClosed: {
                                             pinnedWidth = nil
+                                            panelClosing = false
                                             AppLog.store.debug("panel: closed, pin released")
                                         },
                                         onWindowClosed: {
                                             showInspector = false
                                             pinnedWidth = nil
+                                            panelClosing = false
                                         },
                                         onSettled: { panelSettled = true }))
         .onChange(of: showInspector) { _, open in
@@ -215,8 +221,13 @@ struct HomeWindow: View {
         .homeWallpaperWindow(clock.phase)
         // A picture wallpaper is laid out with the panel's strip included, so the slide never moves it.
         .onChange(of: PanelStrip(width: reservedStrip, open: showInspector,
-                                 moving: showInspector ? !panelSettled : pinnedWidth != nil), initial: true) { _, panel in
-            WallpaperCanvas.shared.panel(strip: panel.width, open: panel.open, moving: panel.moving)
+                                 moving: showInspector ? !panelSettled : panelClosing || pinnedWidth != nil),
+                  initial: true) { old, panel in
+            // Closing: held until the window reports it is back at its width. Not in full screen, which
+            // never resizes, nor when the window itself closed (no pin then).
+            let starts = old.open && !panel.open && pinnedWidth != nil && !isFullScreen && MacTheme.inspectorGrowsWindow
+            if starts { panelClosing = true }
+            WallpaperCanvas.shared.panel(strip: panel.width, open: panel.open, moving: panel.moving || starts)
         }
         .onChange(of: selectedID) { _, id in if id == nil { showInspector = false } }
         .task {
