@@ -396,6 +396,61 @@
 				<real>0.68000000000000005</real>
 				<real>1</real>
 			</array>
+			<key>appleChoicePrefix</key>
+			<string>apple:</string>
+			<key>appleFolder</key>
+			<string>AppleWallpapers</string>
+			<key>appleManifest</key>
+			<string>manifest.json</string>
+			<key>choiceDefaultsKey</key>
+			<string>wallpaperChoice</string>
+			<key>dayNightChoice</key>
+			<string>dayNight</string>
+			<key>photoChoice</key>
+			<string>photo</string>
+			<key>photoDayScrimOpacity</key>
+			<real>0.5</real>
+			<key>photoFileName</key>
+			<string>wallpaper.jpg</string>
+			<key>photoJPEGQuality</key>
+			<real>0.8</real>
+			<key>photoMaxPixels</key>
+			<integer>3840</integer>
+			<key>photoNightScrimOpacity</key>
+			<real>0.6</real>
+		</dict>
+		<key>wallpaperPicker</key>
+		<dict>
+			<key>badgeGlyph</key>
+			<real>11</real>
+			<key>badgeInset</key>
+			<real>6</real>
+			<key>badgeSize</key>
+			<real>20</real>
+			<key>columns</key>
+			<integer>4</integer>
+			<key>dashLength</key>
+			<real>6</real>
+			<key>dashWidth</key>
+			<real>1</real>
+			<key>detailSize</key>
+			<real>11</real>
+			<key>nameSize</key>
+			<real>13</real>
+			<key>outlineGap</key>
+			<real>2</real>
+			<key>outlineWidth</key>
+			<real>3</real>
+			<key>placeholderGlyph</key>
+			<real>24</real>
+			<key>previewAspect</key>
+			<real>1.6</real>
+			<key>radius</key>
+			<real>10</real>
+			<key>spacing</key>
+			<real>12</real>
+			<key>textSpacing</key>
+			<real>6</real>
 		</dict>
 	</dict>
 	<key>WarmWhite</key>

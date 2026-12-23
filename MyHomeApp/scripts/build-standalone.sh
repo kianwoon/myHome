@@ -103,6 +103,16 @@ done
 cp "$APP_DIR/AppIcon.icns" "$STAGE/MyHome.app/Contents/Resources/AppIcon.icns"
 # Warm/cool white endpoints for a lit Briturn card (GlowLook); the iPhone reads them from asset colour sets.
 cp "$APP_DIR/MacTheme.plist" "$STAGE/MyHome.app/Contents/Resources/MacTheme.plist"
+# Apple's wallpapers for Settings > Wallpaper, when they have been made on this Mac
+# (scripts/make-apple-wallpapers.swift; gitignored). Without them the app does not offer them.
+WALLPAPERS="$APP_DIR/Config/AppleWallpapersMac"
+if [ -d "$WALLPAPERS" ]; then
+  WALLPAPERS_NAME="$(/usr/libexec/PlistBuddy -c 'Print :Glow:wallpaper:appleFolder' "$APP_DIR/MacTheme.plist")"
+  cp -R "$WALLPAPERS" "$STAGE/MyHome.app/Contents/Resources/$WALLPAPERS_NAME"
+  echo "==> Apple's wallpapers bundled ($(du -sh "$WALLPAPERS" | cut -f1))"
+else
+  echo "==> no $WALLPAPERS: this build does not offer Apple's wallpapers"
+fi
 
 # Single source of truth: Xcode/Info.plist, with its build-setting variables
 # resolved here (the Xcode project resolves the same ones).

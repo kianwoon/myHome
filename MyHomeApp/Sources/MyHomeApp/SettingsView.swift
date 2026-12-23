@@ -5,30 +5,45 @@ import MyHomeCore
 
 /// Native Settings window (macOS Settings scene). Tabs: cloud
 /// credentials, control cadence, voice / speech / hotkey, AI models,
-/// assistant safety, and general preferences.
+/// assistant safety, the window's wallpaper, and general preferences.
 struct SettingsView: View {
+    @ObservedObject private var navigator = SettingsNavigator.shared
+
     var body: some View {
-        TabView {
+        TabView(selection: $navigator.tab) {
             CloudSettingsView()
                 .tabItem { Label("Cloud", systemImage: "cloud") }
+                .tag(SettingsTab.cloud)
             ControlSettingsView()
                 .tabItem { Label("Control", systemImage: "slider.horizontal.3") }
+                .tag(SettingsTab.control)
             VoiceSettingsView(services: AppServices.shared)
                 .tabItem { Label("Voice", systemImage: "waveform") }
+                .tag(SettingsTab.voice)
             SpeechSettingsView(services: AppServices.shared)
                 .tabItem { Label("Speech", systemImage: "mic") }
+                .tag(SettingsTab.speech)
             HotkeySettingsView(services: AppServices.shared)
                 .tabItem { Label("Hotkey", systemImage: "command") }
+                .tag(SettingsTab.hotkey)
             AIModelsSettingsView(services: AppServices.shared)
                 .tabItem { Label("AI Models", systemImage: "sparkles") }
+                .tag(SettingsTab.aiModels)
             AssistantSettingsView(services: AppServices.shared)
                 .tabItem { Label("Assistant", systemImage: "checkmark.shield") }
+                .tag(SettingsTab.assistant)
             ScenesSettingsView(services: AppServices.shared, inWindow: false)
                 .tabItem { Label("Scenes", systemImage: "play.square.stack") }
+                .tag(SettingsTab.scenes)
             KEFSpeakersSettingsView()
                 .tabItem { Label("Speakers", systemImage: "speaker.wave.2") }
+                .tag(SettingsTab.speakers)
+            WallpaperSettingsView()
+                .tabItem { Label("Wallpaper", systemImage: "photo") }
+                .tag(SettingsTab.wallpaper)
             GeneralSettingsView()
                 .tabItem { Label("General", systemImage: "gearshape") }
+                .tag(SettingsTab.general)
         }
         .frame(width: 680, height: 500)
     }

@@ -57,8 +57,25 @@ extension MacGlowLook.Channels {
     var color: Color { GlowLook.color(rgb) }
 }
 
-/// The wallpaper gradient for a phase, top to bottom, from the configured colours and stops.
+/// The window's wallpaper for a phase: the chosen picture under a dark scrim (Settings > Wallpaper,
+/// `WallpaperStore`), else the gradient.
 struct HomeWallpaper: View {
+    let phase: DayPhase
+    @ObservedObject private var store = WallpaperStore.shared
+
+    var body: some View {
+        if let picture = store.picture, let look = MacTheme.look {
+            WallpaperSlice(image: picture)
+                .overlay(look.ink.color.opacity(phase == .day ? look.wallpaper.photoDayScrimOpacity
+                                                              : look.wallpaper.photoNightScrimOpacity))
+        } else {
+            WallpaperGradient(phase: phase)
+        }
+    }
+}
+
+/// The wallpaper gradient for a phase, top to bottom, from the configured colours and stops.
+struct WallpaperGradient: View {
     let phase: DayPhase
 
     var body: some View {
@@ -67,6 +84,25 @@ struct HomeWallpaper: View {
             let stops = phase == .day ? wallpaper.lightStops : wallpaper.darkStops
             LinearGradient(stops: zip(colours, stops).map { Gradient.Stop(color: $0.color, location: $1) },
                            startPoint: .top, endPoint: .bottom)
+        }
+    }
+}
+
+/// See `homeWallpaperBar`: the bar's own part of the picture, or the gradient's bottom colour.
+private struct WallpaperBar: View {
+    let phase: DayPhase?
+    @ObservedObject private var store = WallpaperStore.shared
+
+    var body: some View {
+        if let phase, let look = MacTheme.look,
+           let bottom = (phase == .day ? look.wallpaper.light : look.wallpaper.dark).last {
+            let tint = look.sidebarTint
+            Group {
+                if store.picture != nil { HomeWallpaper(phase: phase) } else { bottom.color }
+            }
+            .overlay(GlowLook.color(tint.rgb).opacity(phase == .day ? tint.dayOpacity : tint.nightOpacity))
+        } else {
+            Rectangle().fill(.bar)
         }
     }
 }
@@ -117,19 +153,10 @@ extension View {
         }
     }
 
-    /// The bottom bar (the command bar): the wallpaper's bottom colour under the sidebar's tint, in
-    /// place of the system bar material (flat grey on the wallpaper). Solid, because the sidebar's
-    /// foot runs under it.
-    @ViewBuilder
+    /// The bottom bar (the command bar): the foot of the wallpaper under the sidebar's tint, in place of
+    /// the system bar material (flat grey on the wallpaper). Solid, because the sidebar's foot runs under it.
     func homeWallpaperBar(_ phase: DayPhase?) -> some View {
-        if let phase, let look = MacTheme.look,
-           let bottom = (phase == .day ? look.wallpaper.light : look.wallpaper.dark).last {
-            let tint = look.sidebarTint
-            self.background(bottom.color
-                .overlay(GlowLook.color(tint.rgb).opacity(phase == .day ? tint.dayOpacity : tint.nightOpacity)))
-        } else {
-            self.background(.bar)
-        }
+        background { WallpaperBar(phase: phase) }
     }
 
     /// A column inside the page (the scene list, or the scene editor with `editor`) on the window's

@@ -22,6 +22,40 @@ public struct MacGlowLook: Decodable, Sendable {
         public let dark: [Channels]
         public let lightStops: [Double]
         public let darkStops: [Double]
+        /// How the choice is stored, and where the pictures are (`MacWallpaper.swift`): the same words as
+        /// the iPhone and iPad's GlowTheme.plist.
+        public let choiceDefaultsKey: String
+        public let dayNightChoice: String
+        public let photoChoice: String
+        public let appleChoicePrefix: String
+        public let appleFolder: String
+        public let appleManifest: String
+        public let photoFileName: String
+        /// Limits of a stored photo and of the bundled Apple pictures (longer side, in pixels).
+        public let photoMaxPixels: Int
+        public let photoJPEGQuality: Double
+        /// The dark layer over a picture, so the light words on it stay readable. By Day it is stronger
+        /// than the iPad's: the Mac has small words straight on the picture.
+        public let photoDayScrimOpacity: Double
+        public let photoNightScrimOpacity: Double
+    }
+    /// The Settings > Wallpaper cards, in points.
+    public struct WallpaperPicker: Decodable, Sendable {
+        public let columns: Int
+        public let spacing: Double
+        public let previewAspect: Double
+        public let radius: Double
+        public let nameSize: Double
+        public let detailSize: Double
+        public let textSpacing: Double
+        public let outlineWidth: Double
+        public let outlineGap: Double
+        public let badgeSize: Double
+        public let badgeGlyph: Double
+        public let badgeInset: Double
+        public let dashWidth: Double
+        public let dashLength: Double
+        public let placeholderGlyph: Double
     }
     public struct Glass: Decodable, Sendable {
         public let dimmedOpacity: Double
@@ -76,6 +110,7 @@ public struct MacGlowLook: Decodable, Sendable {
     }
 
     public let wallpaper: Wallpaper
+    public let wallpaperPicker: WallpaperPicker
     public let glass: Glass
     public let tile: Tile
     public let sceneCard: SceneCard
@@ -222,11 +257,13 @@ public struct MacGlowLook: Decodable, Sendable {
         let colours = wallpaper.light + wallpaper.dark + [tileSubtext]
         let unit: [Double] = colours.flatMap { [$0.r, $0.g, $0.b] }
             + [glass.dimmedOpacity, glass.subtextOpacity, glass.glassSubtextOpacity, glass.textShadowOpacity, glass.borderOpacity, tile.onFillOpacity, tile.onShadowOpacity,
-               tile.stripeGlowNightOpacity, tile.stripeGlowDayOpacity, tile.stripeEdgeDayOpacity]
+               tile.stripeGlowNightOpacity, tile.stripeGlowDayOpacity, tile.stripeEdgeDayOpacity,
+               wallpaper.photoDayScrimOpacity, wallpaper.photoNightScrimOpacity, wallpaper.photoJPEGQuality]
         return wallpaper.light.count == wallpaper.lightStops.count && wallpaper.dark.count == wallpaper.darkStops.count
             && wallpaper.light.count >= 2 && wallpaper.dark.count >= 2
             && (wallpaper.lightStops + wallpaper.darkStops).allSatisfy { (0...1).contains($0) }
             && unit.allSatisfy { (0...1).contains($0) }
+            && wallpaper.photoMaxPixels > 0 && wallpaperPicker.columns > 0 && wallpaperPicker.previewAspect > 0
             && settings.sliderWidth > 0 && settings.valueWidth > 0
             && settings.rowSpacing >= 0 && settings.captionSpacing >= 0
             && macPanel.closeTimeout > 0 && macHUD.radius >= 0

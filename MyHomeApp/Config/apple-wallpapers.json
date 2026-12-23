@@ -8,5 +8,8 @@
   "darkSuffix": "_Dark",
   "minimumPixels": 2000,
   "thumbnailPixels": 700,
-  "outputFolder": "Config/AppleWallpapers"
+  "outputs": [
+    { "folder": "Config/AppleWallpapers", "theme": "Sources/MyHomeMobile/GlowTheme.plist", "limits": ["wallpaper"] },
+    { "folder": "Config/AppleWallpapersMac", "theme": "MacTheme.plist", "limits": ["Glow", "wallpaper"] }
+  ]
 }

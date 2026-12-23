@@ -1,6 +1,7 @@
 #!/usr/bin/env swift
 // Copies the still wallpapers Apple ships on this Mac and in Xcode's newest iOS runtime into the
-// gitignored folder the iOS app bundles (`outputFolder` in Config/apple-wallpapers.json).
+// gitignored folders the apps bundle (`outputs` in Config/apple-wallpapers.json): one for the iPhone and
+// iPad, and one with larger pictures for the Mac.
 //
 //   MyHomeApp/scripts/make-apple-wallpapers.swift
 //
@@ -25,7 +26,15 @@ struct Config: Decodable {
     let darkSuffix: String
     let minimumPixels: Int
     let thumbnailPixels: Int
-    let outputFolder: String
+    let outputs: [Output]
+
+    /// One app's set. Its size and quality are that app's own limits for a stored photo, so both kinds
+    /// of picture cost the same: the dictionary at the key path `limits` in the plist `theme`.
+    struct Output: Decodable {
+        let folder: String
+        let theme: String
+        let limits: [String]
+    }
 }
 
 /// One wallpaper in the app's manifest; `dark` is nil for a picture with one version.
@@ -51,12 +60,14 @@ let fm = FileManager.default
 guard let configData = try? Data(contentsOf: app.appendingPathComponent("Config/apple-wallpapers.json")),
       let config = try? JSONDecoder().decode(Config.self, from: configData) else { fail("cannot read Config/apple-wallpapers.json") }
 
-// The app's own limits for a stored photo, so both kinds of picture cost the same.
-guard let themeData = try? Data(contentsOf: app.appendingPathComponent("Sources/MyHomeMobile/GlowTheme.plist")),
-      let theme = try? PropertyListSerialization.propertyList(from: themeData, format: nil) as? [String: Any],
-      let limits = theme["wallpaper"] as? [String: Any],
-      let maxPixels = limits["photoMaxPixels"] as? Int,
-      let quality = limits["photoJPEGQuality"] as? Double else { fail("cannot read the photo limits in GlowTheme.plist") }
+func limits(of output: Config.Output) -> (maxPixels: Int, quality: Double) {
+    guard let data = try? Data(contentsOf: app.appendingPathComponent(output.theme)),
+          let theme = try? PropertyListSerialization.propertyList(from: data, format: nil),
+          let limits = output.limits.reduce(theme as Any?, { ($0 as? [String: Any])?[$1] }) as? [String: Any],
+          let maxPixels = limits["photoMaxPixels"] as? Int,
+          let quality = limits["photoJPEGQuality"] as? Double else { fail("cannot read the photo limits in \(output.theme)") }
+    return (maxPixels, quality)
+}
 
 /// The root folder of the newest installed simulator runtime of the configured platform.
 func newestRuntimeRoot() -> URL? {
@@ -101,7 +112,7 @@ func readableName(_ stem: String) -> String {
         .replacingOccurrences(of: #"(?<=[a-z]{2})(?=[A-Z])"#, with: " ", options: .regularExpression)
 }
 
-func write(_ frame: Frame, to url: URL, pixels: Int) {
+func write(_ frame: Frame, to url: URL, pixels: Int, quality: Double) {
     let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
                                     kCGImageSourceCreateThumbnailWithTransform: true,
                                     kCGImageSourceThumbnailMaxPixelSize: pixels]
@@ -139,34 +150,37 @@ for file in folders.flatMap(pictures) {
         found[name]?.light = Frame(file: file, index: 0)
     }
 }
-if order.isEmpty { fail("no wallpapers found; the existing folder is left as it is") }
+if order.isEmpty { fail("no wallpapers found; the existing folders are left as they are") }
 
-// Built beside the old folder and swapped in at the end, so a failed run never leaves half a set.
-let output = app.appendingPathComponent(config.outputFolder)
-let staging = output.appendingPathExtension("new")
-try? fm.removeItem(at: staging)
-do { try fm.createDirectory(at: staging, withIntermediateDirectories: true) } catch { fail("\(error)") }
+for set in config.outputs {
+    let (maxPixels, quality) = limits(of: set)
+    // Built beside the old folder and swapped in at the end, so a failed run never leaves half a set.
+    let output = app.appendingPathComponent(set.folder)
+    let staging = output.appendingPathExtension("new")
+    try? fm.removeItem(at: staging)
+    do { try fm.createDirectory(at: staging, withIntermediateDirectories: true) } catch { fail("\(error)") }
 
-var entries: [Entry] = []
-for name in order.sorted(by: { $0.localizedStandardCompare($1) == .orderedAscending }) {
-    guard let pair = found[name], let light = pair.light ?? pair.dark else { continue }
-    let id = name.lowercased().replacingOccurrences(of: " ", with: "-")
-    func save(_ frame: Frame, _ version: String) -> (full: String, thumb: String) {
-        let full = "\(id)-\(version).jpg", thumb = "\(id)-\(version)-thumb.jpg"
-        write(frame, to: staging.appendingPathComponent(full), pixels: maxPixels)
-        write(frame, to: staging.appendingPathComponent(thumb), pixels: config.thumbnailPixels)
-        return (full, thumb)
+    var entries: [Entry] = []
+    for name in order.sorted(by: { $0.localizedStandardCompare($1) == .orderedAscending }) {
+        guard let pair = found[name], let light = pair.light ?? pair.dark else { continue }
+        let id = name.lowercased().replacingOccurrences(of: " ", with: "-")
+        func save(_ frame: Frame, _ version: String) -> (full: String, thumb: String) {
+            let full = "\(id)-\(version).jpg", thumb = "\(id)-\(version)-thumb.jpg"
+            write(frame, to: staging.appendingPathComponent(full), pixels: maxPixels, quality: quality)
+            write(frame, to: staging.appendingPathComponent(thumb), pixels: config.thumbnailPixels, quality: quality)
+            return (full, thumb)
+        }
+        let day = save(light, "light")
+        let night = pair.light == nil ? nil : pair.dark.map { save($0, "dark") }
+        entries.append(Entry(id: id, name: name, light: day.full, dark: night?.full, lightThumb: day.thumb, darkThumb: night?.thumb))
     }
-    let day = save(light, "light")
-    let night = pair.light == nil ? nil : pair.dark.map { save($0, "dark") }
-    entries.append(Entry(id: id, name: name, light: day.full, dark: night?.full, lightThumb: day.thumb, darkThumb: night?.thumb))
-}
 
-do {
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-    try encoder.encode(entries).write(to: staging.appendingPathComponent("manifest.json"))
-    if fm.fileExists(atPath: output.path) { try fm.removeItem(at: output) }
-    try fm.moveItem(at: staging, to: output)
-} catch { fail("\(error)") }
-print("\(entries.count) wallpapers (\(entries.filter { $0.dark != nil }.count) with day and night) in \(output.path)")
+    do {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(entries).write(to: staging.appendingPathComponent("manifest.json"))
+        if fm.fileExists(atPath: output.path) { try fm.removeItem(at: output) }
+        try fm.moveItem(at: staging, to: output)
+    } catch { fail("\(error)") }
+    print("\(entries.count) wallpapers (\(entries.filter { $0.dark != nil }.count) with day and night) in \(output.path)")
+}

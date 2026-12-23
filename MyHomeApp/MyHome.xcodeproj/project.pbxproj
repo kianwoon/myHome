@@ -131,6 +131,7 @@
 		8607BF78D94F34A4A041E99E /* GlowLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02C14FE8B7DE62FCB138A836 /* GlowLook.swift */; };
 		864FAE246C8ACE1D7223C81F /* AddBriturnDeviceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED1FF91FE97769ABB6EEC066 /* AddBriturnDeviceView.swift */; };
 		868A563DBC6A8F330069107E /* HomeSortLights.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6C0E302864894D2E6ED355A /* HomeSortLights.swift */; };
+		891FA76F367CB262C80272EA /* WallpaperSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8804DCCAFEF3EDF414601931 /* WallpaperSettingsView.swift */; };
 		895DF27569863456E44701E4 /* SceneCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 449D63D20D9D84107BA39437 /* SceneCard.swift */; };
 		89C8436AF723C1331578536F /* KeepOn in Frameworks */ = {isa = PBXBuildFile; productRef = BC1D2BCAB3F7DDCF223FCA0B /* KeepOn */; };
 		8A2A55A4ADEBE3A158E7F69B /* SpeakerManageSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF052F0D202539B6AB8E13C5 /* SpeakerManageSection.swift */; };
@@ -178,6 +179,7 @@
 		B2F12B66001169AD74BC4B47 /* SceneStepRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEB42F1F38644F023914BAD9 /* SceneStepRow.swift */; };
 		B3B78BB70EB1E2A6A54069D7 /* PhoneHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F37CCC50B1938FC52791AFE0 /* PhoneHomeView.swift */; };
 		B6E723036E5D3A37DB635522 /* DayNight in Frameworks */ = {isa = PBXBuildFile; productRef = 9A43FFC8E6FAC952E88C607F /* DayNight */; };
+		B78DEE94F1AE2ADF89F9B22D /* WallpaperStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8BA2C06B4549E62D234563C /* WallpaperStore.swift */; };
 		B83897D1AB817ECC93E271AB /* MenuContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA216D0C142E0CFF19B47BC6 /* MenuContentView.swift */; };
 		B8C2DFF06749DBB98EE6E2B6 /* SessionModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 171A62585042F2E5751B07E2 /* SessionModel.swift */; };
 		B8DF887B6894107B1547C7DD /* GlowTheme.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3FDB77C41C53CBE7F2E7B61D /* GlowTheme.plist */; };
@@ -213,6 +215,7 @@
 		E35660965C5E27E41E509392 /* MyHomeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 025EB1036E4D31BAC39CC68D /* MyHomeApp.swift */; };
 		E42EE9B5B6757B0216D1A728 /* PadVoiceCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02991A5EB716C81F6A86B8C1 /* PadVoiceCard.swift */; };
 		E4D6E9F51A7F3A05F7D211E3 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEC2FF8663C0FA7C9EFBC95F /* SettingsView.swift */; };
+		E567BC77CFF41922355AAD48 /* WallpaperSlice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96E9FCBFA82EBE9A15E56C0A /* WallpaperSlice.swift */; };
 		E5F9B234EAC0EA63B46E6F62 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 122B86E41B42D44D3BF2BEEB /* KeychainStore.swift */; };
 		E82F4E2E6FFD9AB808F66CEC /* DeviceSeenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6191C6A10EE3DBC2EB45B0A5 /* DeviceSeenStore.swift */; };
 		EA1716982C1A1C9A72AD7C71 /* AskMyHomeIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59E83296605FD6C152C0BFCD /* AskMyHomeIntent.swift */; };
@@ -344,6 +347,7 @@
 		83EA9D09560160D6EC5BC7CB /* SidebarSettingsButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarSettingsButton.swift; sourceTree = "<group>"; };
 		84E7109D9D020F6086EF6CC6 /* BriturnGroupEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriturnGroupEditorView.swift; sourceTree = "<group>"; };
 		85A9FD3374B04463546F74BD /* SceneIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneIntents.swift; sourceTree = "<group>"; };
+		8804DCCAFEF3EDF414601931 /* WallpaperSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperSettingsView.swift; sourceTree = "<group>"; };
 		88226713FBB4789C5C72E67F /* RenameSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenameSheet.swift; sourceTree = "<group>"; };
 		8967CCD5BE4AE6ECC99DBBA0 /* AccountCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountCard.swift; sourceTree = "<group>"; };
 		8B266234245A6DB1A2428092 /* HomeTileSegments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeTileSegments.swift; sourceTree = "<group>"; };
@@ -357,6 +361,7 @@
 		94878F9D5EC4EA9BA98A0840 /* MobileScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileScene.swift; sourceTree = "<group>"; };
 		94E6AC317E1E446DD65C98C1 /* WallpaperSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperSheet.swift; sourceTree = "<group>"; };
 		95C44944D2DADF168056C9EA /* SceneIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneIntents.swift; sourceTree = "<group>"; };
+		96E9FCBFA82EBE9A15E56C0A /* WallpaperSlice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperSlice.swift; sourceTree = "<group>"; };
 		989E1E0299C619A61A31360A /* AddSpeakerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddSpeakerView.swift; sourceTree = "<group>"; };
 		9BF919AA7EDED51AD9305F30 /* HomeAgentTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeAgentTools.swift; sourceTree = "<group>"; };
 		9D11B0FFCBD974B9607A009E /* GlowWallpaper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlowWallpaper.swift; sourceTree = "<group>"; };
@@ -442,6 +447,7 @@
 		F37CCC50B1938FC52791AFE0 /* PhoneHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneHomeView.swift; sourceTree = "<group>"; };
 		F4CEB88AFCCFB7BB28D78CB0 /* HomeRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeRowView.swift; sourceTree = "<group>"; };
 		F8449F82C9148316E4251A92 /* SpeechSpeaker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechSpeaker.swift; sourceTree = "<group>"; };
+		F8BA2C06B4549E62D234563C /* WallpaperStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperStore.swift; sourceTree = "<group>"; };
 		F9E8A9E1A3E881461EA64F2A /* HomeTileMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeTileMenu.swift; sourceTree = "<group>"; };
 		FB0E9EDFB14E89E030A95617 /* DeviceGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceGroup.swift; sourceTree = "<group>"; };
 		FCE370A0D406B9D1ED7F60DA /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
@@ -724,6 +730,9 @@
 				F1E72525B7B501D3D2AC0806 /* SpeechEngineSettingsView.swift */,
 				C0C30977E73A765B6BFC44D8 /* SyncSettingsSection.swift */,
 				64277F237E4D210A95445AAB /* WakeWordSettingsView.swift */,
+				8804DCCAFEF3EDF414601931 /* WallpaperSettingsView.swift */,
+				96E9FCBFA82EBE9A15E56C0A /* WallpaperSlice.swift */,
+				F8BA2C06B4549E62D234563C /* WallpaperStore.swift */,
 			);
 			path = MyHomeApp;
 			sourceTree = "<group>";
@@ -967,6 +976,9 @@
 				F4F85783C9717DEEC072F30A /* SpeechEngineSettingsView.swift in Sources */,
 				D3D30FD391F96982854D5AEA /* SyncSettingsSection.swift in Sources */,
 				D5E59353A6AF3739E175DBB5 /* WakeWordSettingsView.swift in Sources */,
+				891FA76F367CB262C80272EA /* WallpaperSettingsView.swift in Sources */,
+				E567BC77CFF41922355AAD48 /* WallpaperSlice.swift in Sources */,
+				B78DEE94F1AE2ADF89F9B22D /* WallpaperStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

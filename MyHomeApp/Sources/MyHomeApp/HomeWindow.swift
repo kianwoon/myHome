@@ -213,6 +213,11 @@ struct HomeWindow: View {
             if open, pinnedWidth == nil { pinnedWidth = isFullScreen ? pageWidth - reservedStrip : pageWidth }
         }
         .homeWallpaperWindow(clock.phase)
+        // A picture wallpaper is laid out with the panel's strip included, so the slide never moves it.
+        .onChange(of: PanelStrip(width: reservedStrip, open: showInspector,
+                                 moving: showInspector ? !panelSettled : pinnedWidth != nil), initial: true) { _, panel in
+            WallpaperCanvas.shared.panel(strip: panel.width, open: panel.open, moving: panel.moving)
+        }
         .onChange(of: selectedID) { _, id in if id == nil { showInspector = false } }
         .task {
             // The bridge spawn can transiently fail (slow host, killed process).
@@ -376,6 +381,13 @@ struct HomeWindow: View {
             if includesLights { await store.briturnScan() }
         }
     }
+}
+
+/// The details panel as the wallpaper canvas needs it (`WallpaperCanvas`).
+private struct PanelStrip: Equatable {
+    let width: CGFloat
+    let open: Bool
+    let moving: Bool
 }
 
 /// The latest measured page and panel widths, held outside SwiftUI state: writing them redraws

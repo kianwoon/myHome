@@ -41,6 +41,7 @@ struct MyHomeApp: App {
         .defaultSize(width: 1120, height: 760)
         .commands {
             NewSceneCommands()
+            WallpaperCommands()
         }
 
         Settings {
