@@ -51,9 +51,15 @@ public struct SceneRetry: Equatable, Sendable {
     /// When a wait that began at `start` gives up.
     public func deadline(from start: Date) -> Date { start.addingTimeInterval(TimeInterval(windowSeconds)) }
 
+    /// True when so much time has passed that the wait must have been interrupted: a locked phone or a sleeping Mac
+    /// goes on with it hours later, and nothing may be switched then. One more window is left for a slow last check.
+    public func isStale(since start: Date, now: Date = Date()) -> Bool {
+        now > deadline(from: start).addingTimeInterval(TimeInterval(windowSeconds))
+    }
+
     /// Pauses `interval` seconds, then calls `answers` (one real check), until it returns true or the window
     /// since `start` is over. The caller has just found the device silent, so the pause comes first. `sleep`
-    /// throws when the run was stopped, which ends the wait.
+    /// throws when the run was stopped, which ends the wait. Never true once the wait is stale.
     @MainActor
     public func untilAnswering(every interval: Int, since start: Date, now: () -> Date = { Date() },
                                sleep: (Int) async throws -> Void,
@@ -61,7 +67,8 @@ public struct SceneRetry: Equatable, Sendable {
         let deadline = deadline(from: start)
         while !Task.isCancelled, now().addingTimeInterval(TimeInterval(interval)) <= deadline {
             do { try await sleep(interval) } catch { return false }
-            if await answers() { return !Task.isCancelled }
+            if isStale(since: start, now: now()) { return false }
+            if await answers() { return !Task.isCancelled && !isStale(since: start, now: now()) }
         }
         return false
     }

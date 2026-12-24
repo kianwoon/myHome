@@ -53,12 +53,29 @@ extension SceneRunner {
         }
     }
 
+    /// Whether a write to a Tuya device of `target` went out without a confirmation.
+    func hasUnconfirmedDevice(_ target: HomeTarget?) -> Bool {
+        switch target {
+        case .item(.device)?: return true
+        case .room(let room)?:
+            return room.devices.contains { row in
+                if case .sentNotConfirmed? = context.deviceModel(row)?.tapResult { return true }
+                return false
+            }
+        default: return false
+        }
+    }
+
     /// What a room switch did to one of its items, as far as being heard from goes.
     private func roomMemberStatus(_ item: HomeItem, on: Bool) -> SceneStepStatus {
         switch item {
         case .device(let row):
-            guard context.isOn(item) != on, case .didNotRespond? = context.deviceModel(row)?.tapResult else { return .done }
-            return .failed(.noResponse)
+            guard context.isOn(item) != on else { return .done }
+            switch context.deviceModel(row)?.tapResult {
+            case .didNotRespond?: return .failed(.noResponse)
+            case .sentNotConfirmed?: return .unconfirmed
+            case .done?, nil: return .done
+            }
         case .speaker(let record):
             return context.speakers.isOn(record.id) == nil ? .failed(.offline) : .done
         case .lights(let group):
@@ -72,7 +89,8 @@ extension SceneRunner {
         switch item {
         case .device(let row):
             // A device silent for weeks is not one that is starting up.
-            guard unheard, context.reach(row)?.state != .goneQuiet else { return nil }
+            let state = context.reach(row)?.state
+            guard unheard ? state != .goneQuiet : status == .unconfirmed && state == .notResponding else { return nil }
             return SceneSilentItem(item: item)
         case .speaker:
             return (offline || unheard) && !isOff(action) ? SceneSilentItem(item: item) : nil

@@ -56,12 +56,13 @@ struct SceneRunner {
                 summary: options.summary(of: step.action, target: target), status: status)
         }
 
-        /// Runs the held steps, in the listed order, on the items in `up`; what stays silent stays held.
-        func runHeld(_ up: Set<String>) async {
+        /// Runs the held steps, in the listed order, on the items in `up`; what stays silent stays held, and so
+        /// does everything once the wait that began at `start` is stale (the phone was locked meanwhile).
+        func runHeld(_ up: Set<String>, since start: Date) async {
             var silent = Set(held.flatMap(\.waiting).map(\.key)).subtracting(up)
             var left: [SceneHeldStep] = []
             for var entry in held {
-                guard !Task.isCancelled else { left.append(entry); continue }
+                guard !Task.isCancelled, !patience.isStale(since: start) else { left.append(entry); continue }
                 guard !blocked.contains(entry.step.targetKey) else { record(entry.index, entry.step, .failed(.skipped)); continue }
                 let target = toolbox.targets.target(key: entry.step.targetKey)
                 var waiting: [SceneSilentItem] = []
@@ -125,12 +126,13 @@ struct SceneRunner {
                 let up = asked.isEmpty ? [] : await reachable(asked)
                 if !up.isEmpty {
                     onWait(nil)
-                    await runHeld(up)
+                    await runHeld(up, since: start)
                 }
                 let pause = hasSpeaker ? patience.speakerSeconds : patience.deviceSeconds
                 guard !held.isEmpty, Date().addingTimeInterval(TimeInterval(pause)) <= deadline else { break }
                 onWait(deadline)
                 do { try await sleep(pause) } catch { break }
+                if patience.isStale(since: start) { break }
             }
             onWait(nil)
             onRetrying([])
@@ -157,6 +159,8 @@ struct SceneRunner {
                 return
             }
             let status = await execute(step.action, on: target, toolbox: toolbox)
+            // The cloud can take a write for a device it has not yet noticed is gone: ask it again before judging.
+            if status == .unconfirmed, hasUnconfirmedDevice(target) { await context.refresh() }
             let silent = Task.isCancelled ? [] : silentItems(target, after: status, action: step.action).filter { !gaveUp.contains($0.key) }
             if silent.isEmpty {
                 record(index, step, status)

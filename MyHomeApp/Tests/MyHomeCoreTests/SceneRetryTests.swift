@@ -105,6 +105,20 @@ final class SceneSpeakerRetryTests: XCTestCase {
         XCTAssertFalse(answered)
         XCTAssertEqual(tries, 3, "at 10, 20 and 30 s")
 
+        // The phone was locked, or the Mac asleep, during the pause: nothing is checked or sent hours later.
+        clock = start
+        tries = 0
+        let late = await SceneRetry(speakerSeconds: 5, deviceSeconds: 10, windowSeconds: 30).untilAnswering(
+            every: 10, since: start, now: { clock }, sleep: { _ in clock.addTimeInterval(7200) }, answers: { tries += 1; return true })
+        XCTAssertFalse(late)
+        XCTAssertEqual(tries, 0)
+        // The same while a check was under way.
+        clock = start
+        let lateCheck = await SceneRetry(speakerSeconds: 5, deviceSeconds: 10, windowSeconds: 30).untilAnswering(
+            every: 10, since: start, now: { clock }, sleep: { clock.addTimeInterval(TimeInterval($0)) },
+            answers: { clock.addTimeInterval(7200); return true })
+        XCTAssertFalse(lateCheck)
+
         let defaults = UserDefaults(suiteName: "SceneRetryTests-defaults-\(UUID())")!
         XCTAssertEqual(SceneRetry.fromDefaults(defaults), .defaults)
         defaults.set(0, forKey: SceneRetry.deviceKey)
@@ -121,12 +135,17 @@ private final class PlugBridge: BridgeSending, @unchecked Sendable {
     private var sent: [Bool] = []
     /// The write is refused outright.
     var refuses = false
+    /// While the plug is down, the cloud repeats the value it was sent.
+    var echoes = false
+    /// Called as a write arrives.
+    var onSet: (@MainActor () -> Void)?
 
     var up: Bool { lock.lock(); defer { lock.unlock() }; return upFlag }
     var sets: [Bool] { lock.lock(); defer { lock.unlock() }; return sent }
     func comeUp(on: Bool = false) { lock.lock(); upFlag = true; kept = on; lock.unlock() }
 
     func request(_ payload: [String: Any], timeout: TimeInterval) async throws -> [String: Any] {
+        if payload["cmd"] as? String == "set", let onSet { await onSet() }
         lock.lock()
         defer { lock.unlock() }
         func attempts(_ list: [(String, String)]) -> [[String: Any]] {
@@ -138,7 +157,10 @@ private final class PlugBridge: BridgeSending, @unchecked Sendable {
             sent.append(value)
             if refuses { return ["ok": false, "error": "bad device id"] }
             guard upFlag else {
-                return ["ok": true, "via": "appapi", NativeBridge.setAttemptsKey: attempts([("lan", "failed"), ("cloud", "notConfirmed")])]
+                var reply: [String: Any] = ["ok": true, "via": "appapi",
+                                            NativeBridge.setAttemptsKey: attempts([("lan", "failed"), ("cloud", "notConfirmed")])]
+                if echoes { reply["dps"] = ["1": value] }
+                return reply
             }
             kept = value
             return ["ok": true, "confirmed": true, "dps": ["1": value], NativeBridge.setAttemptsKey: attempts([("lan", "confirmed")])]
@@ -175,6 +197,23 @@ final class SceneDeviceRetryTests: XCTestCase {
         let whole = await started.rest!.value
         XCTAssertEqual(whole.outcomes.map(\.status), [.done], whole.detailText)
         XCTAssertEqual(bridge.sets.count, before + 1, "nothing is sent while it is silent, one write once it answers")
+    }
+
+    /// Listed online when the write starts, offline by the time it ends (one already listed offline is not sent to).
+    func testTheCloudRepeatingTheValueIsNotTheDevicesAnswer() async {
+        let bridge = PlugBridge()
+        bridge.echoes = true
+        let store = plugStore(bridge)
+        store.cloudOnlineForTest("plug", true)
+        bridge.onSet = { if !bridge.up { store.cloudOnlineForTest("plug", false) } }
+        let runner = SceneRunner(controller: makeController(store), sleeper: { _ in bridge.comeUp() })
+        let started = await runner.start(HomeScene(name: "Study", steps: [on]), origin: .voice)
+        XCTAssertFalse(bridge.sets.isEmpty, "the write went out and was echoed")
+        XCTAssertEqual(started.retrying, ["Fan"], started.detailText)
+        let before = bridge.sets.count
+        let whole = await started.rest!.value
+        XCTAssertEqual(whole.outcomes.map(\.status), [.done], whole.detailText)
+        XCTAssertEqual(bridge.sets.count, before + 1, "the plug came up switched off, so it is switched once more")
     }
 
     /// The plug dropped off before the cloud noticed: the write goes out, and the cloud's copy still shows the old value.
