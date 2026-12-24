@@ -1,8 +1,10 @@
 import Foundation
 import KEFControl
+import os
 import TuyaCloud
 
-/// Runs a scene's steps one after another, in the listed order. Never in
+/// Runs a scene's steps one after another, in the listed order; only the steps
+/// of a speaker that is still starting up are held until it answers. Never in
 /// parallel: Briturn keeps only the newest queued adjustment and a power
 /// command is refused while one is in flight. Every step goes through the
 /// same toolbox paths as the agent's tools. A step that definitely failed
@@ -20,39 +22,103 @@ struct SceneRunner {
     /// Told as each step starts, with its 1-based position in the scene.
     var onStep: (Int) -> Void = { _ in }
 
+    /// How long a speaker that is still starting up is waited for.
+    var wake = SpeakerWake.fromDefaults()
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "", category: "scenes")
+
     func run(_ scene: MobileScene) async -> SceneRunResult {
         let toolbox = HomeToolbox(context: context)
         let options = SceneOptions(context: context)
         var blocked = Set<String>()
-        var outcomes: [SceneStepOutcome] = []
+        var outcomes: [Int: SceneStepOutcome] = [:]
         var stopped = false
-        for (index, step) in scene.steps.enumerated() {
-            onStep(index + 1)
-            if Task.isCancelled { stopped = true }
-            if case .wait(let requested) = step.action {
-                let outcome = await wait(step, requested: requested, options: options)
-                if outcome.status == .stopped { stopped = true }
-                outcomes.append(outcome)
-                continue
-            }
+        // Steps of speakers that do not answer yet: the other steps go first, these follow once the speaker is up.
+        var held: [(index: Int, step: MobileSceneStep, speakerId: String)] = []
+
+        /// Runs one step now, or skips it; `offline` when its speaker was waited for and never answered.
+        func finish(_ index: Int, _ step: MobileSceneStep, offline: Bool = false) async {
             let target = toolbox.targets.target(key: step.targetKey)
             let status: SceneStepStatus
             if blocked.contains(step.targetKey) || Task.isCancelled {
                 status = .failed(.skipped)
             } else {
-                status = await execute(step.action, on: target, toolbox: toolbox)
+                status = offline ? .failed(.offline) : await execute(step.action, on: target, toolbox: toolbox)
                 // A Tuya device that answered on no path after every path was tried is a definite failure too:
                 // its later steps are skipped instead of each waiting out a full tap.
                 if case .failed(let failure) = status, failure.blocksTarget || (failure == .noResponse && isDevice(target)) {
                     blocked.insert(step.targetKey)
                 }
             }
-            outcomes.append(SceneStepOutcome(
+            outcomes[index] = SceneStepOutcome(
                 stepId: step.id, targetKey: step.targetKey,
                 targetName: target?.name ?? String(localized: "scene.missingDevice"),
-                summary: options.summary(of: step.action, target: target), status: status))
+                summary: options.summary(of: step.action, target: target), status: status)
         }
-        return SceneRunResult(sceneName: scene.displayName, outcomes: outcomes, wasStopped: stopped)
+
+        /// Waits for the held speakers (one window for all of them) and runs their steps in the listed order.
+        func finishHeld() async {
+            guard !held.isEmpty else { return }
+            let waiting = held
+            held = []
+            let start = Date()
+            var answered: [String: Bool] = [:]
+            for item in waiting where answered[item.speakerId] == nil {
+                answered[item.speakerId] = await waitForSpeaker(item.speakerId, since: start)
+            }
+            for item in waiting {
+                await finish(item.index, item.step, offline: answered[item.speakerId] != true)
+            }
+        }
+
+        for (index, step) in scene.steps.enumerated() {
+            onStep(index + 1)
+            if case .wait(let requested) = step.action {
+                await finishHeld()
+                let outcome = await wait(step, requested: requested, options: options)
+                if outcome.status == .stopped { stopped = true }
+                outcomes[index] = outcome
+                continue
+            }
+            let target = toolbox.targets.target(key: step.targetKey)
+            // A room may hold the same speaker, so its step keeps its place after the held ones.
+            if case .room? = target { await finishHeld() }
+            if Task.isCancelled { stopped = true }
+            if !Task.isCancelled, !blocked.contains(step.targetKey), let speakerId = options.speakerId(target),
+               held.contains(where: { $0.speakerId == speakerId }) || needsWait(speakerId, for: step.action) {
+                held.append((index, step, speakerId))
+                continue
+            }
+            await finish(index, step)
+        }
+        if !held.isEmpty {
+            await finishHeld()
+            if Task.isCancelled { stopped = true }
+        }
+        let ordered = outcomes.sorted { $0.key < $1.key }.map(\.value)
+        return SceneRunResult(sceneName: scene.displayName, outcomes: ordered, wasStopped: stopped)
+    }
+
+    /// Whether the speaker has to answer a read before `action` is sent. Its last reading decides only
+    /// while fresh; a speaker that is to be switched off is never waited for.
+    private func needsWait(_ id: String, for action: MobileSceneAction) -> Bool {
+        if case .power(false) = action { return false }
+        return context.speakers.isOn(id) == nil || context.speakers.freshness(id) != .fresh
+    }
+
+    /// Reads the speaker until it answers. The countdown shows only once a first read has failed.
+    private func waitForSpeaker(_ id: String, since start: Date) async -> Bool {
+        let speakers = context.speakers
+        var tries = 0
+        defer { onWait(nil) }
+        let answered = await wake.untilAnswering(since: start, sleep: { seconds in
+            onWait(wake.deadline(from: start))
+            try await sleep(seconds)
+        }, answers: {
+            tries += 1
+            return await speakers.answersNow(id)
+        })
+        Self.log.notice("scene speaker wait answered=\(answered, privacy: .public) tries=\(tries, privacy: .public) took=\(Int(Date().timeIntervalSince(start)), privacy: .public)s")
+        return answered
     }
 
     private func isDevice(_ target: HomeTarget?) -> Bool {

@@ -67,6 +67,18 @@ public protocol SceneStepExecuting: AnyObject {
     func executeSceneStep(_ command: DeviceCommand, deviceId: String, origin: CommandOrigin) async -> SceneStepReport
     func sceneDeviceName(_ deviceId: String) -> String?
     var sceneParallelDevices: Int { get }
+    /// False when `command` should wait for the device to come online first (a speaker still starting up).
+    func sceneDeviceAnswers(_ deviceId: String, for command: DeviceCommand) async -> Bool
+    /// Asks the device again until it answers; false when it did not within `sceneWakeSeconds` or the run was stopped.
+    func waitForSceneDevice(_ deviceId: String, sleeper: @escaping SceneSleeper) async -> Bool
+    var sceneWakeSeconds: Int { get }
+}
+
+/// Nothing to wait for unless the executor says so.
+public extension SceneStepExecuting {
+    func sceneDeviceAnswers(_ deviceId: String, for command: DeviceCommand) async -> Bool { true }
+    func waitForSceneDevice(_ deviceId: String, sleeper: @escaping SceneSleeper) async -> Bool { true }
+    var sceneWakeSeconds: Int { 0 }
 }
 
 public struct SceneStepOutcome: Identifiable, Equatable, Sendable {
@@ -156,7 +168,8 @@ public struct SceneRunner {
     }
 
     /// Runs the first stage (everything before the first wait) and returns.
-    /// A scene with a wait continues in `rest`, which resolves to the WHOLE
+    /// A scene with a wait, or with a speaker that is still starting up,
+    /// continues in `rest`, which resolves to the WHOLE
     /// run's result; cancel it to skip what is left. `onWait` hears each wait
     /// begin (its seconds) and end (nil).
     public func start(_ scene: HomeScene, origin: CommandOrigin,
@@ -164,7 +177,7 @@ public struct SceneRunner {
         let run = SceneStagedRun(scene: scene, executor: executor, sleeper: sleeper, origin: origin, onWait: onWait)
         await run.runStage(0)
         // Cancelled during the first stage: nothing later may start.
-        if run.stageCount == 1 || Task.isCancelled {
+        if !run.hasMore || Task.isCancelled {
             run.skipRemaining(from: 1)
             return SceneRunStart(first: run.result(), rest: nil)
         }
@@ -212,6 +225,49 @@ public struct SceneRunStart: Sendable {
 
 extension DeviceController: SceneStepExecuting {
     public var sceneParallelDevices: Int { config.parallelDevices }
+
+    public var sceneWakeSeconds: Int { config.speakerWake.windowSeconds }
+
+    /// Only a KEF or Cast speaker is waited for, and never to switch it off. One read, bounded by the
+    /// speaker's request timeout, decides unless a fresh reading already shows it answering.
+    public func sceneDeviceAnswers(_ deviceId: String, for command: DeviceCommand) async -> Bool {
+        guard let device = device(id: deviceId), store.isKEF(device) || store.isCast(device), command != .power(false) else { return true }
+        let fresh = store.isKEF(device) ? store.kefFreshness(for: device) == .fresh : store.castFreshness(for: device) == .fresh
+        if fresh, speakerIsUp(deviceId) { return true }
+        return await speakerAnswers(deviceId, within: store.kefConfig.requestTimeout)
+    }
+
+    public func waitForSceneDevice(_ deviceId: String, sleeper: @escaping SceneSleeper) async -> Bool {
+        let wake = config.speakerWake
+        let start = Date()
+        let deadline = wake.deadline(from: start)
+        let floor = store.kefConfig.requestTimeout
+        var tries = 0
+        let answered = await wake.untilAnswering(since: start, sleep: { seconds in
+            await sleeper(seconds)
+            try Task.checkCancellation()
+        }, answers: {
+            tries += 1
+            return await self.speakerAnswers(deviceId, within: max(deadline.timeIntervalSinceNow, floor))
+        })
+        AppLog.control.notice("MyHome: scene speaker wait id=\(deviceId, privacy: .public) answered=\(answered, privacy: .public) tries=\(tries, privacy: .public) took=\(Int(Date().timeIntervalSince(start)), privacy: .public)s")
+        return answered
+    }
+
+    /// One real read; true only when the speaker answered it.
+    private func speakerAnswers(_ deviceId: String, within seconds: TimeInterval) async -> Bool {
+        guard let device = device(id: deviceId) else { return false }
+        let store = self.store
+        guard let reading = await Deadline.run(seconds: seconds, { @MainActor in await store.readBack(device) }) else { return false }
+        if case .unavailable = reading { return false }
+        return speakerIsUp(deviceId)
+    }
+
+    /// Reachable, and a KEF also says whether it is on or in standby (it can answer in part while it starts).
+    private func speakerIsUp(_ deviceId: String) -> Bool {
+        guard let device = device(id: deviceId), store.reachability(for: device) != .offline else { return false }
+        return !store.isKEF(device) || store.kefPower(for: device) != nil
+    }
 
     public func sceneDeviceName(_ deviceId: String) -> String? {
         if let group = SceneStep.groupName(of: deviceId) {

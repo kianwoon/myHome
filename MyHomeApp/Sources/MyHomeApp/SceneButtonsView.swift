@@ -26,7 +26,8 @@ final class SceneRunModel: ObservableObject {
         runToken = token
         Task {
             let started = await SceneRunRegistry.shared.start(scene, runner: SceneRunner(controller: controller), origin: .dashboard)
-            if runToken == token { result = started.first }
+            // Nothing has run yet while the scene waits first (a "Wait" step, a speaker starting up): no outcome to show.
+            if runToken == token { result = started.continues && started.first.outcomes.isEmpty ? nil : started.first }
             runningId = nil
             guard let rest = started.rest else { return }
             let whole = await rest.value

@@ -6,6 +6,9 @@
 // blocks that device's LATER steps, even in a later stage, but never stops the
 // other devices or the later stages. Cancelling skips every step not yet sent.
 // Waits are not outcomes: they never count as failed, unconfirmed or missing.
+// A device that is not up yet (a speaker just powered on) does not fail its
+// stage: its steps are held, the other devices run, and the held steps follow
+// once it answers, before the next stage starts.
 import Foundation
 
 @MainActor
@@ -21,6 +24,13 @@ final class SceneStagedRun {
         let deviceId: String
         let outcomes: [(Int, SceneStepOutcome)]
         let blocked: Bool
+        /// Set when nothing ran because the device did not answer yet.
+        var held: HeldDevice?
+    }
+
+    private struct HeldDevice {
+        let deviceId: String
+        let steps: [(index: Int, step: SceneStep)]
     }
 
     private let name: String
@@ -31,8 +41,11 @@ final class SceneStagedRun {
     private let onWait: (@MainActor (Int?) -> Void)?
     private var collected: [(index: Int, outcome: SceneStepOutcome)] = []
     private var blockedDevices = Set<String>()
+    /// Devices of the stage just run that did not answer yet, with their steps.
+    private var held: [HeldDevice] = []
 
-    var stageCount: Int { stages.count }
+    /// Later stages, or devices still to come online.
+    var hasMore: Bool { stages.count > 1 || !held.isEmpty }
 
     init(scene: HomeScene, executor: SceneStepExecuting, sleeper: @escaping SceneSleeper, origin: CommandOrigin,
          onWait: (@MainActor (Int?) -> Void)?) {
@@ -75,7 +88,12 @@ final class SceneStagedRun {
 
     /// Every later stage: pause, then run it. Resolves to the whole run.
     func runRest() async -> SceneRunResult {
+        await runHeld()
         for index in 1..<stages.count {
+            if Task.isCancelled {
+                skipRemaining(from: index)
+                break
+            }
             onWait?(stages[index].waitBefore)
             await sleeper(stages[index].waitBefore)
             onWait?(nil)
@@ -84,21 +102,50 @@ final class SceneStagedRun {
                 break
             }
             await runStage(index)
+            await runHeld()
         }
         return result()
     }
 
-    /// Marks every step of the stages from `first` on as skipped (cancelled).
-    func skipRemaining(from first: Int) {
-        guard first < stages.count else { return }
-        for stage in stages[first...] {
-            for (index, step) in stage.steps {
-                let outcome = SceneStepOutcome(stepId: step.id, deviceId: step.deviceId,
-                                               deviceName: executor.sceneDeviceName(step.deviceId) ?? SceneRunner.unknownDeviceName,
-                                               action: step.action, status: .failed(.skipped), detail: "")
-                collected.append((index, outcome))
+    /// Waits for the devices the stage held back, then runs their steps. All of them wait at the same
+    /// time; one that never answers is reported offline and its later steps are skipped.
+    private func runHeld() async {
+        guard !held.isEmpty else { return }
+        let waiting = held
+        held = []
+        let executor = self.executor
+        let sleeper = self.sleeper
+        let origin = self.origin
+        onWait?(executor.sceneWakeSeconds)
+        await withTaskGroup(of: DeviceRun.self) { group in
+            for device in waiting {
+                group.addTask { @MainActor in
+                    let answered = await executor.waitForSceneDevice(device.deviceId, sleeper: sleeper)
+                    return await Self.runDevice(device.deviceId, steps: device.steps, blocked: false, offline: !answered,
+                                                executor: executor, origin: origin)
+                }
             }
+            for await finished in group { collect(finished) }
         }
+        onWait?(nil)
+    }
+
+    private func collect(_ run: DeviceRun) {
+        collected.append(contentsOf: run.outcomes.map { ($0.0, $0.1) })
+        if run.blocked { blockedDevices.insert(run.deviceId) }
+        if let device = run.held { held.append(device) }
+    }
+
+    /// Marks the held steps and every step of the stages from `first` on as skipped (cancelled).
+    func skipRemaining(from first: Int) {
+        let later = first < stages.count ? stages[first...].flatMap(\.steps) : []
+        for (index, step) in held.flatMap(\.steps) + later {
+            let outcome = SceneStepOutcome(stepId: step.id, deviceId: step.deviceId,
+                                           deviceName: executor.sceneDeviceName(step.deviceId) ?? SceneRunner.unknownDeviceName,
+                                           action: step.action, status: .failed(.skipped), detail: "")
+            collected.append((index, outcome))
+        }
+        held = []
     }
 
     /// One stage: devices in parallel (capped), each device's steps in order.
@@ -123,21 +170,25 @@ final class SceneStagedRun {
                 let blocked = blockedBefore.contains(deviceId)
                 next += 1
                 group.addTask { @MainActor in
-                    await Self.runDevice(deviceId, steps: steps, blocked: blocked, executor: executor, origin: origin)
+                    if !blocked, let command = steps.lazy.compactMap(\.step.action.command).first,
+                       await !executor.sceneDeviceAnswers(deviceId, for: command) {
+                        return DeviceRun(deviceId: deviceId, outcomes: [], blocked: false,
+                                         held: HeldDevice(deviceId: deviceId, steps: steps))
+                    }
+                    return await Self.runDevice(deviceId, steps: steps, blocked: blocked, executor: executor, origin: origin)
                 }
             }
             for _ in 0..<min(width, order.count) { startNext() }
             while let finished = await group.next() {
-                collected.append(contentsOf: finished.outcomes.map { ($0.0, $0.1) })
-                if finished.blocked { blockedDevices.insert(finished.deviceId) }
+                collect(finished)
                 startNext()
             }
         }
     }
 
-    /// One device's steps, strictly in order.
+    /// One device's steps, strictly in order. `offline`: it was waited for and never answered, so nothing is sent.
     private static func runDevice(_ deviceId: String, steps: [(index: Int, step: SceneStep)], blocked alreadyBlocked: Bool,
-                                  executor: SceneStepExecuting, origin: CommandOrigin) async -> DeviceRun {
+                                  offline: Bool = false, executor: SceneStepExecuting, origin: CommandOrigin) async -> DeviceRun {
         var outcomes: [(Int, SceneStepOutcome)] = []
         var knownName = executor.sceneDeviceName(deviceId)
         var blocked = alreadyBlocked
@@ -145,6 +196,9 @@ final class SceneStagedRun {
             let report: SceneStepReport
             if blocked || Task.isCancelled {
                 report = SceneStepReport(status: .failed(.skipped), deviceName: knownName)
+            } else if offline {
+                report = SceneStepReport(status: .failed(.offline), deviceName: knownName)
+                blocked = true
             } else if let command = step.action.command {
                 report = await executor.executeSceneStep(command, deviceId: deviceId, origin: origin)
                 if let reported = report.deviceName { knownName = reported }

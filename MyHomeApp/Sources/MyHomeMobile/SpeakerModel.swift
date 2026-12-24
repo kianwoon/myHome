@@ -187,6 +187,18 @@ final class SpeakerModel: ObservableObject {
         }
     }
 
+    /// Whether the speaker answers now: takes the result of a read already running, else reads it past
+    /// the back-off. True only when the answer includes the power state, which a speaker that is still
+    /// starting up can leave out.
+    func answersNow(_ id: String) async -> Bool {
+        let asked = Date()
+        while inFlight.contains(id) {
+            do { try await Task.sleep(nanoseconds: UInt64(config.readbackDelay * 1_000_000_000)) } catch { return false }
+        }
+        if let last = readings[id]?.lastSuccess, last >= asked { return isOn(id) != nil }
+        return await refresh(id, manual: true, userInitiated: true) && isOn(id) != nil
+    }
+
     private func read(_ record: KEFSpeakerRecord) async throws -> KEFState {
         let client = try makeClient(record.address)
         let gate = gates[record.id] ?? KEFSerialGate()
