@@ -522,6 +522,8 @@
     "scene.status.stopped" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "stopped" } } } },
     "scene.status.keptOn %@" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Kept on: %@" } } } },
     "scene.spoken.stopped %@" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ stopped" } } } },
+    "scene.spoken.running %@" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ is still running" } } } },
+    "scene.spoken.retrying %@ %@" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ started, still trying %2$@" } } } },
     "scene.detail.stopped %@ %lld %lld" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ stopped: %2$lld of %3$lld steps sent." } } } },
     "scene.detail.wait %@ %@" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ — %2$@" } } } },
     "scene.addWait" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Add wait" } } } },

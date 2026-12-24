@@ -176,6 +176,8 @@ public final class DeviceController: ObservableObject {
     public var habitRecorder: HabitRecorder?
     /// Serializes writes per device across every command (FIFO).
     let writeGate = DeviceWriteGate()
+    /// Shares one online-flag refresh between the devices a scene waits for.
+    let sceneReach = SceneReachRefresher()
 
     public init(store: DeviceStore, config: ControlConfig = .fromDefaults(),
                 resolverConfig: ResolverConfig = .fromDefaults(), vocabulary: ResolverVocabulary = .standard) {

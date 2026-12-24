@@ -147,7 +147,9 @@ extension HousekeeperTools {
         actionNotes.append("ran scene \(scene.displayName): \(started.spokenText)")
         var text = started.detailText
         if started.continues {
-            text += "\nTell the household the scene is still going: its later steps run after the wait and are not done yet."
+            text += started.retrying.isEmpty
+                ? "\nTell the household the scene is still going: its later steps run after the wait and are not done yet."
+                : "\nTell the household the scene is still going and which devices it is still trying; their steps are not done yet."
         }
         if !result.allConfirmed {
             text += "\nTell the household exactly which steps were confirmed, which are unconfirmed and which failed; never call an unconfirmed one done."

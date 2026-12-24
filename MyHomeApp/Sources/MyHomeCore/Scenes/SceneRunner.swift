@@ -53,6 +53,15 @@ public struct SceneStepReport: Equatable, Sendable {
     public var deviceName: String?
     /// The controller's own sentence ("Couldn't turn on Fan: bad id.") for the HUD.
     public var detail: String
+    /// The devices nothing was heard from and that are worth asking again (several for a light group).
+    /// Empty when the step is over, however it ended.
+    public var unanswered: [String] = []
+    /// Some of the step's devices did answer: only the silent ones are retried, and the target's next steps go on.
+    public var partlyAnswered = false
+    /// A write went out to a silent device, so it may have landed: the device is read before it is sent again.
+    public var attempted = false
+    /// How the step ended on the devices that did answer.
+    public var settled = SceneStepStatus.done
 
     public init(status: SceneStepStatus, deviceName: String? = nil, detail: String = "") {
         self.status = status
@@ -69,16 +78,24 @@ public protocol SceneStepExecuting: AnyObject {
     var sceneParallelDevices: Int { get }
     /// False when `command` should wait for the device to come online first (a speaker still starting up).
     func sceneDeviceAnswers(_ deviceId: String, for command: DeviceCommand) async -> Bool
-    /// Asks the device again until it answers; false when it did not within `sceneWakeSeconds` or the run was stopped.
-    func waitForSceneDevice(_ deviceId: String, sleeper: @escaping SceneSleeper) async -> Bool
-    var sceneWakeSeconds: Int { get }
+    /// Checks the silent `members` again, sending nothing, until at least one can be reached. Resolves to the ones
+    /// that can; empty when none could within `sceneRetrySeconds` of `start` or the run was stopped.
+    func waitForSceneDevices(_ members: [String], since start: Date, sleeper: @escaping SceneSleeper) async -> [String]
+    /// Runs a step again on the devices of `previous.unanswered` that are `reachable` now. The report covers the whole step.
+    func retrySceneStep(_ command: DeviceCommand, deviceId: String, after previous: SceneStepReport, reachable: [String],
+                        origin: CommandOrigin) async -> SceneStepReport
+    var sceneRetrySeconds: Int { get }
 }
 
 /// Nothing to wait for unless the executor says so.
 public extension SceneStepExecuting {
     func sceneDeviceAnswers(_ deviceId: String, for command: DeviceCommand) async -> Bool { true }
-    func waitForSceneDevice(_ deviceId: String, sleeper: @escaping SceneSleeper) async -> Bool { true }
-    var sceneWakeSeconds: Int { 0 }
+    func waitForSceneDevices(_ members: [String], since start: Date, sleeper: @escaping SceneSleeper) async -> [String] { [] }
+    func retrySceneStep(_ command: DeviceCommand, deviceId: String, after previous: SceneStepReport, reachable: [String],
+                        origin: CommandOrigin) async -> SceneStepReport {
+        await executeSceneStep(command, deviceId: deviceId, origin: origin)
+    }
+    var sceneRetrySeconds: Int { 0 }
 }
 
 public struct SceneStepOutcome: Identifiable, Equatable, Sendable {
@@ -110,6 +127,12 @@ public struct SceneRunResult: Equatable, Sendable {
             list.append((outcome.deviceName, failure))
         }
         return list
+    }
+
+    /// "Fan didn't respond and Study lamp is offline" for the ones of `names` that failed; nil when none did.
+    func stillFailedText(of names: [String]) -> String? {
+        let failed = failures.filter { names.contains($0.name) }
+        return failed.isEmpty ? nil : CommandPhrasing.list(failed.map { "\($0.name) \($0.failure.phrase)" }, conjunction: "and")
     }
 
     /// The short outcome only (voice): "Study done" / "Good night done, Master fan didn't respond".
@@ -168,7 +191,7 @@ public struct SceneRunner {
     }
 
     /// Runs the first stage (everything before the first wait) and returns.
-    /// A scene with a wait, or with a speaker that is still starting up,
+    /// A scene with a wait, or with a device that does not answer yet,
     /// continues in `rest`, which resolves to the WHOLE
     /// run's result; cancel it to skip what is left. `onWait` hears each wait
     /// begin (its seconds) and end (nil).
@@ -182,8 +205,9 @@ public struct SceneRunner {
             return SceneRunStart(first: run.result(), rest: nil)
         }
         let first = run.result()
+        let retrying = run.heldNames
         let rest = Task { @MainActor in await run.runRest() }
-        return SceneRunStart(first: first, rest: rest)
+        return SceneRunStart(first: first, rest: rest, retrying: retrying)
     }
 
     // allow-hardcode: spoken UI copy for a step whose device is no longer in the registry.
@@ -194,29 +218,39 @@ public struct SceneRunner {
 public struct SceneRunStart: Sendable {
     /// The first stage's outcomes (the whole run when `rest` is nil).
     public let first: SceneRunResult
-    /// The remaining stages, nil when the scene has no wait to continue through.
+    /// The remaining stages and retries, nil when the first stage was all.
     public let rest: Task<SceneRunResult, Never>?
+    /// Names of the devices that did not answer yet and are being retried in `rest`; their steps are not in `first`.
+    public var retrying: [String] = []
 
     public var continues: Bool { rest != nil }
 
-    /// Something went out, or the scene is still to start (it begins with a wait).
-    public var anySent: Bool { first.anySent || (continues && first.outcomes.isEmpty) }
+    /// Something went out, or the scene is still to start (it begins with a wait, or its devices do not answer yet).
+    public var anySent: Bool { first.anySent || (continues && (first.outcomes.isEmpty || !retrying.isEmpty)) }
 
-    /// The first stage's spoken outcome, plus that the scene goes on after a wait.
-    public var spokenText: String { Self.spokenText(first, continues: continues) }
+    /// The first stage's spoken outcome, plus that the scene goes on.
+    public var spokenText: String { Self.spokenText(first, continues: continues, retrying: retrying) }
 
-    public static func spokenText(_ first: SceneRunResult, continues: Bool) -> String {
+    public static func spokenText(_ first: SceneRunResult, continues: Bool, retrying: [String] = []) -> String {
         guard continues else { return first.spokenText }
         // allow-hardcode: spoken UI copy.
-        if first.outcomes.isEmpty { return "\(first.sceneName) started, waiting" }
-        return first.spokenText + ", continues after a wait"
+        let next = retryingText(retrying) ?? (first.outcomes.isEmpty ? "waiting" : "continues after a wait")
+        return (first.outcomes.isEmpty ? "\(first.sceneName) started" : first.spokenText) + ", " + next
+    }
+
+    /// "still trying Fan and Study lamp"; nil when nothing is being retried.
+    static func retryingText(_ names: [String]) -> String? {
+        // allow-hardcode: spoken UI copy.
+        names.isEmpty ? nil : "still trying " + CommandPhrasing.list(names, conjunction: "and")
     }
 
     /// The first stage's per-step account, plus the continuation note.
     public var detailText: String {
         guard continues else { return first.detailText }
         // allow-hardcode: wording shown on screen and to the model.
-        let note = "The rest of \(first.sceneName) runs after its wait; those steps are not done yet."
+        let note = retrying.isEmpty
+            ? "The rest of \(first.sceneName) runs after its wait; those steps are not done yet."
+            : "No answer yet from \(CommandPhrasing.list(retrying, conjunction: "and")); still trying. Those steps, and any after them, are not done yet."
         return first.outcomes.isEmpty ? note : first.detailText + "\n" + note
     }
 }
@@ -225,49 +259,6 @@ public struct SceneRunStart: Sendable {
 
 extension DeviceController: SceneStepExecuting {
     public var sceneParallelDevices: Int { config.parallelDevices }
-
-    public var sceneWakeSeconds: Int { config.speakerWake.windowSeconds }
-
-    /// Only a KEF or Cast speaker is waited for, and never to switch it off. One read, bounded by the
-    /// speaker's request timeout, decides unless a fresh reading already shows it answering.
-    public func sceneDeviceAnswers(_ deviceId: String, for command: DeviceCommand) async -> Bool {
-        guard let device = device(id: deviceId), store.isKEF(device) || store.isCast(device), command != .power(false) else { return true }
-        let fresh = store.isKEF(device) ? store.kefFreshness(for: device) == .fresh : store.castFreshness(for: device) == .fresh
-        if fresh, speakerIsUp(deviceId) { return true }
-        return await speakerAnswers(deviceId, within: store.kefConfig.requestTimeout)
-    }
-
-    public func waitForSceneDevice(_ deviceId: String, sleeper: @escaping SceneSleeper) async -> Bool {
-        let wake = config.speakerWake
-        let start = Date()
-        let deadline = wake.deadline(from: start)
-        let floor = store.kefConfig.requestTimeout
-        var tries = 0
-        let answered = await wake.untilAnswering(since: start, sleep: { seconds in
-            await sleeper(seconds)
-            try Task.checkCancellation()
-        }, answers: {
-            tries += 1
-            return await self.speakerAnswers(deviceId, within: max(deadline.timeIntervalSinceNow, floor))
-        })
-        AppLog.control.notice("MyHome: scene speaker wait id=\(deviceId, privacy: .public) answered=\(answered, privacy: .public) tries=\(tries, privacy: .public) took=\(Int(Date().timeIntervalSince(start)), privacy: .public)s")
-        return answered
-    }
-
-    /// One real read; true only when the speaker answered it.
-    private func speakerAnswers(_ deviceId: String, within seconds: TimeInterval) async -> Bool {
-        guard let device = device(id: deviceId) else { return false }
-        let store = self.store
-        guard let reading = await Deadline.run(seconds: seconds, { @MainActor in await store.readBack(device) }) else { return false }
-        if case .unavailable = reading { return false }
-        return speakerIsUp(deviceId)
-    }
-
-    /// Reachable, and a KEF also says whether it is on or in standby (it can answer in part while it starts).
-    private func speakerIsUp(_ deviceId: String) -> Bool {
-        guard let device = device(id: deviceId), store.reachability(for: device) != .offline else { return false }
-        return !store.isKEF(device) || store.kefPower(for: device) != nil
-    }
 
     public func sceneDeviceName(_ deviceId: String) -> String? {
         if let group = SceneStep.groupName(of: deviceId) {
@@ -287,12 +278,19 @@ extension DeviceController: SceneStepExecuting {
         }
         let ids = SceneStep.groupName(of: deviceId).map { briturnMembers(ofGroup: $0).map(\.id) } ?? [deviceId]
         guard !ids.isEmpty else { return SceneStepReport(status: .failed(.notFound)) }
+        return await runSceneStep(command, on: ids, deviceId: deviceId, origin: origin)
+    }
+
+    /// One step on `ids` (a device, or the members of the group `deviceId` names), noting which of them never answered.
+    func runSceneStep(_ command: DeviceCommand, on ids: [String], deviceId: String, origin: CommandOrigin) async -> SceneStepReport {
+        let started = store.tuyaReach.now()
         // A scene run is not a fresh habit: keep it out of the command log.
         let result = await HabitRecorder.suppressed {
             await perform(command, on: DeviceQuery(ids: ids), origin: origin, confirmed: true)
         }
         var report = Self.sceneReport(for: result, deviceIds: ids)
         if SceneStep.groupName(of: deviceId) != nil { report.deviceName = sceneDeviceName(deviceId) }
+        noteUnanswered(&report, in: result, command: command, ids: ids, since: started)
         return report
     }
 
@@ -306,12 +304,16 @@ extension DeviceController: SceneStepExecuting {
         guard case .executed = result.disposition, let first = outcomes.first else {
             return SceneStepReport(status: .failed(.notFound), detail: result.spokenSummary)
         }
-        let statuses = outcomes.map { Self.sceneStatus($0.status) }
-        let status = statuses.first { !$0.wasSent } ?? statuses.first { $0 == .unconfirmed } ?? .done
+        let status = worst(outcomes.map { Self.sceneStatus($0.status) })
         return SceneStepReport(status: status, deviceName: first.device.name, detail: result.spokenSummary)
     }
 
-    private static func sceneStatus(_ status: OutcomeStatus) -> SceneStepStatus {
+    /// Any failure, else any unconfirmed, else done.
+    static func worst(_ statuses: [SceneStepStatus]) -> SceneStepStatus {
+        statuses.first { !$0.wasSent } ?? statuses.first { $0 == .unconfirmed } ?? .done
+    }
+
+    static func sceneStatus(_ status: OutcomeStatus) -> SceneStepStatus {
         switch status {
         case .confirmed: return .done
         case .unverified: return .unconfirmed

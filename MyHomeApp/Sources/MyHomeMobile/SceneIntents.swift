@@ -1,5 +1,6 @@
 import AppIntents
 import Foundation
+import HomeReach
 
 /// A scene Siri and Shortcuts can name. The id is the scene's own, so a
 /// rename never breaks a saved shortcut.
@@ -56,6 +57,7 @@ struct RunSceneIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        let answerBy = Date().addingTimeInterval(TimeInterval(SceneRetry.siriAnswerSeconds()))
         let services = HomeServices.shared
         guard let stored = services.scenes.scene(id: scene.id) else {
             return .result(dialog: IntentDialog(LocalizedStringResource("intent.scene.gone")))
@@ -65,9 +67,9 @@ struct RunSceneIntent: AppIntent {
             try await requestConfirmation(dialog: IntentDialog(LocalizedStringResource("scenes.run.confirm \(stored.displayName)")))
         }
         await services.prepareForRequest()
-        guard let result = await services.sceneRuns.run(stored) else {
+        guard let answer = await services.sceneRuns.runForSiri(stored, answerBy: answerBy) else {
             return .result(dialog: IntentDialog(LocalizedStringResource("intent.scene.busy")))
         }
-        return .result(dialog: IntentDialog(stringLiteral: result.spokenText))
+        return .result(dialog: IntentDialog(stringLiteral: answer))
     }
 }

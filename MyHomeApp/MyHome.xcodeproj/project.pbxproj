@@ -46,6 +46,7 @@
 		329E2AA0F7C9562C53986501 /* PrimaryPowerRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43729F5EE44B302D409D6AEC /* PrimaryPowerRule.swift */; };
 		32A6A776771E4CA73BC5801B /* BriturnLightPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD7B3F4DE32C0757985935D4 /* BriturnLightPage.swift */; };
 		339613318894214A059C3A56 /* HomePreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6A499307823E72FDCB3EA9E /* HomePreferences.swift */; };
+		360BD476844162C695E0AC0F /* SceneRunner+Retry.swift in Sources */ = {isa = PBXBuildFile; fileRef = B179A8094B2623D249372202 /* SceneRunner+Retry.swift */; };
 		37221394CD1A05EDABBE74B8 /* DeviceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E259991F3D81DD342BAE9B17 /* DeviceView.swift */; };
 		3A4832F21A6E09C2B0866B02 /* SceneTriggersEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C078847084AB3B330437ACC /* SceneTriggersEditor.swift */; };
 		3BE3C037AD39E4F3946167B9 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 7638D8DDD262093EE3AC8A5B /* Localizable.xcstrings */; };
@@ -381,6 +382,7 @@
 		ACADA0BA42AF47EC65084172 /* GlowPadMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlowPadMetrics.swift; sourceTree = "<group>"; };
 		AEC2FF8663C0FA7C9EFBC95F /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		AFF3DC530B677A49546E3C42 /* KEFMenuRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KEFMenuRow.swift; sourceTree = "<group>"; };
+		B179A8094B2623D249372202 /* SceneRunner+Retry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SceneRunner+Retry.swift"; sourceTree = "<group>"; };
 		B2FAC04CE35AB0EEE8602795 /* HomeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeModel.swift; sourceTree = "<group>"; };
 		B32BBA8FE8AB9B27252F80DB /* ActivationSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivationSettings.swift; sourceTree = "<group>"; };
 		B3958EAF19E877B860A6A21E /* EqualHeightGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EqualHeightGrid.swift; sourceTree = "<group>"; };
@@ -629,6 +631,7 @@
 				95C44944D2DADF168056C9EA /* SceneIntents.swift */,
 				F23FE5FB82F41E5A40350BBB /* SceneOptions.swift */,
 				507973B9400DCE350B0D2C4A /* SceneRunner.swift */,
+				B179A8094B2623D249372202 /* SceneRunner+Retry.swift */,
 				0438C03776494A53ACDC0501 /* SceneRunResult.swift */,
 				DEB42F1F38644F023914BAD9 /* SceneStepRow.swift */,
 				E7672676D7BF7D7996A185C0 /* SceneStore.swift */,
@@ -1096,6 +1099,7 @@
 				80F79B33D5B2E651E015E8B1 /* SceneIntents.swift in Sources */,
 				24548016E31BE345808856DB /* SceneOptions.swift in Sources */,
 				299A349B73C71E4167B9585F /* SceneRunResult.swift in Sources */,
+				360BD476844162C695E0AC0F /* SceneRunner+Retry.swift in Sources */,
 				6DF8BC0B9E7EF2C4FA293831 /* SceneRunner.swift in Sources */,
 				B2F12B66001169AD74BC4B47 /* SceneStepRow.swift in Sources */,
 				49F48E12D684CC93A51692E3 /* SceneStore.swift in Sources */,

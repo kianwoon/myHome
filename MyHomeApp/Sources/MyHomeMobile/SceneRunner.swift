@@ -1,10 +1,13 @@
+import BriturnCloud
 import Foundation
+import HomeReach
 import KEFControl
 import os
 import TuyaCloud
+import UIKit
 
 /// Runs a scene's steps one after another, in the listed order; only the steps
-/// of a speaker that is still starting up are held until it answers. Never in
+/// of an item that does not answer yet are held until it does. Never in
 /// parallel: Briturn keeps only the newest queued adjustment and a power
 /// command is refused while one is in flight. Every step goes through the
 /// same toolbox paths as the agent's tools. A step that definitely failed
@@ -22,8 +25,11 @@ struct SceneRunner {
     /// Told as each step starts, with its 1-based position in the scene.
     var onStep: (Int) -> Void = { _ in }
 
-    /// How long a speaker that is still starting up is waited for.
-    var wake = SpeakerWake.fromDefaults()
+    /// Told the names of the items being waited for; empty when that is over.
+    var onRetrying: ([String]) -> Void = { _ in }
+
+    /// How long an item that does not answer yet is waited for.
+    var patience = SceneRetry.fromDefaults()
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "", category: "scenes")
 
     func run(_ scene: MobileScene) async -> SceneRunResult {
@@ -32,22 +38,17 @@ struct SceneRunner {
         var blocked = Set<String>()
         var outcomes: [Int: SceneStepOutcome] = [:]
         var stopped = false
-        // Steps of speakers that do not answer yet: the other steps go first, these follow once the speaker is up.
-        var held: [(index: Int, step: MobileSceneStep, speakerId: String)] = []
+        // Steps of items that do not answer yet: the other steps go first, these follow once the item is up.
+        var held: [SceneHeldStep] = []
+        // Items waited for in vain: they are not waited for twice in one run.
+        var gaveUp = Set<String>()
 
-        /// Runs one step now, or skips it; `offline` when its speaker was waited for and never answered.
-        func finish(_ index: Int, _ step: MobileSceneStep, offline: Bool = false) async {
+        func record(_ index: Int, _ step: MobileSceneStep, _ status: SceneStepStatus) {
             let target = toolbox.targets.target(key: step.targetKey)
-            let status: SceneStepStatus
-            if blocked.contains(step.targetKey) || Task.isCancelled {
-                status = .failed(.skipped)
-            } else {
-                status = offline ? .failed(.offline) : await execute(step.action, on: target, toolbox: toolbox)
-                // A Tuya device that answered on no path after every path was tried is a definite failure too:
-                // its later steps are skipped instead of each waiting out a full tap.
-                if case .failed(let failure) = status, failure.blocksTarget || (failure == .noResponse && isDevice(target)) {
-                    blocked.insert(step.targetKey)
-                }
+            // A Tuya device that answered on no path after every path was tried is a definite failure too:
+            // its later steps are skipped instead of each waiting out a full tap.
+            if case .failed(let failure) = status, failure.blocksTarget || (failure == .noResponse && isDevice(target)) {
+                blocked.insert(step.targetKey)
             }
             outcomes[index] = SceneStepOutcome(
                 stepId: step.id, targetKey: step.targetKey,
@@ -55,18 +56,112 @@ struct SceneRunner {
                 summary: options.summary(of: step.action, target: target), status: status)
         }
 
-        /// Waits for the held speakers (one window for all of them) and runs their steps in the listed order.
+        /// Runs the held steps, in the listed order, on the items in `up`; what stays silent stays held.
+        func runHeld(_ up: Set<String>) async {
+            var silent = Set(held.flatMap(\.waiting).map(\.key)).subtracting(up)
+            var left: [SceneHeldStep] = []
+            for var entry in held {
+                guard !Task.isCancelled else { left.append(entry); continue }
+                guard !blocked.contains(entry.step.targetKey) else { record(entry.index, entry.step, .failed(.skipped)); continue }
+                let target = toolbox.targets.target(key: entry.step.targetKey)
+                var waiting: [SceneSilentItem] = []
+                for item in entry.waiting {
+                    guard !silent.contains(item.key) else { waiting.append(item); continue }
+                    let result = await retry(item, action: entry.step.action, sent: entry.sent, toolbox: toolbox)
+                    if let still = result.still {
+                        waiting.append(still)
+                        if !still.restAnswered { silent.insert(item.key) }
+                    }
+                    guard let status = result.status else { continue }
+                    entry.sent = true
+                    if case .room? = target { continue }
+                    // A light that joined late does not undo what the rest of its group reported.
+                    entry.status = entry.status == .unconfirmed && status == .done ? .unconfirmed : status
+                }
+                entry.waiting = waiting
+                guard waiting.isEmpty else { left.append(entry); continue }
+                record(entry.index, entry.step, finalStatus(entry))
+            }
+            held = left
+        }
+
+        /// How a held step ended: a room is read again as a whole, since its items came back one by one, and a
+        /// light group with a light that never answered is not plainly done.
+        func finalStatus(_ entry: SceneHeldStep) -> SceneStepStatus {
+            guard let status = entry.status else { return .failed(.skipped) }
+            if case .room(let room)? = toolbox.targets.target(key: entry.step.targetKey), case .power(let on) = entry.step.action {
+                return self.status(toolbox.roomOutcome(room, on: on, kept: status.keptNames), target: .room(room))
+            }
+            return status == .done && !entry.waiting.isEmpty ? .unconfirmed : status
+        }
+
+        /// Asks the silent items again and again, in one window for all of them, and runs their steps as they come
+        /// up. Then each step keeps how it last ended, and steps that were never tried are skipped.
         func finishHeld() async {
             guard !held.isEmpty else { return }
-            let waiting = held
-            held = []
             let start = Date()
-            var answered: [String: Bool] = [:]
-            for item in waiting where answered[item.speakerId] == nil {
-                answered[item.speakerId] = await waitForSpeaker(item.speakerId, since: start)
+            let deadline = patience.deadline(from: start)
+            var lastDeviceCheck = start
+            var rounds = 0
+            while !held.isEmpty, !Task.isCancelled {
+                // Each item once; two steps may wait for different lights of one group.
+                var waiting: [SceneSilentItem] = []
+                for item in held.flatMap(\.waiting) {
+                    if let known = waiting.firstIndex(where: { $0.key == item.key }) {
+                        waiting[known].lights.formUnion(item.lights)
+                    } else {
+                        waiting.append(item)
+                    }
+                }
+                onRetrying(waiting.map(\.item.title))
+                // Speakers are asked at once (only an old reading spoke against them); the others were just tried.
+                var asked = waiting.filter(isSpeaker)
+                let hasSpeaker = !asked.isEmpty
+                if Date().timeIntervalSince(lastDeviceCheck) >= TimeInterval(patience.deviceSeconds) {
+                    asked += waiting.filter { !isSpeaker($0) }
+                    lastDeviceCheck = Date()
+                }
+                rounds += 1
+                let up = asked.isEmpty ? [] : await reachable(asked)
+                if !up.isEmpty {
+                    onWait(nil)
+                    await runHeld(up)
+                }
+                let pause = hasSpeaker ? patience.speakerSeconds : patience.deviceSeconds
+                guard !held.isEmpty, Date().addingTimeInterval(TimeInterval(pause)) <= deadline else { break }
+                onWait(deadline)
+                do { try await sleep(pause) } catch { break }
             }
-            for item in waiting {
-                await finish(item.index, item.step, offline: answered[item.speakerId] != true)
+            onWait(nil)
+            onRetrying([])
+            Self.log.notice("scene retry silent=\(held.count, privacy: .public) rounds=\(rounds, privacy: .public) took=\(Int(Date().timeIntervalSince(start)), privacy: .public)s")
+            for entry in held {
+                gaveUp.formUnion(entry.waiting.map(\.key))
+                let status = finalStatus(entry)
+                record(entry.index, entry.step, Task.isCancelled && !status.wasSent ? .failed(.skipped) : status)
+            }
+            held = []
+        }
+
+        /// Runs one step now, or skips it, or holds it when its item is silent.
+        func perform(_ index: Int, _ step: MobileSceneStep, on target: HomeTarget?) async {
+            guard !Task.isCancelled, !blocked.contains(step.targetKey) else { return record(index, step, .failed(.skipped)) }
+            // The item is already waited for: this step keeps its place behind that.
+            if let earlier = held.flatMap(\.waiting).first(where: { $0.key == step.targetKey && !$0.restAnswered }) {
+                held.append(SceneHeldStep(index: index, step: step, waiting: [earlier]))
+                return
+            }
+            if !gaveUp.contains(step.targetKey), let speakerId = options.speakerId(target), case .item(let item)? = target,
+               needsWait(speakerId, for: step.action) {
+                held.append(SceneHeldStep(index: index, step: step, waiting: [SceneSilentItem(item: item)], status: .failed(.offline)))
+                return
+            }
+            let status = await execute(step.action, on: target, toolbox: toolbox)
+            let silent = Task.isCancelled ? [] : silentItems(target, after: status, action: step.action).filter { !gaveUp.contains($0.key) }
+            if silent.isEmpty {
+                record(index, step, status)
+            } else {
+                held.append(SceneHeldStep(index: index, step: step, waiting: silent, status: status, sent: true))
             }
         }
 
@@ -80,15 +175,13 @@ struct SceneRunner {
                 continue
             }
             let target = toolbox.targets.target(key: step.targetKey)
-            // A room may hold the same speaker, so its step keeps its place after the held ones.
-            if case .room? = target { await finishHeld() }
-            if Task.isCancelled { stopped = true }
-            if !Task.isCancelled, !blocked.contains(step.targetKey), let speakerId = options.speakerId(target),
-               held.contains(where: { $0.speakerId == speakerId }) || needsWait(speakerId, for: step.action) {
-                held.append((index, step, speakerId))
-                continue
+            // A room step keeps its place after the held steps of the items in it.
+            if case .room(let room)? = target {
+                let members = Set(room.items.map(\.key))
+                if held.flatMap(\.waiting).contains(where: { members.contains($0.key) }) { await finishHeld() }
             }
-            await finish(index, step)
+            if Task.isCancelled { stopped = true }
+            await perform(index, step, on: target)
         }
         if !held.isEmpty {
             await finishHeld()
@@ -105,20 +198,9 @@ struct SceneRunner {
         return context.speakers.isOn(id) == nil || context.speakers.freshness(id) != .fresh
     }
 
-    /// Reads the speaker until it answers. The countdown shows only once a first read has failed.
-    private func waitForSpeaker(_ id: String, since start: Date) async -> Bool {
-        let speakers = context.speakers
-        var tries = 0
-        defer { onWait(nil) }
-        let answered = await wake.untilAnswering(since: start, sleep: { seconds in
-            onWait(wake.deadline(from: start))
-            try await sleep(seconds)
-        }, answers: {
-            tries += 1
-            return await speakers.answersNow(id)
-        })
-        Self.log.notice("scene speaker wait answered=\(answered, privacy: .public) tries=\(tries, privacy: .public) took=\(Int(Date().timeIntervalSince(start)), privacy: .public)s")
-        return answered
+    private func isSpeaker(_ silent: SceneSilentItem) -> Bool {
+        if case .speaker = silent.item { return true }
+        return false
     }
 
     private func isDevice(_ target: HomeTarget?) -> Bool {
@@ -146,8 +228,12 @@ struct SceneRunner {
         }
     }
 
-    private func execute(_ action: MobileSceneAction, on target: HomeTarget?, toolbox: HomeToolbox) async -> SceneStepStatus {
+    func execute(_ action: MobileSceneAction, on target: HomeTarget?, toolbox: HomeToolbox) async -> SceneStepStatus {
         guard let target = target else { return .failed(.notFound) }
+        // Lights that can be switched but not reached now are offline, not unable.
+        if let group = SceneOptions(context: context).lightGroup(target), group.controllable.isEmpty, group.rows.contains(where: \.canSwitch) {
+            return .failed(.offline)
+        }
         switch action {
         case .power(let on): return status(await toolbox.setPower(target, on: on), target: target)
         case .datapoint(let dpId, let value): return await write(dpId, value, to: target, toolbox: toolbox)
@@ -240,7 +326,9 @@ struct SceneRunner {
         if outcome.supported == 0 { return .failed(.cannotDo) }
         if outcome.applied == outcome.supported { return .done }
         if outcome.applied > 0 { return .unconfirmed }
-        return outcome.errorCode == nil ? .failed(.busy) : .failed(.refused)
+        guard let code = outcome.errorCode else { return .failed(.busy) }
+        let unheard: [BriturnCloudError] = [.deviceOffline, .network, .commandUnconfirmed]
+        return unheard.contains { BriturnModel.code($0) == code } ? .failed(.noResponse) : .failed(.refused)
     }
 }
 
@@ -258,6 +346,8 @@ final class SceneRunModel: ObservableObject {
     @Published private(set) var waitEndsAt: Date?
     /// The 1-based position of the step now running; nil while no scene runs.
     @Published private(set) var runningStep: Int?
+    /// The items the run now waits for because they do not answer yet.
+    private var retrying: [String] = []
     private let context: HomeContext
     /// The run in progress, kept so Stop can cancel it.
     private var runTask: Task<SceneRunResult, Never>?
@@ -278,6 +368,7 @@ final class SceneRunModel: ObservableObject {
         var runner = SceneRunner(context: context)
         runner.onWait = { [weak self] endsAt in self?.waitEndsAt = endsAt }
         runner.onStep = { [weak self] step in self?.runningStep = step }
+        runner.onRetrying = { [weak self] names in self?.retrying = names }
         let task = Task { await runner.run(scene) }
         runTask = task
         let outcome = await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
@@ -288,6 +379,51 @@ final class SceneRunModel: ObservableObject {
         runTask = nil
         runningId = nil
         return outcome
+    }
+
+    /// Runs `scene` for Siri and returns what to say, at `answerBy` at the latest: the system ends an intent that
+    /// takes longer. A run still going then (a wait, an item that does not answer yet) says so and goes on for as long
+    /// as the system lets the app run in the background; the Scenes tab shows how it ended. Nil when another run is going.
+    func runForSiri(_ scene: MobileScene, answerBy: Date) async -> String? {
+        guard runningId == nil else { return nil }
+        let app = UIApplication.shared
+        var background = UIBackgroundTaskIdentifier.invalid
+        func endBackground() {
+            guard background != .invalid else { return }
+            app.endBackgroundTask(background)
+            background = .invalid
+        }
+        background = app.beginBackgroundTask { [weak self] in
+            self?.stop()
+            endBackground()
+        }
+        // Cancelling Siri before it answered stops the scene, as it does for a run started in the app.
+        return await withTaskCancellationHandler {
+            await answerForSiri(scene, answerBy: answerBy, finished: endBackground)
+        } onCancel: {
+            Task { @MainActor in self.stop() }
+        }
+    }
+
+    private func answerForSiri(_ scene: MobileScene, answerBy: Date, finished: @escaping @MainActor () -> Void) async -> String? {
+        await withCheckedContinuation { continuation in
+            var waitingForAnswer = true
+            func answer(_ text: String?) {
+                guard waitingForAnswer else { return }
+                waitingForAnswer = false
+                continuation.resume(returning: text)
+            }
+            Task {
+                let result = await run(scene)
+                answer(result?.spokenText)
+                finished()
+            }
+            Task {
+                try? await Task.sleep(for: .seconds(max(answerBy.timeIntervalSinceNow, 0)))
+                answer(retrying.isEmpty ? String(localized: "scene.spoken.running \(scene.displayName)")
+                    : String(localized: "scene.spoken.retrying \(scene.displayName) \(ListFormatter.localizedString(byJoining: retrying))"))
+            }
+        }
     }
 
     /// Stops the run in progress: a wait ends at once and the remaining steps are skipped.

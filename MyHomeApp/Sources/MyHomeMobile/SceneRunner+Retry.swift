@@ -1,0 +1,191 @@
+import BriturnCloud
+import Foundation
+import HomeReach
+import TuyaCloud
+
+/// What a scene still waits for: an item nothing was heard from. For a light group, only its silent lights.
+struct SceneSilentItem {
+    let item: HomeItem
+    /// The silent lights of a group; empty for anything else.
+    var lights: Set<String> = []
+    /// The rest of the group did answer, so the scene's later steps on it go on.
+    var restAnswered = false
+    var key: String { item.key }
+}
+
+/// A step kept back until its item answers, or a room step whose silent items are retried one by one.
+struct SceneHeldStep {
+    let index: Int
+    let step: MobileSceneStep
+    var waiting: [SceneSilentItem]
+    /// How the step went so far; nil while it has not been tried.
+    var status: SceneStepStatus?
+    /// It went out once already, so it may have landed after all.
+    var sent = false
+}
+
+/// Which items are worth asking again, whether they are back, and the step sent once more to exactly those.
+extension SceneRunner {
+    private var briturn: BriturnModel { context.briturn }
+
+    private func isOff(_ action: MobileSceneAction) -> Bool {
+        switch action {
+        case .power(let on): return !on
+        case .light(let look): return look.request.brightness == 0
+        default: return false
+        }
+    }
+
+    // MARK: - Silent?
+
+    /// The items of `target` that never answered `action`. Only silence counts: a refusal, a busy item or one that
+    /// cannot do it is final.
+    func silentItems(_ target: HomeTarget?, after status: SceneStepStatus, action: MobileSceneAction) -> [SceneSilentItem] {
+        switch target {
+        case .item(let item)?: return silentItem(item, after: status, action: action).map { [$0] } ?? []
+        case .room(let room)?:
+            guard case .power(let on) = action else { return [] }
+            return (context.room(id: room.id)?.items ?? room.items).compactMap { item in
+                guard on || !context.isKeptOn(item) else { return nil }
+                return silentItem(item, after: roomMemberStatus(item, on: on), action: action)
+            }
+        case nil: return []
+        }
+    }
+
+    /// What a room switch did to one of its items, as far as being heard from goes.
+    private func roomMemberStatus(_ item: HomeItem, on: Bool) -> SceneStepStatus {
+        switch item {
+        case .device(let row):
+            guard context.isOn(item) != on, case .didNotRespond? = context.deviceModel(row)?.tapResult else { return .done }
+            return .failed(.noResponse)
+        case .speaker(let record):
+            return context.speakers.isOn(record.id) == nil ? .failed(.offline) : .done
+        case .lights(let group):
+            return group.controllable.isEmpty ? .failed(.offline) : .done
+        case .cast: return .done
+        }
+    }
+
+    private func silentItem(_ item: HomeItem, after status: SceneStepStatus, action: MobileSceneAction) -> SceneSilentItem? {
+        let offline = status == .failed(.offline), unheard = status == .failed(.noResponse)
+        switch item {
+        case .device(let row):
+            // A device silent for weeks is not one that is starting up.
+            guard unheard, context.reach(row)?.state != .goneQuiet else { return nil }
+            return SceneSilentItem(item: item)
+        case .speaker:
+            return (offline || unheard) && !isOff(action) ? SceneSilentItem(item: item) : nil
+        case .lights(let stale):
+            let rows = lights(of: stale)
+            if unheard { return SceneSilentItem(item: item, lights: Set(rows.map(\.id))) }
+            // Off the network already: switching it off has nothing left to do.
+            guard offline || status.wasSent, !isOff(action) else { return nil }
+            let missing = rows.filter { !$0.isControllable }
+            guard !missing.isEmpty else { return nil }
+            return SceneSilentItem(item: item, lights: Set(missing.map(\.id)), restAnswered: missing.count < rows.count)
+        case .cast: return nil
+        }
+    }
+
+    /// The group's switchable lights as they are now.
+    private func lights(of stale: BriturnGroup) -> [BriturnRow] {
+        (briturn.groups.first { $0.id == stale.id } ?? stale).rows.filter(\.canSwitch)
+    }
+
+    // MARK: - Back?
+
+    /// The keys of the items a command would reach now. Reads only.
+    func reachable(_ items: [SceneSilentItem]) async -> Set<String> {
+        async let speakers = answeringSpeakers(items)
+        async let others = reachableDevices(items)
+        return await speakers.union(others)
+    }
+
+    private func answeringSpeakers(_ items: [SceneSilentItem]) async -> Set<String> {
+        let speakers = context.speakers
+        // At the same time: one that is still off can take its whole timeout.
+        return await withTaskGroup(of: String?.self) { group in
+            for silent in items {
+                guard case .speaker(let record) = silent.item else { continue }
+                let id = record.id, key = silent.key
+                group.addTask { @MainActor in await speakers.answersNow(id) ? key : nil }
+            }
+            var up = Set<String>()
+            for await key in group { if let key { up.insert(key) } }
+            return up
+        }
+    }
+
+    private func reachableDevices(_ items: [SceneSilentItem]) async -> Set<String> {
+        let others = items.filter { if case .speaker = $0.item { return false } else { return true } }
+        guard !others.isEmpty else { return [] }
+        let rows = others.compactMap { silent -> DeviceRow? in if case .device(let row) = silent.item { return row } else { return nil } }
+        if !rows.isEmpty { await context.tuyaBLE?.refreshNearby(devices: rows.map(\.device)) }
+        // Which devices and lights the clouds call online.
+        await context.refresh()
+        var up = Set<String>()
+        for silent in others where !Task.isCancelled {
+            switch silent.item {
+            case .device(let row):
+                guard let model = context.deviceModel(row) else { continue }
+                await model.load()
+                if model.reach.state.isReady || model.reach.state == .nearby { up.insert(silent.key) }
+            case .lights(let group):
+                if lights(of: group).contains(where: { silent.lights.contains($0.id) && $0.isControllable }) { up.insert(silent.key) }
+            case .speaker, .cast: break
+            }
+        }
+        return up
+    }
+
+    // MARK: - Again
+
+    /// Runs `action` on the item that is back. `status` is nil when nothing of it was back after all;
+    /// `still` is what of it remains silent.
+    func retry(_ silent: SceneSilentItem, action: MobileSceneAction, sent: Bool,
+               toolbox: HomeToolbox) async -> (status: SceneStepStatus?, still: SceneSilentItem?) {
+        let item = context.item(key: silent.key) ?? silent.item
+        if case .lights(let group) = item {
+            let all = lights(of: group)
+            let ready = all.filter { silent.lights.contains($0.id) && $0.isControllable }
+            if ready.isEmpty { return (nil, silent) }
+            if ready.count < all.count { return await retryLights(ready, of: silent, action: action) }
+        } else if sent, alreadyShows(item, action) {
+            return (.done, nil)
+        }
+        let status = await execute(action, on: .item(item), toolbox: toolbox)
+        return (status, silentItem(item, after: status, action: action))
+    }
+
+    /// The earlier write landed after all (read just now by `reachable`).
+    private func alreadyShows(_ item: HomeItem, _ action: MobileSceneAction) -> Bool {
+        guard case .device(let row) = item, let model = context.deviceModel(row) else { return false }
+        switch action {
+        case .power(let on): return model.isOn == on
+        case .datapoint(let dpId, let value): return model.reach.state.isReady && model.dpValues[dpId] == value
+        default: return false
+        }
+    }
+
+    /// Only the lights that were silent: the others took the change already, and may have been changed since.
+    private func retryLights(_ ready: [BriturnRow], of silent: SceneSilentItem,
+                             action: MobileSceneAction) async -> (status: SceneStepStatus, still: SceneSilentItem?) {
+        var allTook = true
+        for row in ready where !Task.isCancelled {
+            switch action {
+            case .power(let on):
+                await briturn.set(row, to: on)
+                if briturn.rows.first(where: { $0.id == row.id })?.isOn != on { allTook = false }
+            case .light(let look):
+                guard let change = look.request.adjustment(currentBrightness: row.state?.brightnessPercent), change.isSupported(by: row) else { continue }
+                if await !briturn.adjust(row, change) { allTook = false }
+            default: return (.failed(.cannotDo), nil)
+            }
+        }
+        var still = silent
+        still.lights.subtract(ready.map(\.id))
+        still.restAnswered = true
+        return (allTook ? .done : .unconfirmed, still.lights.isEmpty ? nil : still)
+    }
+}

@@ -147,6 +147,10 @@ final class AppServices {
         reloadHousekeeper()
         // Silent by default: a scheduled run speaks only when the household turned that on.
         scheduler.onAnnounce = { [weak self] run in self?.responder.speak(run.spokenText) }
+        // The spoken answer said "still trying Fan": say so when it never answered. A schedule announces for itself.
+        SceneRunRegistry.shared.onRetryFailed = { [weak self] text, origin in
+            if origin == .voice || origin == .model { self?.responder.speak(text) }
+        }
     }
 
     // MARK: Output muting while listening

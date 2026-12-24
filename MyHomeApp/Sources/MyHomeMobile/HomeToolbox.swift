@@ -96,13 +96,18 @@ struct HomeToolbox {
     private func setPower(_ room: HomeRoom, on value: Bool) async -> PowerOutcome {
         guard context.canSetPower(room) else { return .failed("no_power_control") }
         let kept = await context.setRoom(room, to: value)
+        return roomOutcome(room, on: value, kept: kept.map(\.title))
+    }
+
+    /// How a room that was told to switch reads now; `kept` are the Keep-on names it left on.
+    func roomOutcome(_ room: HomeRoom, on value: Bool, kept: [String]) -> PowerOutcome {
         // Turning off, the Keep-on items stay on by design: judge the room by the rest.
         let after = (context.room(id: room.id)?.items ?? room.items).filter { value || !context.isKeptOn($0) }
         let counts = context.counts(after)
         // A device that never confirmed is unknown, not switched: it cannot make the room "done".
         let unknown = context.unknownCount(after)
         let reached = (value ? counts.on == counts.total : counts.on == 0) && unknown == 0
-        if reached { return kept.isEmpty ? .done : .doneKeeping(kept.map(\.title)) }
+        if reached { return kept.isEmpty ? .done : .doneKeeping(kept) }
         let moved = value ? counts.on > 0 : counts.on < counts.total
         return moved ? .partial(on: counts.on, of: counts.total + unknown) : .failed("not_confirmed")
     }

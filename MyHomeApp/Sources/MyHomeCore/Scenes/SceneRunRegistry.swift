@@ -27,6 +27,9 @@ public final class SceneRunRegistry: ObservableObject {
     @Published public private(set) var runningIds = Set<UUID>()
     @Published public private(set) var waits: [UUID: Wait] = [:]
     private var entries: [UUID: Entry] = [:]
+    /// Told when a device the first answer called "still trying" never answered ("Fan didn't respond"), with what
+    /// started the scene. Not called for a stopped run.
+    public var onRetryFailed: ((String, CommandOrigin) -> Void)?
 
     public init() {}
 
@@ -67,8 +70,10 @@ public final class SceneRunRegistry: ObservableObject {
         }
         entries[id]?.rest = rest
         Task { @MainActor [weak self] in
-            _ = await rest.value
-            self?.finish(id, token: token)
+            let whole = await rest.value
+            guard let self, self.entries[id]?.token == token else { return }
+            self.finish(id, token: token)
+            if let text = whole.stillFailedText(of: started.retrying) { self.onRetryFailed?(text, origin) }
         }
         return started
     }

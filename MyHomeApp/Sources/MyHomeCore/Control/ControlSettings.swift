@@ -2,7 +2,7 @@
 // Same pattern as AppSettings: named defaults + UserDefaults override keys,
 // clamped to a sane range. Nothing in the control path reads a bare literal.
 import Foundation
-import KEFControl
+import HomeReach
 
 public extension AppSettings {
     // MARK: Controller
@@ -451,8 +451,8 @@ public struct ControlConfig: Equatable, Sendable {
     public var offlineRecheckAttempts: Int
     public var offlineRecheckDelay: TimeInterval
     public var offlineRecheckBudget: TimeInterval
-    /// How long a scene waits for a speaker that is still starting up.
-    public var speakerWake: SpeakerWake
+    /// How a scene waits for a device that does not answer yet.
+    public var sceneRetry: SceneRetry
 
     public init(verifyTimeout: TimeInterval = AppSettings.defaultCommandVerifyTimeout,
                 confirmationDeviceThreshold: Int = AppSettings.defaultConfirmDeviceCount,
@@ -466,7 +466,7 @@ public struct ControlConfig: Equatable, Sendable {
                 offlineRecheckAttempts: Int = AppSettings.defaultOfflineRecheckAttempts,
                 offlineRecheckDelay: TimeInterval = AppSettings.defaultOfflineRecheckDelay,
                 offlineRecheckBudget: TimeInterval = AppSettings.defaultOfflineRecheckBudget,
-                speakerWake: SpeakerWake = .defaults) {
+                sceneRetry: SceneRetry = .defaults) {
         self.verifyTimeout = verifyTimeout
         self.confirmationDeviceThreshold = confirmationDeviceThreshold
         self.levelTolerance = levelTolerance
@@ -479,7 +479,7 @@ public struct ControlConfig: Equatable, Sendable {
         self.offlineRecheckAttempts = max(offlineRecheckAttempts, 1)
         self.offlineRecheckDelay = max(offlineRecheckDelay, 0)
         self.offlineRecheckBudget = offlineRecheckBudget
-        self.speakerWake = speakerWake
+        self.sceneRetry = sceneRetry
     }
 
     /// Worst case the controller itself takes for `count` devices: batches of
@@ -503,7 +503,7 @@ public struct ControlConfig: Equatable, Sendable {
                       offlineRecheckAttempts: AppSettings.offlineRecheckAttempts(from: defaults),
                       offlineRecheckDelay: AppSettings.offlineRecheckDelay(from: defaults),
                       offlineRecheckBudget: AppSettings.offlineRecheckBudget(from: defaults),
-                      speakerWake: .fromDefaults(defaults))
+                      sceneRetry: .fromDefaults(defaults))
     }
 }
 

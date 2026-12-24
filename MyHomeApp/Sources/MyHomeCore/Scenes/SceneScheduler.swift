@@ -28,9 +28,11 @@ public struct ScheduledRun: Equatable, Sendable {
     public let result: SceneRunResult
     /// The scene has a wait and goes on after `result` (its first stage).
     public var continues = false
+    /// Devices that did not answer yet and are being retried; empty once the run is over.
+    public var retrying: [String] = []
 
     /// What is spoken when announcements are on.
-    public var spokenText: String { SceneRunStart.spokenText(result, continues: continues) }
+    public var spokenText: String { SceneRunStart.spokenText(result, continues: continues, retrying: retrying) }
 
     /// Time of day of the occurrence, in the trigger's own wording ("11:30 PM").
     public func timeText(calendar: Calendar) -> String {
@@ -42,6 +44,7 @@ public struct ScheduledRun: Equatable, Sendable {
     public func text(calendar: Calendar) -> String {
         let when = timeText(calendar: calendar)
         // allow-hardcode: UI copy.
+        if continues, let trying = SceneRunStart.retryingText(retrying) { return "\(sceneName) ran at \(when) — \(trying)" }
         if result.outcomes.isEmpty { return continues ? "\(sceneName) started at \(when), waiting" : "\(sceneName) has no steps (scheduled for \(when))" }
         if continues && result.allSent { return "\(sceneName) ran at \(when) — continues after a wait" }
         if result.allSent && result.allConfirmed { return "\(sceneName) ran at \(when) — all done" }
@@ -79,7 +82,7 @@ public final class SceneScheduler: ObservableObject {
     private let calendar: () -> Calendar
     private let config: () -> SceneTriggerConfig
     private let makeTimer: TimerFactory
-    private let run: (HomeScene) async -> SceneRunResult
+    private let run: (HomeScene) async -> SceneRunStart
 
     private var scenes: [HomeScene]
     private var cancelTimer: (() -> Void)?
@@ -93,7 +96,7 @@ public final class SceneScheduler: ObservableObject {
                 calendar: @escaping () -> Calendar = { .autoupdatingCurrent },
                 config: @escaping () -> SceneTriggerConfig = { .fromDefaults() },
                 makeTimer: @escaping TimerFactory = SceneScheduler.systemTimer,
-                run: @escaping (HomeScene) async -> SceneRunResult) {
+                run: @escaping (HomeScene) async -> SceneRunStart) {
         self.store = store
         self.defaults = defaults
         self.now = now
@@ -111,9 +114,9 @@ public final class SceneScheduler: ObservableObject {
                             config: @escaping () -> SceneTriggerConfig = { .fromDefaults() },
                             makeTimer: @escaping TimerFactory = SceneScheduler.systemTimer) {
         self.init(store: store, defaults: defaults, now: now, calendar: calendar, config: config, makeTimer: makeTimer,
-                  // The first stage only: a scene with a wait goes on in the registry, so this loop never blocks on it.
+                  // Returns after the first stage: the rest goes on in the registry, so this loop never blocks on it.
                   run: { scene in
-                      await SceneRunRegistry.shared.start(scene, runner: SceneRunner(executor: executor), origin: .schedule).first
+                      await SceneRunRegistry.shared.start(scene, runner: SceneRunner(executor: executor), origin: .schedule)
                   })
     }
 
@@ -236,12 +239,26 @@ public final class SceneScheduler: ObservableObject {
             return
         }
         AppLog.control.notice("scene triggers: running a scheduled scene steps=\(scene.steps.count, privacy: .public)")
-        let result = await run(scene)
-        var finished = ScheduledRun(sceneId: scene.id, sceneName: scene.displayName, occurrence: due.occurrence, result: result)
-        finished.continues = SceneRunRegistry.shared.isRunning(scene.id)
-        lastRun = finished
+        let started = await run(scene)
+        let result = started.first
+        let first = ScheduledRun(sceneId: scene.id, sceneName: scene.displayName, occurrence: due.occurrence, result: result,
+                                 continues: started.continues, retrying: started.retrying)
+        lastRun = first
         AppLog.control.notice("scene triggers: scheduled run sent=\(result.sentCount, privacy: .public) of \(result.outcomes.count, privacy: .public)")
-        if config().announce { onAnnounce?(finished) }
+        if config().announce { onAnnounce?(first) }
+        if let rest = started.rest { followUp(first, rest: rest) }
+    }
+
+    /// The menu line says how the whole run ended once its waits and retries are over; that is spoken only when a
+    /// device the first announcement called "still trying" never answered. A stopped or replaced run is left as it was.
+    private func followUp(_ first: ScheduledRun, rest: Task<SceneRunResult, Never>) {
+        Task { [weak self] in
+            let whole = await rest.value
+            guard let self, !rest.isCancelled, self.lastRun == first else { return }
+            let finished = ScheduledRun(sceneId: first.sceneId, sceneName: first.sceneName, occurrence: first.occurrence, result: whole)
+            self.lastRun = finished
+            if self.config().announce, whole.stillFailedText(of: first.retrying) != nil { self.onAnnounce?(finished) }
+        }
     }
 
     // MARK: Persistence
