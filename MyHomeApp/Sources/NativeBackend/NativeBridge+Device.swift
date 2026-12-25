@@ -43,18 +43,20 @@ extension NativeBridge {
 
     func handleStatus(_ id: String) async -> TuyaJSONObject {
         guard let device = entry(id) else { return Reply.failure(texts(.unknownDevice)) }
-        guard device.ip != nil else { return Reply.failure(texts(.noKnownIP)) }
-        if exchange.shouldSkipLocal(id), case .served(let dps, let via) = await cloudStatus(device) {
-            return Reply.ok([("dps", .object(dps)), ("via", .string(via))])
-        }
-        let localError: String
-        switch await exchange.status(id: id) {
-        case .ok(let dps):
-            return Reply.ok([("dps", .object(BridgeJSON.jsonObject(dps)))])
-        case .failed(let error):
-            localError = localErrorText(error)
-        case .noLocalPath(let reason):
-            localError = noPathText(reason)
+        // No LAN address: the LAN path has failed before it starts, and the cloud still gets its turn (as in `set`).
+        var localError = texts(.noKnownIP)
+        if device.ip != nil {
+            if exchange.shouldSkipLocal(id), case .served(let dps, let via) = await cloudStatus(device) {
+                return Reply.ok([("dps", .object(dps)), ("via", .string(via))])
+            }
+            switch await exchange.status(id: id) {
+            case .ok(let dps):
+                return Reply.ok([("dps", .object(BridgeJSON.jsonObject(dps)))])
+            case .failed(let error):
+                localError = localErrorText(error)
+            case .noLocalPath(let reason):
+                localError = noPathText(reason)
+            }
         }
         switch await cloudStatus(device) {
         case .served(let dps, let via):

@@ -24,6 +24,15 @@ final class BridgeIoTDeviceTests: XCTestCase {
         XCTAssertTrue(rig.cloud.calls.isEmpty, "the App API is not asked when IoT Core answers")
     }
 
+    func testStatusWithoutAnAddressAsksTheCloud() async throws {
+        let fan = Fixture.device(id: "dev1", ip: nil, codes: [("switch_1", "1")])
+        let rig = try BridgeRig.iotFirst(self, devices: [fan])
+        rig.iot.route("GET", "dev1/status", statusReply)
+        let reply = try await rig.send(["cmd": "status", "id": "dev1"])
+        XCTAssertEqual(reply["via"] as? String, "cloud")
+        XCTAssertEqual((reply["dps"] as? [String: Any])?["1"] as? Bool, true)
+    }
+
     func testStatusIoTFailureFallsBackToAppAPI() async throws {
         let rig = try BridgeRig.iotFirst(self)
         rig.failLocalStatus()
