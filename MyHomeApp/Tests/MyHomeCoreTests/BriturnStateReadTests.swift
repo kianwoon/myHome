@@ -186,8 +186,10 @@ final class BriturnStateReadTests: XCTestCase {
         await store.refreshBriturnCloudStates(for: all.map {
             Device(id: $0.canonicalID, name: $0.name, ip: "", version: "3.3", category: "briturn", online: false)
         })
-        XCTAssertEqual(Set(store.briturnStatus.keys), Set(all.dropFirst(2).map(\.canonicalID)))
-        XCTAssertEqual(Set(store.statusErrors.keys), Set(all.prefix(2).map(\.canonicalID)))
+        // Only this test's lights: Bluetooth lights from other suites can reach the store too.
+        let mine = Set(all.map(\.canonicalID))
+        XCTAssertEqual(mine.intersection(store.briturnStatus.keys), Set(all.dropFirst(2).map(\.canonicalID)))
+        XCTAssertEqual(mine.intersection(store.statusErrors.keys), Set(all.prefix(2).map(\.canonicalID)))
     }
 
     func testAZeroSettingIsRefused() {

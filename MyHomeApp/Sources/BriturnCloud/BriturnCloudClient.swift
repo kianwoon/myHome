@@ -465,6 +465,13 @@ public actor BriturnCloudClient {
         return read.states
     }
 
+    /// A struct, not a tuple: a task group whose children return a tuple holding a `Result` loses every
+    /// answer and can crash in an optimised build (Swift 6.4, reproduced on its own 2026-12-25).
+    private struct BatchAnswer: Sendable {
+        let batch: [BriturnCloudDevice]
+        let result: Result<[String: BriturnState], Error>
+    }
+
     /// A rejected session or a cancelled caller: what was read no longer matters.
     private static func endsWork(_ error: Error) -> Bool {
         if case BriturnCloudError.unauthorized = error { return true }
@@ -486,29 +493,33 @@ public actor BriturnCloudClient {
         var states: [String: BriturnState] = [:]
         var failure: Error?
         var refused: [BriturnCloudDevice]?
-        await withTaskGroup(of: (batch: [BriturnCloudDevice], result: Result<[String: BriturnState], Error>).self) { group in
-            var waiting = batches[...]
-            func sendNext() {
-                guard let batch = waiting.popFirst() else { return }
-                group.addTask {
-                    do { return (batch, .success(try await self.queryBatch(batch, endsSession: false))) } catch { return (batch, .failure(error)) }
+        await withTaskGroup(of: BatchAnswer.self) { group in
+            let limit = config?.stateRead?.parallelRequests ?? 1
+            var next = 0
+            var running = 0
+            while true {
+                while refused == nil, running < limit, next < batches.count {
+                    let batch = batches[next]
+                    next += 1
+                    running += 1
+                    group.addTask {
+                        do {
+                            return BatchAnswer(batch: batch, result: .success(try await self.queryBatch(batch, endsSession: false)))
+                        } catch { return BatchAnswer(batch: batch, result: .failure(error)) }
+                    }
                 }
-            }
-            for _ in 0..<(config?.stateRead?.parallelRequests ?? 1) { sendNext() }
-            while let (batch, result) = await group.next() {
-                switch result {
+                guard let answer = await group.next() else { break }
+                running -= 1
+                switch answer.result {
                 case .success(let answered):
                     states.merge(answered) { _, new in new }
-                    await onBatch?(batch, answered)
-                    sendNext()
+                    await onBatch?(answer.batch, answered)
                 case .failure(let error):
                     if case BriturnCloudError.unauthorized = error {
-                        refused = batch
+                        refused = answer.batch
                         failure = failure ?? BriturnCloudError.network   // for the lights left unread
-                        waiting = []
                     } else {
                         failure = failure ?? error
-                        sendNext()
                     }
                 }
             }
