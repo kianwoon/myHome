@@ -171,6 +171,8 @@ public actor BriturnCloudClient {
     private var sessionWaiters: [CheckedContinuation<Void, Never>] = []
     private var serverClockOffset = 0
     private var lastClockSync: Date?
+    /// The clock sync in flight, if any.
+    private var clockSync: Task<Void, Error>?
 
     /// A nil config makes the client inert: no saved account, no devices, sign-in throws `notConfigured`.
     public init(config: BriturnCloudConfig?) {
@@ -273,7 +275,9 @@ public actor BriturnCloudClient {
         else { sessionWaiters.removeFirst().resume() }
     }
 
-    func authenticatedPost(path: String, body: [String: Any]) async throws -> [String: Any] {
+    /// `endsSession`: a refusal deletes the stored session. False for a request with others beside it: one
+    /// of them may just have been given a new token, so its refusal has to be checked on its own first.
+    func authenticatedPost(path: String, body: [String: Any], endsSession: Bool = true) async throws -> [String: Any] {
         try Task.checkCancellation()
         guard let saved = try storage.load() else { throw BriturnCloudError.unauthorized }
         let config = try requireConfig()
@@ -282,16 +286,7 @@ public actor BriturnCloudClient {
             throw BriturnCloudError.unsafeServer
         }
         do {
-            if lastClockSync == nil || now().timeIntervalSince(lastClockSync!) > 300 {
-                let clock = try await post(path: "/app/sys/config", body: [:], region: region,
-                                           timestamp: Int(now().timeIntervalSince1970))
-                guard let data = clock["data"] as? [String: Any], let time = data["time"] as? NSNumber,
-                      CFGetTypeID(time) != CFBooleanGetTypeID(), time.doubleValue > 0 else {
-                    throw BriturnCloudError.invalidResponse
-                }
-                serverClockOffset = Int(now().timeIntervalSince1970) - time.intValue
-                lastClockSync = now()
-            }
+            try await syncClock(region: region)
             let response = try await post(path: path, body: body, region: region,
                                            timestamp: Int(now().timeIntervalSince1970) - serverClockOffset,
                                            token: saved.token)
@@ -300,11 +295,30 @@ public actor BriturnCloudClient {
             }
             return response
         } catch BriturnCloudError.unauthorized {
-            try storage.delete()
+            if endsSession { try storage.delete() }
             throw BriturnCloudError.unauthorized
         } catch let error as BriturnCloudError { throw error }
         catch is CancellationError { throw CancellationError() }
         catch { throw BriturnCloudError.network }
+    }
+
+    /// Aligns request time with the server's when that is due; requests sent together share one sync.
+    private func syncClock(region: BriturnCloudRegion) async throws {
+        if let lastClockSync, now().timeIntervalSince(lastClockSync) <= 300 { return }
+        if let clockSync { return try await clockSync.value }
+        let sync = Task {
+            let clock = try await post(path: "/app/sys/config", body: [:], region: region,
+                                       timestamp: Int(now().timeIntervalSince1970))
+            guard let data = clock["data"] as? [String: Any], let time = data["time"] as? NSNumber,
+                  CFGetTypeID(time) != CFBooleanGetTypeID(), time.doubleValue > 0 else {
+                throw BriturnCloudError.invalidResponse
+            }
+            serverClockOffset = Int(now().timeIntervalSince1970) - time.intValue
+            lastClockSync = now()
+        }
+        clockSync = sync
+        defer { clockSync = nil }
+        try await sync.value
     }
 
     public func syncDevices() async throws -> [BriturnCloudDevice] {
@@ -424,32 +438,105 @@ public actor BriturnCloudClient {
                 "membershipValues": perDevice]
     }
 
-    public func queryStates(devices: [BriturnCloudDevice]) async throws -> [String: BriturnState] {
+    /// The lights of one answered request and the states it gave; a light without one did not answer.
+    public typealias StateBatch = @Sendable ([BriturnCloudDevice], [String: BriturnState]) async -> Void
+
+    /// `onBatch` gets each request's answer as it arrives, also when another request fails (which is
+    /// then thrown, after the rest have finished).
+    public func queryStates(devices: [BriturnCloudDevice], onBatch: StateBatch? = nil) async throws -> [String: BriturnState] {
         await acquireSessionOperation()
         defer { releaseSessionOperation() }
-        return try await queryUnlocked(devices: devices)
+        let read = await readUnlocked(devices: devices, onBatch: onBatch)
+        if let failure = read.failure { throw failure }
+        return read.states
     }
 
-    private func queryUnlocked(devices: [BriturnCloudDevice]) async throws -> [String: BriturnState] {
-        var states: [String: BriturnState] = [:]
+    /// The states of the lights whose request was answered. Throws only when none was, or when the
+    /// session was rejected or the caller cancelled.
+    public func answeredStates(devices: [BriturnCloudDevice]) async throws -> [String: BriturnState] {
+        await acquireSessionOperation()
+        defer { releaseSessionOperation() }
+        return try await answeredUnlocked(devices: devices)
+    }
+
+    private func answeredUnlocked(devices: [BriturnCloudDevice]) async throws -> [String: BriturnState] {
+        let read = await readUnlocked(devices: devices)
+        if let failure = read.failure, read.states.isEmpty || Self.endsWork(failure) { throw failure }
+        return read.states
+    }
+
+    /// A rejected session or a cancelled caller: what was read no longer matters.
+    private static func endsWork(_ error: Error) -> Bool {
+        if case BriturnCloudError.unauthorized = error { return true }
+        return error is CancellationError
+    }
+
+    /// The cloud asks the lights of one request in turn, about 0.3 s each (live 2026-12-25: 26 lights
+    /// took 7-11 s in one request, 1 s for most and 3.5 s for all in requests of 3 sent together).
+    private func readUnlocked(devices: [BriturnCloudDevice],
+                              onBatch: StateBatch? = nil) async -> (states: [String: BriturnState], failure: Error?) {
         // A Bluetooth-only light has no cloud state to read.
         let supported = devices.filter { $0.supportsLighting && !$0.isBluetoothOnly }
-        for group in Dictionary(grouping: supported, by: \.entityType).values {
-            // Bound cloud requests; never send a whole large installation in one call.
-            for start in stride(from: 0, to: group.count, by: 32) {
-                let chunk = Array(group[start..<min(start + 32, group.count)])
-                let response = try await authenticatedPost(path: "/app/command/custom", body: [
-                    "entityType": chunk[0].entityType, "type": "device.quest",
-                    "body": chunk.map { ["id": $0.deviceID, "value": "818A8B96"] as [String: Any] }])
-                guard let items = response["data"] as? [[String: Any]] else { throw BriturnCloudError.invalidResponse }
-                for item in items {
-                    guard let id = BriturnCloudDevice.integer(item["id"]),
-                          let device = chunk.first(where: { $0.deviceID == id }),
-                          let hex = item["state"] as? String,
-                          let state = BriturnCloudPackets.parseState(hex) else { continue }
-                    states[device.canonicalID] = state
+        // Bound cloud requests; never send a whole large installation in one call.
+        let size = config?.stateRead?.lightsPerRequest ?? 32
+        let batches = Dictionary(grouping: supported, by: \.entityType).values.flatMap { group in
+            stride(from: 0, to: group.count, by: size).map { Array(group[$0..<min($0 + size, group.count)]) }
+        }
+        let started = Date()
+        var states: [String: BriturnState] = [:]
+        var failure: Error?
+        var refused: [BriturnCloudDevice]?
+        await withTaskGroup(of: (batch: [BriturnCloudDevice], result: Result<[String: BriturnState], Error>).self) { group in
+            var waiting = batches[...]
+            func sendNext() {
+                guard let batch = waiting.popFirst() else { return }
+                group.addTask {
+                    do { return (batch, .success(try await self.queryBatch(batch, endsSession: false))) } catch { return (batch, .failure(error)) }
                 }
             }
+            for _ in 0..<(config?.stateRead?.parallelRequests ?? 1) { sendNext() }
+            while let (batch, result) = await group.next() {
+                switch result {
+                case .success(let answered):
+                    states.merge(answered) { _, new in new }
+                    await onBatch?(batch, answered)
+                    sendNext()
+                case .failure(let error):
+                    if case BriturnCloudError.unauthorized = error {
+                        refused = batch
+                        failure = failure ?? BriturnCloudError.network   // for the lights left unread
+                        waiting = []
+                    } else {
+                        failure = failure ?? error
+                        sendNext()
+                    }
+                }
+            }
+        }
+        if let refused {
+            // Asked again on its own, with the newest token: only this answer decides about the session.
+            do {
+                let answered = try await queryBatch(refused, endsSession: true)
+                states.merge(answered) { _, new in new }
+                await onBatch?(refused, answered)
+            } catch { failure = error }
+        }
+        Self.shapeLog.info("read timing: \(Int(Date().timeIntervalSince(started) * 1000), privacy: .public) ms, lights \(supported.count, privacy: .public), answered \(states.count, privacy: .public), requests \(batches.count, privacy: .public)")
+        return (states, failure)
+    }
+
+    private func queryBatch(_ batch: [BriturnCloudDevice], endsSession: Bool) async throws -> [String: BriturnState] {
+        let response = try await authenticatedPost(path: "/app/command/custom", body: [
+            "entityType": batch[0].entityType, "type": "device.quest",
+            "body": batch.map { ["id": $0.deviceID, "value": "818A8B96"] as [String: Any] }], endsSession: endsSession)
+        guard let items = response["data"] as? [[String: Any]] else { throw BriturnCloudError.invalidResponse }
+        var states: [String: BriturnState] = [:]
+        for item in items {
+            guard let id = BriturnCloudDevice.integer(item["id"]),
+                  let device = batch.first(where: { $0.deviceID == id }),
+                  let hex = item["state"] as? String,
+                  let state = BriturnCloudPackets.parseState(hex) else { continue }
+            states[device.canonicalID] = state
         }
         return states
     }
@@ -484,7 +571,7 @@ public actor BriturnCloudClient {
         let cached = devices.compactMap { device in knownStates[device.canonicalID].map { (device.canonicalID, $0) } }
         let before = powerOnly && cached.count == devices.count
             ? Dictionary(cached, uniquingKeysWith: { first, _ in first })
-            : try await queryUnlocked(devices: devices)
+            : try await answeredUnlocked(devices: devices)
         queried = Date()
         var reachable = devices.filter { before[$0.canonicalID] != nil }
         guard !reachable.isEmpty else { throw BriturnCloudError.deviceOffline }
@@ -517,9 +604,12 @@ public actor BriturnCloudClient {
         }
         sent = Date()
         // An accepted command is not proof of state. Re-query rather than optimistic success.
-        let after = try await queryUnlocked(devices: reachable)
-        // The command already went out: an empty read-back means "not confirmed yet", not offline
+        let after: [String: BriturnState]
+        // The command already went out: a failed or empty read-back means "not confirmed yet", not offline
         // (live 2026-12-14: an online light's read-back came back empty 0.7 s after the send).
+        do { after = try await answeredUnlocked(devices: reachable) } catch {
+            throw Self.endsWork(error) ? error : BriturnCloudError.commandUnconfirmed
+        }
         guard !after.isEmpty else { throw BriturnCloudError.commandUnconfirmed }
         let confirmed = after.filter { on == nil || $0.value.on == on }
         guard !confirmed.isEmpty else { throw BriturnCloudError.commandUnconfirmed }

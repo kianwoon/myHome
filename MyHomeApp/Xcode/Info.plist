@@ -64,6 +64,13 @@
 		<string>1.0</string>
 		<key>apiVersion</key>
 		<string>1</string>
+		<key>stateRead</key>
+		<dict>
+			<key>lightsPerRequest</key>
+			<integer>3</integer>
+			<key>parallelRequests</key>
+			<integer>9</integer>
+		</dict>
 	</dict>
 	<key>NativeBackend</key>
 	<dict>

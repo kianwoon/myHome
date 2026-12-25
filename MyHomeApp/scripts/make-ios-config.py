@@ -53,6 +53,8 @@ def main():
     # The nested Briturn dictionary is flattened to --briturn-<key> options
     # and MYHOME_BRITURN_<KEY> variables, then written back as a dict.
     briturn = values.pop(BRITURN_KEY, {})
+    # Its own dictionaries (how states are read) are copied through as-is, without options.
+    briturn_sections = {key: briturn.pop(key) for key in list(briturn) if isinstance(briturn[key], dict)}
     # The "home" layout dictionary is copied through from the example as-is.
     home = values.pop(HOME_KEY, {})
     # The "voice" (speech, history, model-settings) and "agent" dictionaries are
@@ -89,7 +91,7 @@ def main():
     if missing:
         sys.exit("missing required value(s): " + ", ".join(missing))
 
-    values[BRITURN_KEY] = briturn
+    values[BRITURN_KEY] = {**briturn, **briturn_sections}
     values[HOME_KEY] = home
     values[VOICE_KEY] = voice
     values[AGENT_KEY] = agent

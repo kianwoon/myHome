@@ -371,44 +371,63 @@ extension DeviceStore {
         await refreshBriturnCloudStates(for: devices)
     }
 
-    /// Cloud state for briturn lights, written as one compare-before-assign
-    /// per published collection.
+    /// The lights a cloud read has answered for so far.
+    @MainActor private final class AnsweredLights {
+        var ids: Set<String> = []
+    }
+
+    /// Cloud state for briturn lights. Each answer is painted as it arrives, so one slow light or one
+    /// failed request does not hold up or discard the others.
     func refreshBriturnCloudStates(for devices: [Device]) async {
         let mapped = devices.compactMap { briturnCloudDevices[$0.id] }
-        var nextErrors = statusErrors
-        defer { if nextErrors != statusErrors { statusErrors = nextErrors } }
         guard !mapped.isEmpty else {
+            var nextErrors = statusErrors
             for device in devices { nextErrors[device.id] = "No local address or connected Briturn Cloud device." }
+            if nextErrors != statusErrors { statusErrors = nextErrors }
             return
         }
+        let readStartedAt = Date()
+        let answered = AnsweredLights()
         do {
-            let readStartedAt = Date()
-            let states = try await briturnCloud.queryStates(devices: mapped)
-            nextErrors = statusErrors   // re-base after the await
-            var paint: [String: BriturnState] = [:]
-            var nextVia = statusViaCloud
-            var nextOnline = cloudOnline
-            for device in mapped {
-                let id = device.canonicalID
-                if let state = states[id] {
-                    paint[id] = state
-                    nextVia[id] = true
-                    nextErrors[id] = nil
-                    nextOnline[id] = true
-                } else {
-                    nextOnline[id] = false
-                    nextErrors[id] = device.supportsLighting ? "Light is offline in Briturn Cloud." : "Cloud controls for this model are not supported yet."
-                }
+            _ = try await briturnCloud.queryStates(devices: mapped) { [weak self] asked, states in
+                await self?.paintBriturnCloud(asked, states: states, readStartedAt: readStartedAt, answered: answered)
             }
-            applyBriturnWireStates(paint, readStartedAt: readStartedAt)
-            if nextVia != statusViaCloud { statusViaCloud = nextVia }
-            if nextOnline != cloudOnline { cloudOnline = nextOnline }
+            // The cloud is never asked about these.
+            paintBriturnCloud(mapped.filter { !answered.ids.contains($0.canonicalID) }, states: [:],
+                              readStartedAt: readStartedAt, answered: answered)
         } catch {
-            nextErrors = statusErrors
             let message = (error as? BriturnCloudError)?.localizedDescription ?? "Could not read Briturn Cloud status."
-            for device in mapped { nextErrors[device.canonicalID] = message }
+            var nextErrors = statusErrors
+            for device in mapped where !answered.ids.contains(device.canonicalID) { nextErrors[device.canonicalID] = message }
+            if nextErrors != statusErrors { statusErrors = nextErrors }
             if briturnCloudError != message { briturnCloudError = message }
         }
+    }
+
+    /// One answer of a cloud read, written as one compare-before-assign per published collection.
+    private func paintBriturnCloud(_ devices: [BriturnCloudDevice], states: [String: BriturnState], readStartedAt: Date,
+                                   answered: AnsweredLights) {
+        var paint: [String: BriturnState] = [:]
+        var nextErrors = statusErrors
+        var nextVia = statusViaCloud
+        var nextOnline = cloudOnline
+        for device in devices {
+            let id = device.canonicalID
+            answered.ids.insert(id)
+            if let state = states[id] {
+                paint[id] = state
+                nextVia[id] = true
+                nextErrors[id] = nil
+                nextOnline[id] = true
+            } else {
+                nextOnline[id] = false
+                nextErrors[id] = device.supportsLighting ? "Light is offline in Briturn Cloud." : "Cloud controls for this model are not supported yet."
+            }
+        }
+        applyBriturnWireStates(paint, readStartedAt: readStartedAt)
+        if nextErrors != statusErrors { statusErrors = nextErrors }
+        if nextVia != statusViaCloud { statusViaCloud = nextVia }
+        if nextOnline != cloudOnline { cloudOnline = nextOnline }
     }
 
     private func logSweep(scope: String, devices: Int, started: Date, detail: String) {

@@ -23,10 +23,25 @@ public struct BriturnCloudConfig: Codable, Equatable, Sendable {
     public let platform: String
     public let sdkVersion: String
     public let apiVersion: String
+    /// How light states are read; nil reads them in one request after another.
+    public let stateRead: StateRead?
+
+    public struct StateRead: Codable, Equatable, Sendable {
+        /// Lights asked for in one request.
+        public let lightsPerRequest: Int
+        /// Requests under way at the same time.
+        public let parallelRequests: Int
+
+        public init(lightsPerRequest: Int, parallelRequests: Int) {
+            self.lightsPerRequest = lightsPerRequest
+            self.parallelRequests = parallelRequests
+        }
+    }
 
     public init(hostTemplate: String, keychainService: String, defaultRegion: BriturnCloudRegion? = nil,
                 appKey: String, appSecure: String, appVersion: String, appBuild: String,
-                osName: String, osVersion: String, platform: String, sdkVersion: String, apiVersion: String) {
+                osName: String, osVersion: String, platform: String, sdkVersion: String, apiVersion: String,
+                stateRead: StateRead? = nil) {
         self.hostTemplate = hostTemplate
         self.keychainService = keychainService
         self.defaultRegion = defaultRegion
@@ -39,6 +54,7 @@ public struct BriturnCloudConfig: Codable, Equatable, Sendable {
         self.platform = platform
         self.sdkVersion = sdkVersion
         self.apiVersion = apiVersion
+        self.stateRead = stateRead
     }
 
     public func host(for region: BriturnCloudRegion) -> String {
@@ -61,6 +77,9 @@ public struct BriturnCloudConfig: Codable, Equatable, Sendable {
         catch { throw BriturnCloudError.notConfigured("document") }
         guard config.hostTemplate.contains(regionToken) else { throw BriturnCloudError.notConfigured("hostTemplate") }
         guard !config.keychainService.isEmpty else { throw BriturnCloudError.notConfigured("keychainService") }
+        if let read = config.stateRead, read.lightsPerRequest < 1 || read.parallelRequests < 1 {
+            throw BriturnCloudError.notConfigured("stateRead")
+        }
         return config
     }
 

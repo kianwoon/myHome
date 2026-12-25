@@ -708,6 +708,14 @@
         <string>REPLACE_WITH_SDK_VERSION</string>
         <key>apiVersion</key>
         <string>REPLACE_WITH_API_VERSION</string>
+        <!-- Optional. The cloud asks the lights of one request in turn, so small requests sent together are faster. -->
+        <key>stateRead</key>
+        <dict>
+            <key>lightsPerRequest</key>
+            <integer>3</integer>
+            <key>parallelRequests</key>
+            <integer>9</integer>
+        </dict>
     </dict>
 </dict>
 </plist>

@@ -368,32 +368,43 @@ final class BriturnModel: ObservableObject {
         let startedAt = Date()
         do {
             let devices = devices ?? rows.map(\.device)
-            let states = try await client.queryStates(devices: devices)
-            let now = Date()
-            for device in devices where device.supportsLighting {
-                let id = device.canonicalID
-                if let wrote = lastWriteAt[id], wrote > startedAt || now.timeIntervalSince(wrote) < readbackHoldOff {
-                    continue
-                }
-                if let state = states[id] {
-                    apply(state, to: id)
-                } else if let heard = ble?.state(for: id) {
-                    // No cloud reading (offline) but heard over Bluetooth: show that.
-                    cloudReadings[id] = nil
-                    applyBLE(heard, to: id, cloudSilent: true)
-                } else {
-                    cloudReadings[id] = nil
-                    update(id, nil)
-                }
+            // Each answer is painted as it arrives: one slow light must not hold up the others.
+            _ = try await client.queryStates(devices: devices) { [weak self] asked, states in
+                await self?.paint(asked, states: states, startedAt: startedAt)
             }
+            // The cloud is never asked about these.
+            paint(devices.filter(\.isBluetoothOnly), states: [:], startedAt: startedAt)
             refreshBLELive()
             errorCode = nil
-            lastReadAt = now
+            lastReadAt = Date()
             persistCache()
             return true
         } catch {
             handle(error)
+            persistCache()   // what did arrive
             return false
+        }
+    }
+
+    /// Paints one answer of a read that began at `startedAt` (see `readStates`).
+    private func paint(_ devices: [BriturnCloudDevice], states: [String: BriturnState], startedAt: Date) {
+        guard case .signedIn = phase else { return }
+        let now = Date()
+        for device in devices where device.supportsLighting {
+            let id = device.canonicalID
+            if let wrote = lastWriteAt[id], wrote > startedAt || now.timeIntervalSince(wrote) < readbackHoldOff {
+                continue
+            }
+            if let state = states[id] {
+                apply(state, to: id)
+            } else if let heard = ble?.state(for: id) {
+                // No cloud reading (offline) but heard over Bluetooth: show that.
+                cloudReadings[id] = nil
+                applyBLE(heard, to: id, cloudSilent: true)
+            } else {
+                cloudReadings[id] = nil
+                update(id, nil)
+            }
         }
     }
 
@@ -959,7 +970,7 @@ final class BriturnModel: ObservableObject {
                 return
             }
             do {
-                let states = try await client.queryStates(devices: targets.map(\.device))
+                let states = try await client.answeredStates(devices: targets.map(\.device))
                 for target in targets {
                     if let state = states[target.id] {
                         lastRead[target.id] = state.on
