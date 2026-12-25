@@ -121,6 +121,8 @@
 		78D3530DAEE9773CD5152399 /* CastPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E6905FE50563C73EE4214FF /* CastPage.swift */; };
 		7A5D77E6A587FD8B1839123D /* HotkeySettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2584D53CB844C49682F5ECA9 /* HotkeySettingsView.swift */; };
 		7B2FEAE173F63B51F48833D9 /* HomeContext+Reach.swift in Sources */ = {isa = PBXBuildFile; fileRef = A85DCBD1DE2AA810FFECF547 /* HomeContext+Reach.swift */; };
+		1C7E90A4B3D24F6A9E115A01 /* HomeContext+Brightness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C7E90A4B3D24F6A9E115A02 /* HomeContext+Brightness.swift */; };
+		1C7E90A4B3D24F6A9E115A03 /* LitBrightnessBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C7E90A4B3D24F6A9E115A04 /* LitBrightnessBar.swift */; };
 		7B97DBA45E47F7F60CEF439F /* DeviceModel+Power.swift in Sources */ = {isa = PBXBuildFile; fileRef = C40063B8943F42F0FA62529C /* DeviceModel+Power.swift */; };
 		7C85D4E528DDFE54B8944D7D /* GlowForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6579F88A876CBB6A3EE2A010 /* GlowForm.swift */; };
 		7DC703E10553959792C3C879 /* SyncSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B79939F31AB3302FFC5AEE4C /* SyncSettingsView.swift */; };
@@ -375,6 +377,8 @@
 		A59F3855C8113C343329D8C2 /* BriturnConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriturnConfig.swift; sourceTree = "<group>"; };
 		A776369B195F0265AFD18C95 /* AddTuyaDeviceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddTuyaDeviceView.swift; sourceTree = "<group>"; };
 		A85DCBD1DE2AA810FFECF547 /* HomeContext+Reach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HomeContext+Reach.swift"; sourceTree = "<group>"; };
+		1C7E90A4B3D24F6A9E115A02 /* HomeContext+Brightness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HomeContext+Brightness.swift"; sourceTree = "<group>"; };
+		1C7E90A4B3D24F6A9E115A04 /* LitBrightnessBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LitBrightnessBar.swift; sourceTree = "<group>"; };
 		AA53A500C921DA8804590C68 /* HomeContext+KeepOn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HomeContext+KeepOn.swift"; sourceTree = "<group>"; };
 		AA6D98BD04094D0A4FDD43A0 /* AgentConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentConfig.swift; sourceTree = "<group>"; };
 		AA85993C607CA09491F7B373 /* PhoneScenesSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneScenesSection.swift; sourceTree = "<group>"; };
@@ -577,6 +581,8 @@
 				72B45E4190A5E8162CEB58EE /* HomeContents.swift */,
 				41675D49CCC6BACB31E6D254 /* HomeContext.swift */,
 				AA53A500C921DA8804590C68 /* HomeContext+KeepOn.swift */,
+				1C7E90A4B3D24F6A9E115A02 /* HomeContext+Brightness.swift */,
+				1C7E90A4B3D24F6A9E115A04 /* LitBrightnessBar.swift */,
 				A85DCBD1DE2AA810FFECF547 /* HomeContext+Reach.swift */,
 				D0075E3C6391130FC17AF979 /* HomeContext+Status.swift */,
 				3E83725F3EFF02A87031AACF /* HomeContext+TileText.swift */,
@@ -1047,6 +1053,8 @@
 				1379C58F99108392C331A5AF /* HomeContents.swift in Sources */,
 				46D20B33F26C63A4C09D15C5 /* HomeContext+KeepOn.swift in Sources */,
 				7B2FEAE173F63B51F48833D9 /* HomeContext+Reach.swift in Sources */,
+				1C7E90A4B3D24F6A9E115A01 /* HomeContext+Brightness.swift in Sources */,
+				1C7E90A4B3D24F6A9E115A03 /* LitBrightnessBar.swift in Sources */,
 				70A5C08D2C0607AC7064C860 /* HomeContext+Status.swift in Sources */,
 				2EA169CEDE061036999B26D2 /* HomeContext+TileText.swift in Sources */,
 				950899846C9DE22091B67CB0 /* HomeContext.swift in Sources */,

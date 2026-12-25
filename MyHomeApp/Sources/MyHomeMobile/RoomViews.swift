@@ -284,6 +284,8 @@ struct RoomDetailView: View {
         if let room = context.room(id: roomID) {
             TileGridPage(context: context, items: context.quietLast(room.items), layout: layout, title: Text(verbatim: room.displayName)) {
                 if context.canSwitch(room) { switchCapsule(room) }
+            } slot: {
+                LitBrightnessBar(context: context, roomID: roomID, layout: layout)
             }
         } else {
             // The system bar stays here (no custom back button).
@@ -326,19 +328,24 @@ struct TypeDetailView: View {
 
     var body: some View {
         let group = HomeTypeGroup.build(context.allItems, types: layout.categoryTypes ?? [:]).first { $0.kind == kind }
-        TileGridPage(context: context, items: context.quietLast(group?.items ?? []), layout: layout, title: RoomsTab.header(kind)) { EmptyView() }
+        TileGridPage(context: context, items: context.quietLast(group?.items ?? []), layout: layout, title: RoomsTab.header(kind)) {
+            EmptyView()
+        } slot: {
+            EmptyView()
+        }
     }
 }
 
 /// A pushed screen of device tiles on the wallpaper (a room, a type): a glass back button instead of
 /// the system bar (the edge swipe still goes back, `NavigationSwipeBack`), an optional trailing
-/// control, the large title with its summary line, and the tiles.
-private struct TileGridPage<Trailing: View>: View {
+/// control, the large title with its summary line, an optional control for all of them, and the tiles.
+private struct TileGridPage<Trailing: View, Slot: View>: View {
     @ObservedObject var context: HomeContext
     let items: [HomeItem]
     let layout: HomeLayout
     let title: Text
     @ViewBuilder let trailing: () -> Trailing
+    @ViewBuilder let slot: () -> Slot
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var detail: GlowTheme.Metrics.Detail { GlowTheme.metrics.detail }
@@ -353,6 +360,7 @@ private struct TileGridPage<Trailing: View>: View {
                     trailing()
                 }
                 titleBlock
+                slot()
                 GlassEffectContainer {
                     EqualHeightGrid(items: items, layout: layout, sizeClass: sizeClass) { item in
                         ItemTile(context: context, item: item, layout: layout, dimsQuiet: true)

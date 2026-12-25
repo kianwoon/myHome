@@ -454,14 +454,19 @@ public actor BriturnCloudClient {
         return states
     }
 
+    /// `onlyIfOn` sends to the lights the pre-read shows on. A light it shows off gets nothing and is
+    /// returned with that reading; one that cannot take the change is left out, not a failure of the rest.
     public func control(devices: [BriturnCloudDevice], on: Bool? = nil,
                         color: (red: Int, green: Int, blue: Int)? = nil,
                         brightness: Int? = nil, white: Bool = false, cct: Int? = nil,
-                        knownStates: [String: BriturnState] = [:]) async throws -> [String: BriturnState] {
+                        knownStates: [String: BriturnState] = [:],
+                        onlyIfOn: Bool = false) async throws -> [String: BriturnState] {
         guard !devices.isEmpty else { return [:] }
-        guard devices.allSatisfy(\.supportsLighting) else { throw BriturnCloudError.unsupportedDevice }
+        guard onlyIfOn ? devices.contains(where: \.supportsLighting) : devices.allSatisfy(\.supportsLighting) else {
+            throw BriturnCloudError.unsupportedDevice
+        }
         // The cloud cannot reach a Bluetooth-only light: out of Bluetooth range it is offline.
-        let devices = devices.filter { !$0.isBluetoothOnly }
+        let devices = devices.filter { $0.supportsLighting && !$0.isBluetoothOnly }
         guard !devices.isEmpty else { throw BriturnCloudError.deviceOffline }
         let started = Date()
         await acquireSessionOperation()
@@ -475,20 +480,29 @@ public actor BriturnCloudClient {
         // Determine firmware and current white balance from the device, never guess. A plain on/off
         // packet does not depend on the current state, so a state already read for every light
         // (firmware does not change between taps) lets it go out without the ~1 s pre-read.
-        let powerOnly = on != nil && color == nil && brightness == nil && !white && cct == nil
+        let powerOnly = on != nil && color == nil && brightness == nil && !white && cct == nil && !onlyIfOn
         let cached = devices.compactMap { device in knownStates[device.canonicalID].map { (device.canonicalID, $0) } }
         let before = powerOnly && cached.count == devices.count
             ? Dictionary(cached, uniquingKeysWith: { first, _ in first })
             : try await queryUnlocked(devices: devices)
         queried = Date()
-        let reachable = devices.filter { before[$0.canonicalID] != nil }
+        var reachable = devices.filter { before[$0.canonicalID] != nil }
         guard !reachable.isEmpty else { throw BriturnCloudError.deviceOffline }
+        let skipped = onlyIfOn ? before.filter { !$0.value.on } : [:]
+        reachable.removeAll { skipped[$0.canonicalID] != nil }
+        guard !reachable.isEmpty else { return skipped }
         var packets: [String: [[UInt8]]] = [:]
         for device in reachable {
-            packets[device.canonicalID] = try BriturnCloudPackets.commands(
-                state: before[device.canonicalID]!, functions: device.functions,
-                on: on, color: color, brightness: brightness, white: white, cct: cct)
+            do {
+                packets[device.canonicalID] = try BriturnCloudPackets.commands(
+                    state: before[device.canonicalID]!, functions: device.functions,
+                    on: on, color: color, brightness: brightness, white: white, cct: cct)
+            } catch {
+                guard onlyIfOn else { throw error }
+            }
         }
+        reachable.removeAll { packets[$0.canonicalID] == nil }
+        guard !reachable.isEmpty else { throw BriturnCloudError.unsupportedDevice }
         let stageCount = packets.values.map(\.count).max() ?? 0
         for stage in 0..<stageCount {
             for group in Dictionary(grouping: reachable, by: \.entityType).values {
@@ -509,7 +523,7 @@ public actor BriturnCloudClient {
         guard !after.isEmpty else { throw BriturnCloudError.commandUnconfirmed }
         let confirmed = after.filter { on == nil || $0.value.on == on }
         guard !confirmed.isEmpty else { throw BriturnCloudError.commandUnconfirmed }
-        return confirmed
+        return confirmed.merging(skipped) { sent, _ in sent }
     }
 
     static let secureScheme = "https"

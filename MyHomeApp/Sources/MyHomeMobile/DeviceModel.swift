@@ -29,6 +29,10 @@ final class DeviceModel: ObservableObject {
     /// Order of writes; `latestWrite` holds each in-flight dp's newest one.
     private var writeSeq = 0
     private var latestWrite: [String: Int] = [:]
+    /// In-flight dps written by the brightness bar, and dps whose value was last read from the
+    /// device while a path to it was live (not one the cloud kept).
+    private var litWrites: Set<String> = []
+    private var liveDps: Set<String> = []
     /// The last queued send, so sends reach the device in the order they were made.
     private var sendQueue: Task<Void, Never>?
     /// The shown name; starts at the listed name and follows a successful rename, so the title
@@ -256,7 +260,11 @@ final class DeviceModel: ObservableObject {
 
     /// The home refresh hands in the cloud's online flag and the time the app last saw the device online.
     func updateLink(online: Bool?, lastSeen: Date?) {
-        if cloudOnline != online { cloudOnline = online }
+        if cloudOnline != online {
+            // What was read before it dropped offline is no longer current.
+            if online == false { liveDps = [] }
+            cloudOnline = online
+        }
         if lastSeenOnline != lastSeen { lastSeenOnline = lastSeen }
     }
 
@@ -387,24 +395,40 @@ final class DeviceModel: ObservableObject {
     /// Controls stay usable while a write is confirming (a curtain's Stop must work while its
     /// Open is still being checked). A newer write to the same dp supersedes the older one: the
     /// older stops confirming and never resends its value. Sends go out in the order they were made.
+    ///
+    /// `onlyWhileOn` is a light's switch dp (the brightness bar): the device is read first and the
+    /// value goes out only if the switch reads on, and is resent only while it still does. A switch
+    /// that reads off ends it with nil; a device that does not answer, with `.didNotRespond`.
     @discardableResult
-    func set(dpId: String, value: TuyaJSON) async -> TapOutcome? {
+    func set(dpId: String, value: TuyaJSON, onlyWhileOn switchDp: String? = nil) async -> TapOutcome? {
         writeSeq += 1
         let seq = writeSeq
         latestWrite[dpId] = seq
+        if switchDp != nil { litWrites.insert(dpId) } else { litWrites.remove(dpId) }
         busyDp = dpId
         let isPower = dpId == powerControl?.dpId
         if isPower { tapResult = nil; trying = true }
         let deadline = Date().addingTimeInterval(settings.reach.tapBudgetSeconds)
         defer {
-            if latestWrite[dpId] == seq { latestWrite[dpId] = nil; if isPower { trying = false } }
+            if latestWrite[dpId] == seq { latestWrite[dpId] = nil; litWrites.remove(dpId); if isPower { trying = false } }
             busyDp = latestWrite.keys.first
         }
-        let sent = await inOrder { await self.send(dpId, value, cloudAfterUnconfirmed: true) }
+        // The check and the send share one place in the queue, so a switch-off sent before is seen.
+        let first = await inOrder { () async -> FirstSend in
+            if let switchDp, let refused = await self.refusal(toLight: switchDp) { return refused }
+            return .sent(await self.send(dpId, value, cloudAfterUnconfirmed: true))
+        }
         guard latestWrite[dpId] == seq else { return nil }
+        let sent: SendResult
+        switch first {
+        case .sent(let result): sent = result
+        case .notLit: return nil
+        case .noAnswer: return .didNotRespond(tried: [cloudOnline == false ? .bluetooth : .cloud])
+        }
         var attempts = sent.attempts
         if sent.bluetoothConfirmed {
             errorCode = nil
+            liveDps.insert(dpId)
             dpValues[dpId] = value
         } else if let error = sent.cloudError {
             // Nothing the cloud took: its error shows unless the device did get the write over Bluetooth.
@@ -418,9 +442,14 @@ final class DeviceModel: ObservableObject {
             // writable dp is an absolute value, so a repeat is harmless.
             var resends = 0
             var confirmed = await confirm(dpId, value, seq: seq, deadline: deadline)
-            while confirmed == .stillOld, resends < (settings.unconfirmedWriteRetries ?? 0), Date() < deadline {
+            while confirmed == .stillOld, resends < (settings.unconfirmedWriteRetries ?? 0), Date() < deadline,
+                  switchDp.map(stillOn) ?? true {
                 resends += 1
-                if let error = await inOrder({ await self.publish(dpId, value) }) {
+                if let error = await inOrder({ () async -> Error? in
+                    // A switch-off queued meanwhile: the value is not sent again.
+                    guard switchDp.map(self.stillOn) ?? true else { return nil }
+                    return await self.publish(dpId, value)
+                }) {
                     handle(error)
                     attempts.append(PathAttempt(path: .cloud, result: .failed))
                     break
@@ -431,6 +460,8 @@ final class DeviceModel: ObservableObject {
                 confirmed = await confirm(dpId, value, seq: seq, deadline: deadline)
             }
             guard latestWrite[dpId] == seq else { return nil }
+            // Switched off while it was confirming: the level no longer matters, and is no failure.
+            if confirmed != .confirmed, let switchDp, isWriting(switchDp) || values[switchDp] == false { return nil }
             if !attempts.contains(where: { $0.path == .cloud && $0.result == .failed }) {
                 switch confirmed {
                 case .confirmed: attempts.append(PathAttempt(path: .cloud, result: .confirmed))
@@ -504,6 +535,45 @@ final class DeviceModel: ObservableObject {
             do { try await Task.sleep(for: .seconds(settings.statusConfirmDelaySeconds)) } catch { return }
             await readStatus()
         }
+    }
+
+    /// How the first place in the send queue ended.
+    private enum FirstSend {
+        case sent(SendResult)
+        /// The light's switch reads off, or is being written: nothing is sent.
+        case notLit
+        /// The device's switch could not be read: nothing is sent.
+        case noAnswer
+    }
+
+    /// Reads the device now; nil when the light's switch reads on in that answer.
+    private func refusal(toLight switchDp: String) async -> FirstSend? {
+        guard !isWriting(switchDp) else { return .notLit }
+        // With the cloud's online flag unknown, its status could be a kept value: not an answer.
+        guard cloudOnline != nil, let read = await fetchValues(bluetoothRead: true) else { return .noAnswer }
+        adopt(read, own: nil)
+        guard !isWriting(switchDp) else { return .notLit }
+        guard let on = read[switchDp]?.boolValue else { return .noAnswer }
+        return on ? nil : .notLit
+    }
+
+    private func stillOn(_ switchDp: String) -> Bool { !isWriting(switchDp) && values[switchDp] == true }
+
+    /// Whether a write to `dpId` is on its way.
+    func isWriting(_ dpId: String) -> Bool { latestWrite[dpId] != nil }
+
+    /// Whether a write other than the brightness bar's is on its way: a power tap waits for none of
+    /// those, it queues behind the bar's send.
+    var blocksPower: Bool { latestWrite.keys.contains { !litWrites.contains($0) } }
+
+    /// A boolean dp's value only while it is current: the device is reachable now (cloud online, or a
+    /// fresh Bluetooth read) and the value was read from it, not kept from before.
+    func currentBool(_ dpId: String) -> Bool? {
+        let heard = ourRead.map {
+            $0.via == .bluetooth && Date().timeIntervalSince($0.at) <= settings.reach.bluetoothValueFreshSeconds
+        } ?? false
+        guard cloudOnline == true || heard, liveDps.contains(dpId) else { return nil }
+        return values[dpId]
     }
 
     /// What one send did, path by path (only the paths actually tried).
@@ -628,7 +698,9 @@ final class DeviceModel: ObservableObject {
             let shown = Set(datapoints.map(\.dpId))
             ourRead = OurRead(power: powerControl.flatMap { read[$0.dpId]?.boolValue }, at: Date(), via: .bluetooth)
             tapResult = nil
-            return read.filter { shown.contains($0.key) }
+            let current = read.filter { shown.contains($0.key) }
+            liveDps = Set(current.keys)
+            return current
         }
         guard let next = await fetchCloudValues() else { return nil }
         if cloudOnline == true {
@@ -654,6 +726,8 @@ final class DeviceModel: ObservableObject {
                 if let value = status[datapoint.dpId], !value.isNull { next[datapoint.dpId] = value }
             }
             await onSessionUsed()
+            // A device the cloud calls offline gets its kept values here: those are not current.
+            if cloudOnline != false { liveDps = Set(next.keys) }
             return next
         } catch {
             handle(error)

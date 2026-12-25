@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Brightness of the lights that are on</title>
+<style>
+body{margin:0;padding:28px;background:rgb(23,24,28);color:rgb(232,232,234);font-family:-apple-system,system-ui,sans-serif}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:15px;margin:34px 0 12px;font-weight:600;color:white}
+p.note{margin:0 0 6px;font-size:13px;color:rgb(169,171,179);max-width:980px;line-height:1.45}
+.pair{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.cap{font-size:12px;color:rgb(169,171,179);margin:0 0 6px}
+.wrap.day>.cap::before{content:"Day"}
+.wrap.night>.cap::before{content:"Night"}
+svg{display:block}
+
+/* Day: light glass with ink words. Night: dark glass with paper words. Words on the wallpaper are paper in both. */
+.day{--wall:linear-gradient(180deg,rgb(76,123,170) 0%,rgb(111,147,179) 34%,rgb(156,132,98) 68%,rgb(106,74,42) 100%);--glass:rgba(255,255,255,.5);--edge:rgba(255,255,255,.55);--ink:black;--sub:rgba(0,0,0,.62);--track:rgba(0,0,0,.18);--danger:rgb(196,40,28);--well:rgba(0,0,0,.1);--side:rgba(255,255,255,.16)}
+.night{--wall:linear-gradient(180deg,rgb(14,22,49) 0%,rgb(29,37,80) 38%,rgb(59,44,74) 72%,rgb(90,58,53) 100%);--glass:rgba(30,30,36,.52);--edge:rgba(255,255,255,.16);--ink:white;--sub:rgba(255,255,255,.75);--track:rgba(255,255,255,.18);--danger:rgb(255,105,97);--well:rgba(255,255,255,.14);--side:rgba(0,0,0,.18)}
+.frame{position:relative;overflow:hidden;background:var(--wall);color:white;box-sizing:border-box;border-radius:28px}
+.glass{background:var(--glass);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:1px solid var(--edge);box-sizing:border-box;color:var(--ink)}
+.wp{color:white;text-shadow:0 1px 8px rgba(0,0,0,.25)}
+.sub{color:var(--sub)}
+.k-light{--c:rgb(255,214,10)}
+.k-plug{--c:rgb(48,209,88)}
+.k-fan{--c:rgb(64,200,224)}
+.k-speaker{--c:rgb(191,90,242)}
+.col{display:flex;flex-direction:column}
+.between{display:flex;justify-content:space-between;align-items:center}
+
+/* iPhone and iPad, GlowTheme metrics */
+.title{font-size:34px;font-weight:700;margin:0}
+.summary{font-size:15px;font-weight:500;opacity:.88;margin-top:4px}
+.sect{font-size:20px;font-weight:700;margin:0}
+.roomlabel{font-size:17px;font-weight:600;margin:4px 0 0 2px}
+.pill{height:34px;border-radius:17px;padding:0 14px;font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px}
+.cap44{height:44px;border-radius:22px;padding:0 16px;font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px}
+.round{width:44px;height:44px;border-radius:22px;display:flex;align-items:center;justify-content:center}
+.groups{display:flex;flex-direction:column;gap:10px}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr))}
+.tile{position:relative;min-height:64px;border-radius:20px;padding:10px 12px 10px 18px;display:flex;align-items:center;gap:10px}
+.tile .ic{width:32px;height:32px;border-radius:16px;flex:0 0 auto;display:flex;align-items:center;justify-content:center}
+.tile .ic svg{width:24px;height:24px}
+.tile.lit .ic{background:var(--c);color:black}
+.tile.lit .ic svg{width:20px;height:20px}
+.tile .n{font-size:15px;font-weight:600;line-height:1.2}
+.tile .s{font-size:13px;line-height:1.25}
+.tile.dim{opacity:.78}
+.tile.dim .s{color:var(--danger);font-weight:600}
+.stripe{display:none;position:absolute;left:6px;top:14px;bottom:14px;width:4px;border-radius:2px;background:var(--c);box-shadow:0 0 10px var(--c)}
+.lit>.stripe{display:block}
+
+/* The new control on iPhone and iPad */
+.bar{border-radius:20px;padding:10px 12px 10px 18px;min-height:64px;display:flex;flex-wrap:wrap;align-items:center;align-content:center;column-gap:10px;row-gap:10px}
+.bar .sun{width:32px;height:32px;flex:0 0 auto;display:flex;align-items:center;justify-content:center}
+.bar .sun svg{width:26px;height:26px}
+.bar .n{font-size:15px;font-weight:600;line-height:1.2}
+.bar .s{font-size:13px;line-height:1.25}
+.bar .pct{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;min-width:44px;text-align:right;margin-left:auto}
+.bar .slider{flex:1 0 100%}
+.bar.one{flex-wrap:nowrap}
+.bar.one .slider{order:2;flex:1 1 180px}
+.bar.one .pct{order:3;margin-left:0}
+.slider{position:relative;height:28px;min-width:0}
+.slider .t{position:absolute;left:0;right:0;top:10px;height:8px;border-radius:4px;background:var(--track)}
+.slider .f{position:absolute;left:0;top:10px;height:8px;border-radius:4px;width:var(--p);background:rgb(255,214,10)}
+.slider .k{position:absolute;top:0;left:var(--p);width:28px;height:28px;border-radius:14px;background:white;box-shadow:0 2px 8px rgba(0,0,0,.5);margin-left:-14px}
+.danger .s{color:var(--danger);font-weight:600}
+.busy .s::before{content:"";width:10px;height:10px;border-radius:7px;border:2px solid var(--track);border-top-color:var(--ink);display:inline-block;vertical-align:-2px;margin-right:5px}
+
+/* Mac, MacTheme metrics */
+.mac{width:1120px;height:700px;border-radius:14px;display:flex;font-size:13px}
+.mac .side{width:210px;background:var(--side);padding:52px 10px 10px;box-sizing:border-box;flex:0 0 auto}
+.mac .side div{height:28px;border-radius:7px;padding:0 10px;display:flex;align-items:center;font-size:13px}
+.mac .side .h{font-size:11px;font-weight:600;opacity:.7;height:24px;margin-top:10px}
+.mac .side .sel{background:rgba(255,255,255,.22)}
+.mac .main{flex:1;min-width:0;display:flex;flex-direction:column}
+.mac .bar0{height:52px;display:flex;align-items:center;padding:0 16px;gap:10px;flex:0 0 auto}
+.mac .bar0 .tt{font-size:15px;font-weight:700;line-height:1.15}
+.mac .bar0 .ts{font-size:11px;opacity:.8}
+.mac .tb{height:30px;border-radius:15px;padding:0 11px;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500}
+.mac .tb svg{width:12px;height:12px}
+.mac .page{padding:20px 28px;display:flex;flex-direction:column;gap:22px;overflow:hidden}
+.mac .sec{display:flex;flex-direction:column;gap:14px}
+.mac .hd{display:flex;justify-content:space-between;font-size:13px;font-weight:600}
+.mac .hd span:last-child{font-weight:400;opacity:.75}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,232px);gap:14px}
+.mtile{position:relative;width:232px;height:136px;border-radius:20px;padding:12px 14px 12px 20px;display:flex;flex-direction:column}
+.mtile .ic{width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;background:var(--well)}
+.mtile .ic svg{width:17px;height:17px}
+.mtile.lit .ic{background:var(--c);color:black}
+.mtile .n{font-size:14.5px;font-weight:600;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtile .s{font-size:12px;margin-top:2px}
+.mtile .stripe{left:7px;top:18px;bottom:18px}
+.mrow{display:none;align-items:center;gap:8px;margin-top:auto}
+.level .mrow{display:flex}
+.mslider{position:relative;height:14px;flex:1}
+.mslider .t{position:absolute;left:0;right:0;top:5px;height:4px;border-radius:2px;background:var(--track)}
+.mslider .f{position:absolute;left:0;top:5px;height:4px;border-radius:2px;width:var(--p);background:var(--track)}
+.lit .mslider .f{background:var(--c)}
+.mslider .k{position:absolute;top:0;left:var(--p);width:14px;height:14px;border-radius:7px;background:white;box-shadow:0 1px 3px rgba(0,0,0,.35);margin-left:-7px}
+.mread{width:40px;text-align:right;font-size:11px;font-variant-numeric:tabular-nums}
+.mbar{width:478px;border-radius:20px;padding:12px 14px 12px 20px;display:flex;align-items:center;gap:10px}
+.mbar .sun{width:34px;height:34px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.mbar .sun svg{width:19px;height:19px}
+.mbar .n{font-size:14.5px;font-weight:600;line-height:1.2}
+.mbar .s{font-size:12px;margin-top:2px}
+.mbar .words{flex:0 0 auto;margin-right:6px}
+.mbar .mslider .f{background:rgb(255,214,10)}
+.card{border-radius:20px;padding:14px;width:280px;font-size:13px}
+.card .sub{font-size:11px}
+.scene{border-radius:20px;padding:14px}
+.scene b{font-size:17px;font-weight:600;display:block}
+.scene .sub{font-size:13px}
+.run{height:34px;border-radius:17px;padding:0 16px;font-size:15px;font-weight:600;display:flex;align-items:center;background:var(--ink);color:var(--glass)}
+.padside{width:240px;flex:0 0 auto;padding:32px 16px;box-sizing:border-box;background:var(--side);font-size:16px;display:flex;flex-direction:column;gap:6px}
+.padside div{height:44px;border-radius:14px;display:flex;align-items:center;padding:0 12px}
+.padside .brand{font-size:20px;font-weight:700;margin-bottom:12px}
+.padside .sel{background:rgba(255,255,255,.22)}
+.padside .h{font-size:12px;opacity:.7;letter-spacing:.08em;margin-top:14px;height:28px}
+.padside .r{height:40px;font-size:15px}
+.padmain{flex:1;min-width:0;padding:36px 32px;display:flex;flex-direction:column;gap:26px}
+.scale{transform-origin:top left}
+.statebox{padding:20px;border-radius:20px;width:390px}
+</style>
+</head>
+<body>
+
+<!-- Icons, used by kind. -->
+<template data-t="i-sun"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" stroke="none"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7" fill="none"/></svg></template>
+<template data-t="i-light"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-4 12.75V17h8v-2.25A7 7 0 0 0 12 2z"/><path d="M9 19h6v1.5a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 9 20.5z"/></svg></template>
+<template data-t="i-plug"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></svg></template>
+<template data-t="i-fan"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M10.83 16.38a6.08 6.08 0 0 1-8.62-7l5.41 1.45a6.08 6.08 0 0 1 7-8.62l-1.45 5.41a6.08 6.08 0 0 1 8.62 7l-5.41-1.45a6.08 6.08 0 0 1-7 8.62l1.45-5.41Z"/></svg></template>
+<template data-t="i-speaker"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="2" width="14" height="20" rx="3"/></svg></template>
+<template data-t="i-power"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg></template>
+<template data-t="i-back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M15 4l-8 8 8 8"/></svg></template>
+<template data-t="i-plus"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></template>
+
+<!-- THE NEW CONTROL. iPhone and iPad: two lines, or one line with the class "one". -->
+<template data-t="bar">
+  <div class="glass bar">
+    <div class="sun"><i data-icon="sun"></i></div>
+    <div class="words"><div class="n">Brightness</div><div class="s sub" data-slot="sub"></div></div>
+    <div class="pct" data-slot="read"></div>
+    <div class="slider"><div class="t"></div><div class="f"></div><div class="k"></div></div>
+  </div>
+</template>
+<!-- THE NEW CONTROL on the Mac: always one line, two tiles wide. -->
+<template data-t="mbar">
+  <div class="glass mbar">
+    <div class="sun"><i data-icon="sun"></i></div>
+    <div class="words"><div class="n">Brightness</div><div class="s sub" data-slot="sub"></div></div>
+    <div class="mslider"><div class="t"></div><div class="f"></div><div class="k"></div></div>
+    <div class="mread sub" data-slot="read"></div>
+  </div>
+</template>
+
+<!-- Existing parts, redrawn. -->
+<template data-t="tile">
+  <div class="glass tile"><div class="stripe"></div><div class="ic"><i data-icon></i></div><div><div class="n" data-slot="name"></div><div class="s sub" data-slot="state"></div></div></div>
+</template>
+<template data-t="mtile">
+  <div class="glass mtile"><div class="stripe"></div><div class="ic"><i data-icon></i></div><div class="n" data-slot="name"></div><div class="s sub" data-slot="state"></div>
+    <div class="mrow"><div class="mslider"><div class="t"></div><div class="f"></div><div class="k"></div></div><div class="mread sub" data-slot="read"></div></div></div>
+</template>
+<template data-t="onnowhead">
+  <div class="between"><h2 class="sect wp">On Now</h2><div class="glass pill"><i data-icon="power"></i>Turn All Off</div></div>
+</template>
+<template data-t="onnow">
+  <div class="groups">
+    <div class="roomlabel wp">Living Room</div>
+    <div class="grid">
+      <div data-use="tile" class="lit k-light" data-kind="light" data-name="living side" data-state="70%"></div>
+      <div data-use="tile" class="lit k-plug" data-kind="plug" data-name="Water" data-state="On"></div>
+    </div>
+    <div class="roomlabel wp">Dining Room</div>
+    <div class="grid">
+      <div data-use="tile" class="lit k-light" data-kind="light" data-name="dining side" data-state="50%"></div>
+    </div>
+    <div class="roomlabel wp">Study Room</div>
+    <div class="grid">
+      <div data-use="tile" class="lit k-light" data-kind="light" data-name="study room Front" data-state="80%"></div>
+      <div data-use="tile" class="lit k-light" data-kind="light" data-name="study room middle" data-state="60%"></div>
+      <div data-use="tile" class="lit k-plug" data-kind="plug" data-name="Internet" data-state="On"></div>
+      <div data-use="tile" class="lit k-plug" data-kind="plug" data-name="Main computer" data-state="On"></div>
+      <div data-use="tile" class="lit k-plug" data-kind="plug" data-name="Monitor &amp; Other" data-state="On"></div>
+      <div data-use="tile" class="lit k-fan" data-kind="fan" data-name="Study Fan" data-state="On"></div>
+      <div data-use="tile" class="lit k-speaker" data-kind="speaker" data-name="LS Speaker" data-state="On"></div>
+    </div>
+  </div>
+</template>
+<template data-t="padside">
+  <div class="padside"><div class="brand">MyHome</div><div class="sel">Home</div><div>Rooms</div><div>Scenes</div><div>Voice</div><div class="h">ROOMS</div><div class="r">Living Room</div><div class="r">Dining Room</div><div class="r">Study Room</div></div>
+</template>
+<template data-t="padhead">
+  <div class="between" style="align-items:flex-start"><div><h1 class="title wp">My Home</h1><div class="summary wp" style="font-size:16px">10 devices on in 3 rooms</div></div><div class="glass round"><i data-icon="plus"></i></div></div>
+</template>
+<template data-t="padaside">
+  <div class="col" style="gap:12px"><h2 class="sect wp">Scenes</h2>
+    <div class="glass scene between"><div><b>Working</b><span class="sub">5 actions</span></div><div class="run">Run</div></div>
+    <div class="glass scene between"><div><b>Goodnight</b><span class="sub">4 actions</span></div><div class="run">Run</div></div>
+  </div>
+</template>
+<template data-t="macside">
+  <div class="side"><div data-page="Overview">Overview</div><div>Scenes</div><div class="h">Rooms</div><div>Living Room</div><div>Dining Room</div><div data-page="Study Room">Study Room</div><div class="h">Types</div><div>Lights</div><div>Fans</div><div>Plugs</div><div>Speakers</div></div>
+</template>
+
+<h1>Brightness of the lights that are on</h1>
+<p class="note">One glass bar, the same on iPhone, iPad and Mac: a sun, “Brightness” over the number of lights it will set, the slider, the percent. It is shown only while a dimmable light in its scope is on, starts at the lit lights’ average, and sends once on release. Whole home: first thing under the “On Now” heading. Room: straight after the room’s title on iPhone and iPad, under the “Lights” heading on the Mac.</p>
+<p class="note">Example state: living side 70%, dining side 50%, study room Front 80%, study room middle 60%, study room Back off. Home average 65%, Study Room average 70%.</p>
+
+<h2>1 · iPhone Home: under the “On Now” heading, above the first room label</h2>
+<div class="pair">
+  <div class="wrap day" data-screen><p class="cap"></p>
+    <div class="frame col" style="width:390px;height:800px;padding:56px 20px 0;gap:18px">
+      <div style="display:flex;justify-content:flex-end"><div class="glass round"><i data-icon="plus"></i></div></div>
+      <div style="margin-top:-8px"><h1 class="title wp">My Home</h1><div class="summary wp">10 devices on in 3 rooms</div></div>
+      <div class="col" style="gap:10px">
+        <div data-use="onnowhead"></div>
+        <div data-use="bar" style="--p:65%" data-sub="4 lights on" data-read="65%"></div>
+        <div data-use="onnow"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2>2 · iPhone room, Study Room: after the title and summary, above the tiles</h2>
+<div class="pair">
+  <div class="wrap day" data-screen><p class="cap"></p>
+    <div class="frame col" style="width:390px;height:800px;padding:56px 20px 0;gap:16px">
+      <div class="between"><div class="glass round"><i data-icon="back"></i></div><div class="glass cap44"><i data-icon="power"></i>Turn Room Off</div></div>
+      <div style="margin-top:-4px"><h1 class="title wp">Study Room</h1><div class="summary wp">7 on, 1 offline</div></div>
+      <div data-use="bar" style="--p:70%" data-sub="2 lights on" data-read="70%"></div>
+      <div class="grid">
+        <div data-use="tile" class="lit k-light" data-kind="light" data-name="study room Front" data-state="80%"></div>
+        <div data-use="tile" class="lit k-light" data-kind="light" data-name="study room middle" data-state="60%"></div>
+        <div data-use="tile" class="lit k-plug" data-kind="plug" data-name="Internet" data-state="On"></div>
+        <div data-use="tile" class="lit k-plug" data-kind="plug" data-name="Main computer" data-state="On"></div>
+        <div data-use="tile" class="lit k-plug" data-kind="plug" data-name="Monitor &amp; Other" data-state="On"></div>
+        <div data-use="tile" class="lit k-fan" data-kind="fan" data-name="Study Fan" data-state="On"></div>
+        <div data-use="tile" class="lit k-speaker" data-kind="speaker" data-name="LS Speaker" data-state="On"></div>
+        <div data-use="tile" class="k-light" data-kind="light" data-name="study room Back" data-state="Off"></div>
+        <div data-use="tile" class="dim" data-kind="plug" data-name="Study room Curtain" data-state="Offline"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2>3 · iPad Home: same place, in the “On Now” column; one line because the column is wide enough</h2>
+<div class="pair">
+  <div class="wrap day" data-screen style="width:732px;height:510px"><p class="cap"></p>
+    <div class="frame scale" style="width:1180px;height:780px;display:flex;transform:scale(.62)">
+      <div data-use="padside"></div>
+      <div class="padmain">
+        <div data-use="padhead"></div>
+        <div style="display:flex;gap:24px;align-items:flex-start">
+          <div class="col" style="flex:1;min-width:0;gap:10px">
+            <div data-use="onnowhead"></div>
+            <div data-use="bar" class="one" style="--p:65%" data-sub="4 lights on" data-read="65%"></div>
+            <div data-use="onnow" style="--cols:3"></div>
+          </div>
+          <div style="width:300px;flex:0 0 auto"><div data-use="padaside"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<p class="cap" style="margin-top:14px">iPad held upright, stacked layout: the bar stays at the top of “On Now”, which follows the scenes.</p>
+<div class="pair">
+  <div class="wrap day" data-screen style="width:509px;height:560px"><p class="cap"></p>
+    <div class="frame scale" style="width:820px;height:860px;display:flex;transform:scale(.62)">
+      <div data-use="padside"></div>
+      <div class="padmain">
+        <div data-use="padhead"></div>
+        <div data-use="padaside"></div>
+        <div class="col" style="gap:10px">
+          <div data-use="onnowhead"></div>
+          <div data-use="bar" class="one" style="--p:65%" data-sub="4 lights on" data-read="65%"></div>
+          <div data-use="onnow" style="--cols:3"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2>4 · Mac Overview: in the “On now” section, between its heading and its tiles; two tiles wide</h2>
+<div class="pair">
+  <div class="wrap day" data-screen style="width:784px;height:520px"><p class="cap"></p>
+    <div class="frame mac scale" style="transform:scale(.7)">
+      <div data-use="macside" data-sel="Overview"></div>
+      <div class="main">
+        <div class="bar0"><div><div class="tt wp">Overview</div><div class="ts wp">10 on</div></div><div style="flex:1"></div><div class="glass tb">Rescan</div><div class="glass tb">Details</div><div class="glass tb" style="width:150px">Search</div></div>
+        <div class="page">
+          <div class="sec"><div class="hd wp"><span>Scenes</span></div>
+            <div style="display:flex;gap:12px"><div class="glass card">Working<div class="sub">5 actions</div></div><div class="glass card">Goodnight<div class="sub">4 actions</div></div></div></div>
+          <div class="sec">
+            <div class="hd wp"><span>On now</span><span>10 devices · 208.3 W</span></div>
+            <div data-use="mbar" style="--p:65%" data-sub="4 lights on" data-read="65%"></div>
+            <div class="mgrid">
+              <div data-use="mtile" class="lit level k-light" data-kind="light" style="--p:50%" data-name="dining side" data-state="On" data-read="50%"></div>
+              <div data-use="mtile" class="lit level k-light" data-kind="light" style="--p:70%" data-name="living side" data-state="On" data-read="70%"></div>
+              <div data-use="mtile" class="lit level k-light" data-kind="light" style="--p:80%" data-name="study room Front" data-state="On" data-read="80%"></div>
+              <div data-use="mtile" class="lit level k-light" data-kind="light" style="--p:60%" data-name="study room middle" data-state="On" data-read="60%"></div>
+              <div data-use="mtile" class="lit k-plug" data-kind="plug" data-name="Internet" data-state="On"></div>
+              <div data-use="mtile" class="lit level k-speaker" data-kind="speaker" style="--p:30%" data-name="LS Speaker" data-state="On" data-read="30%"></div>
+              <div data-use="mtile" class="lit k-plug" data-kind="plug" data-name="Main computer" data-state="On"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2>5 · Mac room, Study Room: in the “Lights” section, between its heading and its tiles</h2>
+<div class="pair">
+  <div class="wrap day" data-screen style="width:784px;height:520px"><p class="cap"></p>
+    <div class="frame mac scale" style="transform:scale(.7)">
+      <div data-use="macside" data-sel="Study Room"></div>
+      <div class="main">
+        <div class="bar0"><div><div class="tt wp">Study Room</div><div class="ts wp">7 on, 1 offline</div></div><div style="flex:1"></div><div class="glass tb"><i data-icon="power"></i>Turn Room Off</div><div class="glass tb">Rescan</div><div class="glass tb">Details</div><div class="glass tb" style="width:150px">Search</div></div>
+        <div class="page">
+          <div class="sec">
+            <div class="hd wp"><span>Lights</span><span>2 of 3 on</span></div>
+            <div data-use="mbar" style="--p:70%" data-sub="2 lights on" data-read="70%"></div>
+            <div class="mgrid">
+              <div data-use="mtile" class="lit level k-light" data-kind="light" style="--p:80%" data-name="study room Front" data-state="On" data-read="80%"></div>
+              <div data-use="mtile" class="lit level k-light" data-kind="light" style="--p:60%" data-name="study room middle" data-state="On" data-read="60%"></div>
+              <div data-use="mtile" class="level k-light" data-kind="light" style="--p:40%" data-name="study room Back" data-state="Off" data-read="40%"></div>
+            </div>
+          </div>
+          <div class="sec">
+            <div class="hd wp"><span>Power</span><span>3 of 3 on · 208.3 W</span></div>
+            <div class="mgrid">
+              <div data-use="mtile" class="lit k-plug" data-kind="plug" data-name="Internet" data-state="On"></div>
+              <div data-use="mtile" class="lit k-plug" data-kind="plug" data-name="Main computer" data-state="On"></div>
+              <div data-use="mtile" class="lit k-plug" data-kind="plug" data-name="Monitor &amp; Other" data-state="On"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2>States. The iPhone bar is shown; the Mac bar uses the same words.</h2>
+<div class="pair">
+  <div><p class="cap">Resting: the lit lights’ average</p><div class="frame night statebox"><div data-use="bar" style="--p:65%" data-sub="4 lights on" data-read="65%"></div></div></div>
+  <div><p class="cap">Dragging: the percent follows the thumb, nothing is sent yet</p><div class="frame night statebox"><div data-use="bar" style="--p:30%" data-sub="4 lights on" data-read="30%"></div></div></div>
+  <div><p class="cap">Released: sending</p><div class="frame night statebox"><div data-use="bar" class="busy" style="--p:30%" data-sub="Setting 4 lights…" data-read="30%"></div></div></div>
+  <div><p class="cap">One light did not answer; the thumb is back at the real average</p><div class="frame night statebox"><div data-use="bar" class="danger" style="--p:40%" data-sub="1 light didn’t respond" data-read="40%"></div></div></div>
+  <div><p class="cap">The same by Day</p><div class="frame day statebox"><div data-use="bar" class="danger" style="--p:40%" data-sub="1 light didn’t respond" data-read="40%"></div></div></div>
+  <div><p class="cap">Lowest value: 1%</p><div class="frame day statebox"><div data-use="bar" style="--p:1%" data-sub="1 light on" data-read="1%"></div></div></div>
+  <div><p class="cap">Large text: the two-line form grows</p><div class="frame day statebox"><div data-use="bar" style="--p:65%;zoom:1.35" data-sub="4 lights on" data-read="65%"></div></div></div>
+  <div><p class="cap">One-line form: used when the words, a 180 pt slider and the percent fit</p><div class="frame day statebox" style="width:560px"><div data-use="bar" class="one" style="--p:65%" data-sub="4 lights on" data-read="65%"></div></div></div>
+</div>
+
+<script>
+const tpl = name => document.querySelector('template[data-t=' + name + ']').content;
+/* Replace every placeholder with a copy of its template: slots take the placeholder's data values,
+   the copy's root takes its classes and style. */
+function expand(root) {
+  root.querySelectorAll('[data-use]').forEach(host => {
+    const copy = tpl(host.dataset.use).cloneNode(true);
+    const first = copy.firstElementChild;
+    for (const key in host.dataset) {
+      copy.querySelectorAll('[data-slot=' + key + ']').forEach(slot => { slot.textContent = host.dataset[key]; });
+    }
+    copy.querySelectorAll('[data-icon]').forEach(mark => {
+      const kind = mark.dataset.icon || host.dataset.kind;
+      if (kind) mark.replaceWith(tpl('i-' + kind).cloneNode(true));
+    });
+    copy.querySelectorAll('[data-page]').forEach(row => { if (row.dataset.page === host.dataset.sel) row.classList.add('sel'); });
+    host.classList.forEach(name => first.classList.add(name));
+    first.style.cssText += host.style.cssText;
+    expand(copy);
+    host.replaceWith(copy);
+  });
+}
+expand(document.body);
+document.body.querySelectorAll('i[data-icon]').forEach(mark => mark.replaceWith(tpl('i-' + mark.dataset.icon).cloneNode(true)));
+/* Each screen is written once, by Day; its Night twin is a copy. */
+document.querySelectorAll('[data-screen]').forEach(day => {
+  const night = day.cloneNode(true);
+  night.classList.replace('day', 'night');
+  day.after(night);
+});
+</script>
+</body>
+</html>

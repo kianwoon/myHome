@@ -29,12 +29,9 @@ extension DeviceStore {
         habits.recordDashboard(.level(percent), device: device)
     }
 
-    /// Brightness percent for a whole Briturn group.
+    /// Brightness percent for a whole Briturn group: only its lit members while any is on.
     func dashboardGroupBrightness(_ group: String, _ percent: Int) async {
-        let acks = await setBriturnGroupState(group, brightness: percent)
-        if acks.values.contains(where: { if case .failed = $0 { return false } else { return true } }) {
-            habits.recordDashboard(.level(percent), group: group)
-        }
+        if await setGroupBrightness(group, percent) { habits.recordDashboard(.level(percent), group: group) }
     }
 
     /// A dp write that stands for one semantic command (fan speed, cover button).

@@ -193,7 +193,7 @@ final class HomeContext: ObservableObject {
     func isBusy(_ item: HomeItem) -> Bool {
         switch item {
         case .device(let row): return deviceModel(row)?.isBusy ?? false
-        case .lights: return briturn.busyID != nil
+        case .lights: return briturn.powerBlocked
         case .speaker(let record): return speakers.isBusy(record.id)
         case .cast(let record): return casts.isBusy(record.id)
         }

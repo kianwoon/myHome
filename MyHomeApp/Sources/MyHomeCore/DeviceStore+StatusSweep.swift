@@ -94,7 +94,7 @@ extension DeviceStore {
         // loadBriturnStatus instead. Requesting Tuya status only produces
         // error noise.
         guard !isBriturn(device), !isKEF(device), !isCast(device) else { return }
-        guard device.hasAddress else { return }
+        guard canReadTuyaStatus(device) else { return }
         guard !statusLoading.contains(device.id), !statusInFlight.contains(device.id) else { return }
         if !force && loadedStatus.contains(device.id) { return }
 
@@ -118,12 +118,18 @@ extension DeviceStore {
 
     // MARK: - Tuya
 
+    /// Whether a status read has a path: the LAN address, or without one the cloud while it calls the
+    /// device online.
+    private func canReadTuyaStatus(_ device: Device) -> Bool {
+        device.hasAddress || cloudOnline[device.id] == true
+    }
+
     /// Tuya DPS sweep over `devices` (default: the whole roster) through a
     /// sliding window: a new request starts the moment any slot frees, so an
     /// offline device idles only its own slot.
     func refreshTuyaStatuses(limitingTo devices: [Device]? = nil, scope: String) async {
         let ids = (devices ?? self.devices)
-            .filter { $0.hasAddress && !isBriturn($0) && !isKEF($0) && !isCast($0) }
+            .filter { canReadTuyaStatus($0) && !isBriturn($0) && !isKEF($0) && !isCast($0) }
             .filter { !statusLoading.contains($0.id) && !statusInFlight.contains($0.id) }
             .map(\.id)
         guard !ids.isEmpty else { return }
@@ -206,6 +212,7 @@ extension DeviceStore {
             if nextDps != dpsById { dpsById = nextDps }
             if nextOn != isOn { isOn = nextOn }
             loadedStatus.subtract(staleCloud)
+            for id in staleCloud { dropTuyaSwitchReads(id) }
         }
         if !dps.isEmpty {
             // Reconcile BEFORE merging: the poll is a wire read like any other
@@ -225,7 +232,8 @@ extension DeviceStore {
             if nextVia != statusViaCloud { statusViaCloud = nextVia }
             loadedStatus.formUnion(dps.keys)
             for (id, decoded) in dps {
-                noteTuyaRead(id, power: decoded[Self.tuyaPowerDp]?.boolValue, via: viaCloud[id] == true ? .cloud : .lan)
+                noteTuyaRead(id, power: decoded[Self.tuyaPowerDp]?.boolValue, via: viaCloud[id] == true ? .cloud : .lan,
+                             reading: decoded)
             }
         }
         var mergedErrors = statusErrors

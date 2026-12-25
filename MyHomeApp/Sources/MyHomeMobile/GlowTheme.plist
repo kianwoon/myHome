@@ -249,6 +249,28 @@
 		<key>verticalPadding</key>
 		<real>14</real>
 	</dict>
+	<key>litBrightness</key>
+	<dict>
+		<key>advertPollSeconds</key>
+		<real>0.2</real>
+		<key>advertWaitSeconds</key>
+		<real>3</real>
+		<key>failureShownSeconds</key>
+		<real>6</real>
+		<key>lightCategories</key>
+		<array>
+			<string>dj</string>
+			<string>xdd</string>
+		</array>
+		<key>maxWidth</key>
+		<real>560</real>
+		<key>sliderMinWidth</key>
+		<real>180</real>
+		<key>symbol</key>
+		<string>sun.max.fill</string>
+		<key>trackOpacity</key>
+		<real>0.17999999999999999</real>
+	</dict>
 	<key>light</key>
 	<dict>
 		<key>backFillOpacity</key>

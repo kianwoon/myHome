@@ -22,6 +22,9 @@ public struct TuyaReachBook {
         var cloudLastReport: Date?
         var cloudKeptPower: Bool?
         var ourRead: OurRead?
+        /// The last reading of every on/off data point, by dp id: a device can hold a switch besides
+        /// its power one (a fan's light), and some have no power data point at all.
+        var switchReads: [String: OurRead] = [:]
         var lastProbeFailedAt: Date?
         var unconfirmedWriteAt: Date?
     }
@@ -82,6 +85,15 @@ extension DeviceStore {
         reachAssessment(for: device)?.power ?? .unknown
     }
 
+    /// The same claim for another on/off data point of the device, judged by its own last reading.
+    func tuyaSwitch(_ device: Device, dpId: String) -> PowerKnowledge {
+        guard let settings = reachSettings, let read = tuyaReach.records[device.id]?.switchReads[dpId] else { return .unknown }
+        var facts = reachFacts(for: device)
+        facts.ourRead = read
+        facts.cloudKeptPower = read.via == .cloud ? read.power : nil
+        return powerKnowledge(facts, now: tuyaReach.now(), settings: settings)
+    }
+
     /// The words of the reach model, in the reader's locale.
     public var reachPresenter: ReachPresenter {
         ReachPresenter(locale: .current, calendar: .current, here: ReachText(.thisMac).string)
@@ -100,10 +112,17 @@ extension DeviceStore {
     /// answer carried no power data point. A cloud answer counts only while the cloud calls the device
     /// online: the cloud keeps the last value of an offline device, and that is not a read of it.
     /// A newer read ends any "sent, not confirmed" doubt.
-    func noteTuyaRead(_ id: String, power: Bool?, via: ReachPath) {
+    /// `reading` is what the device answered, so its on/off data points are recorded in the same update;
+    /// `partial` is a write echo or a Bluetooth report, which says nothing about the points it leaves out.
+    func noteTuyaRead(_ id: String, power: Bool?, via: ReachPath,
+                      reading: [String: DPSValue]? = nil, partial: Bool = false) {
         let now = tuyaReach.now()
-        if via == .cloud, cloudOnline[id] != true { return }
+        if via == .cloud, cloudOnline[id] != true {
+            if cloudOnline[id] == false, reading != nil { dropTuyaSwitchReads(id) }
+            return
+        }
         updateRecord(id) { record in
+            if let reading { Self.recordSwitches(&record, reading, at: now, via: via, partial: partial) }
             record.ourRead = OurRead(power: power, at: now, via: via)
             if via == .lan { record.lanAnsweredAt = now }
             if via == .cloud, let power { record.cloudKeptPower = power }
@@ -115,13 +134,35 @@ extension DeviceStore {
 
     /// A status or write answer from the device, as the store applies it: a power value is a read; an
     /// answer without one (a sensor, a speed-only echo) shows the LAN answered but changes no value.
-    func noteTuyaStatus(_ id: String, decoded: [String: DPSValue], via: ReachPath) {
+    func noteTuyaStatus(_ id: String, decoded: [String: DPSValue], via: ReachPath, partial: Bool = false) {
         if let power = decoded[Self.tuyaPowerDp]?.boolValue {
-            noteTuyaRead(id, power: power, via: via)
-        } else if via == .lan {
-            let now = tuyaReach.now()
-            updateRecord(id) { $0.lanAnsweredAt = now }
+            noteTuyaRead(id, power: power, via: via, reading: decoded, partial: partial)
+            return
         }
+        if via == .cloud, cloudOnline[id] != true {
+            if cloudOnline[id] == false { dropTuyaSwitchReads(id) }
+            return
+        }
+        let now = tuyaReach.now()
+        updateRecord(id) { record in
+            Self.recordSwitches(&record, decoded, at: now, via: via, partial: partial)
+            if via == .lan { record.lanAnsweredAt = now }
+        }
+    }
+
+    /// Every on/off data point of one answer. A cloud reading never ages out while the cloud calls the
+    /// device online, so a complete newer answer that no longer carries its data point ends it.
+    private nonisolated static func recordSwitches(_ record: inout TuyaReachBook.Record, _ reading: [String: DPSValue],
+                                                   at now: Date, via: ReachPath, partial: Bool) {
+        let switches = reading.compactMapValues(\.boolValue)
+        if !partial { record.switchReads = record.switchReads.filter { $0.value.via != .cloud || switches[$0.key] != nil } }
+        for (dpId, on) in switches { record.switchReads[dpId] = OurRead(power: on, at: now, via: via) }
+    }
+
+    /// The cloud calls the device offline, so what was read of its switches is not its state now.
+    func dropTuyaSwitchReads(_ id: String) {
+        guard tuyaReach.records[id]?.switchReads.isEmpty == false else { return }
+        updateRecord(id) { $0.switchReads = [:] }
     }
 
     /// The path a bridge reply's `via` tag names: none is the LAN, "bluetooth" Bluetooth, anything else the cloud.

@@ -117,7 +117,7 @@ struct BriturnLightPage: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .disabled(!subject.canPower || model.busyID != nil)
+        .disabled(!subject.canPower || model.powerBlocked)
         .stateMotion(value: on)
         .stateMotion(value: tint(subject))
         .accessibilityLabel("briturn.control.power")
@@ -135,7 +135,7 @@ struct BriturnLightPage: View {
             levelBlock(subject)
                 .padding(.top, m.levelTopSpacing)
             LightLamp(tint: tint(subject), isOn: subject.isOn, level: brightness) {
-                guard subject.canPower, model.busyID == nil else { return }
+                guard subject.canPower, !model.powerBlocked else { return }
                 Task { await subject.power(!subject.isOn) }
             }
             .padding(.top, m.lampTopSpacing)

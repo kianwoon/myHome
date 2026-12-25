@@ -157,6 +157,20 @@ public struct MacGlowLook: Decodable, Sendable {
         public let rowSliderWidth: Double
     }
     public let macTile: MacTile
+    /// The "Brightness" bar of the lights that are on (points, seconds).
+    public struct LitBar: Decodable, Sendable {
+        /// How many tiles wide the bar is, with the gaps between them.
+        public let tileColumns: Int
+        public let spacing: Double
+        /// The fixed column of the two lines of words, so the slider does not move when they change.
+        public let wordsWidth: Double
+        public let textSpacing: Double
+        public let spinnerSpacing: Double
+        public let fadeSeconds: Double
+        /// How long "didn't respond" stays up when nothing else replaces it.
+        public let failureSeconds: Double
+    }
+    public let litBar: LitBar
     /// The details panel's column widths, and the rounding allowed when deciding the page is back
     /// to its width after the panel closes (points).
     public struct MacPanel: Decodable, Sendable {
@@ -267,6 +281,7 @@ public struct MacGlowLook: Decodable, Sendable {
             && settings.sliderWidth > 0 && settings.valueWidth > 0
             && settings.rowSpacing >= 0 && settings.captionSpacing >= 0
             && macPanel.closeTimeout > 0 && macHUD.radius >= 0
+            && litBar.tileColumns > 0 && litBar.wordsWidth > 0 && litBar.fadeSeconds >= 0 && litBar.failureSeconds > 0
             && tile.radius >= 0 && sceneCard.capsuleHeight > 0 && sceneCard.nameSize > 0 && typeColour.minContrast >= 1 && typeColour.darkenStep >= 0
     }
 }

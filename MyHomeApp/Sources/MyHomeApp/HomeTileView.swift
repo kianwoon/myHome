@@ -19,6 +19,8 @@ struct HomeTilesSection: View {
     @Binding var selectedID: String?
     var onSelect: () -> Void = {}
     var dimsQuiet = false
+    /// Drawn between the header and the tiles.
+    var accessory: HomeBrightnessBar?
 
     var body: some View {
         let tile = MacTheme.look?.tile
@@ -28,6 +30,7 @@ struct HomeTilesSection: View {
             HomeSectionHeader(title: title, detail: detail)
                 .font(.subheadline.weight(.semibold))
                 .homeWallpaperText()
+            accessory
             // One container per grid, as the iPad: the glass of neighbouring tiles blends.
             GlassEffectContainer {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: width, maximum: width), spacing: spacing, alignment: .topLeading)],

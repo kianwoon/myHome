@@ -57,6 +57,31 @@ enum BriturnAdjustment: Equatable {
     }
 }
 
+/// Counts, for one "Brightness" release, the lights that did not respond. Each light is settled once;
+/// `failures` returns when all are.
+@MainActor
+final class LitTally {
+    private var waiting: Set<String>
+    private var failed = 0
+    private var finished: CheckedContinuation<Int, Never>?
+
+    init(_ ids: Set<String>) { waiting = ids }
+
+    func settle(_ id: String, responded: Bool) {
+        guard waiting.remove(id) != nil else { return }
+        if !responded { failed += 1 }
+        if waiting.isEmpty {
+            finished?.resume(returning: failed)
+            finished = nil
+        }
+    }
+
+    func failures() async -> Int {
+        if waiting.isEmpty { return failed }
+        return await withCheckedContinuation { finished = $0 }
+    }
+}
+
 /// Briturn account, device list and power control. Independent of the Tuya
 /// session: failures here set only `errorCode` below, never touch Tuya state.
 @MainActor
@@ -77,7 +102,16 @@ final class BriturnModel: ObservableObject {
     }
     @Published private(set) var errorCode: String?
     @Published private(set) var loading = false
-    @Published private(set) var busyID: String?
+    @Published private(set) var busyID: String? {
+        didSet {
+            guard busyID == nil else { return }
+            let waiting = idleWaiters
+            idleWaiters = []
+            waiting.forEach { $0.resume() }
+        }
+    }
+    /// Commands waiting for `busyID` to clear.
+    private var idleWaiters: [CheckedContinuation<Void, Never>] = []
     @Published private(set) var signingIn = false
 
     let defaultRegion: BriturnCloudRegion?
@@ -411,77 +445,248 @@ final class BriturnModel: ObservableObject {
     /// states are what the rows show.
     private func adjust(_ targets: [BriturnRow], _ change: BriturnAdjustment, busy: String) async -> Bool {
         if busyID != nil {
-            // Another adjustment is still on its way: keep only the newest
-            // change and send it when that one lands, so a quick second drag
+            // Another adjustment is still on its way: keep the newest change
+            // per light and send it when that one lands, so a quick second drag
             // is not lost. A power command in flight still refuses it.
             guard adjusting else { return false }
-            queuedAdjustment = (targets, change, busy)
-            return true
+            let capable = targets.filter { $0.isControllable && change.isSupported(by: $0) }
+            // Behind a brightness-bar send this caller waits for its own outcome: that send's
+            // result says nothing about this change.
+            let tally = busyID == Self.litBusyID ? LitTally(Set(capable.map(\.id))) : nil
+            enqueue(capable, change, litOnly: false, busy: busy, tally: tally)
+            return (await tally?.failures() ?? 0) == 0
         }
         adjusting = true
         defer { adjusting = false }
-        var accepted = await sendAdjustment(targets, change, busy: busy)
-        while let next = queuedAdjustment {
-            queuedAdjustment = nil
-            accepted = await sendAdjustment(next.targets, next.change, busy: next.busy)
-        }
-        return accepted
+        let accepted = await sendAdjustment(targets, change, busy: busy)
+        // A newer change queued for one of these lights decides what the caller is told.
+        return await drainAdjustments(watching: Set(targets.map(\.id))) ?? accepted
     }
 
-    /// Set while adjustments are being sent; the newest one waiting to go.
-    private var adjusting = false
-    private var queuedAdjustment: (targets: [BriturnRow], change: BriturnAdjustment, busy: String)?
+    /// Sets the brightness of the listed lights that are on, and of no other (the "Brightness" bar):
+    /// Bluetooth only for a light whose advert since the last command says on, else the cloud, which
+    /// reads first. Returns how many did not respond; a light found off is not one of them.
+    func setLitBrightness(ids: [String], percent: Int) async -> Int {
+        // A power command in flight: wait, so its lights are judged by its outcome.
+        while busyID != nil, !adjusting { await nextIdle() }
+        let targets = rows.filter { ids.contains($0.id) && $0.isControllable && $0.supportsBrightness }
+        guard !targets.isEmpty else { return 0 }
+        let tally = LitTally(Set(targets.map(\.id)))
+        enqueue(targets, .brightness(percent), litOnly: true, busy: Self.litBusyID, tally: tally)
+        if !adjusting {
+            adjusting = true
+            _ = await drainAdjustments(watching: [])
+            adjusting = false
+        }
+        return await tally.failures()
+    }
 
-    private func sendAdjustment(_ targets: [BriturnRow], _ change: BriturnAdjustment, busy: String) async -> Bool {
-        let capable = targets.filter { $0.isControllable && change.isSupported(by: $0) }
-        guard let client = client, busyID == nil, !capable.isEmpty else { return false }
+    /// `busyID` while a lit-only change is on its way.
+    private static let litBusyID = "lit-brightness"
+
+    /// Whether a power tap is refused now: another command is in flight. A brightness-bar send does
+    /// not count, the tap waits for it (`set`).
+    var powerBlocked: Bool { busyID != nil && busyID != Self.litBusyID }
+
+    private func nextIdle() async {
+        guard busyID != nil else { return }
+        await withCheckedContinuation { idleWaiters.append($0) }
+    }
+
+    /// Lights switched off while a brightness send still holds a change for them.
+    private var litDropped: Set<String> = []
+
+    /// Drops the brightness still waiting for these lights: they are being switched off.
+    private func dropLitBrightness(_ targets: [BriturnRow]) {
+        let ids = Set(targets.map(\.id))
+        let dropped: (Pending) -> Bool = { $0.litOnly && ids.contains($0.row.id) }
+        for entry in pending.filter(dropped) { entry.tally?.settle(entry.row.id, responded: true) }
+        pending.removeAll(where: dropped)
+        litDropped.formUnion(ids)
+    }
+
+    /// Lights that took a lit-only change over Bluetooth and have shown no reading since: their row
+    /// still holds the old level.
+    private var litUnread: Set<String> = []
+
+    func awaitsReading(_ ids: [String]) -> Bool {
+        ids.contains { id in litUnread.contains(id) && rows.first { $0.id == id }?.isOn == true }
+    }
+
+    /// Set while adjustments are being sent.
+    private var adjusting = false
+
+    /// One light's change waiting for the send in flight to land.
+    private struct Pending {
+        let row: BriturnRow
+        let change: BriturnAdjustment
+        /// Only a light that is on may take it.
+        let litOnly: Bool
+        let busy: String
+        /// Set for a caller that counts the lights that did not respond.
+        let tally: LitTally?
+    }
+
+    /// At most one entry of each kind (lit-only or not) per light, in order of arrival.
+    private var pending: [Pending] = []
+
+    private func enqueue(_ targets: [BriturnRow], _ change: BriturnAdjustment, litOnly: Bool,
+                         busy: String, tally: LitTally?) {
+        if litOnly { litDropped.subtract(targets.map(\.id)) }
+        for target in targets {
+            // A newer full change replaces whatever waits for the light; a newer brightness-bar level
+            // replaces only an older one, so a waiting colour is not lost. A replaced change is not a
+            // failure of its caller.
+            let replaced: (Pending) -> Bool = { $0.row.id == target.id && ($0.litOnly || !litOnly) }
+            for entry in pending.filter(replaced) { entry.tally?.settle(target.id, responded: true) }
+            pending.removeAll(where: replaced)
+            pending.append(Pending(row: target, change: change, litOnly: litOnly, busy: busy, tally: tally))
+        }
+    }
+
+    /// Sends what is waiting, one batch per distinct change. Returns how the last batch holding one
+    /// of `watching` ended; nil when none did.
+    private func drainAdjustments(watching: Set<String>) async -> Bool? {
+        var result: Bool?
+        while let first = pending.first {
+            let same: (Pending) -> Bool = {
+                $0.change == first.change && $0.litOnly == first.litOnly && $0.tally === first.tally && $0.busy == first.busy
+            }
+            let batch = pending.filter(same)
+            pending.removeAll(where: same)
+            let accepted = await sendAdjustment(batch.map(\.row), first.change, busy: first.busy,
+                                                litOnly: first.litOnly, tally: first.tally)
+            // A brightness-bar batch never decides what another caller is told.
+            if !first.litOnly, batch.contains(where: { watching.contains($0.row.id) }) { result = accepted }
+        }
+        return result
+    }
+
+    /// Whether Bluetooth may carry a lit-only change: the newest advert says on and was heard after
+    /// the last command to the light.
+    private func advertSaysLit(_ id: String) -> Bool {
+        ble?.state(for: id)?.on == true && heardSinceCommand(id)
+    }
+
+    private func heardSinceCommand(_ id: String) -> Bool {
+        guard let heard = ble?.heardAt(for: id) else { return false }
+        return lastWriteAt[id].map { heard > $0 } ?? true
+    }
+
+    /// Waits, at most the configured time, until each light has advertised since its last command.
+    private func awaitAdverts(_ ids: [String]) async {
+        guard ble != nil else { return }
+        let metrics = GlowTheme.metrics.litBrightness
+        let deadline = Date().addingTimeInterval(metrics.advertWaitSeconds)
+        while Date() < deadline, !ids.allSatisfy(heardSinceCommand) {
+            do { try await Task.sleep(for: .seconds(metrics.advertPollSeconds)) } catch { return }
+        }
+    }
+
+    private func sendAdjustment(_ targets: [BriturnRow], _ change: BriturnAdjustment, busy: String,
+                                litOnly: Bool = false, tally: LitTally? = nil) async -> Bool {
+        // A lit-only change may have waited: judge the lights as they are now.
+        let asked = litOnly ? rows.filter { row in targets.contains { $0.id == row.id } } : targets
+        let capable = asked.filter { $0.isControllable && change.isSupported(by: $0) }
+        for target in targets where !capable.contains(where: { $0.id == target.id }) {
+            tally?.settle(target.id, responded: false)
+        }
+        guard let client = client, busyID == nil, !capable.isEmpty else {
+            for target in capable { tally?.settle(target.id, responded: false) }
+            return false
+        }
         busyID = busy
+        defer { busyID = nil; persistCache() }
+        guard litOnly else {
+            return await transmit(capable, change, client: client, litOnly: false, heardOn: [], tally: tally)
+        }
+        // A Bluetooth-only light has no cloud pre-read: it needs an "on" advert newer than its last
+        // command. One not heard since then is waited for, after the others have been sent.
+        let late = capable.filter { $0.device.isBluetoothOnly && !advertSaysLit($0.id) }
+        let ready = capable.filter { target in !late.contains { $0.id == target.id } }
+        var accepted = false
+        if !ready.isEmpty {
+            accepted = await transmit(ready, change, client: client, litOnly: true,
+                                      heardOn: Set(ready.map(\.id).filter(advertSaysLit)), tally: tally)
+        }
+        guard !late.isEmpty else { return accepted }
+        await awaitAdverts(late.map(\.id))
+        var lit: [BriturnRow] = []
+        for target in late {
+            if litDropped.contains(target.id) {
+                tally?.settle(target.id, responded: true)
+            } else if advertSaysLit(target.id), let row = rows.first(where: { $0.id == target.id }) {
+                lit.append(row)
+            } else {
+                // A newer advert that says off is a skip; none at all is a light that did not respond.
+                tally?.settle(target.id, responded: heardSinceCommand(target.id))
+            }
+        }
+        guard !lit.isEmpty else { return accepted }
+        let sent = await transmit(lit, change, client: client, litOnly: true, heardOn: Set(lit.map(\.id)), tally: tally)
+        return accepted || sent
+    }
+
+    /// One send of `change` to `capable`, under `sendAdjustment`'s `busyID`.
+    private func transmit(_ capable: [BriturnRow], _ change: BriturnAdjustment, client: BriturnCloudClient,
+                          litOnly: Bool, heardOn: Set<String>, tally: LitTally?) async -> Bool {
         markWritten(capable)
-        defer { busyID = nil; markWritten(capable); persistCache() }
-        let command = LightCommand.adjust(change)
+        defer { markWritten(capable) }
+        let command = LightCommand.adjust(change, litOnly: litOnly)
         let sequences = nextSequences(capable.map(\.id))
         // In-range lights take the change over Bluetooth (like the desktop's BLE-first route, no
         // readback; a write the light does not acknowledge is resent through the cloud); the rest
         // go to the cloud, whose reply paints their rows.
-        let viaBLE = capable.filter { sendOverBLE(command, to: $0.id, sequence: sequences[$0.id] ?? 0) }
+        let viaBLE = capable.filter { target in
+            guard !litOnly || heardOn.contains(target.id) else { return false }
+            let id = target.id
+            return sendOverBLE(command, to: id, sequence: sequences[id] ?? 0,
+                               finished: { tally?.settle(id, responded: $0) })
+        }
         let notSent = capable.filter { target in !viaBLE.contains { $0.id == target.id } }
         let cloudTargets = notSent.filter { !$0.device.isBluetoothOnly }
         guard !cloudTargets.isEmpty else {
             // Only Bluetooth-only lights out of range were left: nothing could be sent.
+            for target in notSent { tally?.settle(target.id, responded: false) }
             if notSent.isEmpty { errorCode = nil; return true }
             errorCode = Self.code(BriturnCloudError.deviceOffline)
             return false
         }
+        for target in notSent where target.device.isBluetoothOnly { tally?.settle(target.id, responded: false) }
         logRoute(cloudTargets.map(\.id), via: "cloud")
         let started = Date()
         do {
-            let states = try await cloudSend(change, client: client, devices: cloudTargets.map(\.device))
+            let states = try await cloudSend(change, client: client, devices: cloudTargets.map(\.device), onlyIfOn: litOnly)
             logCloudControl(cloudTargets.map(\.id), since: started)
             for (id, state) in states { apply(state, to: id) }
+            // A light the pre-read found off comes back with that reading; one missing did not answer.
+            for target in cloudTargets { tally?.settle(target.id, responded: states[target.id] != nil) }
             errorCode = nil
             return true
         } catch {
             handle(error)
+            for target in cloudTargets { tally?.settle(target.id, responded: false) }
             return false
         }
     }
 
     private func cloudSend(_ change: BriturnAdjustment, client: BriturnCloudClient,
-                           devices: [BriturnCloudDevice]) async throws -> [String: BriturnState] {
+                           devices: [BriturnCloudDevice], onlyIfOn: Bool) async throws -> [String: BriturnState] {
         switch change {
         case .brightness(let percent):
-            return try await client.control(devices: devices, brightness: percent)
+            return try await client.control(devices: devices, brightness: percent, onlyIfOn: onlyIfOn)
         case .white(let cct, let brightness):
-            return try await client.control(devices: devices, brightness: brightness, white: true, cct: cct)
+            return try await client.control(devices: devices, brightness: brightness, white: true, cct: cct,
+                                            onlyIfOn: onlyIfOn)
         case .colour(let rgb, let brightness):
-            return try await client.control(devices: devices, color: rgb, brightness: brightness)
+            return try await client.control(devices: devices, color: rgb, brightness: brightness, onlyIfOn: onlyIfOn)
         }
     }
 
     /// What was sent to a light, so a failed Bluetooth delivery can be resent through the cloud.
     private enum LightCommand {
         case power(Bool)
-        case adjust(BriturnAdjustment)
+        case adjust(BriturnAdjustment, litOnly: Bool)
     }
 
     private static let routeLog = Logger(subsystem: Bundle.main.bundleIdentifier ?? String(describing: BriturnModel.self),
@@ -496,6 +701,7 @@ final class BriturnModel: ObservableObject {
     /// Stamps a new command on each light and returns the numbers.
     private func nextSequences(_ ids: [String]) -> [String: Int] {
         var result: [String: Int] = [:]
+        litUnread.subtract(ids)
         for id in ids {
             let next = (commandSequence[id] ?? 0) + 1
             commandSequence[id] = next
@@ -517,20 +723,25 @@ final class BriturnModel: ObservableObject {
 
     /// Sends `command` to the light over Bluetooth when it is in range (false: nothing sent, use the cloud).
     /// The light's acknowledgement arrives later through `bleDelivered`.
-    private func sendOverBLE(_ command: LightCommand, to id: String, sequence: Int) -> Bool {
+    /// `finished` says, after any cloud retry, whether the light took the command.
+    private func sendOverBLE(_ command: LightCommand, to id: String, sequence: Int,
+                             finished: (@MainActor (Bool) -> Void)? = nil) -> Bool {
         guard let ble = ble else { return false }
         let delivered: (Bool) -> Void = { [weak self] ok in
-            Task { @MainActor [weak self] in await self?.bleDelivered(ok, id: id, sequence: sequence, command: command) }
+            Task { @MainActor [weak self] in
+                let took = await self?.bleDelivered(ok, id: id, sequence: sequence, command: command) ?? false
+                finished?(took)
+            }
         }
         let sent: Bool
         switch command {
         case .power(let on):
             sent = ble.send(id, on: on, delivered: delivered)
-        case .adjust(.brightness(let percent)):
+        case .adjust(.brightness(let percent), _):
             sent = ble.send(id, brightness: percent, delivered: delivered)
-        case .adjust(.white(let cct, let brightness)):
+        case .adjust(.white(let cct, let brightness), _):
             sent = ble.send(id, brightness: brightness, white: true, cct: cct, delivered: delivered)
-        case .adjust(.colour(let rgb, let brightness)):
+        case .adjust(.colour(let rgb, let brightness), _):
             sent = ble.send(id, color: rgb, brightness: brightness, delivered: delivered)
         }
         if sent { logRoute([id], via: "ble") }
@@ -539,21 +750,25 @@ final class BriturnModel: ObservableObject {
 
     /// The Bluetooth write reached its outcome. A failure resends the same command through the
     /// cloud, unless a newer command was issued for the light meanwhile (then the retry is dropped).
-    private func bleDelivered(_ ok: Bool, id: String, sequence: Int, command: LightCommand) async {
+    /// False when the light did not take the command (a replaced one does not count as a failure).
+    private func bleDelivered(_ ok: Bool, id: String, sequence: Int, command: LightCommand) async -> Bool {
         let name = Self.tail(id)
         Self.routeLog.notice("MyHome: briturn ble delivered \(ok ? "ok" : "failed", privacy: .public) id=\(name, privacy: .public)")
-        guard !ok else { return }
+        guard !ok else {
+            if case .adjust(_, true) = command, commandSequence[id] == sequence { litUnread.insert(id) }
+            return true
+        }
         guard commandSequence[id] == sequence else {
             Self.routeLog.notice("MyHome: briturn cloud retry skipped(superseded) id=\(name, privacy: .public)")
-            return
+            return true
         }
-        guard let client, let row = rows.first(where: { $0.id == id }) else { return }
+        guard let client, let row = rows.first(where: { $0.id == id }) else { return false }
         if row.device.isBluetoothOnly {
             // No cloud route for a Bluetooth-only light: its state is unknown until it is heard again.
             Self.routeLog.notice("MyHome: briturn cloud retry skipped(bluetooth-only) id=\(name, privacy: .public)")
             update(id, nil)
             errorCode = Self.code(BriturnCloudError.deviceOffline)
-            return
+            return false
         }
         Self.routeLog.notice("MyHome: briturn cloud retry sent id=\(name, privacy: .public)")
         let started = Date()
@@ -561,13 +776,15 @@ final class BriturnModel: ObservableObject {
             let states: [String: BriturnState]
             switch command {
             case .power(let on): states = try await client.control(devices: [row.device], on: on, knownStates: cloudStates([id]))
-            case .adjust(let change): states = try await cloudSend(change, client: client, devices: [row.device])
+            case .adjust(let change, let litOnly):
+                states = try await cloudSend(change, client: client, devices: [row.device], onlyIfOn: litOnly)
             }
             logCloudControl([id], since: started)
             markWritten([row])
             // A newer command may have gone out while the retry was in flight: its result wins.
-            guard commandSequence[id] == sequence else { return }
+            guard commandSequence[id] == sequence else { return true }
             for (lightID, state) in states { apply(state, to: lightID) }
+            return states[id] != nil
         } catch BriturnCloudError.commandUnconfirmed {
             Self.routeLog.notice("MyHome: briturn cloud retry unconfirmed id=\(name, privacy: .public)")
             clearUnconfirmed(id, sequence: sequence)
@@ -577,6 +794,7 @@ final class BriturnModel: ObservableObject {
             handle(error)
             clearUnconfirmed(id, sequence: sequence)
         }
+        return false
     }
 
     /// Neither route confirmed the command: the light's power is unknown, not the value sent.
@@ -598,6 +816,7 @@ final class BriturnModel: ObservableObject {
 
     private func apply(_ state: BriturnState, to id: String) {
         guard let index = rows.firstIndex(where: { $0.id == id }) else { return }
+        litUnread.remove(id)
         rows[index].state = state
         rows[index].stateViaBLE = false
         rows[index].isOn = state.on
@@ -641,6 +860,7 @@ final class BriturnModel: ObservableObject {
         guard BriturnAdvertPaint.shouldPaint(advert: state, shown: row.isOn, reading: row.state,
                                              readingViaBLE: row.stateViaBLE, cloudOnline: row.device.online,
                                              cloudSilent: cloudSilent, heardSinceCommand: heardSinceCommand) else { return }
+        litUnread.remove(id)
         rows[index].state = state
         rows[index].stateViaBLE = true
         rows[index].isOn = state.on
@@ -669,6 +889,11 @@ final class BriturnModel: ObservableObject {
 
     /// Optimistic update, one send for all `targets`, then confirm.
     private func set(_ targets: [BriturnRow], to value: Bool, busy: String) async {
+        // A brightness-bar send is not a power command: the tap waits for it instead of being lost.
+        if busyID == Self.litBusyID {
+            if !value { dropLitBrightness(targets) }
+            while busyID != nil { await nextIdle() }
+        }
         guard let client = client, let settings = settings, busyID == nil, !targets.isEmpty else { return }
         busyID = busy
         markWritten(targets)

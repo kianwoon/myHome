@@ -118,6 +118,46 @@ final class BriturnCloudDeviceTests: XCTestCase {
         XCTAssertTrue(commands.allSatisfy { $0["value"] as? String == "3B24000000000000000000005F" })
     }
 
+    /// The state reply of a light that is on, at the given firmware.
+    private func litHex(firmware: UInt8 = 10) -> String {
+        let bytes: [UInt8] = [0x81, 0x5F, 0x23, 0x61, 0x10, 0x50, 0, 0, 0, 0x38, firmware, 0, 0x0F]
+        return BriturnCloudPackets.hex(bytes + [UInt8(bytes.reduce(0) { $0 + Int($1) } & 255)])
+    }
+
+    func testOnlyIfOnSendsNothingToALightThePreReadShowsOff() async throws {
+        let lit = try BriturnCloudDevice(json: item(), homeID: 7)
+        let off = try BriturnCloudDevice(json: item(id: 2, mac: "112233445566"), homeID: 7)
+        let before: [[String: Any]] = [["id": 1, "state": litHex()], ["id": 2, "state": stateHex]]
+        let transport = MockTransport([config, reply(before), reply([]), reply([before[0]])])
+        let client = BriturnCloudClient(transport: transport, storage: storage())
+        let result = try await client.control(devices: [lit, off], brightness: 40, onlyIfOn: true)
+        XCTAssertEqual(result[lit.canonicalID]?.on, true)
+        XCTAssertEqual(result[off.canonicalID]?.on, false)
+        let bodies = try await transport.captured().dropFirst().map { try JSONSerialization.jsonObject(with: $0.httpBody!) as! [String: Any] }
+        XCTAssertEqual(bodies.compactMap { $0["type"] as? String }, ["device.quest", "device.hex", "device.quest"])
+        XCTAssertEqual((bodies[1]["body"] as! [[String: Any]]).compactMap { $0["id"] as? Int }, [1])
+    }
+
+    func testOnlyIfOnWithEveryLightOffSendsNoCommand() async throws {
+        let off = try BriturnCloudDevice(json: item(), homeID: 7)
+        let transport = MockTransport([config, reply([["id": 1, "state": stateHex]])])
+        let client = BriturnCloudClient(transport: transport, storage: storage())
+        let result = try await client.control(devices: [off], brightness: 40, onlyIfOn: true)
+        XCTAssertEqual(result[off.canonicalID]?.on, false)
+        let count = await transport.captured().count
+        XCTAssertEqual(count, 2)
+    }
+
+    func testOnlyIfOnLeavesOutALightThatCannotTakeTheChange() async throws {
+        let good = try BriturnCloudDevice(json: item(), homeID: 7)
+        let old = try BriturnCloudDevice(json: item(id: 2, mac: "112233445566"), homeID: 7)
+        let before: [[String: Any]] = [["id": 1, "state": litHex()], ["id": 2, "state": litHex(firmware: 9)]]
+        let transport = MockTransport([config, reply(before), reply([]), reply([before[0]])])
+        let client = BriturnCloudClient(transport: transport, storage: storage())
+        let result = try await client.control(devices: [good, old], brightness: 40, onlyIfOn: true)
+        XCTAssertEqual(Array(result.keys), [good.canonicalID])
+    }
+
     func testPowerWithKnownStateSkipsPreReadButColourStillReads() async throws {
         let a = try BriturnCloudDevice(json: item(), homeID: 7)
         let states: [[String: Any]] = [["id": 1, "state": stateHex]]

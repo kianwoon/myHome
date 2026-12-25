@@ -1,0 +1,65 @@
+import Foundation
+
+/// One dimmable light as the "Brightness" bar sees it, whichever vendor it comes from. Callers pass
+/// only lights that can be dimmed and reached.
+public struct LitLight: Equatable, Sendable {
+    public let id: String
+    /// The light's own switch (a fan's light, not the fan); nil while nothing current is known.
+    public let isOn: Bool?
+    /// Last reported brightness percent; nil when it has not reported one.
+    public let percent: Int?
+
+    public init(id: String, isOn: Bool?, percent: Int?) {
+        self.id = id
+        self.isOn = isOn
+        self.percent = percent
+    }
+}
+
+/// The one rule of the "Brightness" bar on every app: it touches the lights that are on, and no
+/// others. An unknown light is not on.
+public struct LitBrightness: Equatable, Sendable {
+    /// The slider's range. Its floor is above 0, because brightness 0 can switch a light off.
+    public static let range = 1...100
+
+    /// The lights to set, in the caller's order; never empty.
+    public let ids: [String]
+    /// The rounded average of the levels they report; the floor when none reports one.
+    public let average: Int
+
+    /// Nil when no light is on: there is nothing to set and the bar is hidden.
+    public init?(_ lights: [LitLight]) {
+        let lit = lights.filter { $0.isOn == true }
+        guard !lit.isEmpty else { return nil }
+        ids = lit.map(\.id)
+        let levels = lit.compactMap(\.percent).map(Self.clamped)
+        average = levels.isEmpty ? Self.range.lowerBound
+            : Int((Double(levels.reduce(0, +)) / Double(levels.count)).rounded())
+    }
+
+    public static func clamped(_ percent: Int) -> Int {
+        min(max(percent, range.lowerBound), range.upperBound)
+    }
+
+    /// The raw value of a brightness datapoint for `percent` of its maximum: a multiple of the
+    /// declared step, kept inside the declared range, so the lowest level never becomes 0.
+    public static func raw(percent: Int, in declared: ClosedRange<Double>, step: Double?) -> Double {
+        let wanted = Double(clamped(percent)) / Double(range.upperBound) * declared.upperBound
+        let unit = step.flatMap { $0 > 0 ? $0 : nil } ?? 1
+        return min(max((wanted / unit).rounded() * unit, declared.lowerBound), declared.upperBound)
+    }
+
+    /// The percent a raw brightness value stands for.
+    public static func percent(raw: Double, in declared: ClosedRange<Double>) -> Int? {
+        guard declared.upperBound > 0, raw.isFinite else { return nil }
+        let share = min(max(raw / declared.upperBound, 0), 1)
+        return clamped(Int((share * Double(range.upperBound)).rounded()))
+    }
+}
+
+/// Which datapoints make a Tuya device a dimmable light, by Tuya's standard instruction codes.
+public enum LitTuyaCodes {
+    /// A light's own switch, also on a device that is something else first (a fan with a light).
+    public static let lightSwitch = ["switch_led", "light"]
+    public static let brightnessPrefix = "bright_value"
+}

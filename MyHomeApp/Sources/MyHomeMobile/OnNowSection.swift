@@ -34,6 +34,7 @@ struct OnNowSection: View {
                 let switchable = context.offSelection(items).toSwitch
                 if !switchable.isEmpty { allOffButton(disabled: switchable.allSatisfy { context.isBusy($0) }) }
             }
+            LitBrightnessBar(context: context, roomID: nil, layout: layout)
             if items.isEmpty {
                 Text("home.summary.allOff")
                     .font(GlowTheme.font(tile.nameSize, .semibold))

@@ -468,9 +468,9 @@ public final class DeviceStore: ObservableObject {
     }
 
     @discardableResult
-    private func controlBriturnCloud(_ devices: [Device], on: Bool?,
-                                    color: (red: Int, green: Int, blue: Int)?, brightness: Int?,
-                                    white: Bool = false, cct: Int?) async -> Bool {
+    func controlBriturnCloud(_ devices: [Device], on: Bool?,
+                             color: (red: Int, green: Int, blue: Int)?, brightness: Int?,
+                             white: Bool = false, cct: Int?, onlyIfOn: Bool = false) async -> Bool {
         let mapped = devices.compactMap { briturnCloudDevices[$0.id] }
         guard mapped.count == devices.count, !mapped.isEmpty else { return false }
         AppLog.store.notice("MyHome: Briturn route=cloud devices=\(mapped.count, privacy: .public)")
@@ -481,11 +481,13 @@ public final class DeviceStore: ObservableObject {
         defer { statusLoading.subtract(ids) }
         do {
             let states: [String: BriturnState]
+            briturnCloudRequestHook?(mapped, brightness, onlyIfOn)
             if let hook = briturnCloudControlHook {
                 states = try await hook(mapped, on)
             } else {
                 states = try await briturnCloud.control(devices: mapped, on: on, color: color,
-                                                       brightness: brightness, white: white, cct: cct)
+                                                       brightness: brightness, white: white, cct: cct,
+                                                       onlyIfOn: onlyIfOn)
             }
             for (id, state) in states {
                 applyBriturnWireState(id, state, authoritative: true)
@@ -530,6 +532,8 @@ public final class DeviceStore: ObservableObject {
     static let lanMissMessage = "The light did not take the command (no reply on the LAN)."
     /// Test seams (internal): replace the cloud control call / the BLE send.
     var briturnCloudControlHook: (([BriturnCloudDevice], Bool?) async throws -> [String: BriturnState])?
+    /// Test seam (internal): sees what each cloud call asks for (devices, brightness, only-if-on).
+    var briturnCloudRequestHook: (([BriturnCloudDevice], Int?, Bool) -> Void)?
     var briturnBLESendHook: ((String, Bool?) -> Void)? {
         didSet { invalidateDerivedCaches() }
     }
@@ -1425,7 +1429,7 @@ public final class DeviceStore: ObservableObject {
     /// path; reconciliation comes from BLE advertisements instead of a bridge
     /// readback, so a failed command self-corrects on the next advert.
     @discardableResult
-    private func setBriturnViaBLE(
+    func setBriturnViaBLE(
         _ device: Device,
         on: Bool?,
         color: (red: Int, green: Int, blue: Int)?,
@@ -2124,9 +2128,9 @@ public final class DeviceStore: ObservableObject {
         decoded: [String: DPSValue],
         viaCloud: Bool = false,
         via: ReachPath? = nil,
-        recordsRead: Bool = true
+        recordsRead: Bool = true, partial: Bool = false
     ) {
-        if recordsRead { noteTuyaStatus(id, decoded: decoded, via: via ?? (viaCloud ? .cloud : .lan)) }
+        if recordsRead { noteTuyaStatus(id, decoded: decoded, via: via ?? (viaCloud ? .cloud : .lan), partial: partial) }
         let resolved = reconciled(id, decoded)
         dpsById[id] = resolved
         statusViaCloud[id] = viaCloud
@@ -2286,7 +2290,7 @@ public final class DeviceStore: ObservableObject {
         lastSetReply[id] = (decoded, Date())
         // A cloud publish that was accepted is not a read of the device; only the device's own answer is.
         let path = Self.replyPath(reply["via"])
-        applyStatus(id, decoded: decoded, viaCloud: Self.isRemoteVia(reply["via"]), via: path, recordsRead: path != .cloud)
+        applyStatus(id, decoded: decoded, viaCloud: Self.isRemoteVia(reply["via"]), via: path, recordsRead: path != .cloud, partial: true)
         return decoded
     }
 

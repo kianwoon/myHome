@@ -30,7 +30,7 @@ struct BriturnGroupView: View {
                 if let on = group.powerState {
                     Toggle(group.displayTitle, isOn: binding(on))
                         .labelsHidden()
-                        .disabled(model.busyID != nil || group.controllable.isEmpty)
+                        .disabled(model.powerBlocked || group.controllable.isEmpty)
                 } else {
                     BriturnUnknownPower(loading: model.loading)
                 }
@@ -137,7 +137,7 @@ struct BriturnRowView: View {
                 if let on = row.isOn {
                     Toggle(row.displayName, isOn: binding(on))
                         .labelsHidden()
-                        .disabled(model.busyID != nil)
+                        .disabled(model.powerBlocked)
                 } else {
                     BriturnUnknownPower(loading: model.loading)
                 }

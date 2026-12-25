@@ -40,6 +40,7 @@ struct HomeTileSlider: View {
     let step: Double?
     let colours: HomeSliderLook
     let label: String
+    var spokenValue: String?
     let editing: (Bool) -> Void
 
     @State private var dragging = false
@@ -95,6 +96,20 @@ struct HomeTileSlider: View {
             }
         }
         .accessibilityLabel(label)
+        .modifier(SpokenValue(text: spokenValue))
+    }
+
+    /// Replaces the slider's own spoken value only where the owner gives one.
+    private struct SpokenValue: ViewModifier {
+        let text: String?
+
+        func body(content: Content) -> some View {
+            if let text {
+                content.accessibilityValue(text)
+            } else {
+                content
+            }
+        }
     }
 
     /// A stepped value's stops, as faint marks across the track.

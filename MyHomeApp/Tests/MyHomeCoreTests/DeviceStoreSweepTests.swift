@@ -58,6 +58,19 @@ final class DeviceStoreSweepTests: XCTestCase {
         XCTAssertEqual(sweepPublishes(store), [:], "a sweep that reads the same dps must not invalidate the cards")
     }
 
+    func testDeviceWithoutAnAddressIsReadOnlyWhileTheCloudCallsItOnline() async {
+        let bridge = StatusBridge()
+        let store = makeStore(bridge, plugs: 0)
+        store.bridgeRoster = [Device(id: "fan", name: "Fan", ip: "", version: "3.5", category: "fs", group: nil, online: true)]
+        store.rebuildBriturnRoster()
+        store.cloudOnlineForTest("fan", false)
+        await store.refreshTuyaStatuses(scope: "test")
+        XCTAssertEqual(bridge.count("fan"), 0)
+        store.cloudOnlineForTest("fan", true)
+        await store.refreshTuyaStatuses(scope: "test")
+        XCTAssertEqual(bridge.count("fan"), 1)
+    }
+
     func testFirstSweepIsOneWritePerCollection() async {
         let store = makeStore(StatusBridge(), plugs: 5)
         _ = store.publishMeter.drain()

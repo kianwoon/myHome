@@ -13,12 +13,19 @@ struct HomeLevelSlider: View {
     let value: Double?
     let range: ClosedRange<Double>
     var step: Double?
-    var width: CGFloat = HomeLevelSlider.standardWidth
+    /// Nil: the slider takes the room there is.
+    var width: CGFloat? = HomeLevelSlider.standardWidth
     /// A row slider's width when no look is configured.
     static let standardWidth: CGFloat = 150
     /// False for a light / fan that is off: its slider reads neutral grey, not accent.
     var active = true
     let label: String
+    /// What VoiceOver says for a level, where the slider's own percent is not enough (tile slider only).
+    var spokenValue: ((Double) -> String)?
+    /// A change makes the slider take `value` again, even when `value` itself did not change.
+    var reseed = 0
+    /// Told when a drag starts (true) and ends (false).
+    var dragChanged: ((Bool) -> Void)?
     let text: (Double) -> String
     let commit: (Double) -> Void
     @State private var level: Double = 0
@@ -31,7 +38,7 @@ struct HomeLevelSlider: View {
             Group {
                 if let tileLook {
                     HomeTileSlider(level: $level, range: range, step: step, colours: tileLook,
-                                   label: label, editing: editing)
+                                   label: label, spokenValue: spokenValue?(level), editing: editing)
                 } else {
                     slider
                         .tint(active ? nil : Color.gray)
@@ -49,6 +56,9 @@ struct HomeLevelSlider: View {
         .onChange(of: value) { _, new in
             if !dragging, let new { level = new }
         }
+        .onChange(of: reseed) { _, _ in
+            if !dragging, let value { level = value }
+        }
     }
 
     @ViewBuilder
@@ -62,6 +72,7 @@ struct HomeLevelSlider: View {
 
     private func editing(_ isEditing: Bool) {
         dragging = isEditing
+        dragChanged?(isEditing)
         if !isEditing { commit(level) }
     }
 }

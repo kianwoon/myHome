@@ -30,9 +30,32 @@ extension GlowTheme {
         let pad: Pad
         let detail: Detail
         let accounts: Accounts
+        let litBrightness: LitBar
         /// The local-time window of the Day look (`dayStart` / `dayEnd`, "HH:mm"). Absent: the look
         /// keeps following the system appearance.
         let dayHours: [String: String]?
+
+        /// The "Brightness" bar over the lights that are on (docs/lit-lights-brightness/mockup.html);
+        /// its other sizes are the tile's.
+        struct LitBar: Decodable {
+            /// The bar's widest, on the iPad.
+            let maxWidth: Double
+            /// The slider shares the words' line only when it gets at least this much.
+            let sliderMinWidth: Double
+            /// Opacity of the slider's track in the primary ink.
+            let trackOpacity: Double
+            /// SF Symbol beside the words.
+            let symbol: String
+            /// Tuya product categories that are lights themselves: one with no light switch of its
+            /// own is on when its power is.
+            let lightCategories: [String]
+            /// How long the failure line stays, also when no light is left on.
+            let failureShownSeconds: Double
+            /// The longest a Bluetooth-only light is waited for to advertise after its last command,
+            /// and how often that is looked at.
+            let advertWaitSeconds: Double
+            let advertPollSeconds: Double
+        }
 
         /// The accounts / welcome screen on the wallpaper: a glass card per service, its icon in a
         /// near-white circle in the colour of a `typeColours` type (`*ColourType` names that type; a

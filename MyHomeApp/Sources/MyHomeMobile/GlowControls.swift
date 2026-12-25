@@ -168,7 +168,18 @@ struct GlowSlider: View {
     let step: Int
     var onBegin: () -> Void = {}
     var onEnd: () -> Void = {}
+    /// Another look than the light page's; nil keeps that.
+    var look: Look?
+    /// A touch the system took away (a scroll) before the finger lifted: nothing is to be sent.
+    var onCancel: (() -> Void)?
 
+    /// A slider on glass: a faint track, a fill up to the thumb in a status colour, a paper thumb.
+    struct Look {
+        let fill: Color
+        let trackOpacity: Double
+    }
+
+    @GestureState private var touched = false
     @State private var dragging = false
     @State private var lastTick = 0
     private let haptics = UIImpactFeedbackGenerator(style: .light)
@@ -180,10 +191,15 @@ struct GlowSlider: View {
             let travel = max(box.size.width - m.thumbSize, 1)
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(Color.glow(.control))
+                    .fill(look.map { Color.primary.opacity($0.trackOpacity) } ?? Color.glow(.control))
                     .frame(height: m.trackHeight)
+                if let look {
+                    Capsule()
+                        .fill(look.fill)
+                        .frame(width: travel * fraction + m.thumbSize / 2, height: m.trackHeight)
+                }
                 Circle()
-                    .fill(Color.glow(.text))
+                    .fill(Color.glow(look == nil ? .text : .paper))
                     .frame(width: m.thumbSize, height: m.thumbSize)
                     .shadow(color: Color.glow(.ink).opacity(m.thumbShadowOpacity),
                             radius: GlowTheme.radius(forBlur: m.thumbShadowBlur), y: m.thumbShadowOffsetY)
@@ -192,6 +208,7 @@ struct GlowSlider: View {
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
+                .updating($touched) { _, state, _ in state = true }
                 .onChanged { drag in
                     if !dragging {
                         dragging = true
@@ -212,6 +229,12 @@ struct GlowSlider: View {
                 })
         }
         .frame(height: m.thumbSize)
+        .onChange(of: touched) {
+            // Still dragging once the touch is gone means `onEnded` never came.
+            guard !touched, dragging, let onCancel else { return }
+            dragging = false
+            onCancel()
+        }
         .accessibilityElement()
         .accessibilityLabel(Text(label))
         .accessibilityValue(Text("\(Int(value.rounded()))"))

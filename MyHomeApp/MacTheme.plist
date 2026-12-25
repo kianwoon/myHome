@@ -67,6 +67,23 @@
 			<key>radius</key>
 			<integer>12</integer>
 		</dict>
+		<key>litBar</key>
+		<dict>
+			<key>failureSeconds</key>
+			<integer>5</integer>
+			<key>fadeSeconds</key>
+			<real>0.3</real>
+			<key>spacing</key>
+			<integer>10</integer>
+			<key>spinnerSpacing</key>
+			<integer>5</integer>
+			<key>textSpacing</key>
+			<integer>2</integer>
+			<key>tileColumns</key>
+			<integer>2</integer>
+			<key>wordsWidth</key>
+			<integer>150</integer>
+		</dict>
 		<key>macPanel</key>
 		<dict>
 			<key>closeTimeout</key>

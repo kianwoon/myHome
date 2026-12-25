@@ -33,11 +33,12 @@ extension DeviceStore {
         switch outcome {
         case .done:
             let via = Self.pathAttempts(reply).first { $0.result == .confirmed }?.path ?? .lan
-            if let raw = reply["dps"], let echoed = try? Self.decodeDps(raw) {
-                lastSetReply[id] = (echoed, Date())
-                applyStatus(id, decoded: echoed, viaCloud: Self.isRemoteVia(reply["via"]), recordsRead: false)
+            let echo = reply["dps"].flatMap { try? Self.decodeDps($0) }
+            if let echo {
+                lastSetReply[id] = (echo, Date())
+                applyStatus(id, decoded: echo, viaCloud: Self.isRemoteVia(reply["via"]), recordsRead: false)
             }
-            noteTuyaRead(id, power: on, via: via)
+            noteTuyaRead(id, power: on, via: via, reading: echo, partial: true)
         case .sentNotConfirmed(let via):
             noteTuyaUnconfirmedWrite(id)
             if !unanswered, via != .bluetooth, let confirmed = await confirmByReadBack(id, on: on, since: started) { outcome = confirmed }
@@ -113,7 +114,7 @@ extension DeviceStore {
             guard case .success(let decoded, let viaCloud) = await fetchStatus(for: id, timeout: remaining),
                   decoded[Self.tuyaPowerDp]?.boolValue == on else { continue }
             applyStatus(id, decoded: decoded, viaCloud: viaCloud, recordsRead: false)
-            noteTuyaRead(id, power: on, via: viaCloud ? .cloud : .lan)
+            noteTuyaRead(id, power: on, via: viaCloud ? .cloud : .lan, reading: decoded)
             return tuyaReach.records[id]?.unconfirmedWriteAt == nil ? .done : nil
         }
         return nil
@@ -187,12 +188,12 @@ extension DeviceStore {
         if case .success(let decoded, let viaCloud) = read {
             // The cloud keeps an offline device's last values: that read is not painted (as in the poll).
             if !(viaCloud && cloudOnline[id] == false) { applyStatus(id, decoded: decoded, viaCloud: viaCloud, recordsRead: false) }
-            noteTuyaRead(id, power: decoded[Self.tuyaPowerDp]?.boolValue, via: viaCloud ? .cloud : .lan)
+            noteTuyaRead(id, power: decoded[Self.tuyaPowerDp]?.boolValue, via: viaCloud ? .cloud : .lan, reading: decoded)
             // A cloud answer is not the device's while the cloud calls it offline (noteTuyaRead ignores it too).
             answered = !viaCloud
         }
         if let btPower {
-            noteTuyaRead(id, power: btPower.power, via: .bluetooth)
+            noteTuyaRead(id, power: btPower.power, via: .bluetooth, reading: btPower.dps, partial: true)
             answered = true
         }
         if cloudOnline[id] == true { answered = true }
@@ -203,12 +204,15 @@ extension DeviceStore {
 
     /// One Bluetooth status read; nil when not wanted (the device was not heard) or it failed.
     /// `power` inside is nil when the device answered without a power data point.
-    private func readBluetooth(_ id: String, wanted: Bool, timeout: TimeInterval) async -> BluetoothRead? {
+    func readBluetooth(_ id: String, wanted: Bool, timeout: TimeInterval) async -> BluetoothRead? {
         guard wanted,
               let reply = try? await bridge.request(["cmd": NativeBridge.bluetoothStatusCommand, "id": id], timeout: timeout),
               reply["ok"] as? Bool == true, let raw = reply["dps"], let dps = try? Self.decodeDps(raw) else { return nil }
-        return BluetoothRead(power: dps[Self.tuyaPowerDp]?.boolValue)
+        return BluetoothRead(dps: dps)
     }
 
-    private struct BluetoothRead { let power: Bool? }
+    struct BluetoothRead {
+        let dps: [String: DPSValue]
+        var power: Bool? { dps[DeviceStore.tuyaPowerDp]?.boolValue }
+    }
 }

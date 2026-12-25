@@ -15,12 +15,13 @@ extension DeviceModel {
         return on
     }
 
-    var isBusy: Bool { busyDp != nil }
+    /// The brightness bar's send does not make a device busy: a power tap goes in behind it.
+    var isBusy: Bool { blocksPower }
 
     /// Writes the power dp and says how it ended; nil when another write is still in flight.
     @discardableResult
     func setPower(_ value: Bool) async -> TapOutcome? {
-        guard let control = powerControl, busyDp == nil else { return nil }
+        guard let control = powerControl, !blocksPower else { return nil }
         return await set(dpId: control.dpId, value: .bool(value))
     }
 

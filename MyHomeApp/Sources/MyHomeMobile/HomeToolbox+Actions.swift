@@ -27,7 +27,7 @@ extension HomeToolbox {
     func writeDatapoint(_ model: DeviceModel, dpId: String, value: TuyaJSON) async -> DatapointOutcome {
         if dpId == model.powerControl?.dpId, value.boolValue == false,
            context.isKeptOn(.device(model.row)) { return .keptOn }
-        guard model.busyDp == nil else { return .busy }
+        guard !model.blocksPower else { return .busy }
         switch await model.set(dpId: dpId, value: value) {
         case .done?: return .confirmed
         case .didNotRespond?: return .noResponse
@@ -57,7 +57,8 @@ extension HomeToolbox {
             supported += 1
             // Brightness 0 can switch a light off; a Keep-on group is left as it is.
             if request.brightness == 0, context.isKeptOn(.lights(group)) { continue }
-            guard briturn.busyID == nil else { continue }
+            // A brightness-bar send does not refuse the change: it goes out behind it.
+            guard !briturn.powerBlocked else { continue }
             if await briturn.adjust(group, change) { applied += 1 }
         }
         return LightOutcome(applied: applied, supported: supported, errorCode: briturn.errorCode)

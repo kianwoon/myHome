@@ -138,12 +138,14 @@ struct HomeRowsSection: View {
     var onSelect: () -> Void = {}
     /// A room or type page: quiet device tiles are dimmed.
     var dimsQuiet = false
+    /// Shown under the header; the tile look only.
+    var accessory: HomeBrightnessBar?
 
     var body: some View {
         // The iPad tiles on the wallpaper wherever the look is configured; rows otherwise.
         if MacTheme.look != nil {
             HomeTilesSection(title: title, detail: detail, entries: entries, selectedID: $selectedID, onSelect: onSelect,
-                             dimsQuiet: dimsQuiet)
+                             dimsQuiet: dimsQuiet, accessory: accessory)
         } else {
             rows
         }
@@ -195,7 +197,7 @@ struct HomePageView: View {
             if entries.isEmpty {
                 ContentUnavailableView("No devices in \(room)", systemImage: RoomIcon.icon(for: room))
             } else {
-                HomePageScroll { sections(entries) }
+                HomePageScroll { roomSections(room, entries) }
             }
         case .type(let kind):
             typePage(kind)
@@ -215,11 +217,16 @@ struct HomePageView: View {
             if !habits.suggestions.isEmpty {
                 HabitSuggestionsView(layout: .window)
             }
+            // One brightness bar for the whole home, under "On now". A fan's light can be on while
+            // nothing counts as on; the bar then stands where that section would be.
+            let brightness = HomeBrightnessBar(scope: "overview", devices: entries.flatMap(\.members))
             if !on.isEmpty {
                 let power = HomeContent.watts(of: on, store: store)
                 let count = "\(on.count) device\(on.count == 1 ? "" : "s")"
                 HomeRowsSection(title: "On now", detail: power.map { count + " · " + $0 } ?? count,
-                                entries: on, selectedID: $selectedID, onSelect: onSelect)
+                                entries: on, selectedID: $selectedID, onSelect: onSelect, accessory: brightness)
+            } else {
+                brightness
             }
             RoomCardsGrid { selectPage(.room($0)) }
             SortLightsOffer()
@@ -228,13 +235,23 @@ struct HomePageView: View {
 
     // MARK: Room and type pages
 
+    /// A room's sections with its brightness bar: in "Lights", or above the first section when the
+    /// room has none (its only lights are on fans).
     @ViewBuilder
-    private func sections(_ rows: [HomeEntry]) -> some View {
+    private func roomSections(_ room: String, _ rows: [HomeEntry]) -> some View {
+        let brightness = HomeBrightnessBar(scope: "room:" + room, devices: rows.flatMap(\.members))
+        let hasLights = HomeLayout.app.sections(rows).contains { $0.section == .lights }
+        if !hasLights { brightness }
+        sections(rows, lightsAccessory: brightness)
+    }
+
+    @ViewBuilder
+    private func sections(_ rows: [HomeEntry], lightsAccessory: HomeBrightnessBar? = nil) -> some View {
         ForEach(HomeLayout.app.sections(rows), id: \.section) { group in
             HomeRowsSection(title: group.section.title,
                             detail: HomeContent.sectionDetail(group.entries, store: store),
                             entries: store.quietLast(group.entries), selectedID: $selectedID, onSelect: onSelect,
-                            dimsQuiet: true)
+                            dimsQuiet: true, accessory: group.section == .lights ? lightsAccessory : nil)
         }
     }
 
