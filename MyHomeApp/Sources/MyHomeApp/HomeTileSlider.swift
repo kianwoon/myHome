@@ -99,16 +99,13 @@ struct HomeTileSlider: View {
         .modifier(SpokenValue(text: spokenValue))
     }
 
-    /// Replaces the slider's own spoken value only where the owner gives one.
+    /// Replaces the slider's own spoken value only where the owner gives one. No branch: the
+    /// override can appear mid-drag, and a new view identity would drop the drag.
     private struct SpokenValue: ViewModifier {
         let text: String?
 
         func body(content: Content) -> some View {
-            if let text {
-                content.accessibilityValue(text)
-            } else {
-                content
-            }
+            content.accessibilityValue(Text(text ?? ""), isEnabled: text != nil)
         }
     }
 

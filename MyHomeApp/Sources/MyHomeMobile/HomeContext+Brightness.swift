@@ -74,7 +74,7 @@ extension HomeContext {
         }
         let briturnLights = groups.flatMap(\.controllable).filter(\.supportsBrightness).map { row in
             LitLight(id: Self.briturnLitPrefix + row.id, isOn: row.stale ? nil : row.isOn,
-                     percent: row.state?.brightnessPercent)
+                     percent: row.state?.brightnessPercent, percentIsOld: row.stateViaBLE)
         }
         var seen = Set<String>()
         return LitBrightness((briturnLights + tuyaDimmers(devices).map(\.light)).filter { seen.insert($0.id).inserted })

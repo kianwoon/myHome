@@ -4,11 +4,14 @@
 // only; the row's look comes from HomeShared.swift.
 import SwiftUI
 import MyHomeCore
+import HomeReach
 import KEFControl
 import CastControl
 
 /// Slider with a trailing value readout. Follows `value` unless it is being
-/// dragged; commits once, when the drag ends. No retries.
+/// dragged; commits once, when the drag ends. No retries. A nil `value` is an
+/// unknown level: no number is shown or spoken, and nothing is committed until
+/// the user moves the slider.
 struct HomeLevelSlider: View {
     let value: Double?
     let range: ClosedRange<Double>
@@ -30,30 +33,44 @@ struct HomeLevelSlider: View {
     let commit: (Double) -> Void
     @State private var level: Double = 0
     @State private var dragging = false
+    /// The user moved a slider that had no value: the level is theirs from then on.
+    @State private var moved = false
     /// Set by a tile: draw the design board's slider in its colours instead of the native one.
     @Environment(\.homeSliderLook) private var tileLook
+
+    private var unknown: Bool { value == nil && !moved }
+
+    private var userLevel: Binding<Double> {
+        Binding(get: { level }, set: { new in
+            if new != level { moved = true }
+            level = new
+        })
+    }
 
     var body: some View {
         HStack(spacing: 8) {
             Group {
                 if let tileLook {
-                    HomeTileSlider(level: $level, range: range, step: step, colours: tileLook,
-                                   label: label, spokenValue: spokenValue?(level), editing: editing)
+                    HomeTileSlider(level: userLevel, range: range, step: step, colours: tileLook, label: label,
+                                   spokenValue: unknown ? ReachText(.unknown).string : spokenValue?(level),
+                                   editing: editing)
                 } else {
                     slider
                         .tint(active ? nil : Color.gray)
                         .controlSize(.small)
                         .accessibilityLabel(label)
+                        .accessibilityValue(Text(ReachText(.unknown).string), isEnabled: unknown)
                 }
             }
             .frame(width: width)
-            Text(text(level))
+            Text(unknown ? homeUnknownLevel : text(level))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .frame(width: 40, alignment: .trailing)
         }
         .onAppear { if let value { level = value } }
         .onChange(of: value) { _, new in
+            if new == nil, !dragging { moved = false }
             if !dragging, let new { level = new }
         }
         .onChange(of: reseed) { _, _ in
@@ -64,16 +81,17 @@ struct HomeLevelSlider: View {
     @ViewBuilder
     private var slider: some View {
         if let step {
-            Slider(value: $level, in: range, step: step, onEditingChanged: editing)
+            Slider(value: userLevel, in: range, step: step, onEditingChanged: editing)
         } else {
-            Slider(value: $level, in: range, onEditingChanged: editing)
+            Slider(value: userLevel, in: range, onEditingChanged: editing)
         }
     }
 
     private func editing(_ isEditing: Bool) {
         dragging = isEditing
         dragChanged?(isEditing)
-        if !isEditing { commit(level) }
+        // A click on an unknown slider that moved nothing must not send its resting position.
+        if !isEditing, !unknown { commit(level) }
     }
 }
 
@@ -92,6 +110,9 @@ struct HomeRowSwitch: View {
 }
 
 func homePercent(_ value: Double) -> String { "\(Int(value.rounded()))%" }
+
+/// Shown in place of a level nobody has reported, as the speaker cards show an unknown volume.
+let homeUnknownLevel = "–"
 
 /// Open / Close / Stop, the curtain's own action dp (same call as the old card).
 /// Momentary buttons: a curtain has no on/off, so nothing is ever shown selected.

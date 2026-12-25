@@ -66,10 +66,12 @@ struct BriturnGroup: Identifiable, Equatable {
     var supportsBrightness: Bool { controllable.contains(where: \.supportsBrightness) }
 
     /// The state the group's controls mirror: the first lit member showing a
-    /// colour, else the first lit member, else the first with any state.
+    /// colour, else the first lit member that reports a level, else the first
+    /// lit member, else the first with any state.
     var representativeState: BriturnState? {
         let states = controllable.compactMap(\.state)
-        return states.first { $0.on && $0.hasColour } ?? states.first { $0.on } ?? states.first
+        return states.first { $0.on && $0.hasColour } ?? states.first { $0.on && $0.brightnessPercent != nil }
+            ?? states.first { $0.on } ?? states.first
     }
 
     /// Whether the name shown for `row` occurs more than once in this group.

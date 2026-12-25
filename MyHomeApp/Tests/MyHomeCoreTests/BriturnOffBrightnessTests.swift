@@ -47,6 +47,44 @@ final class BriturnOffBrightnessTests: XCTestCase {
         XCTAssertNil(s.briturnDisplayBrightness("missing"))
     }
 
+    func testOnWithPowerAloneIsNotZeroPercent() {
+        let s = store()
+        let powerOnly = S(on: true, rawPower: 0x23, mode: 0, r: 0, g: 0, b: 0, w: 0)
+        s.setBriturnStatus("x", powerOnly)
+        XCTAssertNil(s.briturnDisplayBrightness("x"), "never reported a level")
+        s.setBriturnStatus("x", S(on: true, rawPower: 0x23, mode: 97, r: 51, g: 0, b: 0, w: 0))
+        s.setBriturnStatus("x", powerOnly)
+        XCTAssertEqual(s.briturnDisplayBrightness("x")!, 20, accuracy: 0.001)
+    }
+
+    func testPanelTakesAColouredLitLightThatReportsALevel() {
+        let s = store()
+        s.setBriturnStatus("off", S(on: false, rawPower: 0x24, mode: 97, r: 255, g: 0, b: 0, w: 0))
+        s.setBriturnStatus("lit", S(on: true, rawPower: 0x23, mode: 97, r: 0, g: 51, b: 0, w: 0))
+        let reading = s.briturnPanelReading(["off", "lit"])
+        XCTAssertEqual(reading.source?.g, 51)
+        XCTAssertTrue(reading.coloured)
+        XCTAssertEqual(reading.level!, 20, accuracy: 0.001)
+    }
+
+    func testPanelLevelComesFromTheLitMemberThatHasOne() {
+        let s = store()
+        s.setBriturnStatus("silent", S(on: true, rawPower: 0x23, mode: 0, r: 0, g: 0, b: 0, w: 0))
+        s.setBriturnStatus("white", S(on: true, rawPower: 0x23, mode: 0, r: 0, g: 0, b: 0, w: 51))
+        let reading = s.briturnPanelReading(["silent", "white"])
+        XCTAssertFalse(reading.coloured)
+        XCTAssertEqual(reading.level!, 20, accuracy: 0.001)
+    }
+
+    func testPanelLevelIsUnknownRatherThanZero() {
+        let s = store()
+        s.setBriturnStatus("silent", S(on: true, rawPower: 0x23, mode: 0, r: 0, g: 0, b: 0, w: 0))
+        s.setBriturnStatus("dark", S(on: false, rawPower: 0x24, mode: 0, r: 0, g: 0, b: 0, w: 0))
+        XCTAssertNil(s.briturnPanelReading(["silent", "dark"]).level)
+        XCTAssertNil(s.briturnPanelReading(["dark"]).level)
+        XCTAssertNil(s.briturnPanelReading(["missing"]).level)
+    }
+
     func testTurningOnAtNewLevelUpdatesMemory() {
         let s = store()
         s.setBriturnStatus("x", S(on: true, rawPower: 0x23, mode: 97, r: 255, g: 0, b: 0, w: 0))

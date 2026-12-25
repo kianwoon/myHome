@@ -1,3 +1,4 @@
+import HomeReach
 import XCTest
 @testable import BriturnCloud
 
@@ -19,7 +20,18 @@ final class BriturnControlTests: XCTestCase {
         XCTAssertEqual(state(r: 255, g: 10).brightnessPercent, 100)
         XCTAssertEqual(state(r: 0, g: 128).brightnessPercent, 50)
         XCTAssertEqual(state(w: 100, cool: 28).brightnessPercent, 50)
-        XCTAssertEqual(state().brightnessPercent, 0)
+        XCTAssertNil(state().brightnessPercent, "power alone was reported, not a level of 0%")
+    }
+
+    /// Live 2026-12-25: a study light off the network was heard over Bluetooth, which carries its
+    /// power alone, next to three lights at 80%.
+    func testLightWithoutALevelDoesNotLowerTheBarAverage() {
+        let states = [state(r: 204), state(w: 204), state(cool: 204), state()]
+        let bar = LitBrightness(states.enumerated().map { index, state in
+            LitLight(id: "\(index)", isOn: state.on, percent: state.brightnessPercent)
+        })
+        XCTAssertEqual(bar?.average, 80)
+        XCTAssertEqual(bar?.ids.count, 4, "it is still on, so the bar still sets it")
     }
 
     func testCCTFromWarmAndCoolChannels() {

@@ -15,10 +15,12 @@ public enum BriturnControlRange {
 
 extension BriturnState {
     /// Brightness percent the channels encode: the peak colour channel, or the
-    /// combined white level when rgb is all zero (white mode).
-    public var brightnessPercent: Int {
+    /// combined white level when rgb is all zero (white mode). Nil when every channel is zero: a
+    /// Bluetooth advert can carry the power alone, so that is "not reported", not 0%.
+    public var brightnessPercent: Int? {
         let peak = max(r, g, b)
         let level = peak > 0 ? peak : whiteLevel
+        guard level > 0 else { return nil }
         let span = BriturnControlRange.percent
         let percent = Double(level) * Double(span.upperBound) / Double(BriturnControlRange.channelMax)
         return min(span.upperBound, max(span.lowerBound, Int(percent.rounded())))

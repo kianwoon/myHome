@@ -8,11 +8,23 @@ public struct LitLight: Equatable, Sendable {
     public let isOn: Bool?
     /// Last reported brightness percent; nil when it has not reported one.
     public let percent: Int?
+    /// `percent` is remembered from before: the light's newest report carried its power alone.
+    public let percentIsOld: Bool
 
-    public init(id: String, isOn: Bool?, percent: Int?) {
+    public init(id: String, isOn: Bool?, percent: Int?, percentIsOld: Bool = false) {
         self.id = id
         self.isOn = isOn
         self.percent = percent
+        self.percentIsOld = percentIsOld
+    }
+
+    /// The average level of the lights that are on; nil when none reports one. A remembered level
+    /// counts only when no light has a current one: another app may have changed it since.
+    public static func averageLevel(_ lights: [LitLight]) -> Double? {
+        let known = lights.filter { $0.isOn == true && $0.percent != nil }
+        let current = known.filter { !$0.percentIsOld }
+        let levels = (current.isEmpty ? known : current).compactMap(\.percent)
+        return levels.isEmpty ? nil : Double(levels.reduce(0, +)) / Double(levels.count)
     }
 }
 
@@ -32,9 +44,7 @@ public struct LitBrightness: Equatable, Sendable {
         let lit = lights.filter { $0.isOn == true }
         guard !lit.isEmpty else { return nil }
         ids = lit.map(\.id)
-        let levels = lit.compactMap(\.percent).map(Self.clamped)
-        average = levels.isEmpty ? Self.range.lowerBound
-            : Int((Double(levels.reduce(0, +)) / Double(levels.count)).rounded())
+        average = LitLight.averageLevel(lit).map { Self.clamped(Int($0.rounded())) } ?? Self.range.lowerBound
     }
 
     public static func clamped(_ percent: Int) -> Int {

@@ -21,10 +21,33 @@ extension DeviceStore.BriturnState {
 extension DeviceStore {
     /// Brightness percent a card should show: live channels while ON; while
     /// OFF the last ON level (falling back to the channels when never seen on).
+    /// An ON light with every channel zero reported its power alone (a Bluetooth
+    /// advert): its last ON level, or nil when it never reported one, not 0.
     public func briturnDisplayBrightness(_ id: String) -> Double? {
         guard let state = briturnStatus[id] else { return nil }
-        if state.on { return state.channelBrightnessPercent }
+        if state.on {
+            let level = state.channelBrightnessPercent
+            return level > 0 ? level : lastOnBrightness[id]
+        }
         return lastOnBrightness[id] ?? state.channelBrightnessPercent
+    }
+
+    /// What a details panel mirrors for `ids`. `source` is the light whose colour it shows: a
+    /// colour before a white, and among those a lit light that reports its level first. `level` is
+    /// the brightness to show and send, from the lit lights while any is on; nil when none of them
+    /// has a known one, so no 0 is made up from a reading that carried power alone.
+    public func briturnPanelReading(_ ids: [String]) -> (source: BriturnState?, coloured: Bool, level: Double?) {
+        let states = ids.compactMap { id in briturnStatus[id].map { (id: id, state: $0) } }
+        func preferred(_ matches: [(id: String, state: BriturnState)]) -> (id: String, state: BriturnState)? {
+            matches.first { $0.state.on && $0.state.channelBrightnessPercent > 0 } ?? matches.first
+        }
+        let coloured = preferred(states.filter { $0.state.r > 0 || $0.state.g > 0 || $0.state.b > 0 })
+        let source = coloured ?? preferred(states.filter { $0.state.isWhiteMode || $0.state.w > 0 })
+        let lit = states.filter { $0.state.on }
+        let pool = (lit.isEmpty ? states : lit).map(\.id)
+        let ordered = pool.filter { $0 == source?.id } + pool.filter { $0 != source?.id }
+        let level = ordered.lazy.compactMap { self.briturnDisplayBrightness($0) }.first { $0 > 0 }
+        return (source?.state, coloured != nil, level)
     }
 
     /// Records each ON light's non-zero level; called on every status change.

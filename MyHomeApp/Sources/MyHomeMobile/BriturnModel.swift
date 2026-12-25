@@ -849,9 +849,11 @@ final class BriturnModel: ObservableObject {
     /// command (an advert from before it can still be in flight).
     /// `cloudSilent`: the cloud just answered nothing for this light, so its
     /// older cloud reading is stale and the advert may replace it.
-    private func applyBLE(_ state: BriturnState, to id: String, cloudSilent: Bool = false) {
+    /// A power-only advert keeps the row's levels (`BriturnAdvertPaint.merged`).
+    private func applyBLE(_ advert: BriturnState, to id: String, cloudSilent: Bool = false) {
         guard let index = rows.firstIndex(where: { $0.id == id }) else { return }
         let row = rows[index]
+        let state = BriturnAdvertPaint.merged(advert: advert, reading: row.state)
         // An advert is a real reading from the light, whether or not it replaces the shown state.
         lastSeen[id] = Date()
         let wrote = lastWriteAt[id]

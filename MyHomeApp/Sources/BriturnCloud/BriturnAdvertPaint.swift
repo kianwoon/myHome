@@ -3,6 +3,16 @@ import Foundation
 /// Whether a Bluetooth advert may replace what a light's row shows. Pure, so
 /// `swift test` covers the rule the iOS model applies to every advert.
 public enum BriturnAdvertPaint {
+    /// What an advert says on top of the last reading. A compact advert carries the power alone
+    /// (every channel zero), so it changes only the power of a reading that has levels; any other
+    /// advert, or one with no such reading to keep, stands as it is.
+    public static func merged(advert: BriturnState, reading: BriturnState?) -> BriturnState {
+        guard advert.brightnessPercent == nil, let reading, reading.brightnessPercent != nil else { return advert }
+        return BriturnState(on: advert.on, rawPower: advert.rawPower, mode: reading.mode, r: reading.r,
+                            g: reading.g, b: reading.b, w: reading.w, cool: reading.cool,
+                            firmware: reading.firmware)
+    }
+
     /// - Parameters:
     ///   - advert: the state the light just broadcast.
     ///   - shown: the power the row shows now (nil: unknown).

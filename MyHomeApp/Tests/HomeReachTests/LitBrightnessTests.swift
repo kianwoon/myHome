@@ -24,6 +24,14 @@ final class LitBrightnessTests: XCTestCase {
         XCTAssertEqual(LitBrightness([light("a", true, nil)])?.average, 1)
     }
 
+    func testARememberedLevelCountsOnlyWhenNothingIsCurrent() {
+        let old = LitLight(id: "old", isOn: true, percent: 22, percentIsOld: true)
+        let mixed = LitBrightness([light("a", true, 80), light("b", true, 80), old])
+        XCTAssertEqual(mixed?.average, 80)
+        XCTAssertEqual(mixed?.ids, ["a", "b", "old"])
+        XCTAssertEqual(LitBrightness([old, light("c", true, nil)])?.average, 22)
+    }
+
     func testRawKeepsTheDeclaredRangeAndStep() {
         XCTAssertEqual(LitBrightness.raw(percent: 37, in: 1...100, step: 1), 37)
         XCTAssertEqual(LitBrightness.raw(percent: 37, in: 1...100, step: 10), 40)

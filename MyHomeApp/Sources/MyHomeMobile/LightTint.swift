@@ -1,4 +1,5 @@
 import BriturnCloud
+import HomeReach
 import SwiftUI
 import UIKit
 
@@ -74,10 +75,11 @@ enum LightTint {
     /// The average brightness of the group's lights that are on and freshly read, as a fraction
     /// of full (0...1); nil when none qualify.
     static func brightness(_ group: BriturnGroup) -> Double? {
-        let lit = group.rows.filter { $0.isOn == true && !$0.stale }.compactMap { $0.state?.brightnessPercent }
-        guard !lit.isEmpty else { return nil }
-        let full = Double(BriturnControlRange.percent.upperBound)
-        return Double(lit.reduce(0, +)) / Double(lit.count) / full
+        let level = LitLight.averageLevel(group.rows.map { row in
+            LitLight(id: row.id, isOn: row.stale ? nil : row.isOn, percent: row.state?.brightnessPercent,
+                     percentIsOld: row.stateViaBLE)
+        })
+        return level.map { $0 / Double(BriturnControlRange.percent.upperBound) }
     }
 
     /// What a scene's light step will show; nil when its colour cannot be read.

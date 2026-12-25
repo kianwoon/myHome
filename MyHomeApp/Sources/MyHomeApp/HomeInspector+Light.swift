@@ -4,12 +4,16 @@
 // hold-off so a stale readback never repaints the controls and gets sent back.
 import SwiftUI
 import MyHomeCore
+import HomeReach
 
 struct InspectorLightSections: View {
     @EnvironmentObject private var store: DeviceStore
     let entry: HomeEntry
 
-    @State private var brightness: Double = 100
+    @State private var brightness: Double = 0
+    /// False while no light here has reported a level and the user has not set one: no percent is
+    /// shown and none is sent.
+    @State private var levelKnown = false
     @State private var cct: Double = 0
     @State private var color = Color.white
     @State private var dragging = false
@@ -33,11 +37,12 @@ struct InspectorLightSections: View {
         Section("Light") {
             LabeledContent("Brightness") {
                 HStack(spacing: 8) {
-                    Slider(value: $brightness, in: 0...100) { isDragging in
+                    Slider(value: userBrightness, in: 0...100) { isDragging in
                         dragging = isDragging
                         if !isDragging { applyBrightness() }
                     }
-                    Text("\(Int(brightness.rounded()))%").font(.caption.monospacedDigit())
+                    .accessibilityValue(Text(ReachText(.unknown).string), isEnabled: !levelKnown)
+                    Text(levelKnown ? homePercent(brightness) : homeUnknownLevel).font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary).frame(width: 36, alignment: .trailing)
                 }
             }
@@ -75,6 +80,17 @@ struct InspectorLightSections: View {
     }
 
     // MARK: Rows
+
+    /// The brightness slider's binding: a move by the user makes the level a known one.
+    private var userBrightness: Binding<Double> {
+        Binding(get: { brightness }, set: { new in
+            if new != brightness { levelKnown = true }
+            brightness = new
+        })
+    }
+
+    /// The level to send with a change; nil (not sent) while it is unknown.
+    private var sentLevel: Int? { levelKnown ? Int(brightness.rounded()) : nil }
 
     private func swatch(_ preset: (r: Double, g: Double, b: Double)) -> some View {
         let swatchColor = Color(red: preset.r / 255, green: preset.g / 255, blue: preset.b / 255)
@@ -117,32 +133,22 @@ struct InspectorLightSections: View {
 
     // MARK: Readback
 
-    /// Mirrors the lights' own readback: first light with a real colour wins,
-    /// else the first white one; never during a drag or right after a user edit.
+    /// Mirrors the lights' own readback (`briturnPanelReading`); never during a drag or right
+    /// after a user edit.
     private func sync() {
         if dragging || Date().timeIntervalSince(lastEdit) < Self.holdOff { return }
-        var states: [(id: String, state: BriturnState)] = []
-        for light in members {
-            if let state = store.briturnStatus[light.id] { states.append((light.id, state)) }
-        }
-        let colored = states.first { item in
-            item.state.r > 0 || item.state.g > 0 || item.state.b > 0
-        }
-        let white = states.first { item in
-            let s = item.state
-            return s.isWhiteMode || (s.r == 0 && s.g == 0 && s.b == 0 && s.w > 0)
-        }
-        guard let source = colored ?? white else { return }
+        let reading = store.briturnPanelReading(members.map(\.id))
+        levelKnown = reading.level != nil
+        brightness = reading.level ?? 0
+        guard let s = reading.source else { return }
         isSyncing = true
-        if let colored {
-            let s = colored.state
+        if reading.coloured {
             color = Color(red: Double(s.r) / 255, green: Double(s.g) / 255, blue: Double(s.b) / 255)
         } else {
             color = .white
-            let total = source.state.w + source.state.cool
-            if total > 0 { cct = Double(source.state.cool) / Double(total) * 100 }
+            let total = s.w + s.cool
+            if total > 0 { cct = Double(s.cool) / Double(total) * 100 }
         }
-        brightness = store.briturnDisplayBrightness(source.id) ?? source.state.channelBrightnessPercent
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: Self.echoClear)
             isSyncing = false
@@ -154,7 +160,7 @@ struct InspectorLightSections: View {
     private func applyColor(_ newValue: Color) {
         guard !isSyncing, let rgb = BriturnColorUtil.extractRGB(newValue) else { return }
         lastEdit = Date()
-        let level = Int(brightness.rounded())
+        let level = sentLevel
         debounceColor {
             if let name = groupName {
                 _ = await store.setBriturnGroupState(name, color: rgb, brightness: level)
@@ -167,7 +173,7 @@ struct InspectorLightSections: View {
     private func applyCCT(_ value: Int) {
         guard !isSyncing else { return }
         lastEdit = Date()
-        let level = Int(brightness.rounded())
+        let level = sentLevel
         debounceColor {
             if let name = groupName {
                 _ = await store.setBriturnGroupState(name, brightness: level, cct: value)
@@ -178,10 +184,9 @@ struct InspectorLightSections: View {
     }
 
     private func applyBrightness() {
-        guard !isSyncing else { return }
+        guard !isSyncing, let level = sentLevel else { return }
         lastEdit = Date()
         levelTask?.cancel()
-        let level = Int(brightness.rounded())
         levelTask = Task {
             try? await Task.sleep(nanoseconds: Self.levelDebounce)
             guard !Task.isCancelled else { return }

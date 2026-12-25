@@ -416,7 +416,7 @@ struct BriturnLightPage: View {
     /// Mirrors the light's reported state into the controls.
     private func seed() {
         guard let state = subject?.state else { return }
-        brightness = Double(state.brightnessPercent)
+        if let reported = state.brightnessPercent { brightness = Double(reported) }
         if let reported = state.cctPercent { cct = Double(reported) }
         if state.hasColour {
             let picked = BriturnColour.hueSaturation(red: state.r, green: state.g, blue: state.b)
