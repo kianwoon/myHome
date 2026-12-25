@@ -70,9 +70,15 @@
 		<key>litBar</key>
 		<dict>
 			<key>failureSeconds</key>
-			<integer>5</integer>
+			<integer>6</integer>
 			<key>fadeSeconds</key>
 			<real>0.3</real>
+			<key>progressHoldSeconds</key>
+			<real>0.6</real>
+			<key>progressInset</key>
+			<integer>4</integer>
+			<key>progressMinSeconds</key>
+			<real>0.8</real>
 			<key>spacing</key>
 			<integer>10</integer>
 			<key>spinnerSpacing</key>
@@ -226,6 +232,12 @@
 			<real>17</real>
 			<key>padding</key>
 			<real>14</real>
+			<key>progressHeight</key>
+			<real>5</real>
+			<key>progressRadius</key>
+			<real>3</real>
+			<key>progressRestOpacity</key>
+			<real>0.14</real>
 			<key>progressSpacing</key>
 			<real>4</real>
 		</dict>

@@ -55,6 +55,13 @@ extension GlowTheme {
             /// and how often that is looked at.
             let advertWaitSeconds: Double
             let advertPollSeconds: Double
+            /// The progress row's distance from the bar's bottom edge, and the room kept for it when
+            /// the slider is under the words.
+            let progressInset: Double
+            let stackedBottomReserve: Double
+            /// The shortest a send is shown for, and how long the full row stays after it.
+            let progressMinSeconds: Double
+            let progressHoldSeconds: Double
         }
 
         /// The accounts / welcome screen on the wallpaper: a glass card per service, its icon in a

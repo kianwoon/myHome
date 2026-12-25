@@ -1,3 +1,4 @@
+import HomeReach
 import SwiftUI
 
 /// One scene as a full-width card (docs/ios27-option-a/ScenesOptionA.dc.html), on the Scenes tab and
@@ -93,13 +94,45 @@ struct SceneCard: View {
 
     /// One segment per step: full up to the step now running, faint after.
     private var progress: some View {
-        HStack(spacing: m.progressSpacing) {
-            ForEach(0..<scene.steps.count, id: \.self) { index in
-                RoundedRectangle(cornerRadius: m.progressRadius)
-                    .fill(Color.primary.opacity(index < (runs.runningStep ?? 0) ? 1 : m.progressRestOpacity))
-                    .frame(height: m.progressHeight)
+        GlowSegmentProgress(total: scene.steps.count, done: runs.runningStep ?? 0)
+    }
+}
+
+/// The app's one progress row, on a running scene and on the "Brightness" bar: a segment per item,
+/// `done` full from the leading edge, `failed` red from the trailing edge, the rest faint. Too many
+/// items for the width make one plain bar in the same proportions.
+struct GlowSegmentProgress: View {
+    let total: Int
+    let done: Int
+    var failed = 0
+
+    private var m: GlowTheme.Metrics.SceneCard { GlowTheme.metrics.sceneCard }
+
+    var body: some View {
+        GeometryReader { space in
+            if LitProgress.fitsSegments(total, width: space.size.width, spacing: m.progressSpacing, minimum: m.progressHeight) {
+                HStack(spacing: m.progressSpacing) {
+                    ForEach(0..<total, id: \.self) { index in
+                        RoundedRectangle(cornerRadius: m.progressRadius).fill(colour(index))
+                    }
+                }
+            } else if total > 0 {
+                let unit = space.size.width / Double(total)
+                HStack(spacing: 0) {
+                    Color.primary.opacity(1).frame(width: unit * Double(done))
+                    Color.primary.opacity(m.progressRestOpacity)
+                    Color.glow(.dangerText).frame(width: unit * Double(failed))
+                }
+                .clipShape(RoundedRectangle(cornerRadius: m.progressRadius))
             }
         }
+        .frame(height: m.progressHeight)
         .accessibilityHidden(true)
+    }
+
+    private func colour(_ index: Int) -> Color {
+        if index >= done, index >= total - failed { return .glow(.dangerText) }
+        // Full is an opacity too: on glass a bare `.primary` fill is drawn faint, and fades through dark.
+        return .primary.opacity(index < done ? 1 : m.progressRestOpacity)
     }
 }

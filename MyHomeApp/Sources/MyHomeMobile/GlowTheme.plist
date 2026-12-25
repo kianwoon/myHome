@@ -264,8 +264,16 @@
 		</array>
 		<key>maxWidth</key>
 		<real>560</real>
+		<key>progressHoldSeconds</key>
+		<real>0.6</real>
+		<key>progressInset</key>
+		<real>6</real>
+		<key>progressMinSeconds</key>
+		<real>0.8</real>
 		<key>sliderMinWidth</key>
 		<real>180</real>
+		<key>stackedBottomReserve</key>
+		<real>6</real>
 		<key>symbol</key>
 		<string>sun.max.fill</string>
 		<key>trackOpacity</key>

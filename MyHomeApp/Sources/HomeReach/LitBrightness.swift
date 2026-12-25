@@ -67,6 +67,36 @@ public struct LitBrightness: Equatable, Sendable {
     }
 }
 
+/// How far one brightness send is: the lights that finished, counted as each is confirmed.
+public struct LitProgress: Equatable, Sendable {
+    public let total: Int
+    /// Took the level, or was found off and left alone.
+    public private(set) var responded = 0
+    public private(set) var failed = 0
+
+    public init(total: Int) { self.total = max(total, 0) }
+
+    public var done: Int { responded + failed }
+
+    /// One more light finished.
+    public mutating func settle(responded ok: Bool) {
+        guard done < total else { return }
+        if ok { responded += 1 } else { failed += 1 }
+    }
+
+    /// The send is over: its own count of failures is final, and every other light is done.
+    public mutating func finish(failed count: Int) {
+        failed = min(max(count, 0), total)
+        responded = total - failed
+    }
+
+    /// Whether `total` segments fit in `width`, each at least `minimum` wide; else one plain bar.
+    public static func fitsSegments(_ total: Int, width: Double, spacing: Double, minimum: Double) -> Bool {
+        guard total > 0 else { return false }
+        return (width - spacing * Double(total - 1)) / Double(total) >= minimum
+    }
+}
+
 /// Which datapoints make a Tuya device a dimmable light, by Tuya's standard instruction codes.
 public enum LitTuyaCodes {
     /// A light's own switch, also on a device that is something else first (a fan with a light).

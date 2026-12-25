@@ -20,9 +20,11 @@ extension DeviceStore {
     }
 
     /// Sets the lights of `devices` that are on now to `percent`. Returns how many did not respond;
-    /// a light found to be off on the way is left alone and is not counted.
+    /// a light found to be off on the way is left alone and is not counted. `settled` hears of each
+    /// light once, as it finishes, with whether it responded.
     @discardableResult
-    public func setLitBrightness(_ percent: Int, in devices: [Device]) async -> Int {
+    public func setLitBrightness(_ percent: Int, in devices: [Device],
+                                 settled: (@MainActor (Bool) -> Void)? = nil) async -> Int {
         guard let lit = litBrightness(in: devices) else { return 0 }
         let level = LitBrightness.clamped(percent)
         let ids = Set(lit.ids)
@@ -33,7 +35,9 @@ extension DeviceStore {
 
         return await withTaskGroup(of: Int.self) { group in
             if !cloud.isEmpty {
-                group.addTask { @MainActor in await self.setLitCloud(cloud, level) }
+                group.addTask { @MainActor in
+                    await self.setLitCloud(cloud, level, LitWaiting(cloud.map(\.id), settled: settled))
+                }
             }
             for device in single {
                 group.addTask { @MainActor in
@@ -45,6 +49,7 @@ extension DeviceStore {
                     } else {
                         ok = await self.setLitLAN(device, level)
                     }
+                    settled?(ok)
                     return ok ? 0 : 1
                 }
             }
@@ -125,17 +130,44 @@ extension DeviceStore {
         return device.isBLE || !device.hasAddress || routesWriteOverBLEFirst(device)
     }
 
-    private func setLitCloud(_ devices: [Device], _ level: Int) async -> Int {
+    /// The lights of one cloud send that have not finished, so that each is reported once.
+    @MainActor private final class LitWaiting {
+        private var ids: Set<String>
+        private let settled: (@MainActor (Bool) -> Void)?
+
+        init(_ ids: [String], settled: (@MainActor (Bool) -> Void)?) {
+            self.ids = Set(ids)
+            self.settled = settled
+        }
+
+        func finish(_ finished: some Sequence<String>, responded: Bool) {
+            for id in finished where ids.remove(id) != nil { settled?(responded) }
+        }
+    }
+
+    private func setLitCloud(_ devices: [Device], _ level: Int, _ waiting: LitWaiting) async -> Int {
         // The failed cloud call stamps a write of its own; an advert is judged against the one before it.
         let wroteBefore = lastUserWriteAt
-        if await controlBriturnCloud(devices, on: nil, color: nil, brightness: level, cct: nil, onlyIfOn: true) { return 0 }
+        let confirmed = await controlBriturnCloud(devices, on: nil, color: nil, brightness: level, cct: nil, onlyIfOn: true) {
+            await waiting.finish($0, responded: true)
+        }
+        if confirmed {
+            waiting.finish(devices.map(\.id), responded: true)
+            return 0
+        }
         let unconfirmed = devices.filter { statusErrors[$0.id] != nil }
+        let retried = Set(unconfirmed.map(\.id))
+        waiting.finish(devices.map(\.id).filter { !retried.contains($0) }, responded: true)
         let results = await withTaskGroup(of: Bool.self) { group in
             for device in unconfirmed {
                 let since = wroteBefore[device.id] ?? .distantPast
                 group.addTask { @MainActor in
-                    guard self.isBLEAvailable(for: device), self.bleKey(for: device) != nil else { return false }
-                    return await self.setLitBLE(device, level, wroteAt: since)
+                    var ok = false
+                    if self.isBLEAvailable(for: device), self.bleKey(for: device) != nil {
+                        ok = await self.setLitBLE(device, level, wroteAt: since)
+                    }
+                    waiting.finish([device.id], responded: ok)
+                    return ok
                 }
             }
             return await group.reduce(into: [Bool]()) { $0.append($1) }

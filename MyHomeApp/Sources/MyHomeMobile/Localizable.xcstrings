@@ -138,6 +138,7 @@
     "litBrightness.a11y.percent %lld" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld percent" } } } },
     "litBrightness.failed %lld" : { "localizations" : { "en" : { "variations" : { "plural" : { "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld light didn't respond" } }, "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld lights didn't respond" } } } } } } },
     "litBrightness.on %lld" : { "localizations" : { "en" : { "variations" : { "plural" : { "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld light on" } }, "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld lights on" } } } } } } },
+    "litBrightness.progress %lld %lld" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$lld of %2$lld lights done" } } } },
     "litBrightness.setting %lld" : { "localizations" : { "en" : { "variations" : { "plural" : { "one" : { "stringUnit" : { "state" : "translated", "value" : "Setting %lld light…" } }, "other" : { "stringUnit" : { "state" : "translated", "value" : "Setting %lld lights…" } } } } } } },
     "litBrightness.title" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Brightness" } } } },
     "menu.favorite" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Favorite" } } } },

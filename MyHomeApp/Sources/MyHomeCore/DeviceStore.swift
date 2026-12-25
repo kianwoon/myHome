@@ -470,7 +470,8 @@ public final class DeviceStore: ObservableObject {
     @discardableResult
     func controlBriturnCloud(_ devices: [Device], on: Bool?,
                              color: (red: Int, green: Int, blue: Int)?, brightness: Int?,
-                             white: Bool = false, cct: Int?, onlyIfOn: Bool = false) async -> Bool {
+                             white: Bool = false, cct: Int?, onlyIfOn: Bool = false,
+                             onSettled: (@Sendable (Set<String>) async -> Void)? = nil) async -> Bool {
         let mapped = devices.compactMap { briturnCloudDevices[$0.id] }
         guard mapped.count == devices.count, !mapped.isEmpty else { return false }
         AppLog.store.notice("MyHome: Briturn route=cloud devices=\(mapped.count, privacy: .public)")
@@ -487,7 +488,7 @@ public final class DeviceStore: ObservableObject {
             } else {
                 states = try await briturnCloud.control(devices: mapped, on: on, color: color,
                                                        brightness: brightness, white: white, cct: cct,
-                                                       onlyIfOn: onlyIfOn)
+                                                       onlyIfOn: onlyIfOn, onSettled: onSettled)
             }
             for (id, state) in states {
                 applyBriturnWireState(id, state, authoritative: true)

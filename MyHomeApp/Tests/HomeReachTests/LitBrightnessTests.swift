@@ -41,6 +41,24 @@ final class LitBrightnessTests: XCTestCase {
         XCTAssertEqual(LitBrightness.raw(percent: 50, in: 10...1000, step: 0), 500)
     }
 
+    func testProgressCountsEachLightAndEndsWithTheSendsOwnCount() {
+        var progress = LitProgress(total: 3)
+        progress.settle(responded: true)
+        progress.settle(responded: false)
+        XCTAssertEqual([progress.done, progress.responded, progress.failed], [2, 1, 1])
+        progress.finish(failed: 0)
+        XCTAssertEqual([progress.done, progress.responded, progress.failed], [3, 3, 0])
+        progress.settle(responded: false)
+        XCTAssertEqual(progress.done, 3, "never more than the total")
+    }
+
+    func testSegmentsUntilTheyWouldBeTooNarrow() {
+        XCTAssertTrue(LitProgress.fitsSegments(30, width: 313, spacing: 4, minimum: 5))
+        XCTAssertTrue(LitProgress.fitsSegments(35, width: 313, spacing: 4, minimum: 5))
+        XCTAssertFalse(LitProgress.fitsSegments(36, width: 313, spacing: 4, minimum: 5))
+        XCTAssertFalse(LitProgress.fitsSegments(0, width: 313, spacing: 4, minimum: 5))
+    }
+
     func testPercentOfARawValue() {
         XCTAssertEqual(LitBrightness.percent(raw: 500, in: 10...1000), 50)
         XCTAssertEqual(LitBrightness.percent(raw: 0, in: 1...100), 1)

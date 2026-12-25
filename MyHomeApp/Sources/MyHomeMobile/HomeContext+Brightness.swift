@@ -92,27 +92,32 @@ extension HomeContext {
         if !briturnIDs(ids).isEmpty { await briturn.pollStates() }
     }
 
-    /// Sets the listed lights (`LitBrightness.ids`) that are still on. Returns how many did not respond.
-    func setLitBrightness(_ percent: Int, ids: [String]) async -> Int {
+    /// Sets the listed lights (`LitBrightness.ids`) that are still on. Returns how many did not respond;
+    /// `settled` hears of each light as it finishes, with whether it responded.
+    func setLitBrightness(_ percent: Int, ids: [String], settled: @escaping @MainActor (Bool) -> Void) async -> Int {
         let lightIDs = briturnIDs(ids)
         // Each Tuya light is read again just before its write: that read decides, not what is shown.
         let dimmers = tuyaDimmers(tuya?.allRows ?? []).filter { ids.contains($0.id) }
-        async let lights = briturn.setLitBrightness(ids: lightIDs, percent: percent)
-        async let devices = sendBrightness(percent, to: dimmers)
+        async let lights = briturn.setLitBrightness(ids: lightIDs, percent: percent, settled: settled)
+        async let devices = sendBrightness(percent, to: dimmers, settled: settled)
         let (lightFailures, deviceFailures) = await (lights, devices)
         return lightFailures + deviceFailures
     }
 
-    private func sendBrightness(_ percent: Int, to dimmers: [TuyaDimmer]) async -> Int {
+    private func sendBrightness(_ percent: Int, to dimmers: [TuyaDimmer],
+                                settled: @escaping @MainActor (Bool) -> Void) async -> Int {
         await withTaskGroup(of: Bool.self) { group in
             for dimmer in dimmers {
                 let raw = Int(LitBrightness.raw(percent: percent, in: dimmer.range, step: dimmer.step))
                 group.addTask { @MainActor in
+                    let ok: Bool
                     switch await dimmer.model.set(dpId: dimmer.dpId, value: .int(raw), onlyWhileOn: dimmer.switchDp) {
                     // Nil: the light reads off, or a newer write to it took over.
-                    case .done, nil: return true
-                    case .sentNotConfirmed, .didNotRespond: return false
+                    case .done, nil: ok = true
+                    case .sentNotConfirmed, .didNotRespond: ok = false
                     }
+                    settled(ok)
+                    return ok
                 }
             }
             return await group.reduce(0) { $1 ? $0 : $0 + 1 }

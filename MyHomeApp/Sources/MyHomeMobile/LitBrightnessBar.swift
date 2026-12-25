@@ -15,6 +15,8 @@ struct LitBrightnessBar: View {
     @State private var dragging = false
     /// The number of lights the newest release is setting; nil when none is on its way.
     @State private var sending: Int?
+    /// The newest release's lights so far; it outlasts the send by a moment, or by the failure line.
+    @State private var progress: LitProgress?
     @State private var release = 0
     /// The newest release's failures, shown for a set time.
     @State private var failure: Failure?
@@ -37,7 +39,7 @@ struct LitBrightnessBar: View {
 
     var body: some View {
         let lit = context.litBrightness(roomID: roomID)
-        let visible = lit != nil || dragging || sending != nil || failure != nil
+        let visible = lit != nil || dragging || sending != nil || failure != nil || progress != nil
         let stillOld = !awaiting.isEmpty && context.awaitsBrightnessReading(awaiting)
         Group {
             if visible {
@@ -52,6 +54,10 @@ struct LitBrightnessBar: View {
                     }
                     .onChange(of: lit?.ids) { _, ids in
                         if let failure, let ids, !failure.known.isSuperset(of: ids) { self.failure = nil }
+                    }
+                    .onChange(of: failure) { _, now in
+                        // The row with its red segments leaves with the failure line.
+                        if now == nil, sending == nil { progress = nil }
                     }
                     .task(id: failure) {
                         guard failure != nil else { return }
@@ -88,12 +94,15 @@ struct LitBrightnessBar: View {
                 }
                 slider(shown)
             }
+            // Always there, so the bar keeps its height when the progress row comes and goes.
+            .padding(.bottom, m.stackedBottomReserve)
         }
         .padding(.leading, tile.horizontalPadding + tile.stripeGap)
         .padding(.trailing, tile.horizontalPadding)
         .padding(.vertical, tile.verticalPadding)
         .frame(maxWidth: .infinity)
         .glowMinHeight(tile.minHeight)
+        .overlay(alignment: .bottom) { progressRow }
         .glowGlass(in: RoundedRectangle(cornerRadius: tile.radius))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("litBrightness.a11y.label"))
@@ -113,6 +122,21 @@ struct LitBrightnessBar: View {
         .onAppear { (lastCount, lastAverage) = (lit?.ids.count ?? lastCount, lit?.average ?? lastAverage) }
     }
 
+    /// A running scene's segments, one per light, along the bottom edge.
+    private var progressRow: some View {
+        ZStack {
+            if let progress {
+                GlowSegmentProgress(total: progress.total, done: progress.responded, failed: progress.failed)
+                    .transition(.opacity)
+            }
+        }
+        .padding(.leading, tile.horizontalPadding + tile.stripeGap)
+        .padding(.trailing, tile.horizontalPadding)
+        .padding(.bottom, m.progressInset)
+        .stateMotion(value: progress)
+        .allowsHitTesting(false)
+    }
+
     private var symbol: some View {
         Image(systemName: m.symbol)
             .font(GlowTheme.font(tile.glyphSize))
@@ -130,12 +154,12 @@ struct LitBrightnessBar: View {
             ZStack(alignment: .leading) {
                 Group {
                     onLine(count)
-                    settingLine(sending ?? count)
+                    settingLine(LitProgress(total: sending ?? count), widest: true)
                     failedLine(count)
                 }
                 .hidden()
                 if let sending {
-                    settingLine(sending)
+                    settingLine(progress ?? LitProgress(total: sending))
                 } else if let problem {
                     failedLine(problem)
                 } else {
@@ -152,13 +176,21 @@ struct LitBrightnessBar: View {
             .foregroundStyle(.glassSubtext)
     }
 
-    private func settingLine(_ count: Int) -> some View {
+    /// `widest` lays out the line as wide as it gets, with every light done.
+    private func settingLine(_ progress: LitProgress, widest: Bool = false) -> some View {
         HStack(spacing: tile.pillSpacing) {
             ProgressView().controlSize(.mini)
-            Text("litBrightness.setting \(count)")
+            Text(settingText(progress, done: widest ? progress.total : progress.done))
         }
         .font(GlowTheme.font(tile.stateSize, .regular))
+        .monospacedDigit()
         .foregroundStyle(.glassSubtext)
+    }
+
+    /// "3 of 10 lights done"; a single light has nothing to count.
+    private func settingText(_ progress: LitProgress, done: Int) -> String {
+        progress.total > 1 ? String(localized: "litBrightness.progress \(done) \(progress.total)")
+            : String(localized: "litBrightness.setting \(progress.total)")
     }
 
     /// The tile's problem style.
@@ -214,7 +246,8 @@ struct LitBrightnessBar: View {
         let value = String(localized: "rooms.contents.join \(percent) \(lights)")
         let status: String
         if let sending {
-            status = String(localized: "litBrightness.setting \(sending)")
+            let now = progress ?? LitProgress(total: sending)
+            status = settingText(now, done: now.done)
         } else if let problem {
             status = String(localized: "litBrightness.failed \(problem)")
         } else {
@@ -233,17 +266,19 @@ struct LitBrightnessBar: View {
         }
         release += 1
         let mine = release
+        let started = Date()
         sending = lit.ids.count
+        progress = LitProgress(total: lit.ids.count)
         failure = nil
         awaiting = []
         Task {
-            let failed = await context.setLitBrightness(Int(level.rounded()), ids: lit.ids)
-            guard mine == release else { return }
-            sending = nil
-            if failed > 0 {
-                let now = context.litBrightness(roomID: roomID)?.ids ?? []
-                failure = Failure(release: mine, count: failed, known: Set(lit.ids).union(now))
+            let failed = await context.setLitBrightness(Int(level.rounded()), ids: lit.ids) { responded in
+                if mine == release { progress?.settle(responded: responded) }
             }
+            guard mine == release else { return }
+            progress?.finish(failed: failed)
+            // On its own, so the read-back below is still timed from the end of the send.
+            Task { await showResult(of: mine, failed: failed, lit: lit.ids, started: started) }
             if failed < lit.ids.count {
                 try? await Task.sleep(for: .seconds(context.briturn.readbackHoldOff))
                 guard mine == release else { return }
@@ -256,5 +291,22 @@ struct LitBrightnessBar: View {
             }
             if !dragging { self.level = nil }
         }
+    }
+
+    /// Ends the "setting" words of release `mine`, shown for the shortest time or longer. The full row
+    /// then stays a moment; with failures it stays as long as their line.
+    private func showResult(of mine: Int, failed: Int, lit ids: [String], started: Date) async {
+        let left = m.progressMinSeconds - Date().timeIntervalSince(started)
+        if left > 0 { try? await Task.sleep(for: .seconds(left)) }
+        guard mine == release else { return }
+        sending = nil
+        guard failed == 0 else {
+            let now = context.litBrightness(roomID: roomID)?.ids ?? []
+            failure = Failure(release: mine, count: failed, known: Set(ids).union(now))
+            AccessibilityNotification.Announcement(String(localized: "litBrightness.failed \(failed)")).post()
+            return
+        }
+        try? await Task.sleep(for: .seconds(m.progressHoldSeconds))
+        if mine == release { progress = nil }
     }
 }

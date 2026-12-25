@@ -65,11 +65,28 @@ final class LitTally {
     private var failed = 0
     private var finished: CheckedContinuation<Int, Never>?
 
-    init(_ ids: Set<String>) { waiting = ids }
+    /// Told of each light as it is settled.
+    private let settled: (@MainActor (Bool) -> Void)?
+
+    init(_ ids: Set<String>, settled: (@MainActor (Bool) -> Void)? = nil) {
+        waiting = ids
+        self.settled = settled
+    }
+
+    /// Lights `settled` has been told of.
+    private var reported: Set<String> = []
+
+    /// A light confirmed while its send is still running: progress only. It is settled when the send
+    /// returns, so whoever waits for `failures` never goes on while the send still holds the model.
+    func report(_ id: String) {
+        guard waiting.contains(id), reported.insert(id).inserted else { return }
+        settled?(true)
+    }
 
     func settle(_ id: String, responded: Bool) {
         guard waiting.remove(id) != nil else { return }
         if !responded { failed += 1 }
+        if reported.insert(id).inserted { settled?(responded) }
         if waiting.isEmpty {
             finished?.resume(returning: failed)
             finished = nil
@@ -476,13 +493,14 @@ final class BriturnModel: ObservableObject {
 
     /// Sets the brightness of the listed lights that are on, and of no other (the "Brightness" bar):
     /// Bluetooth only for a light whose advert since the last command says on, else the cloud, which
-    /// reads first. Returns how many did not respond; a light found off is not one of them.
-    func setLitBrightness(ids: [String], percent: Int) async -> Int {
+    /// reads first. Returns how many did not respond; a light found off is not one of them. `settled`
+    /// hears of each light as it finishes, with whether it responded.
+    func setLitBrightness(ids: [String], percent: Int, settled: (@MainActor (Bool) -> Void)? = nil) async -> Int {
         // A power command in flight: wait, so its lights are judged by its outcome.
         while busyID != nil, !adjusting { await nextIdle() }
         let targets = rows.filter { ids.contains($0.id) && $0.isControllable && $0.supportsBrightness }
         guard !targets.isEmpty else { return 0 }
-        let tally = LitTally(Set(targets.map(\.id)))
+        let tally = LitTally(Set(targets.map(\.id)), settled: settled)
         enqueue(targets, .brightness(percent), litOnly: true, busy: Self.litBusyID, tally: tally)
         if !adjusting {
             adjusting = true
@@ -667,7 +685,9 @@ final class BriturnModel: ObservableObject {
         logRoute(cloudTargets.map(\.id), via: "cloud")
         let started = Date()
         do {
-            let states = try await cloudSend(change, client: client, devices: cloudTargets.map(\.device), onlyIfOn: litOnly)
+            let states = try await cloudSend(change, client: client, devices: cloudTargets.map(\.device), onlyIfOn: litOnly) { ids in
+                for id in ids { await tally?.report(id) }
+            }
             logCloudControl(cloudTargets.map(\.id), since: started)
             for (id, state) in states { apply(state, to: id) }
             // A light the pre-read found off comes back with that reading; one missing did not answer.
@@ -682,15 +702,17 @@ final class BriturnModel: ObservableObject {
     }
 
     private func cloudSend(_ change: BriturnAdjustment, client: BriturnCloudClient,
-                           devices: [BriturnCloudDevice], onlyIfOn: Bool) async throws -> [String: BriturnState] {
+                           devices: [BriturnCloudDevice], onlyIfOn: Bool,
+                           onSettled: (@Sendable (Set<String>) async -> Void)? = nil) async throws -> [String: BriturnState] {
         switch change {
         case .brightness(let percent):
-            return try await client.control(devices: devices, brightness: percent, onlyIfOn: onlyIfOn)
+            return try await client.control(devices: devices, brightness: percent, onlyIfOn: onlyIfOn, onSettled: onSettled)
         case .white(let cct, let brightness):
             return try await client.control(devices: devices, brightness: brightness, white: true, cct: cct,
-                                            onlyIfOn: onlyIfOn)
+                                            onlyIfOn: onlyIfOn, onSettled: onSettled)
         case .colour(let rgb, let brightness):
-            return try await client.control(devices: devices, color: rgb, brightness: brightness, onlyIfOn: onlyIfOn)
+            return try await client.control(devices: devices, color: rgb, brightness: brightness, onlyIfOn: onlyIfOn,
+                                            onSettled: onSettled)
         }
     }
 

@@ -96,7 +96,11 @@ public struct MacGlowLook: Decodable, Sendable {
     public struct SceneCard: Decodable, Sendable {
         public let padding: Double
         public let contentSpacing: Double
+        /// The progress row (`HomeSegmentProgress`), as on iOS.
         public let progressSpacing: Double
+        public let progressHeight: Double
+        public let progressRadius: Double
+        public let progressRestOpacity: Double
         public let nameSize: Double
         public let detailSize: Double
         public let capsuleHeight: Double
@@ -169,6 +173,11 @@ public struct MacGlowLook: Decodable, Sendable {
         public let fadeSeconds: Double
         /// How long "didn't respond" stays up when nothing else replaces it.
         public let failureSeconds: Double
+        /// The progress row's distance from the bar's bottom edge, the shortest a send is shown for,
+        /// and how long the full row stays after it.
+        public let progressInset: Double
+        public let progressMinSeconds: Double
+        public let progressHoldSeconds: Double
     }
     public let litBar: LitBar
     /// The details panel's column widths, and the rounding allowed when deciding the page is back

@@ -1,4 +1,5 @@
 import Foundation
+import HomeReach
 import XCTest
 @testable import BriturnCloud
 @testable import MyHomeCore
@@ -12,6 +13,8 @@ private actor LightCloud: BriturnHTTPTransport {
     private let slow: Set<Int>
     /// State reads fail only once a command was sent.
     private let failsAfterCommand: Bool
+    /// What every light reads: on or off.
+    private let state: String
     private(set) var clockSyncs = 0
     private(set) var asked: [[Int]] = []
     private(set) var commanded: [Int] = []
@@ -19,12 +22,14 @@ private actor LightCloud: BriturnHTTPTransport {
     private var active = 0
     private(set) var mostAtOnce = 0
 
-    init(failing: Set<Int> = [], failure: Int = 500, times: Int = .max, slow: Set<Int> = [], failsAfterCommand: Bool = false) {
+    init(failing: Set<Int> = [], failure: Int = 500, times: Int = .max, slow: Set<Int> = [], failsAfterCommand: Bool = false,
+         on: Bool = false) {
         self.failing = failing
         self.failure = failure
         failuresLeft = times
         self.slow = slow
         self.failsAfterCommand = failsAfterCommand
+        state = on ? "815f23611050000000380a000f15" : "815f24611050000000380a000f16"
     }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
@@ -54,7 +59,7 @@ private actor LightCloud: BriturnHTTPTransport {
             failuresLeft -= 1
             return try reply(failure, [:])
         }
-        return try reply(200, ["code": 0, "data": ids.map { ["id": $0, "state": "815f24611050000000380a000f16"] }])
+        return try reply(200, ["code": 0, "data": ids.map { ["id": $0, "state": state] }])
     }
 }
 
@@ -190,6 +195,48 @@ final class BriturnStateReadTests: XCTestCase {
         let mine = Set(all.map(\.canonicalID))
         XCTAssertEqual(mine.intersection(store.briturnStatus.keys), Set(all.dropFirst(2).map(\.canonicalID)))
         XCTAssertEqual(mine.intersection(store.statusErrors.keys), Set(all.prefix(2).map(\.canonicalID)))
+    }
+
+    /// Lights 1 and 2 never confirm: the others are reported one by one while light 3 is still away.
+    @MainActor
+    func testMacReportsEachLightOfABrightnessSendAsItFinishes() async throws {
+        let cloud = LightCloud(failing: [1], slow: [3], failsAfterCommand: true, on: true)
+        let store = DeviceStore(bridge: NoBridge(), defaults: UserDefaults(suiteName: "StateRead-\(UUID())")!,
+                                briturnCloud: client(cloud, storage(), parallel: 4))
+        let all = try lights(8)
+        let devices = all.map {
+            Device(id: $0.canonicalID, name: $0.name, ip: "", version: "3.3", category: "briturn", online: true)
+        }
+        for light in all {
+            store.briturnCloudDevices[light.canonicalID] = light
+            store.cloudOnlineForTest(light.canonicalID, true)
+            store.setBriturnStatus(light.canonicalID, .init(on: true, rawPower: 0x23, mode: 97, r: 128, g: 0, b: 0, w: 0))
+        }
+        var progress = LitProgress(total: all.count)
+        var times: [Date] = []
+        let failed = await store.setLitBrightness(40, in: devices) {
+            progress.settle(responded: $0)
+            times.append(Date())
+        }
+        XCTAssertEqual(failed, 2)
+        XCTAssertEqual([progress.responded, progress.failed], [6, 2])
+        XCTAssertEqual(times.count, all.count, "each light is reported once")
+        // The slow light takes 0.3 s, the others 0.02 s: reported together at the end, there is no gap.
+        XCTAssertGreaterThan(try XCTUnwrap(times.last).timeIntervalSince(times[0]), 0.1)
+    }
+
+    func testTheFastLightsAreSettledBeforeTheSlowOneAnswers() async throws {
+        let cloud = LightCloud(slow: [1])
+        let settled = Batches()
+        let all = try lights(6)
+        _ = try await client(cloud, storage()).control(devices: all, brightness: 40) { ids in
+            // The slow light also holds up the read before the send, so only a read after it counts.
+            await settled.add(all.filter { ids.contains($0.canonicalID) })
+        }
+        let order = await settled.ids
+        XCTAssertEqual(order.flatMap { $0 }.sorted(), [1, 2, 3, 4, 5, 6])
+        XCTAssertEqual(order.last, [1, 2], "the slow request is the last to be settled")
+        XCTAssertEqual(order.count, 3)
     }
 
     func testAZeroSettingIsRefused() {

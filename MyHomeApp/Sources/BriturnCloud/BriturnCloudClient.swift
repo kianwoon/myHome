@@ -459,8 +459,9 @@ public actor BriturnCloudClient {
         return try await answeredUnlocked(devices: devices)
     }
 
-    private func answeredUnlocked(devices: [BriturnCloudDevice]) async throws -> [String: BriturnState] {
-        let read = await readUnlocked(devices: devices)
+    private func answeredUnlocked(devices: [BriturnCloudDevice],
+                                  onBatch: StateBatch? = nil) async throws -> [String: BriturnState] {
+        let read = await readUnlocked(devices: devices, onBatch: onBatch)
         if let failure = read.failure, read.states.isEmpty || Self.endsWork(failure) { throw failure }
         return read.states
     }
@@ -554,11 +555,14 @@ public actor BriturnCloudClient {
 
     /// `onlyIfOn` sends to the lights the pre-read shows on. A light it shows off gets nothing and is
     /// returned with that reading; one that cannot take the change is left out, not a failure of the rest.
+    /// `onSettled` gets the lights that are finished as they are known: first those found off, then each
+    /// answer of the read after the send. A light that never answers is in none of them.
     public func control(devices: [BriturnCloudDevice], on: Bool? = nil,
                         color: (red: Int, green: Int, blue: Int)? = nil,
                         brightness: Int? = nil, white: Bool = false, cct: Int? = nil,
                         knownStates: [String: BriturnState] = [:],
-                        onlyIfOn: Bool = false) async throws -> [String: BriturnState] {
+                        onlyIfOn: Bool = false,
+                        onSettled: (@Sendable (Set<String>) async -> Void)? = nil) async throws -> [String: BriturnState] {
         guard !devices.isEmpty else { return [:] }
         guard onlyIfOn ? devices.contains(where: \.supportsLighting) : devices.allSatisfy(\.supportsLighting) else {
             throw BriturnCloudError.unsupportedDevice
@@ -588,6 +592,7 @@ public actor BriturnCloudClient {
         guard !reachable.isEmpty else { throw BriturnCloudError.deviceOffline }
         let skipped = onlyIfOn ? before.filter { !$0.value.on } : [:]
         reachable.removeAll { skipped[$0.canonicalID] != nil }
+        if !skipped.isEmpty { await onSettled?(Set(skipped.keys)) }
         guard !reachable.isEmpty else { return skipped }
         var packets: [String: [[UInt8]]] = [:]
         for device in reachable {
@@ -618,7 +623,11 @@ public actor BriturnCloudClient {
         let after: [String: BriturnState]
         // The command already went out: a failed or empty read-back means "not confirmed yet", not offline
         // (live 2026-12-14: an online light's read-back came back empty 0.7 s after the send).
-        do { after = try await answeredUnlocked(devices: reachable) } catch {
+        do {
+            after = try await answeredUnlocked(devices: reachable) { _, states in
+                await onSettled?(Set(states.filter { on == nil || $0.value.on == on }.keys))
+            }
+        } catch {
             throw Self.endsWork(error) ? error : BriturnCloudError.commandUnconfirmed
         }
         guard !after.isEmpty else { throw BriturnCloudError.commandUnconfirmed }
