@@ -10,9 +10,15 @@ import MyHomeCore
 extension DeviceStore {
     private var habits: DeviceController { AppServices.shared.controller }
 
-    /// Power for one device (`toggle` routes Briturn lights itself).
-    func dashboardPower(_ device: Device, to on: Bool) async {
-        if await toggle(device, to: on) { habits.recordDashboard(.power(on), device: device) }
+    /// Power for one device (`toggle` routes Briturn lights itself). Off takes a fan's light with it,
+    /// except with `powerOnly` (the panel's own fan switch).
+    func dashboardPower(_ device: Device, to on: Bool, powerOnly: Bool = false) async {
+        // Only its light was on: that is no "fan off" habit.
+        if !on, !powerOnly, onlyLightOnText(device) != nil {
+            _ = await turnAllOff(device)
+            return
+        }
+        if await on || powerOnly ? toggle(device, to: on) : turnAllOff(device) { habits.recordDashboard(.power(on), device: device) }
     }
 
     /// Power for a whole Briturn group.

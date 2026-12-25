@@ -29,7 +29,7 @@ struct HomeToolbox {
         let rows = context.allItems.map { item -> JSONValue in
             var fields: [String: JSONValue] = ["name": .string(item.title), "kind": .string(HomeTarget.item(item).kind)]
             if let room = targets.roomName(of: item) { fields["room"] = .string(room) }
-            if let on = context.isOn(item) { fields["on"] = .bool(on) }
+            if let on = context.powerIsOn(item) { fields["on"] = .bool(on) }
             // A Tuya device whose value is not live is not "off": say it is unconfirmed so it is never guessed.
             else if case .device = item, context.canSetPower(item) { fields["power"] = .string("unconfirmed") }
             if let online = online(item) { fields["online"] = .bool(online) }
@@ -65,22 +65,29 @@ struct HomeToolbox {
 
     /// Switches one target and reports what really happened (state read back),
     /// since the models ignore a request that is busy, offline or not switchable.
-    func setPower(_ target: HomeTarget, on value: Bool) async -> PowerOutcome {
+    /// `withLight`: an off that came from a whole room takes a fan's light too.
+    func setPower(_ target: HomeTarget, on value: Bool, withLight: Bool = false) async -> PowerOutcome {
         switch target {
-        case .item(let item): return await setPower(item, on: value)
+        case .item(let item): return await setPower(item, on: value, withLight: withLight)
         case .room(let room): return await setPower(room, on: value)
         }
     }
 
-    private func setPower(_ item: HomeItem, on value: Bool) async -> PowerOutcome {
+    private func setPower(_ item: HomeItem, on value: Bool, withLight: Bool) async -> PowerOutcome {
         if !value, context.isKeptOn(item) { return .refusedKeepOn }
         // A Tuya device is never refused up front for being offline: an explicit on or off tries every path
         // (R3) and the outcome says how it ended. Only a switch with no power control is refused.
         if case .speaker(let record) = item, context.speakers.hasFailed(record.id) { return .failed("offline") }
         guard context.canSetPower(item) else { return .failed("no_power_control") }
-        guard !context.isBusy(item) else { return .failed("busy") }
-        guard await context.setOn(item, value) else { return .refusedKeepOn }
+        // Lights wait for the command in flight (`BriturnModel.set`); anything else refuses a second one.
+        if case .lights = item {} else if context.isBusy(item) { return .failed("busy") }
+        guard await context.setOn(item, value, powerOnly: !withLight) else { return .refusedKeepOn }
         if case .device(let row) = item {
+            if withLight, !value {
+                if context.isAllOff(item) { return .done }
+                // The fan is off and its light is not, or did not say.
+                if context.powerIsOn(item) == false { return .failed("not_confirmed") }
+            }
             switch context.deviceModel(row)?.tapResult {
             case .done?: return .done
             case .sentNotConfirmed?: return .failed("not_confirmed")
@@ -103,9 +110,9 @@ struct HomeToolbox {
     func roomOutcome(_ room: HomeRoom, on value: Bool, kept: [String]) -> PowerOutcome {
         // Turning off, the Keep-on items stay on by design: judge the room by the rest.
         let after = (context.room(id: room.id)?.items ?? room.items).filter { value || !context.isKeptOn($0) }
-        let counts = context.counts(after)
+        let counts = context.counts(after, powerOnly: value)
         // A device that never confirmed is unknown, not switched: it cannot make the room "done".
-        let unknown = context.unknownCount(after)
+        let unknown = context.unknownCount(after, withLight: !value)
         let reached = (value ? counts.on == counts.total : counts.on == 0) && unknown == 0
         if reached { return kept.isEmpty ? .done : .doneKeeping(kept) }
         let moved = value ? counts.on > 0 : counts.on < counts.total

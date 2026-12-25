@@ -106,8 +106,11 @@ final class FakeCloud: CloudAccount, @unchecked Sendable {
     }
     /// What the device list's last-report data says (`deviceReports`); empty by default.
     var reports: [String: TuyaCloudReport] = [:]
-    func deviceReports(powerDpId: String) async throws -> [String: TuyaCloudReport] {
+    /// The power data point asked for, per device id with a report.
+    private(set) var reportPowerDpIds: [String: String] = [:]
+    func deviceReports(powerDpId: @Sendable (String) -> String) async throws -> [String: TuyaCloudReport] {
         if failing { throw Failure() }
+        for id in reports.keys { reportPowerDpIds[id] = powerDpId(id) }
         return reports
     }
     func deviceOnline() async throws -> [String: Bool] {

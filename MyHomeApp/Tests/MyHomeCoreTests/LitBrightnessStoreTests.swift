@@ -330,6 +330,84 @@ final class LitBrightnessStoreTests: XCTestCase {
         XCTAssertEqual(dps["16"] as? Int, 330)
     }
 
+    // MARK: - A fan's light counts as the fan being on
+
+    private var writtenDps: [[String: Bool]] {
+        bridge.writes.compactMap { ($0["dps"] as? [String: Any])?.compactMapValues { $0 as? Bool } }
+    }
+
+    func testFanIsOnWhileItsLightIsAndOffSwitchesOnlyTheLight() async {
+        readFan(power: false, light: false)
+        let before = store.onCount
+        readFan(power: false, light: true)
+        XCTAssertTrue(store.homeIsOn(fan))
+        XCTAssertTrue(store.homeTurnsOffWithRoom(fan))
+        XCTAssertTrue(store.tileIconToggles(fan))
+        // Not an absolute count: other suites' Bluetooth lights reach every store in the process.
+        XCTAssertEqual(store.onCount, before + 1)
+        _ = await store.turnAllOff(fan)
+        XCTAssertEqual(writtenDps, [["15": false]], "the fan is off already")
+    }
+
+    func testOffSwitchesTheFanAndItsLight() async {
+        readFan(power: true, light: true)
+        _ = await store.turnAllOff(fan)
+        XCTAssertTrue(writtenDps.contains(["15": false]))
+        XCTAssertTrue(writtenDps.contains(["1": false]))
+    }
+
+    func testFanWithItsLightOffIsUnchanged() async {
+        readFan(power: false, light: false)
+        XCTAssertFalse(store.homeIsOn(fan))
+        readFan(power: true, light: false)
+        XCTAssertTrue(store.homeIsOn(fan))
+        XCTAssertFalse(store.ownLightIsOn(fan))
+        _ = await store.turnAllOff(fan)
+        XCTAssertEqual(writtenDps, [["1": false]])
+    }
+
+    /// A fan light: data point 20 is its light, 60 its fan, and it has no data point 1.
+    private func readFanLight(fan: Bool, light: Bool) {
+        store.setRosterForTest([cloudFan])
+        store.cloudOnlineForTest(cloudFan.id, true)
+        store.applyStatus(cloudFan.id, decoded: ["20": .bool(light), "22": .number(80), "60": .bool(fan)], viaCloud: true)
+    }
+
+    func testFanLightIsSwitchedByItsFanSwitch() async {
+        readFanLight(fan: false, light: true)
+        XCTAssertTrue(store.homeIsOn(cloudFan))
+        XCTAssertEqual(store.power(for: cloudFan), false)
+        XCTAssertEqual(store.onlyLightOnText(cloudFan), "Light on")
+        _ = await store.turnAllOff(cloudFan)
+        XCTAssertEqual(writtenDps, [["20": false]], "the fan is off already")
+    }
+
+    func testRunningFanLightIsOnAndGoesOffWhole() async {
+        readFanLight(fan: true, light: false)
+        XCTAssertTrue(store.homeIsOn(cloudFan))
+        XCTAssertNil(store.onlyLightOnText(cloudFan))
+        readFanLight(fan: true, light: true)
+        _ = await store.turnAllOff(cloudFan)
+        XCTAssertEqual(Set(writtenDps.flatMap(\.keys)), ["20", "60"], "never data point 1")
+    }
+
+    /// The fan is known to be off and its light has no reading: it may be on, so off is sent to it.
+    func testOffReachesALightWithNoReading() async {
+        store.setRosterForTest([cloudFan])
+        store.cloudOnlineForTest(cloudFan.id, true)
+        store.applyStatus(cloudFan.id, decoded: ["60": .bool(false)], viaCloud: true)
+        XCTAssertFalse(store.homeIsOn(cloudFan))
+        XCTAssertTrue(store.homeTurnsOffWithRoom(cloudFan))
+        _ = await store.turnAllOff(cloudFan)
+        XCTAssertEqual(writtenDps, [["20": false]])
+    }
+
+    func testStartingAFanLightLeavesItsLightAlone() async {
+        readFanLight(fan: false, light: true)
+        _ = await store.toggle(cloudFan, to: true)
+        XCTAssertEqual(writtenDps, [["60": true]])
+    }
+
     func testRunningFanWithItsLightOffIsLeftAlone() async throws {
         readFan(power: true, light: false)
         XCTAssertNil(store.litBrightness(in: [fan]))

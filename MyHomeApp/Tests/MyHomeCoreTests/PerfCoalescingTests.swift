@@ -61,6 +61,10 @@ final class BLECoalescingTests: XCTestCase {
         core.queue.async {
             core.ingestAccepted(uuid: uuid, peripheral: nil, name: "IOTWF4F1", rssi: -50, mfr: mfrOff, hasServiceData: false)
         }
+        core.queue.sync {}
+        XCTAssertEqual(log.all.last?.states?.values.first?.on ?? true, true, "the batch is still to come")
+        XCTAssertEqual(core.latestState(for: BLECentralCore.lightID(for: uuid))?.on, false,
+                       "the state is as new as the advert's time, before the batch")
         wait(BLECentralCore.publishInterval * 3)
         XCTAssertEqual(log.all.last?.states?.values.first?.on, false)
     }

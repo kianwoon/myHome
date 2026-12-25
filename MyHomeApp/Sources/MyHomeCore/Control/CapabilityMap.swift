@@ -6,6 +6,7 @@
 // DeviceState's status-driven heuristics (fanSpeedKey, curtainActionKey …) and
 // the spec's declared ranges; nothing here invents a dp number.
 import Foundation
+import HomeReach
 
 /// Snapshot of what the map needs to know about one device.
 public struct DeviceProfile {
@@ -376,6 +377,8 @@ public enum CapabilityMap {
     static func powerDp(_ profile: DeviceProfile) -> String? {
         let capabilities = profile.state.capabilities
         if !capabilities.isEmpty {
+            // A fan light: its fan switch, not the light that comes first.
+            if let fan = capabilities.first(where: { $0.kind == .boolean && LitTuyaCodes.fanPower.contains($0.code) }) { return fan.dpId }
             if let dp1 = capability(profile, dpId: Tuya.powerDp), dp1.kind == .boolean { return Tuya.powerDp }
             // dp 1 is absent or something else (a curtain action enum, a
             // sensor reading): only a declared switch_* boolean is power.

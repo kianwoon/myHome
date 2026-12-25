@@ -8,6 +8,7 @@ import AppKit
 import SwiftUI
 import MyHomeCore
 import BriturnCloud
+import HomeReach
 
 /// A titled section of tiles: the header in light words on the wallpaper, then fixed-size tiles that
 /// wrap left to right with the configured gap. The tiles never change size; a narrower page wraps
@@ -203,7 +204,7 @@ struct HomeTileView: View {
         if entry.isLight {
             if store.hasBrightness(entry) {
                 HomeLevelSlider(value: store.brightnessLevel(for: entry),
-                                range: entry.isBriturn ? 0...100 : DeviceState.brightnessRange,
+                                range: entry.isBriturn ? LitBrightness.sliderRange : DeviceState.brightnessRange,
                                 width: sliderWidth, active: store.isOn(entry), label: "\(title) brightness",
                                 text: { homePercent(entry.isBriturn ? $0 : $0 / 10) }) { store.commitBrightness(entry, $0) }
             }

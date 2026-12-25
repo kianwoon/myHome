@@ -18,7 +18,8 @@ extension DeviceStore {
     /// only while its on is live; unknown is not off and a stale "on" is not on (R5).
     public func homeIsOn(_ device: Device) -> Bool {
         if isCast(device) || device.kind == .curtain { return false }  // curtains have no on/off
-        if isPlainTuya(device) { return tuyaPower(device).countsAsOn }
+        // A ceiling fan is on while its light is, even with the fan off.
+        if isPlainTuya(device) { return tuyaPower(device).countsAsOn || ownLightIsOn(device) }
         if isKEF(device) { return kefPower(for: device) == true }
         if isOn[device.id] == true { return true }
         return briturnStatus[device.id]?.on == true
@@ -31,20 +32,21 @@ extension DeviceStore {
         if homeIsOn(device) { return true }
         guard isPlainTuya(device), tuyaHasPower(device) else { return false }
         // A device whose spec is known and has no power switch (a sensor) is never written to.
-        if let spec = device.spec, spec[Self.tuyaPowerDp] == nil { return false }
-        return tuyaPower(device).countsAsUnknown
+        if let spec = device.spec, spec[tuyaPowerDp(device)] == nil { return false }
+        return tuyaPower(device).countsAsUnknown || ownLightIsUnknown(device)
     }
 
     /// True when dp 1 is a power switch: not a curtain (its dp 1 is an action) and not declared as another type.
     public func tuyaHasPower(_ device: Device) -> Bool {
         guard device.kind != .curtain else { return false }
-        guard let first = device.spec?[Self.tuyaPowerDp] else { return true }
+        guard let first = device.spec?[tuyaPowerDp(device)] else { return true }
         return first.type.lowercased() == "boolean"
     }
 
     /// True when the power of this device is not a confirmed value (counted as "unknown", never as off).
     public func homePowerIsUnknown(_ device: Device) -> Bool {
-        guard isPlainTuya(device), tuyaHasPower(device) else { return false }
+        // A fan whose light is on counts as on, so not as unknown too.
+        guard isPlainTuya(device), tuyaHasPower(device), !ownLightIsOn(device) else { return false }
         return tuyaPower(device).countsAsUnknown
     }
 
@@ -62,7 +64,13 @@ extension DeviceStore {
     /// otherwise the click selects the tile and opens its panel (never a blind toggle, R4).
     public func tileIconToggles(_ device: Device) -> Bool {
         guard isPlainTuya(device) else { return true }
-        return tuyaPower(device).tileTapAction == .toggle
+        return tuyaPower(device).tileTapAction == .toggle || ownLightIsOn(device)
+    }
+
+    /// "Light on" for a fan that is off, or not known, while its own light is on; nil otherwise. The
+    /// tile and the menu bar row both say it in place of the power words.
+    public func onlyLightOnText(_ device: Device) -> String? {
+        ownLightIsOn(device) && !tuyaPower(device).countsAsOn ? "Light on" : nil
     }
 
     /// The tile's status line (R5, section 4).

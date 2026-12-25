@@ -179,7 +179,7 @@ final class HomeContext: ObservableObject {
     func isOn(_ item: HomeItem) -> Bool? {
         switch item {
         case .device(let row):
-            return deviceModel(row)?.isOn
+            return deviceModel(row)?.anyOn
         case .lights(let group):
             return group.controllable.isEmpty ? nil : group.isOn
         case .speaker(let record):
@@ -188,6 +188,12 @@ final class HomeContext: ObservableObject {
             // A Cast speaker has no power state: never counted as on, never switched.
             return nil
         }
+    }
+
+    /// The item's own power, without a fan's light: what the voice and scenes switch and report.
+    func powerIsOn(_ item: HomeItem) -> Bool? {
+        if case .device(let row) = item { return deviceModel(row)?.isOn }
+        return isOn(item)
     }
 
     func isBusy(_ item: HomeItem) -> Bool {
@@ -199,13 +205,20 @@ final class HomeContext: ObservableObject {
         }
     }
 
+    /// Off for certain, a fan's own light included: one with no current reading may be on.
+    func isAllOff(_ item: HomeItem) -> Bool {
+        if case .device(let row) = item, deviceModel(row)?.ownLightIsUnknown == true { return false }
+        return isOn(item) == false
+    }
+
     /// Tuya devices and speakers count 1 each; a Briturn group counts its lights.
-    func counts(_ items: [HomeItem]) -> (on: Int, total: Int) {
+    /// With `powerOnly` a fan is judged by its own power, not its light: whether a room was turned on.
+    func counts(_ items: [HomeItem], powerOnly: Bool = false) -> (on: Int, total: Int) {
         var on = 0, total = 0
         for item in items {
             switch item {
             case .device, .speaker, .cast:
-                if let state = isOn(item) { total += 1; if state { on += 1 } }
+                if let state = powerOnly ? powerIsOn(item) : isOn(item) { total += 1; if state { on += 1 } }
             case .lights(let group):
                 // Every light of the group counts toward the total (one with no reading counts as
                 // not on), so "1 of 2 on" matches the lights the group really has.
@@ -224,12 +237,14 @@ final class HomeContext: ObservableObject {
 
     /// The one place a power write starts. It fails closed: turning a Keep-on item off is refused
     /// (returns false, nothing sent) unless the caller is the user's own confirmation
-    /// (`overridingKeepOn`). Turning on is never blocked.
+    /// (`overridingKeepOn`). Turning on is never blocked. Off takes a fan's light with it, except with
+    /// `powerOnly`: "turn off the fan", said or in a scene, leaves the light alone.
     @discardableResult
-    func setOn(_ item: HomeItem, _ value: Bool, overridingKeepOn: Bool = false) async -> Bool {
+    func setOn(_ item: HomeItem, _ value: Bool, overridingKeepOn: Bool = false, powerOnly: Bool = false) async -> Bool {
         if !value, !overridingKeepOn, isKeptOn(item) { return false }
         switch item {
-        case .device(let row): await deviceModel(row)?.setPower(value)
+        case .device(let row):
+            if value || powerOnly { await deviceModel(row)?.setPower(value) } else { await deviceModel(row)?.setAllOff() }
         case .lights(let group): await briturn.set(group, to: value)
         case .speaker(let record): await speakers.setPower(record.id, value)
         case .cast: break   // no power state to set
@@ -277,7 +292,8 @@ final class HomeContext: ObservableObject {
         // An explicit on or off tries every device that is not live at that value, an unconfirmed one included.
         var devices = (room.devices.map(HomeItem.device) + room.speakers.map(HomeItem.speaker))
             .filter { item in
-                if case .device = item { return canSetPower(item) && isOn(item) != value }
+                // On starts a fan whose light is on already; off takes both.
+                if case .device = item { return canSetPower(item) && (value ? powerIsOn(item) != true : !isAllOff(item)) }
                 return isOn(item) == !value
             }
         var groups = room.groups.filter { !$0.controllable.isEmpty }

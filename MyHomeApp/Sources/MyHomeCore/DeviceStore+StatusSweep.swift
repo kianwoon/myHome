@@ -232,7 +232,7 @@ extension DeviceStore {
             if nextVia != statusViaCloud { statusViaCloud = nextVia }
             loadedStatus.formUnion(dps.keys)
             for (id, decoded) in dps {
-                noteTuyaRead(id, power: decoded[Self.tuyaPowerDp]?.boolValue, via: viaCloud[id] == true ? .cloud : .lan,
+                noteTuyaRead(id, power: decoded[tuyaPowerDp(id: id)]?.boolValue, via: viaCloud[id] == true ? .cloud : .lan,
                              reading: decoded)
             }
         }

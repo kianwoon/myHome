@@ -39,7 +39,8 @@ public protocol CloudAccount: Sendable {
     func renameDevice(deviceId: String, name: String) async throws
     func deviceOnline() async throws -> [String: Bool]
     /// Each device's last data report and kept power value, from the App API device list.
-    func deviceReports(powerDpId: String) async throws -> [String: TuyaCloudReport]
+    /// `powerDpId` names the power data point of a device id.
+    func deviceReports(powerDpId: @Sendable (String) -> String) async throws -> [String: TuyaCloudReport]
     func productSpecs(productIds: [String]) async throws -> [String: TuyaProductSpec]
     func dpLastChange(deviceId: String, dpId: String, lookbackSeconds: Int, limit: Int) async throws -> TuyaDPChange
     func timerList(deviceId: String, category: String?) async throws -> [TuyaTimerEntry]
@@ -56,7 +57,7 @@ public protocol CloudAccount: Sendable {
 
 extension CloudAccount {
     /// An account with no report data (a test double) answers none.
-    public func deviceReports(powerDpId: String) async throws -> [String: TuyaCloudReport] { [:] }
+    public func deviceReports(powerDpId: @Sendable (String) -> String) async throws -> [String: TuyaCloudReport] { [:] }
 }
 
 extension TuyaCloudClient: CloudAccount {

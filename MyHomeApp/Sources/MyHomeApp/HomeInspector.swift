@@ -64,7 +64,7 @@ struct HomeInspector: View {
             if hasPower {
                 if let device = plainTuya {
                     // Control first (design section 5): a switch while live, Turn on / Turn off otherwise.
-                    TuyaPowerControl(device: device)
+                    TuyaPowerControl(device: device, powerOnly: true)
                 } else {
                     Toggle(store.title(for: entry), isOn: powerBinding)
                         .labelsHidden()

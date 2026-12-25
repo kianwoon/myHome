@@ -5,6 +5,7 @@
 import SwiftUI
 import MyHomeCore
 import BriturnCloud
+import HomeReach
 
 struct HomeRowView: View {
     @EnvironmentObject private var store: DeviceStore
@@ -105,7 +106,7 @@ struct HomeRowView: View {
     private var lightControl: some View {
         HStack(spacing: 12) {
             if isBriturn || state?.brightness != nil {
-                HomeLevelSlider(value: brightnessValue, range: isBriturn ? 0...100 : DeviceState.brightnessRange,
+                HomeLevelSlider(value: brightnessValue, range: isBriturn ? LitBrightness.sliderRange : DeviceState.brightnessRange,
                                 active: store.isOn(entry),
                                 label: "\(title) brightness",
                                 text: { homePercent(isBriturn ? $0 : $0 / 10) }, commit: commitBrightness)
@@ -155,7 +156,7 @@ struct HomeLightMemberRow: View {
                 .layoutPriority(1)
             Spacer(minLength: 12)
             HStack(spacing: 12) {
-                HomeLevelSlider(value: store.briturnDisplayBrightness(device.id), range: 0...100, width: sliderWidth ?? HomeLevelSlider.standardWidth, active: store.isOn(device),
+                HomeLevelSlider(value: store.briturnDisplayBrightness(device.id), range: LitBrightness.sliderRange, width: sliderWidth ?? HomeLevelSlider.standardWidth, active: store.isOn(device),
                                 label: "Light \(number) brightness", text: homePercent) { value in
                     Task { await store.dashboardBrightness(device, Int(value.rounded())) }
                 }

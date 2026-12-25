@@ -821,7 +821,7 @@ public final class DeviceStore: ObservableObject {
 
     public var onCount: Int {
         devices.filter {
-            if isPlainTuya($0) { return tuyaPower($0).countsAsOn }
+            if isPlainTuya($0) { return homeIsOn($0) }
             return isOn[$0.id] == true || briturnStatus[$0.id]?.on == true
         }.count
     }

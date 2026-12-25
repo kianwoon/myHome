@@ -58,9 +58,10 @@ extension DeviceStore {
         cardTitles()[device.id]?.fromGroup ?? false
     }
 
-    /// Last advert heard for a BLE key this run (nil = never).
+    /// Last advert heard for a BLE key this run that told its state (nil = never): what its state is
+    /// judged by, so one that said nothing about it does not count.
     func bleLastAdvert(_ key: String) -> Date? {
         if let hook = bleLastAdvertHook { return hook(key) }
-        return BLEManager.shared.lastAdvert(for: key)
+        return BLEManager.shared.lastState(for: key)
     }
 }

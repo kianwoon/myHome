@@ -106,9 +106,9 @@ final class BriturnBLERoute {
         liveKey(for: rowID).flatMap { manager.state(for: $0) }
     }
 
-    /// When the row's live light was last heard; nil when it is not live.
+    /// When the row's live light last told its state; nil when it is not live.
     func heardAt(for rowID: String) -> Date? {
-        liveKey(for: rowID).flatMap { manager.lastAdvert(for: $0) }
+        liveKey(for: rowID).flatMap { manager.lastState(for: $0) }
     }
 
     /// Sends one change over Bluetooth. False (nothing sent) when the row has

@@ -18,8 +18,22 @@ BUNDLE="$OUT_DIR/MyHome.app"
 ZIP="$OUT_DIR/MyHome-standalone.zip"
 ENTITLEMENTS="$APP_DIR/Xcode/MyHome.entitlements"
 INFO_PLIST="$APP_DIR/Xcode/Info.plist"
-# Signing identity: "-" is ad-hoc. Set MYHOME_SIGN_IDENTITY for a real cert.
+# Signing identity: "-" is ad-hoc, which is a new app to the keychain on every build, so macOS asks
+# for the login password again. Set MYHOME_SIGN_IDENTITY for a given cert, or a team (MYHOME_SIGN_TEAM,
+# else this clone's `git config myhome.signteam`, which is never pushed) for the valid Apple Development
+# certificate of that team, found by its own team field.
 SIGN_IDENTITY="${MYHOME_SIGN_IDENTITY:--}"
+MYHOME_SIGN_TEAM="${MYHOME_SIGN_TEAM:-$(git -C "$REPO_ROOT" config --get myhome.signteam || true)}"
+if [ "$SIGN_IDENTITY" = "-" ] && [ -n "$MYHOME_SIGN_TEAM" ]; then
+    while read -r hash; do
+        subject="$(security find-certificate -a -Z -p | awk -v h="$hash" '/^SHA-1 hash:/ {on = ($3 == h)} on && !/^SHA/' | openssl x509 -noout -subject 2>/dev/null || true)"
+        if printf '%s' "$subject" | grep -Eq "OU ?= ?${MYHOME_SIGN_TEAM}([,/]|$)"; then SIGN_IDENTITY="$hash"; break; fi
+    done < <(security find-identity -v -p codesigning | awk '/"Apple Development:/ {print $2}')
+    if [ "$SIGN_IDENTITY" = "-" ]; then
+        echo "build-standalone: no valid Apple Development certificate for team $MYHOME_SIGN_TEAM" >&2
+        exit 1
+    fi
+fi
 BUNDLE_ID="${MYHOME_BUNDLE_ID:-com.myhome.app}"
 APP_VERSION="${MYHOME_VERSION:-1.0}"
 APP_BUILD="${MYHOME_BUILD:-1}"

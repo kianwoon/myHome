@@ -10,6 +10,8 @@ struct SceneSilentItem {
     var lights: Set<String> = []
     /// The rest of the group did answer, so the scene's later steps on it go on.
     var restAnswered = false
+    /// Left over from a room that was switched off: a fan's light goes off with it.
+    var wholeOff = false
     var key: String { item.key }
 }
 
@@ -47,7 +49,9 @@ extension SceneRunner {
             guard case .power(let on) = action else { return [] }
             return (context.room(id: room.id)?.items ?? room.items).compactMap { item in
                 guard on || !context.isKeptOn(item) else { return nil }
-                return silentItem(item, after: roomMemberStatus(item, on: on), action: action)
+                var silent = silentItem(item, after: roomMemberStatus(item, on: on), action: action)
+                silent?.wholeOff = !on
+                return silent
             }
         case nil: return []
         }
@@ -70,7 +74,10 @@ extension SceneRunner {
     private func roomMemberStatus(_ item: HomeItem, on: Bool) -> SceneStepStatus {
         switch item {
         case .device(let row):
-            guard context.isOn(item) != on else { return .done }
+            if context.powerIsOn(item) == on {
+                // Off, but the fan's own light is not, or did not say.
+                return on || context.isAllOff(item) ? .done : .unconfirmed
+            }
             switch context.deviceModel(row)?.tapResult {
             case .didNotRespond?: return .failed(.noResponse)
             case .sentNotConfirmed?: return .unconfirmed
@@ -169,11 +176,18 @@ extension SceneRunner {
             let ready = all.filter { silent.lights.contains($0.id) && $0.isControllable }
             if ready.isEmpty { return (nil, silent) }
             if ready.count < all.count { return await retryLights(ready, of: silent, action: action) }
-        } else if sent, alreadyShows(item, action) {
+        } else if sent, silent.wholeOff ? context.isAllOff(item) : alreadyShows(item, action) {
             return (.done, nil)
         }
-        let status = await execute(action, on: .item(item), toolbox: toolbox)
-        return (status, silentItem(item, after: status, action: action))
+        let status: SceneStepStatus
+        if silent.wholeOff, case .device = item {
+            status = self.status(await toolbox.setPower(.item(item), on: false, withLight: true), target: .item(item))
+        } else {
+            status = await execute(action, on: .item(item), toolbox: toolbox)
+        }
+        var still = silentItem(item, after: status, action: action)
+        still?.wholeOff = silent.wholeOff
+        return (status, still)
     }
 
     /// The earlier write landed after all (read just now by `reachable`).

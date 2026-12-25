@@ -21,15 +21,13 @@ extension DeviceStore.BriturnState {
 extension DeviceStore {
     /// Brightness percent a card should show: live channels while ON; while
     /// OFF the last ON level (falling back to the channels when never seen on).
-    /// An ON light with every channel zero reported its power alone (a Bluetooth
-    /// advert): its last ON level, or nil when it never reported one, not 0.
+    /// Every channel zero is no level (an off light, or a Bluetooth advert that
+    /// carries the power alone): the last ON level, or nil when there is none, not 0.
     public func briturnDisplayBrightness(_ id: String) -> Double? {
         guard let state = briturnStatus[id] else { return nil }
-        if state.on {
-            let level = state.channelBrightnessPercent
-            return level > 0 ? level : lastOnBrightness[id]
-        }
-        return lastOnBrightness[id] ?? state.channelBrightnessPercent
+        let level = state.channelBrightnessPercent
+        let reported = level > 0 ? level : nil
+        return state.on ? reported ?? lastOnBrightness[id] : lastOnBrightness[id] ?? reported
     }
 
     /// What a details panel mirrors for `ids`. `source` is the light whose colour it shows: a

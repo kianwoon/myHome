@@ -24,7 +24,8 @@ struct LitBrightnessBar: View {
     @State private var awaiting: [String] = []
     /// The lit lights last seen, for a drag, send or failure that outlasts them.
     @State private var lastCount = 0
-    @State private var lastAverage = LitBrightness.range.lowerBound
+    /// Nil while none of them reports a level.
+    @State private var lastAverage: Int?
 
     private struct Failure: Equatable {
         let release: Int
@@ -75,7 +76,7 @@ struct LitBrightnessBar: View {
     }
 
     private func card(_ lit: LitBrightness?) -> some View {
-        let shown = level ?? Double(lit?.average ?? lastAverage)
+        let shown = level ?? (lit.map(\.average) ?? lastAverage).map(Double.init)
         let count = lit?.ids.count ?? lastCount
         let problem = failure?.count
         return ViewThatFits(in: .horizontal) {
@@ -109,7 +110,7 @@ struct LitBrightnessBar: View {
         .accessibilityValue(Text(spokenValue(shown, count: count, problem: problem)))
         .accessibilityAdjustableAction { direction in
             let step = Double(layout.briturnHapticStepPercent)
-            let moved = shown + (direction == .increment ? step : -step)
+            let moved = (shown ?? Self.percentSpan.lowerBound) + (direction == .increment ? step : -step)
             level = min(max(moved, Self.percentSpan.lowerBound), Self.percentSpan.upperBound)
             send()
         }
@@ -201,10 +202,10 @@ struct LitBrightnessBar: View {
     }
 
     /// The percent, in the room the widest one needs.
-    private func percent(_ shown: Double) -> some View {
+    private func percent(_ shown: Double?) -> some View {
         ZStack(alignment: .trailing) {
             percentText(Self.percentSpan.upperBound).hidden()
-            percentText(shown)
+            if let shown { percentText(shown) } else { Text("tile.levelUnknown") }
         }
         .font(GlowTheme.font(tile.nameSize, .semibold))
         .monospacedDigit()
@@ -215,8 +216,8 @@ struct LitBrightnessBar: View {
         Text(value / Self.percentSpan.upperBound, format: .percent.precision(.fractionLength(0)))
     }
 
-    private func slider(_ shown: Double) -> some View {
-        GlowSlider(value: Binding(get: { shown }, set: { level = $0 }), range: Self.percentSpan,
+    private func slider(_ shown: Double?) -> some View {
+        GlowSlider(value: Binding(get: { shown ?? Self.percentSpan.lowerBound }, set: { level = $0 }), range: Self.percentSpan,
                    label: "litBrightness.title", step: layout.briturnHapticStepPercent,
                    onBegin: {
                        dragging = true
@@ -240,8 +241,9 @@ struct LitBrightnessBar: View {
         return GlowTheme.typeColour(type, in: layout.typeColours)
     }
 
-    private func spokenValue(_ shown: Double, count: Int, problem: Int?) -> String {
-        let percent = String(localized: "litBrightness.a11y.percent \(Int(shown.rounded()))")
+    private func spokenValue(_ shown: Double?, count: Int, problem: Int?) -> String {
+        let percent = shown.map { String(localized: "litBrightness.a11y.percent \(Int($0.rounded()))") }
+            ?? String(localized: "tile.unknown")
         let lights = String(localized: "rooms.contents.lights \(count)")
         let value = String(localized: "rooms.contents.join \(percent) \(lights)")
         let status: String

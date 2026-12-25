@@ -266,7 +266,7 @@ struct SceneRunner {
         }
     }
 
-    private func status(_ outcome: HomeToolbox.PowerOutcome, target: HomeTarget) -> SceneStepStatus {
+    func status(_ outcome: HomeToolbox.PowerOutcome, target: HomeTarget) -> SceneStepStatus {
         switch outcome {
         case .done: return .done
         // Some of a room moved: sent, not confirmed.

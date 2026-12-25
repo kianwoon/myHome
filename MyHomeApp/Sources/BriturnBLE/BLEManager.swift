@@ -193,9 +193,10 @@ public final class BLEManager: NSObject, ObservableObject {
     }
 
     /// Local echo suppression is the STORE's job; this reports the latest
-    /// wire state so the store can reconcile.
+    /// wire state so the store can reconcile. Read from the core, so it is at least as new as
+    /// `lastState(for:)`; the published `states` can trail that time by a batch.
     public func state(for id: String) -> BriturnState? {
-        states[id]
+        core.latestState(for: id)
     }
 
     /// True when this run has discovered a peripheral for `id` (stale persisted entries are not live).
@@ -209,6 +210,9 @@ public final class BLEManager: NSObject, ObservableObject {
 
     /// When the latest advert for `id` was heard this run (nil if never).
     public func lastAdvert(for id: String) -> Date? { core.lastAdvert(for: id) }
+
+    /// When `id` last told its state this run (nil if never); an advert that did not does not count.
+    public func lastState(for id: String) -> Date? { core.lastState(for: id) }
 
     /// Starts keeping the signal strength of every advert heard, per light id (a light's `rssi`
     /// above is fixed at first sight). Needs the scan to be running; connects to nothing.

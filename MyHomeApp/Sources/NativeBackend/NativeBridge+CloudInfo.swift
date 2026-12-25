@@ -51,8 +51,11 @@ extension NativeBridge {
     /// effort: no account, a failed call or a list without such data leaves the key out, and the
     /// reply is otherwise unchanged. The report is a separate fact from online or offline.
     private func cloudReports(ids: [String]) async -> TuyaJSONObject? {
-        let dpId = config.bridge.defaultDPId
-        guard case .value(let all) = await cloud({ try await $0.deviceReports(powerDpId: dpId) }) else { return nil }
+        let usual = config.bridge.defaultDPId
+        let fans = Dictionary(entries().compactMap { entry in
+            entry.id.flatMap { id in entry.fanPowerDpId.map { (id, $0) } }
+        }, uniquingKeysWith: { first, _ in first })
+        guard case .value(let all) = await cloud({ try await $0.deviceReports(powerDpId: { fans[$0] ?? usual }) }) else { return nil }
         var reports = TuyaJSONObject()
         for id in ids {
             guard let report = all[id] else { continue }

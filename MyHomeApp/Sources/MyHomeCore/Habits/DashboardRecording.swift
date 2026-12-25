@@ -23,7 +23,7 @@ public extension DeviceController {
     /// A generic spec-driven dp write: only the dps that mean a semantic
     /// command (power, work mode) are recorded; anything else is not a habit.
     func recordDashboardDps(_ device: Device, dpId: String, code: String?, value: DPSValue) {
-        if dpId == CapabilityMap.Tuya.powerDp, let on = value.boolValue {
+        if dpId == CapabilityMap.powerDp(profile(for: device)), let on = value.boolValue {
             recordDashboard(.power(on), device: device)
         } else if let code, CapabilityMap.Tuya.modeCodes.contains(code.lowercased()), let mode = value.stringValue {
             recordDashboard(.mode(mode), device: device)

@@ -136,7 +136,7 @@ struct MenuContentView: View {
                 store.briturnStatus[$0.id]?.on == true
             }
         case .device(let device):
-            return store.power(for: device) ?? false
+            return store.homeIsOn(device)
         }
     }
 
@@ -257,7 +257,9 @@ struct DeviceRow: View {
             switch store.tuyaTileStatus(device) {
             case .words(let text): return text
             case .power(let text, let live):
+                if let light = store.onlyLightOnText(device) { return light }
                 if !live { return text }
+                if store.ownLightIsOn(device) { return "\(text) · light on" }
                 if device.kind == .plug, let watts = state.wattsText { return watts }
                 return text
             }

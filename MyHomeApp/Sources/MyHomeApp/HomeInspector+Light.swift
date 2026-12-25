@@ -37,7 +37,7 @@ struct InspectorLightSections: View {
         Section("Light") {
             LabeledContent("Brightness") {
                 HStack(spacing: 8) {
-                    Slider(value: userBrightness, in: 0...100) { isDragging in
+                    Slider(value: userBrightness, in: LitBrightness.sliderRange) { isDragging in
                         dragging = isDragging
                         if !isDragging { applyBrightness() }
                     }
@@ -139,7 +139,7 @@ struct InspectorLightSections: View {
         if dragging || Date().timeIntervalSince(lastEdit) < Self.holdOff { return }
         let reading = store.briturnPanelReading(members.map(\.id))
         levelKnown = reading.level != nil
-        brightness = reading.level ?? 0
+        brightness = reading.level ?? LitBrightness.sliderRange.lowerBound
         guard let s = reading.source else { return }
         isSyncing = true
         if reading.coloured {

@@ -33,18 +33,20 @@ public struct LitLight: Equatable, Sendable {
 public struct LitBrightness: Equatable, Sendable {
     /// The slider's range. Its floor is above 0, because brightness 0 can switch a light off.
     public static let range = 1...100
+    /// The same range for every light's own brightness slider: a level never switches a light off.
+    public static let sliderRange = Double(range.lowerBound)...Double(range.upperBound)
 
     /// The lights to set, in the caller's order; never empty.
     public let ids: [String]
-    /// The rounded average of the levels they report; the floor when none reports one.
-    public let average: Int
+    /// The rounded average of the levels they report; nil when none reports one.
+    public let average: Int?
 
     /// Nil when no light is on: there is nothing to set and the bar is hidden.
     public init?(_ lights: [LitLight]) {
         let lit = lights.filter { $0.isOn == true }
         guard !lit.isEmpty else { return nil }
         ids = lit.map(\.id)
-        average = LitLight.averageLevel(lit).map { Self.clamped(Int($0.rounded())) } ?? Self.range.lowerBound
+        average = LitLight.averageLevel(lit).map { Self.clamped(Int($0.rounded())) }
     }
 
     public static func clamped(_ percent: Int) -> Int {
@@ -102,4 +104,7 @@ public enum LitTuyaCodes {
     /// A light's own switch, also on a device that is something else first (a fan with a light).
     public static let lightSwitch = ["switch_led", "light"]
     public static let brightnessPrefix = "bright_value"
+    /// The motor's own switch on a fan light, whose first on/off datapoint is the light: this one is
+    /// the device's power, wherever it has one.
+    public static let fanPower = ["fan_switch"]
 }

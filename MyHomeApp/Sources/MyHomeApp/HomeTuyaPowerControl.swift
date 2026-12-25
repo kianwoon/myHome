@@ -10,6 +10,9 @@ struct TuyaPowerControl: View {
     let device: Device
     /// Smaller controls for the menu bar and rows.
     var compact = false
+    /// The panel lists a fan's light apart, so its switch is the fan's alone; elsewhere one switch
+    /// stands for both.
+    var powerOnly = false
 
     var body: some View {
         if store.isTrying(device) {
@@ -21,15 +24,15 @@ struct TuyaPowerControl: View {
             switch store.tuyaPower(device).controlStyle {
             case .toggle:
                 Toggle(store.displayTitle(for: device), isOn: Binding(
-                    get: { store.homeIsOn(device) },
-                    set: { on in Task { await store.dashboardPower(device, to: on) } }))
+                    get: { powerOnly ? store.power(for: device) == true : store.homeIsOn(device) },
+                    set: { on in Task { await store.dashboardPower(device, to: on, powerOnly: powerOnly) } }))
                     .labelsHidden()
                     .toggleStyle(.switch)
                     .controlSize(compact ? .mini : .small)
             case .onOffButtons:
                 HStack(spacing: 6) {
                     Button(ReachText(.turnOn).string) { Task { await store.dashboardPower(device, to: true) } }
-                    Button(ReachText(.turnOff).string) { Task { await store.dashboardPower(device, to: false) } }
+                    Button(ReachText(.turnOff).string) { Task { await store.dashboardPower(device, to: false, powerOnly: powerOnly) } }
                 }
                 .controlSize(compact ? .mini : .small)
             }

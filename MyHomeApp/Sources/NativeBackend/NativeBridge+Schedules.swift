@@ -153,8 +153,9 @@ extension NativeBridge {
     func scheduleInstruction(_ device: RosterEntry, on: Bool) -> TuyaTimerFunction {
         let spec = device.raw["spec"]?.objectValue
         var candidates: [TuyaJSONObject] = []
-        if let first = spec?["1"]?.objectValue { candidates.append(first) }
-        for member in spec?.members ?? [] where member.key != "1" {
+        let power = device.fanPowerDpId ?? config.bridge.defaultDPId
+        if let first = spec?[power]?.objectValue { candidates.append(first) }
+        for member in spec?.members ?? [] where member.key != power {
             if let declaration = member.value.objectValue { candidates.append(declaration) }
         }
         for declaration in candidates {

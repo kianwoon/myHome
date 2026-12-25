@@ -51,6 +51,7 @@ extension DeviceStore {
             case .words(let text): return text
             case .power(let text, let live):
                 if tuyaHasPower(device) {
+                    if let light = onlyLightOnText(device) { return light }
                     if !live { return text }
                     power = text
                 }
@@ -72,7 +73,7 @@ extension DeviceStore {
             return [power, state.watts.map { "\(DPSValue.format($0)) W" }].compactMap { $0 }.joined(separator: " · ")
         case .fan:
             let speed = state.fanSpeedKey == nil ? nil : "speed \(state.fanSpeed)"
-            return [power, speed, fanMode(state)].compactMap { $0 }.joined(separator: " · ")
+            return [power, speed, fanMode(state), ownLightIsOn(device) ? "light on" : nil].compactMap { $0 }.joined(separator: " · ")
         case .curtain:
             return positionText(device) ?? state.curtainAction?.capitalized ?? device.kind.label
         case .climate, .purifier:

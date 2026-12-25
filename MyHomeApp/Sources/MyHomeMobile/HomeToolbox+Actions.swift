@@ -57,8 +57,7 @@ extension HomeToolbox {
             supported += 1
             // Brightness 0 can switch a light off; a Keep-on group is left as it is.
             if request.brightness == 0, context.isKeptOn(.lights(group)) { continue }
-            // A brightness-bar send does not refuse the change: it goes out behind it.
-            guard !briturn.powerBlocked else { continue }
+            // Behind another command the change waits its turn and reports its own outcome.
             if await briturn.adjust(group, change) { applied += 1 }
         }
         return LightOutcome(applied: applied, supported: supported, errorCode: briturn.errorCode)

@@ -57,6 +57,18 @@ final class CapabilityMapTests: XCTestCase {
         XCTAssertEqual(CapabilityMap.levelPercent(profile, briturn: nil), 33)
     }
 
+    /// A fan light: its first switch is the light, so "turn off the fan" must not land on it.
+    func testFanLightPowerIsItsFanSwitch() {
+        let spec = ControlFixtures.spec(#"""
+        {"20": {"code": "switch_led", "type": "Boolean", "values": {}},
+         "60": {"code": "fan_switch", "type": "Boolean", "values": {}}}
+        """#)
+        let fan = ControlFixtures.device("fan2", name: "Hall Fan", category: "fsd", spec: spec)
+        let profile = ControlFixtures.profile(fan, dps: ["20": .bool(true), "60": .bool(true)])
+        XCTAssertEqual(CapabilityMap.plan(.power(false), for: profile), .success(.tuya(dpId: "60", value: .bool(false))))
+        XCTAssertEqual(profile.state.controlCapabilities.map(\.dpId), ["20"], "the master switch is not repeated")
+    }
+
     func testStringGearFanUsesDeclaredEnumWords() {
         let fan = ControlFixtures.device("fan2", name: "Bedroom Fan", category: "fs")
         let profile = ControlFixtures.profile(fan, dps: ["1": .bool(true), "2": .string("small")])

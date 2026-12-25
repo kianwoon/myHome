@@ -168,7 +168,7 @@ struct HomeBrightnessBar: View {
             }
             .lineLimit(1)
             .frame(width: CGFloat(metrics.wordsWidth), alignment: .leading)
-            HomeLevelSlider(value: Double(model.held ?? shown.average),
+            HomeLevelSlider(value: (model.held ?? shown.average).map(Double.init),
                             range: Double(LitBrightness.range.lowerBound)...Double(LitBrightness.range.upperBound),
                             width: nil, label: "Brightness of lights that are on",
                             spokenValue: { value in

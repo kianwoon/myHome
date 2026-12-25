@@ -206,7 +206,7 @@ let package = Package(
         ),
         .target(
             name: "NativeBackend",
-            dependencies: ["TuyaLocal", "BriturnLAN", "TuyaCloud", "TuyaOpenAPI", "TuyaBLE"],
+            dependencies: ["TuyaLocal", "BriturnLAN", "TuyaCloud", "TuyaOpenAPI", "TuyaBLE", "HomeReach"],
             path: "Sources/NativeBackend"
         ),
         .testTarget(

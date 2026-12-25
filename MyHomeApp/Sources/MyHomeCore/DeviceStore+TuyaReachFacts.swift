@@ -135,7 +135,7 @@ extension DeviceStore {
     /// A status or write answer from the device, as the store applies it: a power value is a read; an
     /// answer without one (a sensor, a speed-only echo) shows the LAN answered but changes no value.
     func noteTuyaStatus(_ id: String, decoded: [String: DPSValue], via: ReachPath, partial: Bool = false) {
-        if let power = decoded[Self.tuyaPowerDp]?.boolValue {
+        if let power = decoded[tuyaPowerDp(id: id)]?.boolValue {
             noteTuyaRead(id, power: power, via: via, reading: decoded, partial: partial)
             return
         }
@@ -213,6 +213,15 @@ extension DeviceStore {
     nonisolated static let millisecondsPerSecond: Double = 1000
     /// The data point every plain Tuya switch reports its power on (the same dp the writes use).
     nonisolated static let tuyaPowerDp = "1"
+
+    /// The data point of this device's power: a fan light's own fan switch, else the usual one.
+    func tuyaPowerDp(_ device: Device) -> String {
+        device.spec?.first { LitTuyaCodes.fanPower.contains($0.value.code) }?.key ?? Self.tuyaPowerDp
+    }
+
+    func tuyaPowerDp(id: String) -> String {
+        devices.first { $0.id == id }.map(tuyaPowerDp) ?? Self.tuyaPowerDp
+    }
 
     // MARK: - Decision log
 

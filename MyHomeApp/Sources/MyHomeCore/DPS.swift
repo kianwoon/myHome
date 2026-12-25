@@ -1,5 +1,6 @@
 // baseline-guard:allow new source file, no prior baseline
 import Foundation
+import HomeReach
 
 /// Loose value for anything the device reports in a DPS map.
 ///
@@ -165,10 +166,11 @@ public struct DeviceState {
         return dps[dpId]?.doubleValue
     }
 
-    /// Controls rendered from the spec. dp 1 is the card's master power
-    /// toggle, so it is not repeated here.
+    /// Controls rendered from the spec. The card's master power toggle (a fan
+    /// light's fan switch, else dp 1) is not repeated here.
     public var controlCapabilities: [Capability] {
-        capabilities.filter { $0.isInteractive && $0.dpId != "1" }
+        let master = capabilities.first { LitTuyaCodes.fanPower.contains($0.code) }?.dpId ?? "1"
+        return capabilities.filter { $0.isInteractive && $0.dpId != master }
     }
 
     public func isDeclared(_ key: String?) -> Bool {

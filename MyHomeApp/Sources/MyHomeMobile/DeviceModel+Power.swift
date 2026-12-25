@@ -25,6 +25,30 @@ extension DeviceModel {
         return await set(dpId: control.dpId, value: .bool(value))
     }
 
+    /// The light of a device that is something else first (a ceiling fan): its own switch, apart from
+    /// `powerControl`. Nil when it has none.
+    private var ownLightDp: String? {
+        guard let power = powerControl else { return nil }
+        return controls.first { LitTuyaCodes.lightSwitch.contains($0.code) && $0.dpId != power.dpId }?.dpId
+    }
+
+    /// Whether that light is on, only while its reading is current.
+    var lightIsOn: Bool? { ownLightDp.flatMap { isWriting($0) ? nil : currentBool($0) } }
+
+    /// On when the device or its own light is: what tiles, counts and "On now" show.
+    var anyOn: Bool? { lightIsOn == true ? true : isOn }
+
+    /// Whether it has a light of its own with no current reading.
+    var ownLightIsUnknown: Bool { ownLightDp != nil && lightIsOn == nil }
+
+    /// Switches off the device's own light, then its power, each unless it is live off: one with no
+    /// current reading may well be on.
+    func setAllOff() async {
+        guard !blocksPower else { return }
+        if lightIsOn != false, let ownLightDp { await set(dpId: ownLightDp, value: .bool(false)) }
+        if isOn != false { await setPower(false) }
+    }
+
     /// Flips a live value; with no live value there is nothing to flip (R4: an unconfirmed device
     /// is never toggled blind), so it does nothing and returns nil.
     @discardableResult

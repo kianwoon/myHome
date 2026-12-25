@@ -65,13 +65,13 @@ extension TuyaCloudClient {
 
     /// {device id: last report} from the same list call as `deviceOnline`: the device's last
     /// data report (`dpMaxTime`) and the power value the cloud kept. A device whose list entry
-    /// carries neither is left out.
-    public func deviceReports(powerDpId: String) async throws -> [String: TuyaCloudReport] {
+    /// carries neither is left out. `powerDpId` names the power data point of a device id.
+    public func deviceReports(powerDpId: @Sendable (String) -> String) async throws -> [String: TuyaCloudReport] {
         let devices = try await withSessionRetry { try await rawDevices() }
         var mapping: [String: TuyaCloudReport] = [:]
         for device in devices {
             guard let id = device["devId"]?.stringValue, !id.isEmpty,
-                  let report = TuyaCloudReport.parse(device, powerDpId: powerDpId) else { continue }
+                  let report = TuyaCloudReport.parse(device, powerDpId: powerDpId(id)) else { continue }
             mapping[id] = report
         }
         return mapping

@@ -1,4 +1,5 @@
 import BriturnCloud
+import HomeReach
 import SwiftUI
 
 /// What a light page controls: one group or one light, by id so the page keeps
@@ -26,7 +27,9 @@ struct BriturnLightPage: View {
 
     enum Mode: Hashable { case white, colour }
 
-    @State private var brightness = Double(BriturnControlRange.percent.upperBound)
+    @State private var brightness = LitBrightness.sliderRange.lowerBound
+    /// False until the light reports a level or the user sets one: a dash is shown, not a number.
+    @State private var levelKnown = false
     @State private var cct = BriturnLightPage.cctMidpoint
     @State private var hue = 0.0
     @State private var saturation = 0.0
@@ -101,9 +104,7 @@ struct BriturnLightPage: View {
     private func powerButton(_ subject: Subject) -> some View {
         let size = GlowTheme.metrics.controls.roundSize
         let on = subject.isOn
-        return Button {
-            Task { await subject.power(!subject.isOn) }
-        } label: {
+        return Button { switchPower(subject) } label: {
             Image(systemName: "power")
                 .font(GlowTheme.font(m.backGlyph, .heavy))
                 .foregroundStyle(Color.glow(on ? .litInk : .textMuted))
@@ -136,7 +137,7 @@ struct BriturnLightPage: View {
                 .padding(.top, m.levelTopSpacing)
             LightLamp(tint: tint(subject), isOn: subject.isOn, level: brightness) {
                 guard subject.canPower, !model.powerBlocked else { return }
-                Task { await subject.power(!subject.isOn) }
+                switchPower(subject)
             }
             .padding(.top, m.lampTopSpacing)
             .accessibilityLabel("briturn.control.power")
@@ -154,7 +155,8 @@ struct BriturnLightPage: View {
     /// card (`embedded`), so a level or colour change is sent by the one set of seed, debounce and
     /// dispatch code.
     @ViewBuilder private func sliderAndTone(_ subject: Subject, _ layout: HomeLayout) -> some View {
-        GlowSlider(value: $brightness, range: Double(BriturnControlRange.percent.lowerBound)...Double(BriturnControlRange.percent.upperBound),
+        GlowSlider(value: Binding(get: { brightness }, set: { brightness = $0; levelKnown = true }),
+                   range: LitBrightness.sliderRange,
                    label: "briturn.control.brightness", step: layout.briturnHapticStepPercent,
                    onBegin: begin, onEnd: { release(tone: false) })
             .frame(width: embedded ? nil : m.sliderWidth)
@@ -211,7 +213,15 @@ struct BriturnLightPage: View {
     }
 
     private func levelText(_ subject: Subject) -> String {
-        subject.isOn ? level.formatted(.percent.precision(.fractionLength(0))) : String(localized: "light.off")
+        guard subject.isOn else { return String(localized: "light.off") }
+        return levelKnown ? level.formatted(.percent.precision(.fractionLength(0))) : String(localized: "tile.levelUnknown")
+    }
+
+    /// A colour or white carries a level with it: full, while the light's own is unknown.
+    private func settleLevel() {
+        guard !levelKnown else { return }
+        brightness = LitBrightness.sliderRange.upperBound
+        levelKnown = true
     }
 
     /// The white presets and colour presets the light supports, and (folded) the continuous controls.
@@ -347,6 +357,7 @@ struct BriturnLightPage: View {
             pending?.cancel()
             pending = nil
             pendingTone = false
+            settleLevel()
             dispatch(newMode == .white ? whiteChange : colourChange)
         })
     }
@@ -356,6 +367,7 @@ struct BriturnLightPage: View {
         pending?.cancel()
         pending = nil
         pendingTone = false
+        settleLevel()
         switch swatch.kind {
         case .white(let temperature):
             cct = Double(temperature)
@@ -370,6 +382,15 @@ struct BriturnLightPage: View {
     }
 
     // MARK: - Sending
+
+    /// A level or colour still waiting to be sent is dropped: it would go out after the power
+    /// command, and could light the lamp again.
+    private func switchPower(_ subject: Subject) {
+        pending?.cancel()
+        pending = nil
+        pendingTone = false
+        Task { await subject.power(!subject.isOn) }
+    }
 
     /// A touch started: stop mirroring state and drop a send that was waiting.
     private func begin() {
@@ -393,6 +414,7 @@ struct BriturnLightPage: View {
             pendingTone = false
             pending = nil
             if withTone, let subject = subject {
+                settleLevel()
                 dispatch(activeMode(subject) == .white ? whiteChange : colourChange)
             } else {
                 dispatch(.brightness(levelPercent))
@@ -408,6 +430,8 @@ struct BriturnLightPage: View {
         Task {
             if await !subject.send(change) {
                 holdUntil = .distantPast
+                // What was set did not arrive, and the light never said its level.
+                if self.subject?.state?.brightnessPercent == nil { levelKnown = false }
                 seed()
             }
         }
@@ -416,7 +440,7 @@ struct BriturnLightPage: View {
     /// Mirrors the light's reported state into the controls.
     private func seed() {
         guard let state = subject?.state else { return }
-        if let reported = state.brightnessPercent { brightness = Double(reported) }
+        if let reported = state.brightnessPercent { brightness = Double(reported); levelKnown = true }
         if let reported = state.cctPercent { cct = Double(reported) }
         if state.hasColour {
             let picked = BriturnColour.hueSaturation(red: state.r, green: state.g, blue: state.b)

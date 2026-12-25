@@ -99,6 +99,8 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
     private var sharedLiveIDs: Set<String> = []
     private var sharedDiagnostics = BLEDiagnostics()
     private var sharedLastAdvert: [String: Date] = [:]
+    private var sharedStateAt: [String: Date] = [:]
+    private var sharedStates: [String: BriturnState] = [:]
     /// Signal strengths heard per light while a sampling window is open (nil = closed, nothing kept).
     private var sharedRSSISamples: [String: [Int]]?
 
@@ -156,6 +158,12 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
         defer { lock.unlock() }
         return body()
     }
+
+    /// The latest decoded state, stored together with its time (`lastState`), while the published
+    /// states follow in batches.
+    func latestState(for id: String) -> BriturnState? { locked { sharedStates[id] } }
+    /// When `id` last told its state, the same one again included.
+    func lastState(for id: String) -> Date? { locked { sharedStateAt[id] } }
 
     func hasPeripheral(id: String) -> Bool { locked { sharedLiveIDs.contains(id) } }
     /// The identity fields of the latest advert heard from `id` (nil when none parsed).
@@ -469,6 +477,11 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
 
     /// Records a decoded state; marks the batch dirty only on a real change.
     private func setState(_ id: String, _ state: BriturnState) {
+        let now = Date()
+        locked {
+            sharedStates[id] = state
+            sharedStateAt[id] = now
+        }
         guard states[id] != state else { return }
         states[id] = state
         statesDirty = true

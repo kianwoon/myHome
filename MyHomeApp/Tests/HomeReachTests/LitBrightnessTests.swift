@@ -21,7 +21,9 @@ final class LitBrightnessTests: XCTestCase {
         let lit = LitBrightness([light("a", true, nil), light("b", true, 30)])
         XCTAssertEqual(lit?.ids, ["a", "b"])
         XCTAssertEqual(lit?.average, 30)
-        XCTAssertEqual(LitBrightness([light("a", true, nil)])?.average, 1)
+        let silent = LitBrightness([light("a", true, nil)])
+        XCTAssertEqual(silent?.ids, ["a"])
+        XCTAssertNil(silent?.average, "no light reports a level: none is made up")
     }
 
     func testARememberedLevelCountsOnlyWhenNothingIsCurrent() {

@@ -472,17 +472,18 @@ final class BriturnModel: ObservableObject {
     /// optimistic: `control` re-reads the lights itself, and its returned
     /// states are what the rows show.
     private func adjust(_ targets: [BriturnRow], _ change: BriturnAdjustment, busy: String) async -> Bool {
-        if busyID != nil {
+        // A power command in flight: the change goes out after it instead of being refused.
+        while busyID != nil, !adjusting { await nextIdle() }
+        if adjusting {
             // Another adjustment is still on its way: keep the newest change
             // per light and send it when that one lands, so a quick second drag
-            // is not lost. A power command in flight still refuses it.
-            guard adjusting else { return false }
+            // is not lost. This caller waits for its own outcome: the send in
+            // flight says nothing about this change.
             let capable = targets.filter { $0.isControllable && change.isSupported(by: $0) }
-            // Behind a brightness-bar send this caller waits for its own outcome: that send's
-            // result says nothing about this change.
-            let tally = busyID == Self.litBusyID ? LitTally(Set(capable.map(\.id))) : nil
+            guard !capable.isEmpty else { return false }
+            let tally = LitTally(Set(capable.map(\.id)))
             enqueue(capable, change, litOnly: false, busy: busy, tally: tally)
-            return (await tally?.failures() ?? 0) == 0
+            return await tally.failures() == 0
         }
         adjusting = true
         defer { adjusting = false }
@@ -881,7 +882,8 @@ final class BriturnModel: ObservableObject {
     /// (`BriturnAdvertPaint`). Not within the readback hold-off of a
     /// command (an advert from before it can still be in flight).
     /// `cloudSilent`: the cloud just answered nothing for this light, so its
-    /// older cloud reading is stale and the advert may replace it.
+    /// older cloud reading is stale and the advert may replace it. So is a reading kept from the last
+    /// launch (`BriturnRow.stale`), which no cloud read has replaced yet.
     /// A power-only advert keeps the row's levels (`BriturnAdvertPaint.merged`).
     private func applyBLE(_ advert: BriturnState, to id: String, cloudSilent: Bool = false) {
         guard let index = rows.firstIndex(where: { $0.id == id }) else { return }
@@ -894,7 +896,8 @@ final class BriturnModel: ObservableObject {
         let heardSinceCommand = wrote.map { wrote in ble?.heardAt(for: id).map { $0 > wrote } ?? false } ?? true
         guard BriturnAdvertPaint.shouldPaint(advert: state, shown: row.isOn, reading: row.state,
                                              readingViaBLE: row.stateViaBLE, cloudOnline: row.device.online,
-                                             cloudSilent: cloudSilent, heardSinceCommand: heardSinceCommand) else { return }
+                                             cloudSilent: cloudSilent || row.stale,
+                                             heardSinceCommand: heardSinceCommand) else { return }
         litUnread.remove(id)
         rows[index].state = state
         rows[index].stateViaBLE = true
@@ -924,8 +927,9 @@ final class BriturnModel: ObservableObject {
 
     /// Optimistic update, one send for all `targets`, then confirm.
     private func set(_ targets: [BriturnRow], to value: Bool, busy: String) async {
-        // A brightness-bar send is not a power command: the tap waits for it instead of being lost.
-        if busyID == Self.litBusyID {
+        // Another command in flight (a level, a colour, another light's power): this one waits for it
+        // instead of being lost. Tiles are disabled meanwhile, so it comes from the voice or a scene.
+        if busyID != nil {
             if !value { dropLitBrightness(targets) }
             while busyID != nil { await nextIdle() }
         }

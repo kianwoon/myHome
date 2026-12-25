@@ -95,20 +95,52 @@ extension DeviceStore {
         return LitTuyaCodes.lightSwitch.lazy.compactMap { code in booleans.first { $0.code == code } }.first?.dpId
     }
 
+    /// Its own reading, not the device's power: the light may be on while the fan is off, and a
+    /// light whose switch is not the usual power data point is judged the same way. An "off" just
+    /// made here is in the current values before any device has reported it, and wins.
+    private func litSwitchIsOn(_ device: Device, dpId: String) -> Bool? {
+        guard case .live(let on, _) = tuyaSwitch(device, dpId: dpId) else { return nil }
+        return on && dps(for: device)[dpId]?.boolValue != false
+    }
+
+    /// The switch of the light in a device that is something else first (a ceiling fan), on or off;
+    /// nil when it has none.
+    private func litOwnLight(_ device: Device) -> String? {
+        guard isPlainTuya(device), device.kind != .light, tuyaHasPower(device),
+              let dpId = litOwnSwitch(device), dpId != tuyaPowerDp(device) else { return nil }
+        return dpId
+    }
+
+    /// Whether a fan's own light is on, whatever the fan does.
+    public func ownLightIsOn(_ device: Device) -> Bool {
+        litOwnLight(device).map { litSwitchIsOn(device, dpId: $0) == true } ?? false
+    }
+
+    /// Whether a fan has a light of its own with no current reading.
+    func ownLightIsUnknown(_ device: Device) -> Bool {
+        litOwnLight(device).map { litSwitchIsOn(device, dpId: $0) == nil } ?? false
+    }
+
+    /// Switches a device off with its own light; true when everything took it. A light with no current
+    /// reading is told too, as the device itself is: it may well be on.
+    public func turnAllOff(_ device: Device) async -> Bool {
+        var ok = true
+        if let dpId = litOwnLight(device), litSwitchIsOn(device, dpId: dpId) != false {
+            ok = await setDps(device, [dpId: false], optimistic: [dpId: .bool(false)])
+            if case .live(false, _) = tuyaPower(device) { return ok }
+        }
+        // A device whose spec has no power switch at all gets no write to one.
+        if isPlainTuya(device), let spec = device.spec, spec[tuyaPowerDp(device)] == nil { return ok }
+        return await toggle(device, to: false) && ok
+    }
+
     private func litTuyaLight(_ device: Device) -> LitLight? {
         guard isPlainTuya(device), isTuyaReachable(device),
               let level = litBrightnessCapability(device),
               let low = level.minValue, let high = level.maxValue, low <= high else { return nil }
         let isOn: Bool?
         if let dpId = litOwnSwitch(device) {
-            // Its own reading, not the device's power: the light may be on while the fan is off, and a
-            // light whose switch is not the usual power data point is judged the same way. An "off" just
-            // made here is in the current values before any device has reported it, and wins.
-            if case .live(let on, _) = tuyaSwitch(device, dpId: dpId) {
-                isOn = on && dps(for: device)[dpId]?.boolValue != false
-            } else {
-                isOn = nil
-            }
+            isOn = litSwitchIsOn(device, dpId: dpId)
         } else if device.kind == .light {
             isOn = power(for: device)
         } else {

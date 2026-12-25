@@ -1,4 +1,5 @@
 import Foundation
+import HomeReach
 import TuyaCloud
 import TuyaLocal
 
@@ -22,6 +23,14 @@ public struct RosterEntry: Sendable, Equatable, CustomStringConvertible, CustomD
     }
 
     public var id: String? { raw["id"]?.stringValue }
+
+    /// The data point of a fan light's own fan switch, its power; nil for every other device, whose
+    /// power is the usual data point.
+    var fanPowerDpId: String? {
+        raw["spec"]?.objectValue?.members.first {
+            $0.value.objectValue?["code"]?.stringValue.map(LitTuyaCodes.fanPower.contains) ?? false
+        }?.key
+    }
 
     /// The Tuya account listed this device at the last sync.
     public var isCloudListed: Bool { raw["cloud"]?.boolValue == true }

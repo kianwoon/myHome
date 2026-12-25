@@ -101,6 +101,25 @@ final class BridgeScheduleSpecTests: XCTestCase {
         XCTAssertEqual(body.aliasName, "Wake")
     }
 
+    /// A fan light: its schedule and its cloud report are about its fan switch, not the light before it.
+    func testFanLightScheduleAndReportUseItsFanSwitch() async throws {
+        let rig = try signedInRig()
+        func toggle(_ code: String) -> TuyaDPSpec {
+            TuyaDPSpec(code: code, type: "Boolean", values: .object(TuyaJSONObject()), access: "rw", name: code)
+        }
+        rig.cloud.specs = ["p1": TuyaProductSpec(spec: ["20": toggle("switch_led"), "60": toggle("fan_switch")],
+                                                 codes: ["switch_led": "20", "fan_switch": "60"])]
+        _ = try await rig.send(["cmd": "specs"])
+        _ = try await rig.send(["cmd": "schedadd", "id": "dev1", "name": "Wake", "days": [1, 1, 1, 1, 1, 0, 0],
+                                "time": "07:30", "on": true])
+        let sent = try XCTUnwrap(rig.cloud.addedBodies.first?.instruct.first)
+        XCTAssertTrue("\(sent)".contains("fan_switch"), "\(sent)")
+        rig.cloud.online = ["dev1": true]
+        rig.cloud.reports = ["dev1": TuyaCloudReport(lastReportMilliseconds: 5, power: true)]
+        _ = try await rig.send(["cmd": "cloudstatus"])
+        XCTAssertEqual(rig.cloud.reportPowerDpIds, ["dev1": "60"])
+    }
+
     func testSchedEditVerifiesByReadBack() async throws {
         let rig = try signedInRig()
         rig.cloud.timerQueue = [try timerEntries(), try timerEntries(time: "08:15")]

@@ -21,6 +21,10 @@ extension HomeContext {
                 guard hasLiveReading(row) else { return reachText ?? String(localized: "tile.controls") }
                 return positionText(item, layout: layout) ?? String(localized: "tile.controls")
             }
+            // A fan whose own light is on (a live value) says so.
+            if model.lightIsOn == true {
+                return model.isOn == true ? String(localized: "tile.onLightOn") : String(localized: "tile.lightOn")
+            }
             return reachText ?? String(localized: "tile.unknown")
         case .lights(let group):
             // One short status, by priority: a light that cannot be reached ("Offline", "1 of 2 offline"),

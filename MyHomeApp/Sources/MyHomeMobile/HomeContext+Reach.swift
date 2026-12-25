@@ -46,7 +46,8 @@ extension HomeContext {
     func tileTapAction(_ item: HomeItem) -> TileTapAction {
         if case .device(let row) = item {
             guard let model = deviceModel(row), model.powerControl != nil else { return .openDetails }
-            return model.reach.power.tileTapAction
+            // A fan's light that is live on can be switched off, whatever is known of the fan.
+            return model.lightIsOn == true ? .toggle : model.reach.power.tileTapAction
         }
         return canToggle(item) ? .toggle : .openDetails
     }
@@ -64,10 +65,11 @@ extension HomeContext {
     }
 
     /// How many Tuya devices of `items` have no live power value (counted as unknown, never as off).
-    func unknownCount(_ items: [HomeItem]) -> Int {
+    /// `withLight` counts a fan that is off while its own light has none, too.
+    func unknownCount(_ items: [HomeItem], withLight: Bool = false) -> Int {
         items.filter { item in
             guard case .device(let row) = item, let model = deviceModel(row), model.powerControl != nil else { return false }
-            return model.reach.power.countsAsUnknown
+            return model.reach.power.countsAsUnknown || (withLight && model.isOn == false && model.ownLightIsUnknown)
         }.count
     }
 
