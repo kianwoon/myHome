@@ -319,7 +319,7 @@ struct SceneRunner {
         case .boolean: return value.boolValue != nil
         case .choice(let options): return value.stringValue.map(options.contains) ?? false
         case .number(let range): return value.numberValue.map { $0 >= Double(range.min) && $0 <= Double(range.max) } ?? false
-        case .text: return false
+        case .text, .autoOff: return false
         }
     }
 

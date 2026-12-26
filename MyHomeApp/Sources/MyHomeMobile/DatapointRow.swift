@@ -1,3 +1,4 @@
+import PlugTimer
 import SwiftUI
 import TuyaCloud
 
@@ -26,6 +27,15 @@ struct DatapointRow: View {
                 .disabled(disabled)
         case .choice(let options):
             choice(options)
+        case .number(let range) where Countdown.isSeconds(code: control.code, unit: range.unit):
+            TimerRow(title: control.label, rule: .countdown(maxSeconds: range.max),
+                     current: current?.numberValue.map { Int($0.rounded()) }) { seconds in
+                Task { await model.set(dpId: control.dpId, value: .int(seconds)) }
+            }
+        case .autoOff:
+            AutoOffRows(encoded: current?.stringValue) { setting in
+                Task { await model.set(dpId: control.dpId, value: .string(setting.base64)) }
+            }
         case .number(let range):
             ValueSetRow(label: control.label, range: range,
                         raw: current?.numberValue.map { Int($0.rounded()) }, disabled: disabled) { raw in

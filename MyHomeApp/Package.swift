@@ -62,7 +62,10 @@ let package = Package(
         .library(name: "DayNight", targets: ["DayNight"]),
         // Reach model (Foundation only, pure): what a device's reachability facts mean (state, power
         // knowledge, tap outcome) and the one wording table for it. Shared by Mac, iPhone and iPad.
-        .library(name: "HomeReach", targets: ["HomeReach"])
+        .library(name: "HomeReach", targets: ["HomeReach"]),
+        // Smart-plug timers (Foundation only, pure): the auto-off setting, countdown rules, and the
+        // lengths a person may set. Shared by Mac, iPhone and iPad.
+        .library(name: "PlugTimer", targets: ["PlugTimer"])
     ],
     dependencies: [
         // Offline speech-to-text, the same engine stack the Pop app ships:
@@ -90,6 +93,7 @@ let package = Package(
                 "DayNight",
                 "HomeReach",
                 "HomeSync",
+                "PlugTimer",
                 // The Swift bridge, the app's only backend (HomeBridgeFactory).
                 "NativeBackend",
                 .product(name: "sherpa-onnx", package: "sherpa-onnx"),
@@ -189,6 +193,15 @@ let package = Package(
             name: "HomeReachTests",
             dependencies: ["HomeReach"],
             path: "Tests/HomeReachTests"
+        ),
+        .target(
+            name: "PlugTimer",
+            path: "Sources/PlugTimer"
+        ),
+        .testTarget(
+            name: "PlugTimerTests",
+            dependencies: ["PlugTimer"],
+            path: "Tests/PlugTimerTests"
         ),
         .testTarget(
             name: "TuyaBLETests",

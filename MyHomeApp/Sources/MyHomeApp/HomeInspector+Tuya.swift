@@ -63,15 +63,13 @@ private struct InspectorSettingRow: View {
     /// The action option waiting for the owner's confirmation.
     @State private var pendingOption: String?
 
-    private static let countdownPresets: [Int] = [0, 900, 1800, 3600, 7200, 14400, 28800]
-    private static let inchingPresets: [Int] = [60, 300, 600, 900, 1800, 3600]
-
     var body: some View {
         Group {
             switch capability.kind {
             case .boolean: boolRow
             case .enumeration: enumRow
-            case .integer: capability.code.lowercased().contains("countdown") ? AnyView(countdownRow) : AnyView(numberRow)
+            case .integer:
+                if Countdown.isSeconds(code: capability.code, unit: capability.unit) { countdownRow } else { numberRow }
             case .other: if capability.isInching { inchingRow }
             }
         }
@@ -149,21 +147,14 @@ private struct InspectorSettingRow: View {
 
     // MARK: Numbers
 
-    /// Countdown dps are seconds: a preset menu, never a stepped slider.
+    /// Countdown dps are seconds: a timer menu, never a stepped slider.
     private var countdownRow: some View {
-        let current = max(0, state.dps[capability.dpId]?.intValue ?? 0)
-        let options = Self.countdownPresets.contains(current) ? Self.countdownPresets : Self.countdownPresets + [current]
-        return Picker(capability.displayName, selection: Binding(
-            get: { current },
-            set: { seconds in
-                Task {
-                    await store.setDps(device, [capability.dpId: seconds],
-                                       optimistic: [capability.dpId: .number(Double(seconds))])
-                }
-            }
-        )) {
-            ForEach(options, id: \.self) { seconds in
-                Text(seconds == 0 ? "Off" : InchingSetting.durationLabel(seconds)).tag(seconds)
+        InspectorTimerRow(title: Countdown.title(code: capability.code),
+                          current: max(0, state.dps[capability.dpId]?.intValue ?? 0),
+                          rule: .countdown(maxSeconds: Int(capability.maxValue ?? 0))) { seconds in
+            Task {
+                await store.setDps(device, [capability.dpId: seconds],
+                                   optimistic: [capability.dpId: .number(Double(seconds))])
             }
         }
     }
@@ -214,28 +205,17 @@ private struct InspectorSettingRow: View {
 
     @ViewBuilder
     private var inchingRow: some View {
-        let setting = state.dps[capability.dpId]?.stringValue.flatMap { InchingSetting(base64: $0) }
-        Toggle("Auto-off (inching)", isOn: Binding(
+        let reported = state.dps[capability.dpId]?.stringValue ?? ""
+        let setting = InchingSetting(base64: reported)
+        Toggle("Auto-off", isOn: Binding(
             get: { setting?.enabled ?? false },
-            set: { newValue in
-                var next = setting ?? InchingSetting(enabled: newValue, seconds: Self.inchingPresets[0])
-                next.enabled = newValue
-                writeInching(next)
-            }
+            set: { writeInching(.switched(setting, on: $0)) }
         ))
         .toggleStyle(.switch)
-        if let setting {
-            let options = Self.inchingPresets.contains(setting.seconds)
-                ? Self.inchingPresets : Self.inchingPresets + [setting.seconds]
-            Picker("Turn off after", selection: Binding(
-                get: { setting.seconds },
-                set: { seconds in
-                    var next = setting
-                    next.seconds = seconds
-                    writeInching(next)
-                }
-            )) {
-                ForEach(options, id: \.self) { Text(InchingSetting.durationLabel($0)).tag($0) }
+        .disabled(!InchingSetting.canReplace(reported))
+        if let setting, setting.seconds > 0 {
+            InspectorTimerRow(title: "Turn off after", current: setting.seconds, rule: .autoOff) {
+                writeInching(setting.lasting($0))
             }
             .disabled(!setting.enabled)
         } else {

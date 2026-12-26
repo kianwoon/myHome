@@ -91,7 +91,7 @@ struct ScheduleEditView: View {
         case .number(let range):
             ScheduleNumberRow(range: range, raw: value.numberValue.map { Int($0.rounded()) }) { value = .int($0) }
                 .id(control.dpId)
-        case .text:
+        case .text, .autoOff:
             EmptyView()
         }
     }
@@ -102,7 +102,7 @@ struct ScheduleEditView: View {
         case .boolean: return .bool(true)
         case .choice(let options): return .string(options.first ?? "")
         case .number(let range): return .int(range.min)
-        case .text: return .null
+        case .text, .autoOff: return .null
         }
     }
 
@@ -113,7 +113,7 @@ struct ScheduleEditView: View {
         case .choice(let options): return value.stringValue.map(options.contains) ?? false
         case .number(let range):
             return value.numberValue.map { Int($0.rounded()) >= range.min && Int($0.rounded()) <= range.max } ?? false
-        case .text: return false
+        case .text, .autoOff: return false
         }
     }
 

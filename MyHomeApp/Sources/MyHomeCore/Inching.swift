@@ -1,52 +1,10 @@
 // baseline-guard:allow new inching dp source, no prior baseline
 import Foundation
-
-/// Tuya "inching" (switch_inching): the plug turns itself off N seconds after
-/// every turn-on. Declared as a String dp holding base64 of 3 bytes per
-/// channel: byte 0 = enabled (1/0), bytes 1-2 = big-endian seconds. Bytes
-/// beyond the first channel (multi-gang plugs) are kept untouched on encode.
-public struct InchingSetting: Equatable {
-    public static let maxSeconds = 65535
-    private static let channelBytes = 3
-
-    public var enabled: Bool
-    public var seconds: Int
-    /// Bytes after the first channel, preserved verbatim.
-    private let trailing: [UInt8]
-
-    public init(enabled: Bool, seconds: Int) {
-        self.enabled = enabled
-        self.seconds = seconds
-        trailing = []
-    }
-
-    public init?(base64: String) {
-        guard let data = Data(base64Encoded: base64), data.count >= Self.channelBytes else { return nil }
-        let bytes = [UInt8](data)
-        enabled = bytes[0] != 0
-        seconds = Int(bytes[1]) << 8 | Int(bytes[2])
-        trailing = Array(bytes.dropFirst(Self.channelBytes))
-    }
-
-    public var base64: String {
-        let clamped = min(max(seconds, 0), Self.maxSeconds)
-        let head: [UInt8] = [enabled ? 1 : 0, UInt8(clamped >> 8), UInt8(clamped & 0xFF)]
-        return Data(head + trailing).base64EncodedString()
-    }
-}
+// The setting itself and the timer lengths, shared with the iOS app.
+@_exported import PlugTimer
 
 public extension InchingSetting {
-    /// Compact duration text shared by the countdown and inching menus
-    /// ("43 min", "1h 5m", "30 s").
-    static func durationLabel(_ seconds: Int) -> String {
-        let hours = seconds / 3600
-        let minutes = (seconds % 3600) / 60
-        if hours > 0 {
-            return minutes > 0 ? "\(hours)h \(minutes)m" : "\(hours)h"
-        }
-        if minutes > 0 { return "\(minutes) min" }
-        return "\(seconds) s"
-    }
+    static func durationLabel(_ seconds: Int) -> String { TimerDuration.text(seconds) }
 
     /// Seconds until the plug switches itself off. The plug does not report
     /// this, so it is derived from when we saw it turn on. nil when the plug
@@ -114,5 +72,5 @@ public struct PowerOnTracker {
 }
 
 public extension Capability {
-    var isInching: Bool { code.lowercased() == "switch_inching" }
+    var isInching: Bool { InchingSetting.isInching(code: code) }
 }

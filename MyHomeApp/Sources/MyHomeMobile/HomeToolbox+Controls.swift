@@ -78,7 +78,7 @@ extension HomeToolbox {
             fields["step"] = .number(Self.shown(range, range.step))
             if let unit = range.unit { fields["unit"] = .string(unit) }
             if let raw = current?.numberValue { fields["value"] = .number(Self.shown(range, Int(raw.rounded()))) }
-        case .text:
+        case .text, .autoOff:
             fields["kind"] = .string("text")
         }
         return .object(fields)
@@ -201,7 +201,7 @@ extension HomeToolbox {
                 return .failure(Refusal(token: "out_of_range", extra: bounds))
             }
             return .success(.int(raw))
-        case .text:
+        case .text, .autoOff:
             return .failure(Refusal(token: "read_only", extra: [:]))
         }
     }

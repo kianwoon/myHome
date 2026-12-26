@@ -112,6 +112,8 @@ targets:
         product: DayNight
       - package: MyHomeCore
         product: HomeReach
+      - package: MyHomeCore
+        product: PlugTimer
     settings:
       base:
         PRODUCT_NAME: MyHomeMobile

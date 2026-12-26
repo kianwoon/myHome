@@ -1,15 +1,19 @@
 import Foundation
+import PlugTimer
 import TuyaCloud
 
 /// One datapoint of a device as the page shows it, derived purely from the
 /// product spec: its type decides the control, its access mode decides whether
-/// the control is editable. Nothing is keyed on a code, device or product.
+/// the control is editable. Nothing is keyed on a device or product; the one kind a
+/// type cannot tell, a plug's timers, is recognised by the PlugTimer library.
 struct DatapointControl: Identifiable, Equatable {
     enum Kind: Equatable {
         case boolean
         /// Raw enum strings, in schema order.
         case choice([String])
         case number(TuyaValueRange)
+        /// A plug's auto-off setting (a String that holds a switch and a length).
+        case autoOff
         /// String, bitmap and anything the page cannot edit: shown read-only.
         case text
     }
@@ -39,7 +43,8 @@ struct DatapointControl: Identifiable, Equatable {
                            translations: [String: String] = [:]) -> [DatapointControl] {
         guard let spec = spec else { return [] }
         return spec.spec.compactMap { dpId, dp -> DatapointControl? in
-            let label = codeNames[dp.code] ?? ownerNames[dpId]
+            let timerName = Countdown.isSeconds(code: dp.code, unit: dp.valueRange?.unit) ? Countdown.title(code: dp.code) : nil
+            let label = codeNames[dp.code] ?? ownerNames[dpId] ?? timerName
                 ?? dp.label(readerLanguage: .reader, translations: translations)
             func make(_ kind: Kind, writable: Bool) -> DatapointControl {
                 DatapointControl(dpId: dpId, code: dp.code, label: label, kind: kind, writable: writable)
@@ -51,6 +56,7 @@ struct DatapointControl: Identifiable, Equatable {
                 return make(.choice(dp.enumOptions), writable: dp.isWritable)
             }
             if matches(valueType), let range = dp.valueRange { return make(.number(range), writable: dp.isWritable) }
+            if InchingSetting.isInching(code: dp.code), dp.isWritable { return make(.autoOff, writable: true) }
             return make(.text, writable: false)
         }
         .sorted { $0.dpId.localizedStandardCompare($1.dpId) == .orderedAscending }

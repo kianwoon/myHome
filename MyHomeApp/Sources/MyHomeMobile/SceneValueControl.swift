@@ -83,7 +83,7 @@ struct SceneValueControl: View {
                     set: { onChange(.datapoint(dpId: dpId, value: .int(range.snappedRaw(fromDisplay: $0)))) }),
                        in: range.displayMin...range.displayMax, step: range.displayStep)
             }
-        case .text:
+        case .text, .autoOff:
             EmptyView()
         }
     }

@@ -21,7 +21,7 @@ extension DeviceModel {
             return value.stringValue.map(TuyaDPSpec.readable)
         case .number(let range):
             return value.numberValue.map { range.formatted(raw: Int($0.rounded())) }
-        case .text:
+        case .text, .autoOff:
             if let flag = value.boolValue { return String(localized: flag ? "device.value.on" : "device.value.off") }
             if let text = value.stringValue { return text }
             if case .int(let number) = value { return String(number) }

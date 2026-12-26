@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import HomeReach
+import PlugTimer
 import TuyaCloud
 
 /// One boolean datapoint, derived purely from the product spec.
@@ -510,8 +511,9 @@ final class DeviceModel: ObservableObject {
         settings.home.actionCodes?[control.code] != nil
     }
 
-    /// Writable datapoints that are settable values: the ones a schedule or scene can set.
-    var settableDatapoints: [DatapointControl] { writableDatapoints.filter { !isAction($0) } }
+    /// Writable datapoints that are settable values: the ones a schedule or scene can set. Auto-off is a
+    /// standing setting of the plug, changed on its page only.
+    var settableDatapoints: [DatapointControl] { writableDatapoints.filter { !isAction($0) && $0.kind != .autoOff } }
 
     /// The readable current value of the status dp configured for an action; nil when none.
     func actionStatus(for control: DatapointControl) -> String? {
@@ -648,7 +650,7 @@ final class DeviceModel: ObservableObject {
             do { try await Task.sleep(for: .seconds(settings.statusConfirmDelaySeconds)) } catch { return .unread }
             guard latestWrite[dpId] == seq, let read = await fetchCloudValues(), latestWrite[dpId] == seq else { return .unread }
             latest = read
-            if let current = read[dpId], current.sameValue(as: value) {
+            if let current = read[dpId], took(dpId, sent: value, reported: current, by: deadline) {
                 adopt(read, own: dpId)
                 return .confirmed
             }
@@ -657,6 +659,17 @@ final class DeviceModel: ObservableObject {
         guard let latest else { return .unread }
         adopt(latest, own: dpId)
         return .stillOld
+    }
+
+    /// Whether the reported value shows that the device took the sent one. A countdown runs down from the
+    /// moment it is set, so it may read lower by the time since the tap (`deadline` is the tap budget after it).
+    private func took(_ dpId: String, sent: TuyaJSON, reported: TuyaJSON, by deadline: Date) -> Bool {
+        guard let control = datapoints.first(where: { $0.dpId == dpId }), case .number(let range) = control.kind,
+              Countdown.isSeconds(code: control.code, unit: range.unit),
+              let sentSeconds = sent.numberValue, let seconds = reported.numberValue
+        else { return reported.sameValue(as: sent) }
+        let elapsed = settings.reach.tapBudgetSeconds - deadline.timeIntervalSinceNow
+        return Countdown.shows(sent: Int(sentSeconds.rounded()), reported: Int(seconds.rounded()), elapsed: elapsed)
     }
 
     /// While the caller's task runs (the device page is open), re-reads status every
