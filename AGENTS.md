@@ -4,7 +4,7 @@ TinyTuya is a Python library to control Tuya-based WiFi smart devices over the l
 
 ## Quick Facts
 
-- **Language/support**: Python 3.7–3.14 (the CI matrix; 3.7 runs on `ubuntu-22.04` because newer runner images lack it). Do not use syntax newer than 3.7 (no walrus in hot paths reviewed for 3.7, no `match`, no 3.8+-only typing). Python 2 shims (`IS_PY2`, `from __future__`) are dead code — do not extend them; removing them is welcome.
+- **Language/support**: Python 3.7–3.14 (the CI matrix; 3.7 runs on `ubuntu-22.04`, 3.8 and 3.9 on `ubuntu-24.04`, because newer runner images lack them). Do not use syntax newer than 3.7 (no walrus in hot paths reviewed for 3.7, no `match`, no 3.8+-only typing). Python 2 shims (`IS_PY2`, `from __future__`) are dead code — do not extend them; removing them is welcome.
 - **Version source of truth**: `version_tuple` in `tinytuya/core/core.py`. Bump only as part of a release, together with a `RELEASE.md` entry.
 - **Dependencies**: `requests`, `colorama`, and exactly one AES backend (cryptography / PyCryptodome / pyaes / PyCrypto), auto-selected in `tinytuya/core/crypto_helper.py`. Do not add hard dependencies. Never import a crypto library outside `crypto_helper.py` — use `AESCipher`, and gate GCM-dependent features on `CRYPTOLIB_HAS_GCM`.
 
