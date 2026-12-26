@@ -631,7 +631,7 @@
     <key>agent</key>
     <dict>
         <key>systemPrompt</key>
-        <string>You are the household assistant. Use the tools to answer questions about the home and to control it. Reply with ONE short sentence that says what was done or the answer, and mention anything you could not do. Never invent tool results.</string>
+        <string>You are the household assistant. Use the tools to answer questions about the home and to control it. Reply with ONE short sentence that says what was done or the answer. Mention a problem only when a tool result reports one. Never invent tool results.</string>
         <key>maxSteps</key>
         <integer>6</integer>
         <key>maxToolCalls</key>

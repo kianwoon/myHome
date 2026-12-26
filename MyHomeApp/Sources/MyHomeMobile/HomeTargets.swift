@@ -1,4 +1,5 @@
 import Foundation
+import HomeAgent
 
 /// Something a spoken or typed name can point at: a device, a light group or a room.
 enum HomeTarget {
@@ -48,15 +49,17 @@ struct HomeTargets {
 
     func target(key: String) -> HomeTarget? { all.first { $0.key == key } }
 
-    /// Targets named `name` (case- and accent-insensitive): exact matches, or
-    /// when there are none, names that contain it. An item that only repeats
-    /// the name of the room it sits in is dropped in favour of the room.
+    /// Targets `name` points at (`SpokenNameMatch`: the name, part of it, or the
+    /// name said with its room). An item that only repeats the name of the room
+    /// it sits in is dropped in favour of the room.
     func find(name: String) -> [HomeTarget] {
-        let wanted = Self.fold(name)
-        guard !wanted.isEmpty else { return [] }
         let everything = all
-        var matches = everything.filter { Self.fold($0.name) == wanted }
-        if matches.isEmpty { matches = everything.filter { Self.fold($0.name).contains(wanted) } }
+        let candidates = everything.map { target -> SpokenNameMatch.Candidate in
+            var place: String?
+            if case .item(let item) = target { place = roomName(of: item) }
+            return SpokenNameMatch.Candidate(name: target.name, place: place)
+        }
+        let matches = SpokenNameMatch.indices(of: name, in: candidates).map { everything[$0] }
         let matchedRooms = matches.compactMap { target -> HomeRoom? in
             if case .room(let room) = target { return room }
             return nil
@@ -81,6 +84,6 @@ struct HomeTargets {
     }
 
     static func fold(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).trimmed
+        SpokenNameMatch.fold(text)
     }
 }

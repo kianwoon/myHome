@@ -30,6 +30,7 @@ final class DeviceResolverTests: XCTestCase {
 
     func testRoomNarrowsAKindQuery() {
         XCTAssertEqual(resolve("bedroom fan"), .single(devices[1]))
+        XCTAssertEqual(resolve("study room fan"), .single(devices[0]))
         XCTAssertEqual(resolve("fan", room: "bedroom"), .single(devices[1]))
     }
 
