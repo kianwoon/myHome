@@ -85,6 +85,14 @@ final class PlugTimerTests: XCTestCase {
         XCTAssertFalse(Countdown.shows(sent: 0, reported: 900, elapsed: 3))
     }
 
+    func testZeroNeverProvesACountdownButMayMeanItEnded() {
+        XCTAssertFalse(Countdown.shows(sent: 60, reported: 0, elapsed: 75))
+        XCTAssertTrue(Countdown.shows(sent: 60, reported: 1, elapsed: 75))
+        XCTAssertTrue(Countdown.mayHaveEnded(sent: 5, reported: 0, elapsed: 6))
+        XCTAssertFalse(Countdown.mayHaveEnded(sent: 1500, reported: 0, elapsed: 6), "it was never taken: send it again")
+        XCTAssertFalse(Countdown.mayHaveEnded(sent: 0, reported: 0, elapsed: 6))
+    }
+
     func testSwitchingAutoOffKeepsItsLength() throws {
         let held = InchingSetting(enabled: false, seconds: 2580)
         XCTAssertEqual(InchingSetting.switched(held, on: true), InchingSetting(enabled: true, seconds: 2580))

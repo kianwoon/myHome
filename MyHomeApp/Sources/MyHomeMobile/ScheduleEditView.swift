@@ -89,8 +89,13 @@ struct ScheduleEditView: View {
                 ForEach(options, id: \.self) { Text(TuyaDPSpec.readable($0)).tag($0) }
             }
         case .number(let range):
-            ScheduleNumberRow(range: range, raw: value.numberValue.map { Int($0.rounded()) }) { value = .int($0) }
-                .id(control.dpId)
+            let raw = value.numberValue.map { Int($0.rounded()) }
+            if let timer = range.countdownRule(code: control.code) {
+                TimerRow(title: control.label, rule: timer, current: raw) { value = .int($0) }
+            } else {
+                ScheduleNumberRow(range: range, raw: raw) { value = .int($0) }
+                    .id(control.dpId)
+            }
         case .text, .autoOff:
             EmptyView()
         }

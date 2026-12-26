@@ -76,15 +76,24 @@ struct SceneValueControl: View {
             }
         case .number(let range):
             let raw = Int((value.numberValue ?? Double(range.min)).rounded())
-            VStack(alignment: .leading) {
-                LabeledContent("scene.step.value", value: range.formatted(raw: raw))
-                Slider(value: Binding(
-                    get: { min(max(range.display(raw), range.displayMin), range.displayMax) },
-                    set: { onChange(.datapoint(dpId: dpId, value: .int(range.snappedRaw(fromDisplay: $0)))) }),
-                       in: range.displayMin...range.displayMax, step: range.displayStep)
+            let change: (Int) -> Void = { onChange(.datapoint(dpId: dpId, value: .int($0))) }
+            if let timer = range.countdownRule(code: control.code) {
+                TimerRow(title: control.label, rule: timer, current: raw, onSet: change)
+            } else {
+                numberSlider(range, raw: raw, change: change)
             }
         case .text, .autoOff:
             EmptyView()
+        }
+    }
+
+    private func numberSlider(_ range: TuyaValueRange, raw: Int, change: @escaping (Int) -> Void) -> some View {
+        VStack(alignment: .leading) {
+            LabeledContent("scene.step.value", value: range.formatted(raw: raw))
+            Slider(value: Binding(
+                get: { min(max(range.display(raw), range.displayMin), range.displayMax) },
+                set: { change(range.snappedRaw(fromDisplay: $0)) }),
+                   in: range.displayMin...range.displayMax, step: range.displayStep)
         }
     }
 

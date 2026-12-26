@@ -15,8 +15,8 @@ let package = Package(
         // Library product so the Xcode app target (MyHome.xcodeproj, generated
         // from project.yml) can depend on the same core the SwiftPM app uses.
         .library(name: "MyHomeCore", targets: ["MyHomeCore"]),
-        // Dependency-free Tuya mobile App API client (Foundation + CryptoKit +
-        // Security only) so an iOS app can control devices without the bridge.
+        // Tuya mobile App API client (Foundation + CryptoKit + Security, and the
+        // pure PlugTimer rules) so an iOS app can control devices without the bridge.
         .library(name: "TuyaCloud", targets: ["TuyaCloud"]),
         // Briturn cloud lights client (Foundation + CryptoKit + Security only),
         // shared by the Mac core and the iOS app. Config is injected by the host.
@@ -105,6 +105,7 @@ let package = Package(
         ),
         .target(
             name: "TuyaCloud",
+            dependencies: ["PlugTimer"],
             path: "Sources/TuyaCloud"
         ),
         .target(

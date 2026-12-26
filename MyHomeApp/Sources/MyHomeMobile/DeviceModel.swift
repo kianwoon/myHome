@@ -30,6 +30,8 @@ final class DeviceModel: ObservableObject {
     /// Order of writes; `latestWrite` holds each in-flight dp's newest one.
     private var writeSeq = 0
     private var latestWrite: [String: Int] = [:]
+    /// What each dp was last written and when, kept after the write ended (a running countdown is judged by it).
+    private var lastWrite: [String: (value: TuyaJSON, at: Date)] = [:]
     /// In-flight dps written by the brightness bar, and dps whose value was last read from the
     /// device while a path to it was live (not one the cloud kept).
     private var litWrites: Set<String> = []
@@ -405,6 +407,7 @@ final class DeviceModel: ObservableObject {
         writeSeq += 1
         let seq = writeSeq
         latestWrite[dpId] = seq
+        lastWrite[dpId] = (value, Date())
         if switchDp != nil { litWrites.insert(dpId) } else { litWrites.remove(dpId) }
         busyDp = dpId
         let isPower = dpId == powerControl?.dpId
@@ -650,7 +653,7 @@ final class DeviceModel: ObservableObject {
             do { try await Task.sleep(for: .seconds(settings.statusConfirmDelaySeconds)) } catch { return .unread }
             guard latestWrite[dpId] == seq, let read = await fetchCloudValues(), latestWrite[dpId] == seq else { return .unread }
             latest = read
-            if let current = read[dpId], took(dpId, sent: value, reported: current, by: deadline) {
+            if let current = read[dpId], took(dpId, sent: value, reported: current) {
                 adopt(read, own: dpId)
                 return .confirmed
             }
@@ -658,18 +661,33 @@ final class DeviceModel: ObservableObject {
         }
         guard let latest else { return .unread }
         adopt(latest, own: dpId)
+        // A short countdown that may have ended is not sent again: that would switch the plug twice.
+        if let reported = latest[dpId], let run = countdownRun(dpId, sent: value, reported: reported),
+           Countdown.mayHaveEnded(sent: run.sent, reported: run.reported, elapsed: run.elapsed) { return .unread }
         return .stillOld
     }
 
     /// Whether the reported value shows that the device took the sent one. A countdown runs down from the
-    /// moment it is set, so it may read lower by the time since the tap (`deadline` is the tap budget after it).
-    private func took(_ dpId: String, sent: TuyaJSON, reported: TuyaJSON, by deadline: Date) -> Bool {
+    /// moment it is set, so it may read lower by the time since its last write.
+    private func took(_ dpId: String, sent: TuyaJSON, reported: TuyaJSON) -> Bool {
+        guard let run = countdownRun(dpId, sent: sent, reported: reported) else { return reported.sameValue(as: sent) }
+        return Countdown.shows(sent: run.sent, reported: run.reported, elapsed: run.elapsed)
+    }
+
+    /// A countdown's sent and reported seconds and the time since it was written; nil for any other dp, and
+    /// when the last write was another value (its running down says nothing about this one).
+    private func countdownRun(_ dpId: String, sent: TuyaJSON,
+                              reported: TuyaJSON) -> (sent: Int, reported: Int, elapsed: TimeInterval)? {
         guard let control = datapoints.first(where: { $0.dpId == dpId }), case .number(let range) = control.kind,
-              Countdown.isSeconds(code: control.code, unit: range.unit),
-              let sentSeconds = sent.numberValue, let seconds = reported.numberValue
-        else { return reported.sameValue(as: sent) }
-        let elapsed = settings.reach.tapBudgetSeconds - deadline.timeIntervalSinceNow
-        return Countdown.shows(sent: Int(sentSeconds.rounded()), reported: Int(seconds.rounded()), elapsed: elapsed)
+              range.countdownRule(code: control.code) != nil,
+              let write = lastWrite[dpId], write.value.sameValue(as: sent),
+              let sentSeconds = sent.numberValue, let seconds = reported.numberValue else { return nil }
+        return (Int(sentSeconds.rounded()), Int(seconds.rounded()), Date().timeIntervalSince(write.at))
+    }
+
+    /// Whether the value last read shows that the device took `value`, written earlier.
+    func shows(dpId: String, value: TuyaJSON) -> Bool {
+        dpValues[dpId].map { took(dpId, sent: value, reported: $0) } ?? false
     }
 
     /// While the caller's task runs (the device page is open), re-reads status every

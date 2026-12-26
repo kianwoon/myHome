@@ -20,10 +20,17 @@ public enum Countdown {
     }
 
     /// Whether a reading of `reported` seconds shows that `sent` was taken `elapsed` seconds ago. The
-    /// value runs down as soon as it is set, so it reads a little lower than what was sent.
+    /// value runs down as soon as it is set, so it reads a little lower than what was sent. Zero shows
+    /// nothing about a length: the countdown may have ended or may never have started.
     public static func shows(sent: Int, reported: Int, elapsed: TimeInterval) -> Bool {
         guard sent > 0 else { return reported == sent }
-        let lowest = sent - Int(elapsed.rounded(.up))
+        let lowest = max(sent - Int(elapsed.rounded(.up)), 1)
         return (lowest...sent).contains(reported)
+    }
+
+    /// Whether a countdown of `sent` seconds could already have ended. Sending it again then would
+    /// switch the plug a second time.
+    public static func mayHaveEnded(sent: Int, reported: Int, elapsed: TimeInterval) -> Bool {
+        sent > 0 && reported == 0 && elapsed >= TimeInterval(sent)
     }
 }

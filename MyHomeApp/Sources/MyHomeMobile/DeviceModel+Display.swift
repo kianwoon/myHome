@@ -20,7 +20,9 @@ extension DeviceModel {
         case .choice:
             return value.stringValue.map(TuyaDPSpec.readable)
         case .number(let range):
-            return value.numberValue.map { range.formatted(raw: Int($0.rounded())) }
+            return value.numberValue.map {
+                range.text(raw: Int($0.rounded()), code: control.code, offText: String(localized: "device.value.off"))
+            }
         case .text, .autoOff:
             if let flag = value.boolValue { return String(localized: flag ? "device.value.on" : "device.value.off") }
             if let text = value.stringValue { return text }

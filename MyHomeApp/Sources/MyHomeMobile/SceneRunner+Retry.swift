@@ -195,7 +195,7 @@ extension SceneRunner {
         guard case .device(let row) = item, let model = context.deviceModel(row) else { return false }
         switch action {
         case .power(let on): return model.isOn == on
-        case .datapoint(let dpId, let value): return model.reach.state.isReady && model.dpValues[dpId] == value
+        case .datapoint(let dpId, let value): return model.reach.state.isReady && model.shows(dpId: dpId, value: value)
         default: return false
         }
     }

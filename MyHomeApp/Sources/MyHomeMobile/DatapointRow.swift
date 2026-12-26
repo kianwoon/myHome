@@ -27,19 +27,17 @@ struct DatapointRow: View {
                 .disabled(disabled)
         case .choice(let options):
             choice(options)
-        case .number(let range) where Countdown.isSeconds(code: control.code, unit: range.unit):
-            TimerRow(title: control.label, rule: .countdown(maxSeconds: range.max),
-                     current: current?.numberValue.map { Int($0.rounded()) }) { seconds in
-                Task { await model.set(dpId: control.dpId, value: .int(seconds)) }
-            }
         case .autoOff:
             AutoOffRows(encoded: current?.stringValue) { setting in
                 Task { await model.set(dpId: control.dpId, value: .string(setting.base64)) }
             }
         case .number(let range):
-            ValueSetRow(label: control.label, range: range,
-                        raw: current?.numberValue.map { Int($0.rounded()) }, disabled: disabled) { raw in
-                Task { await model.set(dpId: control.dpId, value: .int(raw)) }
+            let raw = current?.numberValue.map { Int($0.rounded()) }
+            let send: (Int) -> Void = { value in Task { await model.set(dpId: control.dpId, value: .int(value)) } }
+            if let timer = range.countdownRule(code: control.code) {
+                TimerRow(title: control.label, rule: timer, current: raw, onSet: send)
+            } else {
+                ValueSetRow(label: control.label, range: range, raw: raw, disabled: disabled, onSet: send)
             }
         case .text:
             LabeledContent(control.label, value: model.displayText(for: control) ?? "")

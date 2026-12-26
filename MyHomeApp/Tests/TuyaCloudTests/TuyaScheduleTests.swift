@@ -122,6 +122,22 @@ final class TuyaScheduleTests: XCTestCase {
         XCTAssertEqual(text("work_mode", .string("boost")).label, "Mode")
     }
 
+    func testDescribeSaysACountdownAsALengthOfTime() throws {
+        let product = try spec("""
+        [{"id": 9, "code": "countdown_1", "name": "Countdown 1", "property":
+            {"type": "value", "min": 0, "max": 86400, "scale": 0, "step": 1, "unit": "s"}},
+         {"id": 64, "code": "fan_countdown_left", "name": "Left", "property":
+            {"type": "value", "min": 0, "max": 8, "scale": 0, "step": 1, "unit": "H"}}]
+        """)
+        func text(_ code: String, _ value: TuyaJSON) -> TuyaScheduleActionText {
+            TuyaScheduleAction.describe(TuyaTimerFunction(code: code, value: value), spec: product,
+                                        onText: "On", offText: "Off", readerLanguage: english)
+        }
+        XCTAssertEqual(text("9", .int(1530)), TuyaScheduleActionText(label: "Countdown", value: "25 min 30 s"))
+        XCTAssertEqual(text("9", .int(0)).value, "Off")
+        XCTAssertEqual(text("64", .int(3)), TuyaScheduleActionText(label: "Left", value: "3 H"))
+    }
+
     func testDescribeWithoutSpecFallsBackToReadableCodeAndRawValue() {
         func text(_ value: TuyaJSON) -> TuyaScheduleActionText {
             TuyaScheduleAction.describe(TuyaTimerFunction(code: "fan_speed", value: value), spec: nil,

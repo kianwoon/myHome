@@ -1,4 +1,5 @@
 import Foundation
+import PlugTimer
 
 /// Pure helpers behind the device schedules screen: the weekday mask, the
 /// clock text, the timer body and the readable action. Nothing here names a
@@ -132,8 +133,8 @@ public enum TuyaScheduleAction {
     /// enum, the scaled number with its unit for a value dp.
     public static func valueText(_ value: TuyaJSON, dp: TuyaDPSpec?, onText: String, offText: String) -> String {
         if let flag = value.boolValue, !isNumeric(value) { return flag ? onText : offText }
-        if let range = dp?.valueRange, let number = value.numberValue {
-            return range.formatted(raw: Int(number.rounded()))
+        if let dp, let range = dp.valueRange, let number = value.numberValue {
+            return range.text(raw: Int(number.rounded()), code: dp.code, offText: offText)
         }
         if let text = value.stringValue { return TuyaDPSpec.readable(text) }
         switch value {
@@ -148,8 +149,9 @@ public enum TuyaScheduleAction {
     public static func describe(_ function: TuyaTimerFunction, spec: TuyaProductSpec?, onText: String,
                                 offText: String, readerLanguage: Locale.Language = .reader) -> TuyaScheduleActionText {
         let dp = dpSpec(for: function.code, in: spec)
+        let timer = dp.flatMap { dp in dp.valueRange?.countdownRule(code: dp.code).map { _ in Countdown.title(code: dp.code) } }
         return TuyaScheduleActionText(
-            label: dp?.label(readerLanguage: readerLanguage) ?? TuyaDPSpec.readable(function.code),
+            label: timer ?? dp?.label(readerLanguage: readerLanguage) ?? TuyaDPSpec.readable(function.code),
             value: valueText(function.value, dp: dp, onText: onText, offText: offText))
     }
 
