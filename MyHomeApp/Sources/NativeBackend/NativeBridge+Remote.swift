@@ -93,8 +93,8 @@ extension NativeBridge {
 
     /// bridge.py `_cloud_failure`: the uniform failure reply of a cloud path. A
     /// configured account with no session also gets the sign-in hint.
-    func cloudFailureReply(_ detail: String, hint: String? = nil) -> TuyaJSONObject {
-        var extra: [(String, TuyaJSON)] = [(Self.cloudCapableKey, .bool(true))]
+    func cloudFailureReply(_ detail: String, hint: String? = nil, unreached: Bool = false) -> TuyaJSONObject {
+        var extra: [(String, TuyaJSON)] = [(Self.cloudCapableKey, .bool(true))] + Self.unreachedPairs(unreached)
         if let hint = hint ?? signinHint { extra.append((Self.hintKey, .string(hint))) }
         return Reply.failure(texts(.cloudRequestFailed) + detail, extra)
     }
@@ -102,4 +102,10 @@ extension NativeBridge {
     /// The reply key that tells the UI the bridge can reach the cloud at all.
     static let cloudCapableKey = "cloud_capable"
     static let hintKey = "appapi"
+    /// Present (true) in a cloudsync failure when the cloud gave no answer, so trying again soon may help.
+    public static let unreachedKey = "unreached"
+
+    static func unreachedPairs(_ unreached: Bool) -> [(String, TuyaJSON)] {
+        unreached ? [(unreachedKey, .bool(true))] : []
+    }
 }

@@ -93,8 +93,8 @@ final class HomeContext: ObservableObject {
 
     /// Keeps state current while the app is in front, like the desktop's
     /// poll: light states every `statusPollSeconds`, and a full reload (device
-    /// lists and every state) every `deviceSyncEveryPolls` polls. Returns when
-    /// the calling task is cancelled (the app left the foreground).
+    /// lists and every state) every `deviceSyncEveryPolls` polls. A Tuya refresh
+    /// that missed the cloud is run again at the next poll. Returns when the calling task is cancelled (the app left the foreground).
     func pollWhileActive() async {
         guard let settings = settings else { return }
         // Speakers read on their own interval (KEFConfig), starting now.
@@ -110,7 +110,9 @@ final class HomeContext: ObservableObject {
             } else {
                 speakers.refreshDueInBackground()
                 casts.refreshDueInBackground()
+                async let retried: Void = tuya?.retryMissedRefresh() ?? ()
                 await briturn.pollStates()
+                await retried
             }
             await tuyaBLE?.refreshNearby(devices: tuya?.groups.flatMap(\.rows).map(\.device) ?? [])
         }

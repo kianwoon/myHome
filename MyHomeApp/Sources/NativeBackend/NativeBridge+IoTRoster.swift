@@ -41,9 +41,56 @@ extension NativeBridge {
     /// The App API roster, or nil when it cannot answer or lists nothing
     /// (bridge.py `_appapi_roster`; the failure itself is the other path's to report).
     func appRoster() async -> [CloudRosterDevice]? {
-        guard let account = await appAPI.account(), let devices = try? await account.devices(),
-              !devices.isEmpty else { return nil }
-        return devices.map(CloudRosterDevice.init)
+        guard case .listed(let devices) = await readAppRoster() else { return nil }
+        return devices
+    }
+
+    private enum AppRosterRead {
+        case listed([CloudRosterDevice])
+        /// Nothing listed; `unreached` when the request got no answer.
+        case nothing(unreached: Bool)
+    }
+
+    private func readAppRoster() async -> AppRosterRead {
+        guard let account = await appAPI.account() else { return .nothing(unreached: false) }
+        do {
+            let devices = try await account.devices()
+            return devices.isEmpty ? .nothing(unreached: false) : .listed(devices.map(CloudRosterDevice.init))
+        } catch {
+            return .nothing(unreached: (error as? TuyaCloudError)?.isUnreached == true)
+        }
+    }
+
+    enum CloudRosterRead {
+        case listed([CloudRosterDevice], source: String)
+        /// The reply that says why; it carries `unreachedKey` when a path got no answer.
+        case failed(TuyaJSONObject)
+    }
+
+    /// The roster a cloudsync merges. The App API is the hot path when an account is configured;
+    /// IoT Core is the last resort when it cannot answer. Its failure is reported, but a
+    /// local credential problem (no key, error 909) is never retried on the App API.
+    func cloudRoster() async -> CloudRosterRead {
+        var unreached = false
+        if appAPI.isConfigured {
+            switch await readAppRoster() {
+            case .listed(let devices): return .listed(devices, source: Self.appAPISource)
+            case .nothing(let missed): unreached = missed
+            }
+        }
+        guard let client = iot.client() else {
+            return .failed(cloudFailureReply(texts(.iotNotConfigured), unreached: unreached))
+        }
+        switch await iotRoster(client) {
+        case .value(let devices):
+            guard devices.isEmpty else { return .listed(devices, source: Self.iotSource) }
+            return .failed(Reply.failure(texts(.syncEmpty), Self.unreachedPairs(unreached)))
+        case .failure(let failure):
+            if failure.allowsAppAPI, let devices = await appRoster() {
+                return .listed(devices, source: Self.appAPISource)
+            }
+            return .failed(cloudFailureReply(failure.detail, unreached: unreached || failure.isUnreached))
+        }
     }
 
     /// `getdevices` of IoT Core: the roster (possibly empty), or why it failed.

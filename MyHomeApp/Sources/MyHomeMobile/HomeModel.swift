@@ -1,5 +1,7 @@
 import Combine
 import Foundation
+import HomeReach
+import OSLog
 import TuyaCloud
 
 /// One device row: identity, online state, and its product spec if known.
@@ -23,7 +25,10 @@ final class HomeModel: ObservableObject {
     @Published private(set) var groups: [RoomGroup] = []
     @Published private(set) var errorCode: String?
     @Published private(set) var loading = false
+    /// Whether refreshes get through to the cloud; `errorCode` holds every other failure.
+    @Published private(set) var reach = CloudReach()
 
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "", category: "tuyahome")
     let service: CloudService
     let settings: AppSettings
     private let onSessionExpired: () -> Void
@@ -88,48 +93,84 @@ final class HomeModel: ObservableObject {
         inflight = nil
     }
 
+    /// Refreshes again when the last refresh could not reach the cloud (`CloudReach`); the poll asks
+    /// each time, so that refresh does not wait for the regular full one.
+    func retryMissedRefresh() async {
+        if reach.retryDue { await refresh() }
+    }
+
     private func performRefresh() async {
         loading = true
         defer { loading = false }
+        let devices: [TuyaDevice]
+        do { devices = try await logged("devices") { try await service.devices() } } catch {
+            settle(error)
+            return
+        }
+        let decorationError = await readDecorations(of: devices)
+        let rows = devices.map {
+            DeviceRow(device: $0, online: online[$0.id], spec: specs[$0.productId])
+        }
+        groups = Self.group(rows, rooms: rooms)
+        syncModels(rows)
+        guard settle(decorationError) else { return }
+        await onSessionUsed()
+        await loadStates()
+    }
+
+    /// Room, online and spec lookups only decorate the list: a failure
+    /// there must not hide the devices themselves.
+    /// A failed lookup keeps the last known values rather than wiping them. Returns the last failure.
+    private func readDecorations(of devices: [TuyaDevice]) async -> Error? {
+        var failure: Error?
         do {
-            let devices = try await service.devices()
-            // Room, online and spec lookups only decorate the list: a failure
-            // there must not hide the devices themselves.
-            // A failed lookup keeps the last known values rather than wiping them.
-            var decorationError: Error?
-            do {
-                rooms = try await service.roomPlacements().merged(over: rooms, listed: devices.map(\.id))
-                lastRooms.merge(rooms) { $1 }
-                defaults.set(rooms, forKey: Self.roomsDefaultsKey)
-                defaults.set(lastRooms, forKey: Self.lastRoomsDefaultsKey)
-            } catch { decorationError = error }
-            do {
-                let states = try await service.deviceListStates()
-                listStates = states
-                online = states.compactMapValues(\.online)
-                // Only a device listed online is stamped: a failed lookup or an offline one keeps its old time.
-                let now = Date()
-                for (id, isOnline) in online where isOnline { seenOnline[id] = now }
-                seenStore.save(seenOnline)
-            } catch { decorationError = error }
-            do {
-                let fresh = try await service.productSpecs(productIds: devices.map { $0.productId })
-                specs.merge(fresh) { $1 }
-            } catch { decorationError = error }
-            let rows = devices.map {
-                DeviceRow(device: $0, online: online[$0.id], spec: specs[$0.productId])
-            }
-            groups = Self.group(rows, rooms: rooms)
-            syncModels(rows)
-            if let decorationError = decorationError, ErrorText.isSession(decorationError) {
-                onSessionExpired()
-                return
-            }
-            errorCode = decorationError.map(ErrorText.code)
-            await onSessionUsed()
-            await loadStates()
-        } catch {
-            if ErrorText.isSession(error) { onSessionExpired() } else { errorCode = ErrorText.code(error) }
+            let placements = try await logged("rooms") { try await service.roomPlacements() }
+            rooms = placements.merged(over: rooms, listed: devices.map(\.id))
+            lastRooms.merge(rooms) { $1 }
+            defaults.set(rooms, forKey: Self.roomsDefaultsKey)
+            defaults.set(lastRooms, forKey: Self.lastRoomsDefaultsKey)
+        } catch { failure = error }
+        do {
+            let states = try await logged("states") { try await service.deviceListStates() }
+            listStates = states
+            online = states.compactMapValues(\.online)
+            // Only a device listed online is stamped: a failed lookup or an offline one keeps its old time.
+            let now = Date()
+            for (id, isOnline) in online where isOnline { seenOnline[id] = now }
+            seenStore.save(seenOnline)
+        } catch { failure = error }
+        do {
+            let fresh = try await logged("specs") { try await service.productSpecs(productIds: devices.map { $0.productId }) }
+            specs.merge(fresh) { $1 }
+        } catch { failure = error }
+        return failure
+    }
+
+    /// Records how a refresh ended: an expired session signs out, an unreached cloud goes to `reach`
+    /// (retried, then shown), any other failure is shown at once. False when the session expired.
+    @discardableResult private func settle(_ error: Error?) -> Bool {
+        if let error, ErrorText.isSession(error) {
+            onSessionExpired()
+            return false
+        }
+        if let error, (error as? TuyaCloudError)?.isUnreached == true {
+            reach.missed(ErrorText.code(error))
+            errorCode = nil
+        } else {
+            reach.answered()
+            errorCode = error.map(ErrorText.code)
+        }
+        return true
+    }
+
+    /// Runs one step of a refresh and logs a failure with the step's name and how long it took:
+    /// a time far over the request timeout means the app was suspended meanwhile.
+    private func logged<T>(_ step: String, _ work: () async throws -> T) async throws -> T {
+        let started = Date()
+        do { return try await work() } catch {
+            let seconds = Int(Date().timeIntervalSince(started))
+            Self.log.error("refresh failed step=\(step, privacy: .public) code=\(ErrorText.code(error), privacy: .public) seconds=\(seconds, privacy: .public)")
+            throw error
         }
     }
 

@@ -45,6 +45,8 @@ final class FakeCloud: CloudAccount, @unchecked Sendable {
     var specs: [String: TuyaProductSpec] = [:]
     var dpChange: TuyaDPChange?
     var failing = false
+    /// The device list times out, the way a cloud that does not answer does.
+    var unreachable = false
     var renameFails = false
     var timersFail = false
     var holdSeconds: Double = 0
@@ -64,6 +66,7 @@ final class FakeCloud: CloudAccount, @unchecked Sendable {
 
     func devices() async throws -> [TuyaDevice] {
         log("devices")
+        if unreachable { throw TuyaCloudError(code: "TIMEOUT", number: TuyaErrorNumber.timeout) }
         if failing { throw Failure() }
         return deviceList
     }

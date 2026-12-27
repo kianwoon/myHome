@@ -2,6 +2,7 @@
 import BriturnBLE
 import Combine
 import Foundation
+import HomeReach
 import SwiftUI
 
 /// Minimal seam over the backend bridge so write paths can be unit-tested with a
@@ -155,7 +156,7 @@ public final class DeviceStore: ObservableObject {
     @Published public private(set) var schedules: [DeviceSchedule] = []
     @Published public private(set) var schedulesLoading = false
     @Published public private(set) var schedulesError: String?
-    @Published public private(set) var errorText: String?
+    @Published public internal(set) var errorText: String?
     @Published public private(set) var isWorking = false
     /// Short-lived "Found N new light" message set by the auto-scan (see DeviceStore+AutoScan.swift).
     @Published public internal(set) var newDeviceNotice: String?
@@ -190,10 +191,11 @@ public final class DeviceStore: ObservableObject {
     var isAutoScanning = false
     var noticeTask: Task<Void, Never>?
     private var pollObservers = 0
-    private var cyclesSinceCloudSync = 0
+    var cyclesSinceCloudSync = 0
+    var cloudReach = CloudReach()
     /// Start time of the last refreshCloudStatus() attempt (any trigger).
     var lastCloudStatusRefresh: Date?
-    private var isCloudSyncing = false
+    var isCloudSyncing = false
     /// Start time of the last cloudSync() attempt (any trigger).
     var lastCloudSync: Date?
     private var specsFetched = false
@@ -1779,15 +1781,11 @@ public final class DeviceStore: ObservableObject {
         while !Task.isCancelled {
             await pollCycle()
             if single { return }
-            if !cloudStatusFetched {
-                cloudStatusFetched = true
-                // Identity too: a room or name changed elsewhere while this app was closed must
-                // not wait a full cloudSyncInterval after launch.
-                await cloudSync()
-                await refreshCloudStatus()
-            }
             cyclesSinceCloudSync += 1
-            if cyclesSinceCloudSync >= Self.cloudStatusPollCycles {
+            // Identity too: a room or name changed elsewhere while this app was closed must
+            // not wait a full cloudSyncInterval after launch.
+            if !cloudStatusFetched || isCloudSyncDue {
+                cloudStatusFetched = true
                 cyclesSinceCloudSync = 0
                 await cloudSync()
                 await refreshCloudStatus()
@@ -1866,29 +1864,6 @@ public final class DeviceStore: ObservableObject {
             }
         } catch {
             // Keep the previous map; the next rescan retries.
-        }
-    }
-
-    /// Merges cloud-authoritative names/roster into devices.json (bridge side)
-    /// and re-reads the roster so new/renamed devices appear immediately.
-    public func cloudSync() async {
-        await syncBriturnCloud()
-        guard !isCloudSyncing else { return }
-        isCloudSyncing = true
-        defer { isCloudSyncing = false }
-        lastCloudSync = Date()
-        cyclesSinceCloudSync = 0
-
-        do {
-            let reply = try await bridge.request(["cmd": "cloudsync"], timeout: 20)
-            guard reply["ok"] as? Bool == true else {
-                errorText = reply["error"] as? String ?? "Cloud sync failed."
-                return
-            }
-            errorText = nil
-            await refresh()
-        } catch {
-            errorText = error.localizedDescription
         }
     }
 

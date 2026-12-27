@@ -27,6 +27,9 @@ public struct TuyaCloudError: Error, Sendable, Equatable, CustomStringConvertibl
 
     public var description: String { code }
 
+    /// The request never got an answer (timeout or no connection), as opposed to the cloud refusing it.
+    public var isUnreached: Bool { number == TuyaErrorNumber.connect || number == TuyaErrorNumber.timeout }
+
     static func session(_ code: String) -> TuyaCloudError {
         TuyaCloudError(code: code, number: TuyaErrorNumber.cloud, isSession: true)
     }

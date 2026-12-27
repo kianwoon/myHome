@@ -59,7 +59,7 @@ struct SiriRequestRecord: Codable {
     mutating func noteHome(_ services: HomeServices) {
         prepared = Date()
         tuyaSignedIn = services.isTuyaConnected
-        tuyaError = services.context.tuya?.errorCode
+        tuyaError = services.context.tuya?.errorCode ?? services.context.tuya?.reach.lastMiss
         names = HomeTargets(context: services.context).all.map(\.name)
         save()
     }

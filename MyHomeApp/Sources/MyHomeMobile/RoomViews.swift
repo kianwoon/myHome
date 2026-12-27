@@ -396,12 +396,14 @@ private struct TileGridPage<Trailing: View, Slot: View>: View {
     }
 }
 
-/// The Tuya and Briturn error codes, each shown only when set, in the status colour.
+/// The Tuya and Briturn error codes, each shown only when set, in the status colour. An unreachable
+/// Tuya cloud is said in words, once a retry has missed too.
 struct ErrorLines: View {
     @ObservedObject var context: HomeContext
 
     var body: some View {
         VStack {
+            if context.tuya?.reach.isOut == true { Text("home.cloud.unreachable") }
             if let code = context.tuya?.errorCode { Text(code) }
             if let code = context.briturn.errorCode { Text(code) }
         }

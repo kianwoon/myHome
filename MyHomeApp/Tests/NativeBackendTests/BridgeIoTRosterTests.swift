@@ -83,6 +83,28 @@ final class BridgeIoTRosterTests: XCTestCase {
         XCTAssertTrue(rig.cloud.calls.isEmpty)
     }
 
+    func testCloudSyncSaysWhenTheCloudGaveNoAnswer() async throws {
+        let deadIoT = try BridgeRig.iotOnly(self)
+        deadIoT.iot.failWith = URLError(.timedOut)
+        let iotReply = try await deadIoT.send(["cmd": "cloudsync"])
+        XCTAssertEqual(iotReply["unreached"] as? Bool, true)
+
+        // The App API timed out and IoT Core then refused: still worth another try.
+        let deadApp = try BridgeRig.appFirst(self)
+        deadApp.cloud.unreachable = true
+        deadApp.iot.route("GET", "associated-users/devices", IoTReply.failure)
+        let appReply = try await deadApp.send(["cmd": "cloudsync"])
+        XCTAssertEqual(appReply["ok"] as? Bool, false)
+        XCTAssertEqual(appReply["unreached"] as? Bool, true)
+
+        let refused = try BridgeRig.appFirst(self)
+        refused.cloud.failing = true
+        refused.iot.route("GET", "associated-users/devices", IoTReply.failure)
+        let refusal = try await refused.send(["cmd": "cloudsync"])
+        XCTAssertEqual(refusal["ok"] as? Bool, false)
+        XCTAssertNil(refusal["unreached"])
+    }
+
     // MARK: - rescan
 
     func testRescanAppRosterIsPrimary() async throws {

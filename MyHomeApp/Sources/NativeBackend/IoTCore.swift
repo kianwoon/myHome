@@ -17,6 +17,8 @@ struct IoTFailure: Equatable {
     /// bridge.py `_appapi_allowed`: false for a local configuration problem the
     /// App API would hit identically (missing key or secret, error 909, None).
     var allowsAppAPI: Bool
+    /// The request got no answer (timeout, no connection), as opposed to a refusal.
+    var isUnreached = false
 
     /// Classifies a thrown IoT Core error. `wrapped` is a call the bridge made
     /// inside its own `primary()` (status, set, cloudstatus), where a missing
@@ -38,7 +40,8 @@ struct IoTFailure: Equatable {
         case .noResponse:
             return IoTFailure(kind: .reply(failure), allowsAppAPI: wrapped)
         case .transport, .malformed:
-            return IoTFailure(kind: .exception(failure.payload ?? failure.message), allowsAppAPI: true)
+            return IoTFailure(kind: .exception(failure.payload ?? failure.message), allowsAppAPI: true,
+                              isUnreached: failure.kind == .transport)
         }
     }
 

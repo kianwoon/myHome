@@ -584,6 +584,7 @@
     "addb.fail.offerCheck" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Run Check again to see whether the light can be added over Bluetooth only (step 3)." } } } },
     "addb.joinState" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The light's Wi-Fi state: %lld" } } } },
     "nearby.briturn.title" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Briturn lights nearby" } } } },
+    "home.cloud.unreachable" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Can't reach Tuya, will try again. Pull down to refresh now." } } } },
     "home.summary.allOff" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Everything is off" } } } },
     "home.summary.rooms %lld" : { "localizations" : { "en" : { "variations" : { "plural" : {
       "one" : { "stringUnit" : { "state" : "translated", "value" : "in %lld room" } },

@@ -92,40 +92,23 @@ extension NativeBridge {
 
     // MARK: - cloudsync
 
-    /// The App API roster is the hot path when an account is configured; IoT Core
-    /// is the last resort when it cannot answer. Its failure is reported, but a
-    /// local credential problem (no key, error 909) is never retried on the App API.
+    /// Merges the cloud's roster (`cloudRoster`) and rooms into devices.json.
     func handleCloudSync() async -> TuyaJSONObject {
-        var devices: [CloudRosterDevice] = []
-        var source: String?
-        if appAPI.isConfigured, let listed = await appRoster() {
-            devices = listed
-            source = Self.appAPISource
+        let devices: [CloudRosterDevice]
+        let source: String
+        switch await cloudRoster() {
+        case .failed(let reply): return reply
+        case .listed(let listed, let path): (devices, source) = (listed, path)
         }
-        if source == nil {
-            guard let client = iot.client() else { return cloudFailureReply(texts(.iotNotConfigured)) }
-            switch await iotRoster(client) {
-            case .value(let listed):
-                devices = listed
-                source = Self.iotSource
-            case .failure(let failure):
-                guard failure.allowsAppAPI, let listed = await appRoster() else {
-                    return cloudFailureReply(failure.detail)
-                }
-                devices = listed
-                source = Self.appAPISource
-            }
-        }
-        guard !devices.isEmpty else { return Reply.failure(texts(.syncEmpty)) }
         let counts: CloudMergeCounts
         do { counts = try mergeCloudRoster(devices, prune: true) } catch { return writeFailure(error) }
         // Rooms are additive metadata: a failed fetch never undoes the merge.
         var rooms = 0
-        if let placements = await roomPlacements(devices: devices, source: source ?? Self.appAPISource) {
+        if let placements = await roomPlacements(devices: devices, source: source) {
             rooms = (try? applyCloudRooms(placements, listed: Set(devices.map(\.id)))) ?? 0
         }
         return Reply.ok([
-            ("source", .string(source ?? Self.appAPISource)), ("renamed", .int(counts.renamed)),
+            ("source", .string(source)), ("renamed", .int(counts.renamed)),
             ("added", .int(counts.added)), ("pruned", .int(counts.pruned)),
             ("total", .int(counts.total)), ("rooms", .int(rooms))
         ])
