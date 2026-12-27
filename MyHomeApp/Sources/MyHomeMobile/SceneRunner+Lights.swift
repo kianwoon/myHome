@@ -42,7 +42,7 @@ extension SceneRunner {
                 let late = await silentLights(group, since: sent.started)
                 if let late { silent.append(late) }
             }
-            // The lights that did not answer read as unknown by now, so the room is judged again.
+            // The lights that did not answer have no reading by now, so the room is judged again.
             if !silent.isEmpty, case .power(let on) = sent.step.action {
                 status = self.status(toolbox.roomOutcome(room, on: on, kept: status.keptNames), target: .room(room))
             }
@@ -65,6 +65,20 @@ extension SceneRunner {
         for other in silentItems(.item(item), after: status, action: action) { silent.lights.formUnion(other.lights) }
         silent.restAnswered = silent.lights.count < group.rows.count
         return (.failed(.noResponse), [silent])
+    }
+
+    /// `silent`, with the lights an earlier step on the same group still waits for: once such a light is back it
+    /// gets every step it is owed in the listed order, so an earlier step never undoes a later one.
+    func joining(_ silent: [SceneSilentItem], lightsHeldBy held: [SceneHeldStep], for sent: SceneSentStep,
+                 after status: SceneStepStatus) -> [SceneSilentItem] {
+        // Only silence is asked again: a step the group cannot do is not repeated.
+        guard case .item(let item)? = sent.target, case .lights = item,
+              status.wasSent || status == .failed(.noResponse) else { return silent }
+        let owed = held.flatMap(\.waiting).filter { $0.key == item.key }.reduce(into: Set<String>()) { $0.formUnion($1.lights) }
+        guard !owed.isEmpty else { return silent }
+        var joined = silent.first ?? SceneSilentItem(item: item, restAnswered: true)
+        joined.lights.formUnion(owed)
+        return [joined]
     }
 
     /// The lights of `group` that did not take the command sent since `started`; nil when all did.

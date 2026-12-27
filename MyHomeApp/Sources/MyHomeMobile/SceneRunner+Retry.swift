@@ -169,13 +169,13 @@ extension SceneRunner {
     // MARK: - Again
 
     /// Runs `action` on the item that is back. `status` is nil when nothing of it was back after all;
-    /// `still` is what of it remains silent.
-    func retry(_ silent: SceneSilentItem, action: MobileSceneAction, sent: Bool,
+    /// `still` is what of it remains silent. Lights in `behind` still miss an earlier step, so they wait.
+    func retry(_ silent: SceneSilentItem, action: MobileSceneAction, sent: Bool, behind: Set<String>,
                toolbox: HomeToolbox) async -> (status: SceneStepStatus?, still: SceneSilentItem?) {
         let item = context.item(key: silent.key) ?? silent.item
         if case .lights(let group) = item {
             let all = lights(of: group)
-            let ready = all.filter { silent.lights.contains($0.id) && $0.isControllable }
+            let ready = all.filter { silent.lights.contains($0.id) && !behind.contains($0.id) && $0.isControllable }
             if ready.isEmpty { return (nil, silent) }
             if ready.count < all.count { return await retryLights(ready, of: silent, action: action) }
         } else if sent, silent.wholeOff ? context.isAllOff(item) : alreadyShows(item, action) {

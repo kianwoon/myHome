@@ -107,6 +107,7 @@
 		6533B8F35024C8665581E932 /* AIModelsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43A18FC8547783151F7062F1 /* AIModelsSettingsView.swift */; };
 		6A6469E8E48F4ADC7EBD8F60 /* ScheduleModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BFAF303536C0D50F56F7A6D /* ScheduleModel.swift */; };
 		6DF8BC0B9E7EF2C4FA293831 /* SceneRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 507973B9400DCE350B0D2C4A /* SceneRunner.swift */; };
+		E6FD98EE61A64357B2C839A1 /* SceneRun.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B33020B7F3B4B52B6315CC2 /* SceneRun.swift */; };
 		6E4644A7F118A12E8AF93991 /* HomeTileSegments.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B266234245A6DB1A2428092 /* HomeTileSegments.swift */; };
 		6F20A2A652F39A19F38646B1 /* BriturnColorWheel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11E100ACADA9A41A06DEDB9D /* BriturnColorWheel.swift */; };
 		6F67E6934D9EEF9118DDFFB9 /* HomeInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FD7E6794789AB71689B6686 /* HomeInspector.swift */; };
@@ -313,6 +314,7 @@
 		4DC34A9C50598E83EDA97EF6 /* MyHomeMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyHomeMobileApp.swift; sourceTree = "<group>"; };
 		4F1AD275303E5BD0790CF567 /* BriturnBLERoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriturnBLERoute.swift; sourceTree = "<group>"; };
 		507973B9400DCE350B0D2C4A /* SceneRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneRunner.swift; sourceTree = "<group>"; };
+		6B33020B7F3B4B52B6315CC2 /* SceneRun.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneRun.swift; sourceTree = "<group>"; };
 		51F54813B73AC6E92E46E9C6 /* SetPowerIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetPowerIntent.swift; sourceTree = "<group>"; };
 		52B1A8D31DA949FD3700C107 /* HomeServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeServices.swift; sourceTree = "<group>"; };
 		588B5BD0F6CC5861ECE9AC4C /* VoiceConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceConfig.swift; sourceTree = "<group>"; };
@@ -649,6 +651,7 @@
 				95C44944D2DADF168056C9EA /* SceneIntents.swift */,
 				F23FE5FB82F41E5A40350BBB /* SceneOptions.swift */,
 				507973B9400DCE350B0D2C4A /* SceneRunner.swift */,
+				6B33020B7F3B4B52B6315CC2 /* SceneRun.swift */,
 				B179A8094B2623D249372202 /* SceneRunner+Retry.swift */,
 				A3BAFD87C5AE7A5E24B42E84 /* BackgroundTime.swift */,
 				3473071561A9EB17ABE882AE /* SceneRunner+Lights.swift */,
@@ -1131,6 +1134,7 @@
 				050BEC637EC0704A98AEB78A /* BackgroundTime.swift in Sources */,
 				CFB4DD9CC8846307944E83AE /* SceneRunner+Lights.swift in Sources */,
 				6DF8BC0B9E7EF2C4FA293831 /* SceneRunner.swift in Sources */,
+				E6FD98EE61A64357B2C839A1 /* SceneRun.swift in Sources */,
 				B2F12B66001169AD74BC4B47 /* SceneStepRow.swift in Sources */,
 				49F48E12D684CC93A51692E3 /* SceneStore.swift in Sources */,
 				AD8BB08B04F598E31A4FC6B6 /* SceneValueControl.swift in Sources */,
