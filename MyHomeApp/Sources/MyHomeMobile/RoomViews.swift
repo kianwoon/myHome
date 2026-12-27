@@ -36,7 +36,7 @@ struct RoomsTab: View {
                     }
                     VStack(alignment: .leading, spacing: screen.sectionSpacing) { content }
                         .padding(.top, GlowTheme.metrics.rooms.gridTopSpacing)
-                    if context.rooms.isEmpty && context.unassignedGroups.isEmpty { emptyState }
+                    if context.rooms.isEmpty && context.unassignedGroups.isEmpty { NoRoomsView(context: context) }
                     ErrorLines(context: context)
                 }
                 .padding(.horizontal, screen.sidePadding)
@@ -93,16 +93,6 @@ struct RoomsTab: View {
                 Label("nearby.title", systemImage: "antenna.radiowaves.left.and.right")
             }
         } label: { label() }
-    }
-
-    @ViewBuilder private var emptyState: some View {
-        if context.tuya?.loading == true || context.briturn.loading {
-            ProgressView().tint(Color.glow(.paper)).frame(maxWidth: .infinity)
-        } else {
-            Text("rooms.none")
-                .font(GlowTheme.font(GlowTheme.metrics.tile.stateSize, .regular))
-                .wallpaperText(GlowTheme.metrics.glass.subtextOpacity)
-        }
     }
 
     @ViewBuilder private var content: some View {
@@ -393,6 +383,25 @@ private struct TileGridPage<Trailing: View, Slot: View>: View {
                 .wallpaperText(phone.summaryOpacity)
         }
         .padding(.top, -detail.titleOverlap)
+    }
+}
+
+/// Stands where the rooms would be when there are none to show. "No rooms" is only said when the
+/// accounts answered: before that it is a spinner, and after a failure `ErrorLines` gives the reason.
+struct NoRoomsView: View {
+    @ObservedObject var context: HomeContext
+
+    var body: some View {
+        switch context.roomListing {
+        case .pending:
+            ProgressView().tint(Color.glow(.paper)).frame(maxWidth: .infinity)
+        case .failed:
+            EmptyView()
+        case .answered:
+            Text("rooms.none")
+                .font(GlowTheme.font(GlowTheme.metrics.tile.stateSize, .regular))
+                .wallpaperText(GlowTheme.metrics.glass.subtextOpacity)
+        }
     }
 }
 

@@ -130,9 +130,7 @@ struct PadHomeContent: View {
         VStack(alignment: .leading, spacing: m.contentSpacing) {
             title("rooms.title")
             if rooms.isEmpty && context.unassignedGroups.isEmpty {
-                Text("rooms.none")
-                    .font(GlowTheme.font(GlowTheme.metrics.tile.stateSize, .regular))
-                    .wallpaperText(GlowTheme.metrics.glass.subtextOpacity)
+                NoRoomsView(context: context)
             } else if !rooms.isEmpty {
                 EqualHeightGrid(items: rooms, columns: m.roomColumns, spacing: GlowTheme.metrics.rooms.spacing) { room in
                     RoomCard(context: context, room: room, layout: layout)

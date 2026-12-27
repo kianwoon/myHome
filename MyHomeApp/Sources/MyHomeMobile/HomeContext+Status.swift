@@ -1,6 +1,23 @@
 import HomeReach
 import SwiftUI
 
+/// Whether an empty room list can be believed.
+enum RoomListing {
+    /// Still being read, or an unanswered read is about to be run again.
+    case pending
+    /// The last read failed; the error lines say why.
+    case failed
+    case answered
+}
+
+extension HomeContext {
+    var roomListing: RoomListing {
+        if tuya?.loading == true || briturn.loading || tuya?.reach.retryDue == true { return .pending }
+        if tuya?.reach.isOut == true || tuya?.errorCode != nil || briturn.errorCode != nil { return .failed }
+        return .answered
+    }
+}
+
 /// One thing that is on, as a room card draws it: its icon in the colour a lit tile gives it.
 struct OnGlyph: Identifiable, Equatable {
     let id: String
