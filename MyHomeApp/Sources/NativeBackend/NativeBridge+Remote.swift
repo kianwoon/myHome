@@ -23,13 +23,20 @@ struct RemoteFailure {
     var cause: Cause
     /// "signin_required": set only when IoT Core failed remotely and an account has no session.
     var hint: String?
+    /// At least one path got no answer, so trying again soon may help.
+    var unreached = false
 }
 
 /// An App API path that did not answer: the server's code, or the bridge's own text.
 struct RemoteMiss: Error {
     let text: String
+    /// The request got no answer, as opposed to a refusal.
+    let unreached: Bool
 
-    init(_ text: String) { self.text = text }
+    init(_ text: String, unreached: Bool = false) {
+        self.text = text
+        self.unreached = unreached
+    }
 }
 
 /// A cloud answer with the path that gave it (`source` / `via` of a reply).
@@ -67,23 +74,28 @@ extension NativeBridge {
         case .value(let value):
             return .value(value, via: Self.iotSource)
         case .failure(let failure):
+            var unreached = failure.isUnreached || appError?.unreached == true
             if failure.allowsAppAPI {
                 switch await appAttempt(translate) {
-                case .success(let value):
-                    return .value(value, via: Self.appAPISource)
+                case .success(let value): return .value(value, via: Self.appAPISource)
                 case .failure(let miss):
-                    if appFirst { return .failed(RemoteFailure(cause: .appAPI(miss.text), hint: nil)) }
-                    return .failed(RemoteFailure(cause: .iot(failure), hint: signinHint))
+                    unreached = unreached || miss.unreached
+                    if appFirst { appError = miss }
                 }
             }
-            if let miss = appError { return .failed(RemoteFailure(cause: .appAPI(miss.text), hint: nil)) }
-            return .failed(RemoteFailure(cause: .iot(failure), hint: nil))
+            if let miss = appError {
+                return .failed(RemoteFailure(cause: .appAPI(miss.text), hint: nil, unreached: unreached))
+            }
+            let hint = failure.allowsAppAPI ? signinHint : nil
+            return .failed(RemoteFailure(cause: .iot(failure), hint: hint, unreached: unreached))
         }
     }
 
     private func appAttempt<Value>(_ operation: (CloudAccount) async throws -> Value) async -> Result<Value, RemoteMiss> {
         guard let account = await appAPI.account() else { return .failure(RemoteMiss(texts(.appAPINotConfigured))) }
-        do { return .success(try await operation(account)) } catch { return .failure(RemoteMiss(Self.code(of: error))) }
+        do { return .success(try await operation(account)) } catch {
+            return .failure(RemoteMiss(Self.code(of: error), unreached: (error as? TuyaCloudError)?.isUnreached == true))
+        }
     }
 
     /// An IoT Core call that threw: the failure the dispatcher reasons about.
@@ -102,7 +114,7 @@ extension NativeBridge {
     /// The reply key that tells the UI the bridge can reach the cloud at all.
     static let cloudCapableKey = "cloud_capable"
     static let hintKey = "appapi"
-    /// Present (true) in a cloudsync failure when the cloud gave no answer, so trying again soon may help.
+    /// Present (true) in a cloudsync or cloudstatus failure when the cloud gave no answer, so trying again soon may help.
     public static let unreachedKey = "unreached"
 
     static func unreachedPairs(_ unreached: Bool) -> [(String, TuyaJSON)] {

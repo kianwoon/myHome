@@ -77,10 +77,13 @@ extension NativeBridge {
     /// answer at all is a failure.
     func iotConnectStatus(_ client: TuyaOpenAPIClient, ids: [String]) async -> IoTAttempt<[String: Bool]> {
         var online: [String: Bool] = [:]
+        var failure = IoTFailure.unusable
         for id in ids {
-            if let state = try? await client.getconnectstatus(id) { online[id] = state }
+            do { online[id] = try await client.getconnectstatus(id) } catch {
+                if (error as? TuyaOpenAPIError)?.kind == .transport { failure.isUnreached = true }
+            }
         }
-        return online.isEmpty ? unusable() : .value(online)
+        return online.isEmpty ? .failure(failure) : .value(online)
     }
 
     // MARK: - specs

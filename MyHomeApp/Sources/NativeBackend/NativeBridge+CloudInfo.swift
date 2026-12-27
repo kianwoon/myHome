@@ -29,7 +29,7 @@ extension NativeBridge {
             if case .noIoT(let detail) = failure.cause {
                 return Reply.failure(texts(.cloudRequestFailed) + detail, [(Self.cloudCapableKey, .bool(true))])
             }
-            return Reply.failure(texts(.cloudStatusFailed), hint: failure.hint)
+            return Reply.failure(texts(.cloudStatusFailed), hint: failure.hint, Self.unreachedPairs(failure.unreached))
         case .value(let mapping, _):
             var status = TuyaJSONObject()
             for id in ids {

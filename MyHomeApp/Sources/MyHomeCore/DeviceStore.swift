@@ -146,7 +146,7 @@ public final class DeviceStore: ObservableObject {
     /// True when the bridge itself cannot reach the Tuya cloud (its cloud client
     /// is unavailable). Distinct from per-device cloud offline: nothing
     /// cloud-backed (schedules, sync) can work until the app is relaunched.
-    @Published public private(set) var cloudEnvBroken = false
+    @Published public internal(set) var cloudEnvBroken = false
     @Published public internal(set) var statusLoading: Set<String> = []
     @Published public internal(set) var statusErrors: [String: String] = [:]
     /// True when that device's latest status reply came over the cloud fallback
@@ -193,6 +193,7 @@ public final class DeviceStore: ObservableObject {
     private var pollObservers = 0
     var cyclesSinceCloudSync = 0
     var cloudReach = CloudReach()
+    var cloudStatusReach = CloudReach()
     /// Start time of the last refreshCloudStatus() attempt (any trigger).
     var lastCloudStatusRefresh: Date?
     var isCloudSyncing = false
@@ -1789,8 +1790,9 @@ public final class DeviceStore: ObservableObject {
                 cyclesSinceCloudSync = 0
                 await cloudSync()
                 await refreshCloudStatus()
+            } else if isCloudStatusDue {
+                await refreshCloudStatus()
             }
-            if needsOfflineRecheckNow() { await refreshCloudStatus() }
             do {
                 try await Task.sleep(nanoseconds: UInt64(pollInterval * 1_000_000_000))
             } catch {
@@ -1864,34 +1866,6 @@ public final class DeviceStore: ObservableObject {
             }
         } catch {
             // Keep the previous map; the next rescan retries.
-        }
-    }
-
-    /// Slow-cycle companion to cloudSync: refreshes the cloud connect map that
-    /// the card and detail badges read. Failures leave prior values intact.
-    public func refreshCloudStatus(timeout: TimeInterval = 90) async {
-        // Stamped at the start so a failing or slow bridge call is still
-        // throttled to one attempt per recheck interval.
-        lastCloudStatusRefresh = Date()
-        do {
-            let reply = try await bridge.request(["cmd": "cloudstatus"], timeout: timeout)
-            if reply["ok"] as? Bool == true {
-                cloudEnvBroken = false
-                guard let raw = reply["status"] else { return }
-                let data = try JSONSerialization.data(withJSONObject: raw)
-                var statuses = try JSONDecoder().decode([String: Bool].self, from: data)
-                for item in briturnCloudDevices.values { statuses[item.canonicalID] = cloudOnline[item.canonicalID] ?? item.online }
-                cloudOnline = statuses
-                applyCloudReports(from: reply)
-                recomputeTuyaReach()
-            } else {
-                // General rule: an env-level cloud failure is a distinct fact
-                // from per-device offline; only a bridge-reported capability
-                // flag flips it, so a transient cloud outage can't.
-                cloudEnvBroken = (reply["cloud_capable"] as? Bool) == false
-            }
-        } catch {
-            // Keep the last known cloud state; the badge stays neutral if none.
         }
     }
 

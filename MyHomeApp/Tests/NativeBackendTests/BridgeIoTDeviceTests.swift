@@ -227,11 +227,27 @@ final class BridgeIoTDeviceTests: XCTestCase {
         let reply = try await rig.send(["cmd": "cloudstatus"])
         XCTAssertEqual(reply["error"] as? String, "cloud status failed")
         XCTAssertEqual(reply["appapi"] as? String, "signin_required")
+        XCTAssertNil(reply["unreached"], "both paths refused")
         let bare = try BridgeRig(self)
         try bare.seedRoster([BridgeRig.lamp()])
         let none = try await bare.send(["cmd": "cloudstatus"])
         assertKeys(none, ["ok", "error", "cloud_capable"])
         XCTAssertEqual(none["cloud_capable"] as? Bool, true)
+    }
+
+    func testCloudStatusSaysWhenEitherPathGaveNoAnswer() async throws {
+        let deadIoT = try BridgeRig.iotFirst(self)
+        deadIoT.iot.failWith = URLError(.timedOut)
+        deadIoT.cloud.failing = true
+        let iotReply = try await deadIoT.send(["cmd": "cloudstatus"])
+        XCTAssertEqual(iotReply["unreached"] as? Bool, true)
+
+        let deadApp = try BridgeRig.iotFirst(self)
+        deadApp.iot.route("GET", "/v1.0/devices/dev1", IoTReply.failure)
+        deadApp.cloud.unreachable = true
+        let appReply = try await deadApp.send(["cmd": "cloudstatus"])
+        XCTAssertEqual(appReply["ok"] as? Bool, false)
+        XCTAssertEqual(appReply["unreached"] as? Bool, true)
     }
 
     // MARK: - specs

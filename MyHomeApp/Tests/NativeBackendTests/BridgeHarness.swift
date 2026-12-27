@@ -45,7 +45,7 @@ final class FakeCloud: CloudAccount, @unchecked Sendable {
     var specs: [String: TuyaProductSpec] = [:]
     var dpChange: TuyaDPChange?
     var failing = false
-    /// The device list times out, the way a cloud that does not answer does.
+    /// The device list and online calls time out, the way a cloud that does not answer does.
     var unreachable = false
     var renameFails = false
     var timersFail = false
@@ -121,6 +121,7 @@ final class FakeCloud: CloudAccount, @unchecked Sendable {
         lock.lock(); inFlight += 1; maxInFlight = max(maxInFlight, inFlight); lock.unlock()
         defer { lock.lock(); inFlight -= 1; lock.unlock() }
         if holdSeconds > 0 { try? await Task.sleep(nanoseconds: UInt64(holdSeconds * 1_000_000_000)) }
+        if unreachable { throw TuyaCloudError(code: "TIMEOUT", number: TuyaErrorNumber.timeout) }
         if failing { throw Failure() }
         return online
     }

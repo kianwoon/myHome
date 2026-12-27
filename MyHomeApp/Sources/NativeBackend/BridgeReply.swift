@@ -13,8 +13,8 @@ enum Reply {
     }
 
     /// A failure that carries the sign-in hint (key `appapi`) when there is one.
-    static func failure(_ error: String, hint: String?) -> TuyaJSONObject {
-        failure(error, hint.map { [("appapi", .string($0))] } ?? [])
+    static func failure(_ error: String, hint: String?, _ pairs: [(String, TuyaJSON)] = []) -> TuyaJSONObject {
+        failure(error, (hint.map { [("appapi", .string($0))] } ?? []) + pairs)
     }
 
     static func isOK(_ reply: TuyaJSONObject) -> Bool { reply["ok"] == .bool(true) }
