@@ -229,7 +229,7 @@ final class SceneRun {
     /// A step is not plainly done while something in it never answered: a light with no reading does not count
     /// as on, so a room that was switched off would otherwise read as done.
     private func judged(_ status: SceneStepStatus, anySilent: Bool) -> SceneStepStatus {
-        anySilent && status.wasSent ? .unconfirmed : status
+        anySilent && status == .done ? .unconfirmed : status
     }
 
     // MARK: - Kinds of item
