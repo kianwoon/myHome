@@ -24,7 +24,15 @@ final class DeviceModel: ObservableObject {
 
     /// Latest value of every shown datapoint, by dp id.
     @Published private(set) var dpValues: [String: TuyaJSON] = [:]
-    @Published private(set) var errorCode: String?
+    /// Why the last command, rename or move failed; stands until the next one succeeds.
+    @Published private var commandError: String?
+    /// Why the last status or room list read failed; the next status read that answers clears it.
+    @Published private var readError: String?
+    /// The error to show: what the person asked for goes before a background read, except that
+    /// "not confirmed", which the page does not print, never hides a read that failed since.
+    var errorCode: String? {
+        commandError == Self.notConfirmedCode ? readError ?? commandError : commandError ?? readError
+    }
     /// A dp with a write in flight, nil when none. Gates a new power toggle; the dp rows do not use it.
     @Published private(set) var busyDp: String?
     /// Order of writes; `latestWrite` holds each in-flight dp's newest one.
@@ -256,7 +264,7 @@ final class DeviceModel: ObservableObject {
             return false
         }
         deviceName = name
-        errorCode = nil
+        clearErrors()
         await onRenamed()
         return true
     }
@@ -353,7 +361,8 @@ final class DeviceModel: ObservableObject {
         do {
             rooms = try await service.rooms()
         } catch {
-            handle(error)
+            // Leaving the page cancels this read: not a failure to show.
+            if !Task.isCancelled { readError = shownCode(error) }
         }
     }
 
@@ -371,7 +380,7 @@ final class DeviceModel: ObservableObject {
             return false
         }
         roomName = room.name
-        errorCode = nil
+        clearErrors()
         await onRenamed()
         return true
     }
@@ -431,7 +440,7 @@ final class DeviceModel: ObservableObject {
         }
         var attempts = sent.attempts
         if sent.bluetoothConfirmed {
-            errorCode = nil
+            clearErrors()
             liveDps.insert(dpId)
             dpValues[dpId] = value
         } else if let error = sent.cloudError {
@@ -439,7 +448,7 @@ final class DeviceModel: ObservableObject {
             if !attempts.contains(where: { $0.result == .writtenNotConfirmed }) { handle(error) }
             if cloudOnline != false { await readStatus(own: dpId) }
         } else {
-            errorCode = nil
+            clearErrors()
             if cloudOnline != false { dpValues[dpId] = value }
             // A write the device never applied (a lost frame) reads back as the
             // old value: publish it again, up to the configured count. Every
@@ -459,7 +468,7 @@ final class DeviceModel: ObservableObject {
                     break
                 }
                 guard latestWrite[dpId] == seq else { return nil }
-                errorCode = nil
+                clearErrors()
                 if cloudOnline != false { dpValues[dpId] = value }
                 confirmed = await confirm(dpId, value, seq: seq, deadline: deadline)
             }
@@ -501,7 +510,9 @@ final class DeviceModel: ObservableObject {
                 }
             }
         case .sentNotConfirmed:
-            errorCode = Self.notConfirmedCode
+            // The outcome of the write's own confirming reads, so a failed one is not told besides.
+            readError = nil
+            commandError = Self.notConfirmedCode
             if isPower { unconfirmedWriteAt = now }
         case .didNotRespond:
             lastProbeFailedAt = now
@@ -535,7 +546,8 @@ final class DeviceModel: ObservableObject {
             handle(error)
             return
         }
-        errorCode = sent.attempts.contains { $0.result == .writtenNotConfirmed } ? Self.notConfirmedCode : nil
+        clearErrors()
+        if sent.attempts.contains(where: { $0.result == .writtenNotConfirmed }) { commandError = Self.notConfirmedCode }
         for _ in 0..<settings.statusConfirmAttempts {
             do { try await Task.sleep(for: .seconds(settings.statusConfirmDelaySeconds)) } catch { return }
             await readStatus()
@@ -725,6 +737,8 @@ final class DeviceModel: ObservableObject {
     /// reach fact ("Was on · at last report"), not a read.
     private func fetchValues(bluetoothRead: Bool) async -> [String: TuyaJSON]? {
         if cloudOnline == false {
+            // The cloud is not asked, so an earlier failure to read it no longer describes anything.
+            readError = nil
             guard bluetoothRead, let read = await bluetooth?.status(row.device, spec: row.spec) else { return nil }
             let shown = Set(datapoints.map(\.dpId))
             ourRead = OurRead(power: powerControl.flatMap { read[$0.dpId]?.boolValue }, at: Date(), via: .bluetooth)
@@ -752,6 +766,7 @@ final class DeviceModel: ObservableObject {
     private func fetchCloudValues() async -> [String: TuyaJSON]? {
         do {
             let status = try await service.deviceStatus(deviceId: row.device.id)
+            readError = nil
             var next: [String: TuyaJSON] = [:]
             for datapoint in datapoints {
                 if let value = status[datapoint.dpId], !value.isNull { next[datapoint.dpId] = value }
@@ -762,12 +777,26 @@ final class DeviceModel: ObservableObject {
             return next
         } catch {
             // A cancelled read (its refresh was replaced) is not a failure to show.
-            if !Task.isCancelled { handle(error) }
+            if !Task.isCancelled { readError = shownCode(error) }
             return nil
         }
     }
 
+    /// A command, rename or move failed.
     private func handle(_ error: Error) {
-        if ErrorText.isSession(error) { onSessionExpired() } else { errorCode = ErrorText.code(error) }
+        if let code = shownCode(error) { commandError = code }
+    }
+
+    /// The code to show for a failure; nil for an expired session, which signs out instead.
+    private func shownCode(_ error: Error) -> String? {
+        guard ErrorText.isSession(error) else { return ErrorText.code(error) }
+        onSessionExpired()
+        return nil
+    }
+
+    /// The device took a command, or the cloud a rename or move: no earlier failure stands.
+    private func clearErrors() {
+        commandError = nil
+        readError = nil
     }
 }
