@@ -2,14 +2,28 @@ import Foundation
 import NativeBackend
 
 extension DeviceStore {
+    static let cloudStatusPollTimeout: TimeInterval = 90
+
     /// Between full syncs: a status read the cloud never answered runs again at the next cycle, once,
     /// and a red badge is read again every `cloudOfflineRecheckInterval`.
     var isCloudStatusDue: Bool { cloudStatusReach.retryDue || needsOfflineRecheckNow() }
 
+    /// The poll's status read. Only its misses count toward the quick retry: a "Check again" or a
+    /// scene reads with a shorter timeout, and its miss must not use the retry up.
+    func pollCloudStatus() async {
+        if await !readCloudStatus(timeout: Self.cloudStatusPollTimeout) { cloudStatusReach.missed(NativeBridge.unreachedKey) }
+    }
+
+    /// A status read on demand, outside the poll.
+    public func refreshCloudStatus(timeout: TimeInterval) async {
+        _ = await readCloudStatus(timeout: timeout)
+    }
+
     /// Slow-cycle companion to cloudSync: refreshes the cloud connect map that
     /// the card and detail badges read. Failures leave prior values intact; the badge stays neutral
-    /// if there are none.
-    public func refreshCloudStatus(timeout: TimeInterval = 90) async {
+    /// if there are none. False when the cloud gave no answer; any answer, a refusal too, ends the wait
+    /// for a retry.
+    private func readCloudStatus(timeout: TimeInterval) async -> Bool {
         // Stamped at the start so a failing or slow bridge call is still
         // throttled to one attempt per recheck interval.
         lastCloudStatusRefresh = Date()
@@ -20,19 +34,20 @@ extension DeviceStore {
             // flag flips it, so a transient cloud outage can't.
             let ok = reply["ok"] as? Bool == true
             cloudEnvBroken = !ok && (reply["cloud_capable"] as? Bool) == false
-            noteCloudStatus(unreached: reply[NativeBridge.unreachedKey] as? Bool == true)
+            if reply[NativeBridge.unreachedKey] as? Bool == true { return cloudStatusUnanswered() }
             if ok { try applyCloudStatus(reply) }
         } catch BridgeError.timeout {
-            noteCloudStatus(unreached: true)
+            return cloudStatusUnanswered()
         } catch {
-            noteCloudStatus(unreached: false)
+            AppLog.store.error("MyHome: cloudstatus unreadable")
         }
+        cloudStatusReach.answered()
+        return true
     }
 
-    private func noteCloudStatus(unreached: Bool) {
-        guard unreached else { return cloudStatusReach.answered() }
+    private func cloudStatusUnanswered() -> Bool {
         AppLog.store.error("MyHome: cloudstatus got no answer")
-        cloudStatusReach.missed(NativeBridge.unreachedKey)
+        return false
     }
 
     private func applyCloudStatus(_ reply: [String: Any]) throws {

@@ -18,29 +18,44 @@ final class CloudStatusRetryTests: XCTestCase {
     private lazy var store = DeviceStore(bridge: bridge, defaults: UserDefaults(suiteName: "CloudStatusRetryTests-\(UUID())")!)
 
     func testNoAnswerIsDueAgainOnce() async {
-        await store.refreshCloudStatus()
+        await store.pollCloudStatus()
         XCTAssertTrue(store.isCloudStatusDue)
-        await store.refreshCloudStatus()
+        await store.pollCloudStatus()
+        XCTAssertFalse(store.isCloudStatusDue)
+    }
+
+    func testAnOnDemandMissNeitherUsesUpNorStartsTheRetry() async {
+        await store.refreshCloudStatus(timeout: 1)
+        XCTAssertFalse(store.isCloudStatusDue)
+        await store.pollCloudStatus()
+        await store.refreshCloudStatus(timeout: 1)
+        XCTAssertTrue(store.isCloudStatusDue)
+    }
+
+    func testAnOnDemandAnswerEndsTheWaitForTheRetry() async {
+        await store.pollCloudStatus()
+        bridge.reply = ["ok": true, "status": ["dev1": true]]
+        await store.refreshCloudStatus(timeout: 1)
         XCTAssertFalse(store.isCloudStatusDue)
     }
 
     func testABridgeTimeoutCountsAsNoAnswer() async {
         bridge.timesOut = true
-        await store.refreshCloudStatus()
+        await store.pollCloudStatus()
         XCTAssertTrue(store.isCloudStatusDue)
     }
 
     func testARefusalWaitsForTheInterval() async {
         bridge.reply = ["ok": false, "cloud_capable": false]
-        await store.refreshCloudStatus()
+        await store.pollCloudStatus()
         XCTAssertFalse(store.isCloudStatusDue)
         XCTAssertTrue(store.cloudEnvBroken)
     }
 
     func testASuccessfulRetryIsApplied() async {
-        await store.refreshCloudStatus()
+        await store.pollCloudStatus()
         bridge.reply = ["ok": true, "status": ["dev1": true]]
-        await store.refreshCloudStatus()
+        await store.pollCloudStatus()
         XCTAssertFalse(store.isCloudStatusDue)
         XCTAssertEqual(store.cloudOnline["dev1"], true)
     }

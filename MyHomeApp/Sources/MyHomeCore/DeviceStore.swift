@@ -194,7 +194,7 @@ public final class DeviceStore: ObservableObject {
     var cyclesSinceCloudSync = 0
     var cloudReach = CloudReach()
     var cloudStatusReach = CloudReach()
-    /// Start time of the last refreshCloudStatus() attempt (any trigger).
+    /// Start time of the last cloud status read (any trigger).
     var lastCloudStatusRefresh: Date?
     var isCloudSyncing = false
     /// Start time of the last cloudSync() attempt (any trigger).
@@ -1789,9 +1789,9 @@ public final class DeviceStore: ObservableObject {
                 cloudStatusFetched = true
                 cyclesSinceCloudSync = 0
                 await cloudSync()
-                await refreshCloudStatus()
+                await pollCloudStatus()
             } else if isCloudStatusDue {
-                await refreshCloudStatus()
+                await pollCloudStatus()
             }
             do {
                 try await Task.sleep(nanoseconds: UInt64(pollInterval * 1_000_000_000))
