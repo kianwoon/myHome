@@ -102,7 +102,7 @@ final class HomeModel: ObservableObject {
         defer { if !Task.isCancelled { loading = false } }
         var failures = TuyaRefreshFailures()
         let devices: [TuyaDevice]
-        do { devices = try await logged("devices") { try await service.devices() } } catch {
+        do { devices = try await runStep("devices") { try await service.devices() } } catch {
             failures.add(error)
             settle(failures)
             return
@@ -124,14 +124,14 @@ final class HomeModel: ObservableObject {
     /// A failed lookup keeps the last known values rather than wiping them.
     private func readDecorations(of devices: [TuyaDevice], failures: inout TuyaRefreshFailures) async {
         do {
-            let placements = try await logged("rooms") { try await service.roomPlacements() }
+            let placements = try await runStep("rooms") { try await service.roomPlacements() }
             rooms = placements.merged(over: rooms, listed: devices.map(\.id))
             lastRooms.merge(rooms) { $1 }
             defaults.set(rooms, forKey: Self.roomsDefaultsKey)
             defaults.set(lastRooms, forKey: Self.lastRoomsDefaultsKey)
         } catch { failures.add(error) }
         do {
-            let states = try await logged("states") { try await service.deviceListStates() }
+            let states = try await runStep("states") { try await service.deviceListStates() }
             listStates = states
             online = states.compactMapValues(\.online)
             // Only a device listed online is stamped: a failed lookup or an offline one keeps its old time.
@@ -140,7 +140,7 @@ final class HomeModel: ObservableObject {
             seenStore.save(seenOnline)
         } catch { failures.add(error) }
         do {
-            let fresh = try await logged("specs") { try await service.productSpecs(productIds: devices.map { $0.productId }) }
+            let fresh = try await runStep("specs") { try await service.productSpecs(productIds: devices.map { $0.productId }) }
             specs.merge(fresh) { $1 }
         } catch { failures.add(error) }
     }
@@ -161,13 +161,17 @@ final class HomeModel: ObservableObject {
 
     /// Runs one step of a refresh and logs a failure with the step's name and how long it took:
     /// a time far over the request timeout means the app was suspended meanwhile.
-    private func logged<T>(_ step: String, _ work: () async throws -> T) async throws -> T {
+    /// An answer that arrives after the refresh was replaced is dropped here, so no step stores it.
+    private func runStep<T>(_ step: String, _ work: () async throws -> T) async throws -> T {
         let started = Date()
-        do { return try await work() } catch {
+        let answer: T
+        do { answer = try await work() } catch {
             let seconds = Int(Date().timeIntervalSince(started))
             Self.log.error("refresh failed step=\(step, privacy: .public) code=\(ErrorText.code(error), privacy: .public) seconds=\(seconds, privacy: .public)")
             throw error
         }
+        try Task.checkCancellation()
+        return answer
     }
 
     /// Whether "Remove…" can be offered: the remove call comes from the `tuyaBLEActivation` api config.
