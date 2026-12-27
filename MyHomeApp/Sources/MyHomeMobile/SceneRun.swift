@@ -69,7 +69,9 @@ final class SceneRun {
     private func perform(_ index: Int, _ step: MobileSceneStep, on target: HomeTarget?) async {
         guard !Task.isCancelled, !blocked.contains(step.targetKey) else { return record(index, step, .failed(.skipped)) }
         // The item is already waited for: this step keeps its place behind that.
-        if let earlier = held.flatMap(\.waiting).first(where: { $0.key == step.targetKey && !$0.restAnswered }) {
+        if var earlier = held.flatMap(\.waiting).first(where: { $0.key == step.targetKey && !$0.restAnswered }) {
+            // Its own action counts, also behind a room that was switched off.
+            earlier.wholeOff = false
             held.append(SceneHeldStep(index: index, step: step, waiting: [earlier]))
             return
         }
