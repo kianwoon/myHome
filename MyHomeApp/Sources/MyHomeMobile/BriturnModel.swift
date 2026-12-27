@@ -1,5 +1,6 @@
 import BriturnCloud
 import Foundation
+import HomeReach
 import HomeSync
 import os
 
@@ -731,11 +732,14 @@ final class BriturnModel: ObservableObject {
 
     /// Newest command number per light: a Bluetooth delivery result for an older one is not retried.
     private var commandSequence: [String: Int] = [:]
+    /// How the newest Bluetooth command to each light really ended, for a caller that must know (a scene).
+    let deliveries = LightDeliveries()
 
     /// Stamps a new command on each light and returns the numbers.
     private func nextSequences(_ ids: [String]) -> [String: Int] {
         var result: [String: Int] = [:]
         litUnread.subtract(ids)
+        deliveries.forget(ids)
         for id in ids {
             let next = (commandSequence[id] ?? 0) + 1
             commandSequence[id] = next
@@ -761,9 +765,11 @@ final class BriturnModel: ObservableObject {
     private func sendOverBLE(_ command: LightCommand, to id: String, sequence: Int,
                              finished: (@MainActor (Bool) -> Void)? = nil) -> Bool {
         guard let ble = ble else { return false }
+        let issued = Date()
         let delivered: (Bool) -> Void = { [weak self] ok in
             Task { @MainActor [weak self] in
-                let took = await self?.bleDelivered(ok, id: id, sequence: sequence, command: command) ?? false
+                let took = await self?.bleDelivered(ok, id: id, sequence: sequence, command: command, issued: issued) ?? false
+                self?.deliveries.finish(id, sequence: sequence, took: took)
                 finished?(took)
             }
         }
@@ -778,14 +784,18 @@ final class BriturnModel: ObservableObject {
         case .adjust(.colour(let rgb, let brightness), _):
             sent = ble.send(id, color: rgb, brightness: brightness, delivered: delivered)
         }
-        if sent { logRoute([id], via: "ble") }
-        return sent
+        guard sent else { return false }
+        deliveries.begin(id, sequence: sequence, at: issued)
+        logRoute([id], via: "ble")
+        return true
     }
 
     /// The Bluetooth write reached its outcome. A failure resends the same command through the
-    /// cloud, unless a newer command was issued for the light meanwhile (then the retry is dropped).
+    /// cloud, unless a newer command was issued for the light meanwhile, or the outcome comes so late that
+    /// the app was suspended in between (then the retry is dropped: hours may have passed).
     /// False when the light did not take the command (a replaced one does not count as a failure).
-    private func bleDelivered(_ ok: Bool, id: String, sequence: Int, command: LightCommand) async -> Bool {
+    private func bleDelivered(_ ok: Bool, id: String, sequence: Int, command: LightCommand,
+                              issued: Date) async -> Bool {
         let name = Self.tail(id)
         Self.routeLog.notice("MyHome: briturn ble delivered \(ok ? "ok" : "failed", privacy: .public) id=\(name, privacy: .public)")
         guard !ok else {
@@ -796,6 +806,17 @@ final class BriturnModel: ObservableObject {
             Self.routeLog.notice("MyHome: briturn cloud retry skipped(superseded) id=\(name, privacy: .public)")
             return true
         }
+        if let ble, Date().timeIntervalSince(issued) > ble.longestOutcome {
+            Self.routeLog.notice("MyHome: briturn cloud retry skipped(too late) id=\(name, privacy: .public)")
+            clearUnconfirmed(id, sequence: sequence)
+            return false
+        }
+        return await resendThroughCloud(command, to: id, sequence: sequence)
+    }
+
+    /// Sends a command the light did not take over Bluetooth once more, through the cloud. Returns whether it took it.
+    private func resendThroughCloud(_ command: LightCommand, to id: String, sequence: Int) async -> Bool {
+        let name = Self.tail(id)
         guard let client, let row = rows.first(where: { $0.id == id }) else { return false }
         if row.device.isBluetoothOnly {
             // No cloud route for a Bluetooth-only light: its state is unknown until it is heard again.
@@ -933,7 +954,8 @@ final class BriturnModel: ObservableObject {
             if !value { dropLitBrightness(targets) }
             while busyID != nil { await nextIdle() }
         }
-        guard let client = client, let settings = settings, busyID == nil, !targets.isEmpty else { return }
+        // A scene stopped while this waited sends nothing more.
+        guard !Task.isCancelled, let client = client, let settings = settings, busyID == nil, !targets.isEmpty else { return }
         busyID = busy
         markWritten(targets)
         defer { busyID = nil; markWritten(targets); persistCache() }

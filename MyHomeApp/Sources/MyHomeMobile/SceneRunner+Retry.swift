@@ -10,6 +10,8 @@ struct SceneSilentItem {
     var lights: Set<String> = []
     /// The rest of the group did answer, so the scene's later steps on it go on.
     var restAnswered = false
+    /// The silent lights were sent to and did not take it, unlike lights that were off the network from the start.
+    var sentTo = false
     /// Left over from a room that was switched off: a fan's light goes off with it.
     var wholeOff = false
     var key: String { item.key }
@@ -179,15 +181,17 @@ extension SceneRunner {
         } else if sent, silent.wholeOff ? context.isAllOff(item) : alreadyShows(item, action) {
             return (.done, nil)
         }
+        let started = Date()
         let status: SceneStepStatus
         if silent.wholeOff, case .device = item {
             status = self.status(await toolbox.setPower(.item(item), on: false, withLight: true), target: .item(item))
         } else {
             status = await execute(action, on: .item(item), toolbox: toolbox)
         }
-        var still = silentItem(item, after: status, action: action)
+        let ended = await settled(item, after: status, action: action, since: started)
+        var still = ended.silent.first
         still?.wholeOff = silent.wholeOff
-        return (status, still)
+        return (ended.status, still)
     }
 
     /// The earlier write landed after all (read just now by `reachable`).
@@ -203,21 +207,29 @@ extension SceneRunner {
     /// Only the lights that were silent: the others took the change already, and may have been changed since.
     private func retryLights(_ ready: [BriturnRow], of silent: SceneSilentItem,
                              action: MobileSceneAction) async -> (status: SceneStepStatus, still: SceneSilentItem?) {
+        let started = Date()
         var allTook = true
-        for row in ready where !Task.isCancelled {
+        var missed = Set<String>()
+        for row in ready {
+            // Stopped before this light's turn: it was not switched.
+            guard !Task.isCancelled else { missed.insert(row.id); continue }
             switch action {
             case .power(let on):
                 await briturn.set(row, to: on)
-                if briturn.rows.first(where: { $0.id == row.id })?.isOn != on { allTook = false }
+                if briturn.rows.first(where: { $0.id == row.id })?.isOn != on { missed.insert(row.id) }
             case .light(let look):
                 guard let change = look.request.adjustment(currentBrightness: row.state?.brightnessPercent), change.isSupported(by: row) else { continue }
                 if await !briturn.adjust(row, change) { allTook = false }
             default: return (.failed(.cannotDo), nil)
             }
         }
+        missed.formUnion(await briturn.deliveries.unanswered(ready.map(\.id), since: started))
         var still = silent
         still.lights.subtract(ready.map(\.id))
+        still.lights.formUnion(missed)
         still.restAnswered = true
-        return (allTook ? .done : .unconfirmed, still.lights.isEmpty ? nil : still)
+        still.sentTo = silent.sentTo || !missed.isEmpty
+        if still.lights.isEmpty { return (allTook ? .done : .unconfirmed, nil) }
+        return (still.sentTo ? .failed(.noResponse) : allTook ? .done : .unconfirmed, still)
     }
 }

@@ -121,6 +121,13 @@ public final class BLEManager: NSObject, ObservableObject {
         core.configureLink(idleSeconds: idleSeconds, ackTimeoutSeconds: ackTimeoutSeconds)
     }
 
+    /// The longest a write can take to report back while the app runs: connecting, the acknowledgement, and the
+    /// idle hold as room for delays. nil means the core's default, as in `configureLink`.
+    public nonisolated static func longestOutcome(idleSeconds: TimeInterval?, ackTimeoutSeconds: TimeInterval?) -> TimeInterval {
+        BLECentralCore.connectTimeout + (ackTimeoutSeconds ?? BLECentralCore.defaultAckTimeoutSeconds)
+            + (idleSeconds ?? BLECentralCore.defaultIdleSeconds)
+    }
+
     /// Each setter takes an optional `delivered` (main queue): true once the light acknowledged the
     /// write, false when it was dropped, failed or timed out.
     public func setPower(id: String, on: Bool, delivered: ((Bool) -> Void)? = nil) {

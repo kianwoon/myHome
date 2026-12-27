@@ -14,6 +14,8 @@ final class BriturnBLERoute {
     let manager: BLEManager
     /// A light counts as in range this long after its last advert.
     private let heardWithin: TimeInterval
+    /// A write that reports back later than this was frozen together with the app.
+    let longestOutcome: TimeInterval
     /// Row ids that may be matched (rows with a MAC: a no-MAC id ends in a decimal device id).
     private var candidates: [String] = []
     /// Row id -> BLE ids (peripheral UUIDs) whose advert name matched it.
@@ -29,6 +31,7 @@ final class BriturnBLERoute {
         let manager = manager ?? BLEManager(startCentral: false)
         manager.configureLink(idleSeconds: idleSeconds, ackTimeoutSeconds: ackTimeoutSeconds)
         self.heardWithin = heardWithin
+        longestOutcome = BLEManager.longestOutcome(idleSeconds: idleSeconds, ackTimeoutSeconds: ackTimeoutSeconds)
         self.manager = manager
         manager.advertTick
             .receive(on: RunLoop.main)

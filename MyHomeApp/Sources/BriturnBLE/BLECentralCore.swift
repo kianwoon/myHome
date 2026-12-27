@@ -31,7 +31,7 @@ final class BLECentralCore: NSObject, @unchecked Sendable {
     static let defaultAckTimeoutSeconds: TimeInterval = 3
     /// A connect that has not reached notify-ready by then is abandoned and
     /// logged (e.g. the bulb's single link is held by the phone app).
-    private static let connectTimeout: TimeInterval = 10
+    static let connectTimeout: TimeInterval = 10
     private static let ffffServiceData = CBUUID(string: "0000FFFF-0000-1000-8000-00805F9B34FB")
 
     let queue = DispatchQueue(label: queueLabel, qos: .utility)
