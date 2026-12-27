@@ -77,8 +77,9 @@ final class HomeContext: ObservableObject {
     /// Speaker reads are started, never awaited: a speaker that does not answer
     /// (the phone is off the home network) must not hold up the Tuya and light
     /// refresh, nor a Siri or agent request. Only a user gesture
-    /// (`userInitiated`) forces them past back-off.
-    func refresh(userInitiated: Bool = false) async {
+    /// (`userInitiated`) forces them past back-off. `returning` = the app is back in front: a Tuya
+    /// refresh from before it left is replaced, not joined (the lights always start their own).
+    func refresh(userInitiated: Bool = false, returning: Bool = false) async {
         if userInitiated {
             speakers.refreshAllInBackground()
             casts.refreshAllInBackground()
@@ -86,7 +87,7 @@ final class HomeContext: ObservableObject {
             speakers.refreshDueInBackground()
             casts.refreshDueInBackground()
         }
-        async let tuyaDone: Void = tuya?.refresh() ?? ()
+        async let tuyaDone: Void = tuya?.refresh(replacing: returning) ?? ()
         async let lights: Void = briturn.refresh()
         _ = await (tuyaDone, lights)
     }

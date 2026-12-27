@@ -761,7 +761,8 @@ final class DeviceModel: ObservableObject {
             if cloudOnline != false { liveDps = Set(next.keys) }
             return next
         } catch {
-            handle(error)
+            // A cancelled read (its refresh was replaced) is not a failure to show.
+            if !Task.isCancelled { handle(error) }
             return nil
         }
     }

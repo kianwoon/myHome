@@ -77,7 +77,7 @@ struct MainTabView: View {
                 // Back in front: the same full refresh as pull-to-refresh, so
                 // every device shows what changed meanwhile; then the regular
                 // poll takes over until the app leaves again.
-                if returningToForeground { await context.refresh(userInitiated: true) }
+                if returningToForeground { await context.refresh(userInitiated: true, returning: true) }
                 returningToForeground = true
                 await context.pollWhileActive()
             }

@@ -83,14 +83,11 @@ final class HomeModel: ObservableObject {
 
     /// The refresh in flight; a second caller (Home, Rooms, Voice, Siri)
     /// joins it instead of sending the same calls again.
-    private var inflight: Task<Void, Never>?
+    private let shared = SharedRefresh()
 
-    func refresh() async {
-        if let running = inflight { await running.value; return }
-        let task = Task { await performRefresh() }
-        inflight = task
-        await task.value
-        inflight = nil
+    /// `replacing`: start over instead of joining, for a return to the app (`SharedRefresh`).
+    func refresh(replacing: Bool = false) async {
+        await shared.run(replacing: replacing) { [weak self] in await self?.performRefresh() }
     }
 
     /// Refreshes again when the last refresh could not reach the cloud (`CloudReach`); the poll asks
@@ -101,7 +98,8 @@ final class HomeModel: ObservableObject {
 
     private func performRefresh() async {
         loading = true
-        defer { loading = false }
+        // A replaced refresh leaves the flag to the one that took its place.
+        defer { if !Task.isCancelled { loading = false } }
         var failures = TuyaRefreshFailures()
         let devices: [TuyaDevice]
         do { devices = try await logged("devices") { try await service.devices() } } catch {
@@ -110,6 +108,7 @@ final class HomeModel: ObservableObject {
             return
         }
         await readDecorations(of: devices, failures: &failures)
+        guard !Task.isCancelled else { return }
         let rows = devices.map {
             DeviceRow(device: $0, online: online[$0.id], spec: specs[$0.productId])
         }
@@ -147,8 +146,10 @@ final class HomeModel: ObservableObject {
     }
 
     /// Records how a refresh ended: an expired session signs out, an unreached cloud goes to `reach`
-    /// (retried, then shown), any other failure is shown at once. False when the session expired.
+    /// (retried, then shown), any other failure is shown at once. False when the session expired, or when the refresh was replaced:
+    /// how that one ended says nothing about the cloud.
     @discardableResult private func settle(_ failures: TuyaRefreshFailures) -> Bool {
+        guard !Task.isCancelled else { return false }
         if failures.sessionExpired {
             onSessionExpired()
             return false
