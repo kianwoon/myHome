@@ -775,37 +775,6 @@ public final class DeviceStore: ObservableObject {
         }
     }
 
-    /// Writes the same schedule to every member of a group.
-    public func saveBriturnGroupTimers(_ group: String, timers: [BriturnTimer]) async -> Bool {
-        let payload: [[String: Any]] = timers.prefix(6).map { timer in
-            var entry: [String: Any] = ["time": timer.time, "days": timer.days, "action": timer.action]
-            if timer.action == "colour" {
-                entry["r"] = timer.r
-                entry["g"] = timer.g
-                entry["b"] = timer.b
-            }
-            return entry
-        }
-        do {
-            let reply = try await bridge.request([
-                "cmd": "briturntimersetgroup", "group": group, "timers": payload
-            ], timeout: 90)
-            guard reply["ok"] as? Bool == true else {
-                errorText = reply["error"] as? String ?? "Group schedule failed."
-                return false
-            }
-            if let applied = reply["applied"] as? Int, let members = reply["members"] as? Int, applied < members {
-                errorText = "Schedule saved on \(applied) of \(members) lights; the rest refused it (scene/colour or paused schedules must be edited in the Briturn app)."
-                return false
-            }
-            errorText = nil
-            return true
-        } catch {
-            errorText = error.localizedDescription
-            return false
-        }
-    }
-
     // MARK: - Derived state
 
     public var onlineCount: Int {

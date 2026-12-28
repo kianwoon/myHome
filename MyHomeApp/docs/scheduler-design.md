@@ -68,3 +68,5 @@ not read). Pure; each app maps its own sources into it. A row keeps the write ha
 - While a change runs, a spinner replaces the row's switch until every light is read back; after 15 s the row says it
   is still waiting. The light form closes on Save, because a silent light can take minutes to be given up.
 - The Mac light panel writes a light's whole list, so it is locked during a Scheduler change and reloads after it.
+  For a group it reads every light into one list and writes each light only its own timers as edited there; a light
+  that was not read is named and never written. There is no command that writes one list to a whole group.

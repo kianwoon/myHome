@@ -49,15 +49,15 @@ public struct ScheduleWording {
 
     /// What the user should know about the row; nil when there is nothing.
     public func note(_ row: ScheduleRow) -> String? {
-        let note = joined([row.note, share(row), row.hasNoOffTime ? SchedulerText.noOffTime.string : nil])
+        let share = row.isPartial ? share(row.memberCount, of: row.memberTotal, unread: row.unreadCount) : nil
+        let note = joined([row.note, share, row.hasNoOffTime ? SchedulerText.noOffTime.string : nil])
         return note.isEmpty ? nil : note
     }
 
-    private func share(_ row: ScheduleRow) -> String? {
-        guard row.isPartial else { return nil }
-        return row.unreadCount > 0
-            ? SchedulerText.lightsUnread(row.memberCount, row.memberTotal, row.unreadCount)
-            : SchedulerText.onlyLights(row.memberCount, row.memberTotal)
+    /// How many lights of a group hold a schedule; nil when all do.
+    public func share(_ count: Int, of total: Int, unread: Int) -> String? {
+        guard count < total else { return nil }
+        return unread > 0 ? SchedulerText.lightsUnread(count, total, unread) : SchedulerText.onlyLights(count, total)
     }
 
     public func deleteMessage(_ row: ScheduleRow) -> String {

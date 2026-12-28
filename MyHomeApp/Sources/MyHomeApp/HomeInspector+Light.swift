@@ -105,43 +105,14 @@ struct InspectorLightSections: View {
 
     @ViewBuilder
     private var scheduleSection: some View {
-        if let name = groupName, let first = members.first {
+        // A light known only by Bluetooth holds no schedules the app can read.
+        let lights = members.filter { !$0.isBLE }
+        if lights.contains(where: \.hasAddress) {
             Section("Schedules") {
-                ScheduleEditorSection(
-                    title: "",
-                    loadError: store.briturnTimersError[first.id],
-                    load: { await store.loadBriturnTimers(for: first) },
-                    initial: { store.briturnTimers[first.id] ?? [] },
-                    save: { timers in await thenRead { await store.saveBriturnGroupTimers(name, timers: timers) } },
-                    readOnly: { store.briturnTimersReadOnly.contains(first.id) },
-                    changedElsewhere: schedulerIsChanging
-                )
-                .id(entry.id)
-            }
-        } else if let light = members.first, !light.isBLE, light.hasAddress {
-            Section("Schedules") {
-                ScheduleEditorSection(
-                    title: "",
-                    loadError: store.briturnTimersError[light.id],
-                    load: { await store.loadBriturnTimers(for: light) },
-                    initial: { store.briturnTimers[light.id] ?? [] },
-                    save: { timers in await thenRead { await store.saveBriturnTimers(light, timers: timers) } },
-                    readOnly: { store.briturnTimersReadOnly.contains(light.id) },
-                    changedElsewhere: schedulerIsChanging
-                )
-                .id(entry.id)
+                ScheduleEditorSection(lights: lights, changedElsewhere: scheduleCenter.isBusy(memberIDs: lights.map(\.id)))
+                    .id(entry.id)
             }
         }
-    }
-
-    private var schedulerIsChanging: Bool { scheduleCenter.isBusy(memberIDs: members.map(\.id)) }
-
-    /// Saves, then has the Scheduler read these lights again.
-    private func thenRead(_ save: () async -> Bool) async -> Bool {
-        let done = await save()
-        let ids = members.map(\.id)
-        Task { await AppServices.shared.schedules.center.refresh(memberIDs: ids) }
-        return done
     }
 
     // MARK: Readback

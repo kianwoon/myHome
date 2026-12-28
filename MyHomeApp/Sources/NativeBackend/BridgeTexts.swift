@@ -25,7 +25,7 @@ public enum BridgeTextKey: String, CaseIterable, Sendable {
     case scanFailed
     // Briturn.
     case briturnUnknown, briturnNothingToSet, briturnBrightness, briturnCctNumbers
-    case briturnGroupType, briturnGroupRequired, briturnTimersList, briturnTimersRequired
+    case briturnGroupType, briturnGroupRequired, briturnTimersList
     // Schedules.
     case scheduleRequestFailed, daysInvalid, timeInvalid, badName, missingCategory, missingGroupId
     case scheduleNotFound, nothingToEdit, onInvalid, noInstructions, editNotApplied, enableInvalid

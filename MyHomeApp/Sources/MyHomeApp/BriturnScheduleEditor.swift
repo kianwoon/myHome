@@ -16,23 +16,20 @@ enum BriturnColorUtil {
     }
 }
 
-/// On-bulb schedule editor, shared by single lights and groups (a group
-/// schedule is written to every member bulb). General rule: the bulb is the
-/// authority — load pulls its stored slots, Save replaces all 6 slots and the
-/// readback replaces the local list; entries are capped at the bulb's 6 slots.
+/// On-bulb schedule editor of one light or of a group. General rule: the bulb is
+/// the authority — load pulls every light's stored slots into one list, Save
+/// writes each light its own timers as edited here, and the readback replaces
+/// the local list.
 struct ScheduleEditorSection: View {
-    let title: String
-    var loadError: String?
-    let load: () async -> Bool
-    let initial: () -> [DeviceStore.BriturnTimer]
-    let save: ([DeviceStore.BriturnTimer]) async -> Bool
-    /// True when the schedule holds scene/colour actions we cannot re-encode.
-    var readOnly: () -> Bool = { false }
+    @EnvironmentObject private var store: DeviceStore
+    let lights: [Device]
     /// The Scheduler is changing these lights: Save writes the whole list, so the one shown here is then out of date.
-    var changedElsewhere = false
+    let changedElsewhere: Bool
 
     /// The details panel has finished opening (HomeInspector `panelSettled`): load only then.
     @Environment(\.panelSettled) private var settled
+    /// As last read; `timers` is the list being edited.
+    @State private var shared = SharedLightTimers([])
     @State private var timers: [DeviceStore.BriturnTimer] = []
     @State private var loaded = false
     @State private var loadFailed = false
@@ -42,74 +39,77 @@ struct ScheduleEditorSection: View {
 
     private let dayNames = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
+    /// A light holds a paused, scene or colour timer, which writing its whole list would lose.
+    private var readOnly: Bool { !store.briturnTimersReadOnly.isDisjoint(with: shared.lightIDs) }
+
+    private var unread: [Device] { loaded ? lights.filter { !shared.lightIDs.contains($0.id) } : [] }
+
+    /// Why nothing could be read, or what each light that was read refused since.
+    private var problem: String? {
+        if loadFailed {
+            guard lights.count == 1, let light = lights.first else { return "No light answered — tap Reload." }
+            return (store.briturnTimersError[light.id] ?? "Couldn't read the schedule") + " — tap Reload."
+        }
+        let lines = lights.filter { shared.lightIDs.contains($0.id) }.compactMap { light in
+            store.briturnTimersError[light.id].map { lights.count > 1 ? "\(store.displayTitle(for: light)): \($0)" : $0 }
+        }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(title)
-                    .font(.headline)
                 if loading || changedElsewhere { ProgressView().controlSize(.small) }
                 Spacer()
-                if readOnly() {
+                if readOnly {
                     Text("Has a paused, scene or colour timer — change these in the Scheduler")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Button("Add") {
-                    guard timers.count < 6 else { return }
                     timers.append(DeviceStore.BriturnTimer(time: "08:00", days: dayNames, action: "on"))
                     editingIndex = timers.count - 1
                 }
                 .controlSize(.small)
-                .disabled(timers.count >= 6 || !loaded || readOnly())
-                Button("Reload") { Task { await reload() } }
+                .disabled(!shared.hasRoom(in: timers) || saving || !loaded || readOnly)
+                Button("Reload") { Task { await reload(lights) } }
                     .controlSize(.small)
                     .disabled(loading || saving)
-                Button("Save") {
-                    Task {
-                        saving = true
-                        // Re-read from the light so the list shows what it actually holds.
-                        if await save(timers) { await reload() }
-                        saving = false
-                    }
-                }
-                .controlSize(.small)
-                .disabled(saving || !loaded || readOnly())
+                Button("Save") { Task { await save() } }
+                    .controlSize(.small)
+                    .disabled(saving || !loaded || readOnly)
             }
 
             if changedElsewhere {
                 Text(SchedulerText.panelWaits.string).font(.callout).foregroundStyle(.secondary)
             }
 
-            if loadFailed || loadError != nil {
-                Text((loadError ?? "Couldn't read the schedule") + (loadFailed ? " — tap Reload." : ""))
+            if let problem {
+                Text(problem)
                     .font(.callout)
                     .foregroundStyle(.red)
             }
 
-            if !loaded && !loadFailed {
+            if !unread.isEmpty {
+                Text(SchedulerText.panelUnread(unread.map(store.displayTitle).formatted(.list(type: .and))))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+
+            if !loaded && !loadFailed && timers.isEmpty {
                 Text("Loading schedule…")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-            } else if timers.isEmpty {
-                Text("No schedules on this light.")
+            } else if loaded && timers.isEmpty {
+                Text(lights.count > 1 ? "No schedules on these lights." : "No schedules on this light.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(timers.indices, id: \.self) { index in
-                    HStack {
-                        Text(timers[index].time)
-                            .font(.callout.monospacedDigit())
-                        Text(actionLabel(timers[index]))
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                        Text(daysLabel(timers[index]))
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
-                        if timers[index].paused {
-                            Text(SchedulerText.paused.string).font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        if !readOnly() {
+                    HStack(alignment: .firstTextBaseline) {
+                        words(of: timers[index])
+                        Spacer(minLength: 0)
+                        if !readOnly {
                             Button("Edit") { editingIndex = index }
                                 .controlSize(.small)
                             Button("Delete", role: .destructive) {
@@ -122,33 +122,78 @@ struct ScheduleEditorSection: View {
                 .opacity(changedElsewhere || loading ? MacTheme.look?.glass.dimmedOpacity ?? 1 : 1)
             }
         }
-        .disabled(changedElsewhere || loading)
+        .disabled(changedElsewhere || loading || saving)
         .onChange(of: changedElsewhere) { _, changing in
             guard !changing else { return }
             loading = true
             Task {
-                await reload()
+                await reload(lights)
                 // The list is from before the change: never save it.
                 if loadFailed { loaded = false }
             }
         }
-        .task(id: settled) { if settled, !loaded { await reload() } }
+        .task(id: settled) { if settled, !loaded { await reload(lights) } }
         .sheet(item: $editingIndex) { index in
             BriturnTimerEditor(timer: $timers[index], dayNames: dayNames)
         }
     }
 
-    /// Reads the schedule from the light and refreshes the editable list.
-    private func reload() async {
-        loading = true
-        if await load() {
-            timers = initial()
-            loaded = true
-            loadFailed = false
-        } else {
-            loadFailed = true
+    /// The timer on one line, and under it what the Scheduler also notes on its rows.
+    private func words(of timer: DeviceStore.BriturnTimer) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(timer.time)
+                    .font(.callout.monospacedDigit())
+                Text(actionLabel(timer))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Text(daysLabel(timer))
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                if timer.paused {
+                    Text(SchedulerText.paused.string).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .lineLimit(1)
+            if let share = share(timer) {
+                Label(share, systemImage: "exclamationmark.circle").font(.caption)
+            }
         }
+    }
+
+    /// Reads the schedules from these lights and refreshes the editable list. The first time, each light's
+    /// timers appear as it answers; nothing can be edited until all have answered or were given up.
+    private func reload(_ asked: [Device]) async {
+        loading = true
+        let read = await store.loadTimers(of: asked) { if !loaded { show($0) } }
+        if let read { show(read) }
+        loadFailed = read == nil
+        loaded = loaded || read != nil
         loading = false
+    }
+
+    private func show(_ read: SharedLightTimers) {
+        shared = read
+        timers = read.timers
+    }
+
+    /// Then reads those lights again, so the list shows what they actually hold; the Scheduler does too.
+    private func save() async {
+        saving = true
+        var latest = shared
+        let done = await store.saveTimers(timers, from: &latest, to: lights)
+        shared = latest
+        let ids = lights.map(\.id)
+        Task { await AppServices.shared.schedules.center.refresh(memberIDs: ids) }
+        if done { await reload(lights.filter { latest.lightIDs.contains($0.id) }) }
+        saving = false
+    }
+
+    /// How many of the lights hold the timer, in the Scheduler's words; nil when all that were read do.
+    private func share(_ timer: DeviceStore.BriturnTimer) -> String? {
+        let count = shared.holderCount(timer)
+        guard count < shared.lightIDs.count else { return nil }
+        return ScheduleWording().share(count, of: lights.count, unread: unread.count)
     }
 
     private func actionLabel(_ timer: DeviceStore.BriturnTimer) -> String {
@@ -162,7 +207,7 @@ struct ScheduleEditorSection: View {
     }
 
     private func daysLabel(_ timer: DeviceStore.BriturnTimer) -> String {
-        timer.days.isEmpty ? "once?" : timer.days.map { String($0.prefix(3)) }.joined(separator: " ")
+        ScheduleWording().days(Set(timer.days.compactMap(dayNames.firstIndex)))
     }
 }
 

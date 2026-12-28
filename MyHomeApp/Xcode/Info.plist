@@ -573,8 +573,6 @@
 				<string>group name required</string>
 				<key>briturnTimersList</key>
 				<string>timers must be a list of at most 6 entries</string>
-				<key>briturnTimersRequired</key>
-				<string>timers list required</string>
 				<key>scheduleRequestFailed</key>
 				<string>schedule request failed</string>
 				<key>daysInvalid</key>

@@ -44,6 +44,7 @@ public enum SchedulerText: String, CaseIterable, Sendable {
     case noticeClose = "notice.close"
     case stillWaiting = "change.slow"
     case panelWaits = "change.panel"
+    case panelUnread = "panel.unread"
     case notKnown = "unread.unknown"
     case shownFrom = "unread.shown"
     case nextOne = "next.one"

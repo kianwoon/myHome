@@ -100,7 +100,7 @@ final class BridgeBriturnCommandTests: XCTestCase {
         XCTAssertEqual(unknown["error"] as? String, "unknown timer change")
     }
 
-    func testTimersReadWriteAndGroupWrite() async throws {
+    func testTimersReadAndWrite() async throws {
         let rig = try rig()
         rig.briturn.timersResult = BriturnTimersResult(
             timers: [BriturnTimerSlot(active: true, paused: false, time: "07:30", days: ["mon", "tue"], action: "on",
@@ -116,11 +116,5 @@ final class BridgeBriturnCommandTests: XCTestCase {
         assertKeys(write, ["ok", "timers", "format", "readonly"])
         let bad = try await rig.send(["cmd": "briturntimerset", "id": "b1", "timers": "x"])
         XCTAssertEqual(bad["error"] as? String, "timers must be a list of at most 6 entries")
-        let group = try await rig.send(["cmd": "briturntimersetgroup", "group": "Lounge", "timers": []])
-        assertKeys(group, ["ok", "group", "members", "applied", "results"])
-        XCTAssertEqual(group["members"] as? Int, 2)
-        XCTAssertEqual(group["applied"] as? Int, 2)
-        let none = try await rig.send(["cmd": "briturntimersetgroup", "group": "Lounge"])
-        XCTAssertEqual(none["error"] as? String, "timers list required")
     }
 }

@@ -103,7 +103,6 @@ public final class NativeBridge: @unchecked Sendable {
         case "briturntimers": return await handleBriturnTimers(request)
         case "briturntimerchange": return await handleBriturnTimerChange(request)
         case "briturntimerset": return await handleBriturnTimerSet(request)
-        case "briturntimersetgroup": return await handleBriturnTimerSetGroup(request)
         default: return Reply.failure(texts(.unknownCommand))
         }
     }

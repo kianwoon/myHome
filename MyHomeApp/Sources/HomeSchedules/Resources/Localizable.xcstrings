@@ -171,6 +171,16 @@
         }
       }
     },
+    "panel.unread": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not read: %1$@. Save will not change the schedules stored there."
+          }
+        }
+      }
+    },
     "change.slow": {
       "localizations": {
         "en": {
