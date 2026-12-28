@@ -262,8 +262,13 @@ struct BriturnTimerEditor: View {
             HStack {
                 Button("Cancel") { dismiss() }
                 Spacer()
+                // A light stores a timer without days as an empty slot: saving it would delete it.
+                if selectedDays.isEmpty {
+                    Text(SchedulerText.lightNeedsDay.string).font(.caption).foregroundStyle(.secondary)
+                }
                 Button("Apply") { apply(); dismiss() }
                     .keyboardShortcut(.defaultAction)
+                    .disabled(selectedDays.isEmpty)
             }
         }
         .padding(20)
