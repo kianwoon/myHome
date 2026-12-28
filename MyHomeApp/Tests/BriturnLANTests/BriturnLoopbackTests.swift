@@ -184,7 +184,8 @@ final class BriturnLoopbackTests: XCTestCase {
         for v in Vectors.section("e0")["writes"] as! [JSON] {
             bulb.serve(state: bytes(hex: frames["fw10_colour"] as! String), e0: table)
             let client = BriturnLANClient(config: testConfig(tcpPort: bulb.port))
-            let result = try await client.setTimers(ip: host, (v["entries"] as! [JSON]).map(entry))
+            let read = try await client.timers(ip: host)
+            let result = try await client.setTimers(ip: host, (v["entries"] as! [JSON]).map(entry), replacing: read.handles)
             XCTAssertEqual(result.format, .e0)
             XCTAssertEqual(hex(bulb.writes(count: 1).flatMap { $0 }), v["hex"] as? String)
         }
@@ -195,14 +196,51 @@ final class BriturnLoopbackTests: XCTestCase {
         let mixed = bytes(hex: Vectors.section("e0Tables")["mixed"] as! String)
         bulb.serve(state: bytes(hex: frames["fw10_colour"] as! String), e0: mixed)
         let client = BriturnLANClient(config: testConfig(tcpPort: bulb.port))
+        let read = try await client.timers(ip: host)
         do {
-            _ = try await client.setTimers(ip: host, [BriturnTimerEntry(time: "07:00", days: ["mon"], action: "on")])
+            _ = try await client.setTimers(ip: host, [BriturnTimerEntry(time: "07:00", days: ["mon"], action: "on")],
+                                           replacing: read.handles)
             XCTFail("expected an error")
         } catch {
             XCTAssertEqual((error as? BriturnLANError)?.message,
                            "this light has a scene/colour or paused schedule; edit it in the Briturn app")
         }
         XCTAssertTrue(bulb.writes(count: 0).isEmpty)
+    }
+
+    func testSetTimersRefusesALightChangedSinceItWasRead() async throws {
+        let bulb = FakeBulb()
+        let tables = Vectors.section("e0Tables"), state = bytes(hex: frames["fw10_colour"] as! String)
+        bulb.serve(state: state, e0: bytes(hex: tables["all_empty"] as! String))
+        let client = BriturnLANClient(config: testConfig(tcpPort: bulb.port))
+        let read = try await client.timers(ip: host)
+        bulb.serve(state: state, e0: bytes(hex: tables["mixed"] as! String))
+        for handles in [read.handles, []] {
+            do {
+                _ = try await client.setTimers(ip: host, [BriturnTimerEntry(time: "07:00", days: ["mon"], action: "on")],
+                                               replacing: handles)
+                XCTFail("expected an error")
+            } catch {
+                XCTAssertTrue((error as? BriturnLANError)?.message.contains("have changed since") == true)
+            }
+        }
+        XCTAssertTrue(bulb.writes(count: 0).isEmpty)
+    }
+
+    /// Two of the six slots arrived and the save was reported as failed: saving again must finish it.
+    func testSetTimersFinishesItsOwnHalfWrittenSave() async throws {
+        let bulb = FakeBulb(), state = bytes(hex: frames["fw10_colour"] as! String)
+        let entries = ["07:00", "08:00", "09:00"].map { BriturnTimerEntry(time: $0, days: ["mon"], action: "on") }
+        let bodies = try BriturnTimers.e0WriteFrames(entries).map { Array($0.dropFirst(BriturnWire.e0Set.count)) }
+        let empty = bytes(hex: Vectors.section("e0Tables")["all_empty"] as! String)
+        let none = try BriturnTimers.e0WriteFrames([]).map { Array($0.dropFirst(BriturnWire.e0Set.count)) }
+        bulb.serve(state: state, e0: empty)
+        let client = BriturnLANClient(config: testConfig(tcpPort: bulb.port))
+        let read = try await client.timers(ip: host)
+        XCTAssertEqual(read.handles, none.map(hex))
+        bulb.serve(state: state, e0: Array(empty.prefix(BriturnWire.e0TableHead)) + (bodies.prefix(2) + none.dropFirst(2)).flatMap { $0 })
+        _ = try await client.setTimers(ip: host, entries, replacing: read.handles)
+        XCTAssertEqual(bulb.writes(count: 1).flatMap { $0 }, try BriturnTimers.e0WriteFrames(entries).flatMap { $0 })
     }
 
     func testSetTimersLegacyWritesBridgePackets() async throws {
@@ -214,7 +252,7 @@ final class BriturnLoopbackTests: XCTestCase {
         for v in Vectors.section("legacy")["writes"] as! [JSON] {
             bulb.serve(state: bytes(hex: frames["fw5_colour"] as! String), legacy: bytes(hex: legacy["reply"] as! String))
             let client = BriturnLANClient(config: testConfig(tcpPort: bulb.port))
-            let result = try await client.setTimers(ip: host, (v["entries"] as! [JSON]).map(entry), now: now, calendar: calendar)
+            let result = try await client.setTimers(ip: host, (v["entries"] as! [JSON]).map(entry), replacing: [], now: now, calendar: calendar)
             XCTAssertEqual(result.format, .legacy)
             XCTAssertEqual(bulb.writes(count: 2).map(hex), v["packets"] as? [String])
         }
@@ -223,7 +261,7 @@ final class BriturnLoopbackTests: XCTestCase {
     func testSetTimersRejectsMoreThanSixEntries() async {
         let client = BriturnLANClient(config: testConfig(tcpPort: 1))
         do {
-            _ = try await client.setTimers(ip: host, Array(repeating: BriturnTimerEntry(), count: 7))
+            _ = try await client.setTimers(ip: host, Array(repeating: BriturnTimerEntry(), count: 7), replacing: [])
             XCTFail("expected an error")
         } catch {
             XCTAssertEqual((error as? BriturnLANError)?.message, "timers must be a list of at most 6 entries")

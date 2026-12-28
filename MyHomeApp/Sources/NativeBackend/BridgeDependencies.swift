@@ -89,7 +89,8 @@ public protocol BriturnControlling: Sendable {
     func setGroup(members: [BriturnGroupMember], on: Bool?, rgb: (r: Int, g: Int, b: Int)?, cct: Double?,
                   brightness: Double?, white: Int?) async throws -> [String: Bool]
     func timers(ip: String) async throws -> BriturnTimersResult
-    func setTimers(ip: String, _ entries: [BriturnTimerEntry]) async throws -> BriturnTimersResult
+    /// Refused when the light no longer holds the timers `handles` were read from.
+    func setTimers(ip: String, _ entries: [BriturnTimerEntry], replacing handles: [String]) async throws -> BriturnTimersResult
     /// Returns the timer's new handle.
     func changeTimer(id: String, ip: String, handle: String, _ change: BriturnTimerChange) async throws -> String
     /// Runs `work` over the members the way a group set does (chunked, concurrent).
@@ -127,8 +128,9 @@ public struct LiveBriturn: BriturnControlling {
 
     public func timers(ip: String) async throws -> BriturnTimersResult { try await client.timers(ip: ip) }
 
-    public func setTimers(ip: String, _ entries: [BriturnTimerEntry]) async throws -> BriturnTimersResult {
-        try await client.setTimers(ip: ip, entries)
+    public func setTimers(ip: String, _ entries: [BriturnTimerEntry],
+                          replacing handles: [String]) async throws -> BriturnTimersResult {
+        try await client.setTimers(ip: ip, entries, replacing: handles)
     }
 
     public func changeTimer(id: String, ip: String, handle: String, _ change: BriturnTimerChange) async throws -> String {

@@ -84,13 +84,17 @@ extension BriturnLANClient {
     }
 
     /// Replace all six slots, then read them back: the caller sends the full desired list
-    /// (at most six). `changeTimer` changes one.
-    public func setTimers(ip: String, _ entries: [BriturnTimerEntry],
+    /// (at most six) and the `handles` of the read that list was made from. A light that somebody
+    /// else changed since is not written. Older firmware has no handles, so there a change made since is not noticed.
+    /// `changeTimer` changes one.
+    public func setTimers(ip: String, _ entries: [BriturnTimerEntry], replacing handles: [String],
                           now: Date = Date(), calendar: Calendar = .current) async throws -> BriturnTimersResult {
-        try await serially(ip: ip) { try await self.replaceAll(ip: ip, entries, now: now, calendar: calendar) }
+        try await serially(ip: ip) {
+            try await self.replaceAll(ip: ip, entries, replacing: handles, now: now, calendar: calendar)
+        }
     }
 
-    private func replaceAll(ip: String, _ entries: [BriturnTimerEntry], now: Date,
+    private func replaceAll(ip: String, _ entries: [BriturnTimerEntry], replacing handles: [String], now: Date,
                             calendar: Calendar) async throws -> BriturnTimersResult {
         guard entries.count <= BriturnWire.timerCount else {
             throw BriturnLANError("timers must be a list of at most 6 entries")
@@ -103,10 +107,13 @@ extension BriturnLANClient {
             guard let current = await readE0(ip: ip) else {
                 throw BriturnLANError("could not read the current schedule")
             }
+            let frames = try BriturnTimers.e0WriteFrames(entries)
+            guard Self.isStillOurs(current, read: handles, writing: frames) else {
+                throw BriturnLANError("the schedules on this light have changed since they were shown here, so nothing was saved to it; tap Reload to see what it holds now")
+            }
             guard !BriturnTimers.hasUnsupported(current.map(BriturnTimers.slot)) else {
                 throw BriturnLANError("this light has a scene/colour or paused schedule; edit it in the Briturn app")
             }
-            let frames = try BriturnTimers.e0WriteFrames(entries)
             guard await writeFrames(ip: ip, frames) else { throw BriturnLANError("timer write failed") }
         } else {
             let sync = BriturnLANClient.timePacket(now: now, calendar: calendar)
@@ -119,6 +126,13 @@ extension BriturnLANClient {
         }
         await pause(config.timerSettleDelay)
         return try await readTimers(ip: ip)
+    }
+
+    /// Whether each slot holds what was read, or already what it is about to get: an earlier try of the same
+    /// save may have reached the light, wholly or in part. Anything else was put there by somebody else.
+    private static func isStillOurs(_ current: [BriturnTimerRecord], read handles: [String], writing frames: [[UInt8]]) -> Bool {
+        guard handles.count == current.count, frames.count == current.count else { return false }
+        return current.indices.allSatisfy { current[$0].handle == handles[$0] || current[$0].frame == frames[$0] }
     }
 
     /// The bulb's clock-sync packet for `now` (schedules fire on the bulb's own RTC).
@@ -144,14 +158,6 @@ extension BriturnLANClient {
                 usleep(UInt32(max(config.timerFrameGap, 0) * 1_000_000))
             }
             return true
-        }
-    }
-
-    /// Write the same schedule to every member (chunked and concurrent, no retry pass).
-    /// Returns member id -> success.
-    public func setTimersGroup(members: [BriturnGroupMember], _ entries: [BriturnTimerEntry]) async -> [String: Bool] {
-        await fanOut(members: members, retryFailed: false) { member in
-            (try? await self.setTimers(ip: member.ip, entries)) != nil
         }
     }
 }

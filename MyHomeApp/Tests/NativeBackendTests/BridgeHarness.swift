@@ -185,7 +185,11 @@ final class FakeBriturn: BriturnControlling, @unchecked Sendable {
         Dictionary(uniqueKeysWithValues: members.map { ($0.id, true) })
     }
     func timers(ip: String) async throws -> BriturnTimersResult { timersResult }
-    func setTimers(ip: String, _ entries: [BriturnTimerEntry]) async throws -> BriturnTimersResult { timersResult }
+    private(set) var replacedHandles: [[String]] = []
+    func setTimers(ip: String, _ entries: [BriturnTimerEntry], replacing handles: [String]) async throws -> BriturnTimersResult {
+        lock.withLock { replacedHandles.append(handles) }
+        return timersResult
+    }
     private(set) var timerChanges: [(id: String, handle: String, change: BriturnTimerChange)] = []
     var timerFailure: Error?
     func changeTimer(id: String, ip: String, handle: String, _ change: BriturnTimerChange) async throws -> String {

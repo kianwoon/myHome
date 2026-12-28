@@ -18,11 +18,19 @@ private final class LightsBridge: BridgeSending, @unchecked Sendable {
         lock.withLock {
             guard let id = payload["id"] as? String, !silent.contains(id) else { return ["ok": false, "error": "silent"] }
             if payload["cmd"] as? String == "briturntimerset", let timers = payload["timers"] as? [[String: Any]] {
+                guard payload["handles"] as? [String] == handles(id) else { return ["ok": false, "error": "changed"] }
                 written.append(id)
                 held[id] = timers.map { $0.merging(["active": true]) { $1 } }
             }
-            return ["ok": true, "timers": held[id] ?? []]
+            return ["ok": true, "timers": held[id] ?? [], "handles": handles(id)]
         }
+    }
+
+    /// What another device does to a light meanwhile.
+    func change(_ id: String, to timers: [[String: Any]]) { lock.withLock { held[id] = timers } }
+
+    private func handles(_ id: String) -> [String] {
+        held[id, default: []].map { "\($0["time"] ?? "") \($0["action"] ?? "") \($0["paused"] as? Bool ?? false)" }
     }
 
     static func timer(_ time: String, _ action: String = "on") -> [String: Any] {
@@ -100,6 +108,32 @@ final class SharedLightTimersTests: XCTestCase {
         let unedited = await store.saveTimers(stale.timers, from: &stale, to: lights)
         XCTAssertTrue(unedited)
         XCTAssertEqual(bridge.times("b"), ["12:00"])
+    }
+
+    /// The iPhone changed one light while the panel was open: that light keeps the change, the other takes the save.
+    func testASaveDoesNotOverwriteAChangeMadeElsewhereSince() async throws {
+        let (store, bridge, lights) = make(["a": [LightsBridge.timer("19:00")], "b": [LightsBridge.timer("19:00")]])
+        let loaded = await store.loadTimers(of: lights)
+        var shared = try XCTUnwrap(loaded)
+        bridge.change("a", to: [LightsBridge.timer("21:00")])
+        // Another read of the same light must not make the panel's older list count as current.
+        await store.loadBriturnTimers(for: lights[0])
+        let edited = shared.timers + [.init(time: "12:00", days: ["mon"], action: "on")]
+        let refused = await store.saveTimers(edited, from: &shared, to: lights)
+        XCTAssertFalse(refused)
+        XCTAssertEqual(bridge.times("a"), ["21:00"])
+        XCTAssertEqual(bridge.times("b"), ["19:00", "12:00"])
+        XCTAssertEqual(store.briturnTimersError["a"], "changed")
+        XCTAssertNil(store.briturnTimersError["b"])
+        // The light that took it can be saved again without a new read.
+        let again = await store.saveTimers(Array(edited.dropFirst()), from: &shared, to: lights)
+        XCTAssertFalse(again)
+        XCTAssertEqual(bridge.times("b"), ["12:00"])
+        let reloaded = await store.loadTimers(of: lights)
+        shared = try XCTUnwrap(reloaded)
+        let done = await store.saveTimers([], from: &shared, to: lights)
+        XCTAssertTrue(done)
+        XCTAssertEqual(bridge.times("a"), [])
     }
 
     /// Its own timers are unknown, so writing it could lose them.

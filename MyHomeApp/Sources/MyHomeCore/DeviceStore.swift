@@ -667,40 +667,9 @@ public final class DeviceStore: ObservableObject {
 
     // MARK: - Briturn schedules (on-bulb timers)
 
-    public struct BriturnTimer: Identifiable, Equatable, Codable {
-        public var id: UUID
-        public var time: String        // "HH:MM"
-        public var days: [String]      // mon..sun, empty = not set
-        public var action: String      // "on" | "off" | "colour"
-        public var r: Int
-        public var g: Int
-        public var b: Int
-        /// Stored but not running. A light that holds one is `briturnTimersReadOnly`.
-        public private(set) var paused = false
-
-        /// A timer of a `briturntimers` reply; nil for an empty slot.
-        init?(reply entry: [String: Any]) {
-            let paused = entry["paused"] as? Bool == true
-            guard let time = entry["time"] as? String, let action = entry["action"] as? String,
-                  entry["active"] as? Bool == true || paused else { return nil }
-            self.init(time: time, days: entry["days"] as? [String] ?? [], action: action,
-                      r: entry["r"] as? Int ?? 0, g: entry["g"] as? Int ?? 0, b: entry["b"] as? Int ?? 0)
-            self.paused = paused
-        }
-
-        public init(id: UUID = UUID(), time: String, days: [String],
-                    action: String, r: Int = 0, g: Int = 0, b: Int = 0) {
-            self.id = id
-            self.time = time
-            self.days = days
-            self.action = action
-            self.r = r
-            self.g = g
-            self.b = b
-        }
-    }
-
     @Published public private(set) var briturnTimers: [String: [BriturnTimer]] = [:]
+    /// The exact slots behind `briturnTimers`, one text per slot; empty for a light on older firmware.
+    private(set) var briturnTimerHandles: [String: [String]] = [:]
     @Published public private(set) var briturnTimersLoading: Set<String> = []
     /// Lights whose E0 schedule holds scene/colour actions: shown, never rewritten.
     @Published public private(set) var briturnTimersReadOnly: Set<String> = []
@@ -726,6 +695,7 @@ public final class DeviceStore: ObservableObject {
                 return false
             }
             briturnTimers[device.id] = raw.compactMap(BriturnTimer.init(reply:))
+            briturnTimerHandles[device.id] = reply["handles"] as? [String]
             if reply["readonly"] as? Bool == true {
                 briturnTimersReadOnly.insert(device.id)
             } else {
@@ -739,10 +709,11 @@ public final class DeviceStore: ObservableObject {
         }
     }
 
-    /// Saves the full schedule (max 6) to one light. Bulb clock is synced by
-    /// the bridge on every write.
-    public func saveBriturnTimers(_ device: Device, timers: [BriturnTimer]) async -> Bool {
-        guard isBriturn(device), !device.isBLE else { return false }
+    /// Saves the full schedule (max 6) to one light, unless it no longer holds the slots
+    /// `handles` were read from. The new handles, or nil when it failed.
+    /// Bulb clock is synced by the bridge on every write.
+    func saveBriturnTimers(_ device: Device, timers: [BriturnTimer], replacing handles: [String]) async -> [String]? {
+        guard isBriturn(device), !device.isBLE else { return nil }
         let payload: [[String: Any]] = timers.prefix(6).map { timer in
             var entry: [String: Any] = [
                 "time": timer.time,
@@ -758,20 +729,22 @@ public final class DeviceStore: ObservableObject {
         }
         do {
             let reply = try await bridge.request([
-                "cmd": "briturntimerset", "id": device.id, "timers": payload
+                "cmd": "briturntimerset", "id": device.id, "timers": payload, "handles": handles
             ], timeout: 30)
             guard reply["ok"] as? Bool == true else {
                 briturnTimersError[device.id] = reply["error"] as? String ?? "Schedule save failed."
-                return false
+                return nil
             }
+            let stored = reply["handles"] as? [String] ?? []
             if let raw = reply["timers"] as? [[String: Any]] {
                 briturnTimers[device.id] = raw.compactMap(BriturnTimer.init(reply:))
+                briturnTimerHandles[device.id] = stored
             }
             briturnTimersError[device.id] = nil
-            return true
+            return stored
         } catch {
             briturnTimersError[device.id] = error.localizedDescription
-            return false
+            return nil
         }
     }
 

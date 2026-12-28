@@ -112,7 +112,9 @@ final class BridgeBriturnCommandTests: XCTestCase {
         let slots = try XCTUnwrap(read["timers"] as? [[String: Any]])
         assertKeys(slots[0], ["active", "paused", "time", "days", "action", "r", "g", "b"])
         assertKeys(slots[1], ["active", "time", "days", "action"])
-        let write = try await rig.send(["cmd": "briturntimerset", "id": "b1", "timers": [["time": "08:00", "action": "on"]]])
+        let write = try await rig.send(["cmd": "briturntimerset", "id": "b1", "handles": ["aa", "bb"],
+                                        "timers": [["time": "08:00", "action": "on"]]])
+        XCTAssertEqual(rig.briturn.replacedHandles, [["aa", "bb"]])
         assertKeys(write, ["ok", "timers", "format", "readonly"])
         let bad = try await rig.send(["cmd": "briturntimerset", "id": "b1", "timers": "x"])
         XCTAssertEqual(bad["error"] as? String, "timers must be a list of at most 6 entries")

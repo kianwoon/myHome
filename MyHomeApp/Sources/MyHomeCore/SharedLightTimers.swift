@@ -9,10 +9,13 @@ public struct SharedLightTimers {
     public struct Stored {
         public let lightID: String
         public let timers: [Timer]
+        /// The exact slots the light held then: a save is refused once it holds others.
+        let handles: [String]
 
-        public init(lightID: String, timers: [Timer]) {
+        public init(lightID: String, timers: [Timer], handles: [String] = []) {
             self.lightID = lightID
             self.timers = timers
+            self.handles = handles
         }
     }
 
@@ -21,11 +24,11 @@ public struct SharedLightTimers {
     public private(set) var timers: [Timer] = []
     private var holders: [Timer.ID: Set<String>] = [:]
     /// What each light holds, as read here or as written since.
-    private var held: [String: [Timer]]
+    private var held: [String: Stored]
 
     public init(_ stored: [Stored]) {
         lightIDs = stored.map(\.lightID)
-        held = Dictionary(stored.map { ($0.lightID, $0.timers) }, uniquingKeysWith: { first, _ in first })
+        held = Dictionary(stored.map { ($0.lightID, $0) }, uniquingKeysWith: { first, _ in first })
         for light in stored { add(light) }
     }
 
@@ -49,21 +52,22 @@ public struct SharedLightTimers {
         edited.filter { holders[$0.id]?.contains(lightID) ?? true }
     }
 
-    /// The lights whose timers differ once the list was edited to `edited`, each with all it should hold.
-    /// The order a light stores them in does not matter.
+    /// The lights whose timers differ once the list was edited to `edited`, each with all it should hold and the
+    /// handles of what that replaces. The order a light stores them in does not matter.
     func changes(for edited: [Timer]) -> [Stored] {
         lightIDs.compactMap { id in
             let wanted = timers(of: id, in: edited)
-            var left = held[id] ?? []
+            let change = Stored(lightID: id, timers: wanted, handles: held[id]?.handles ?? [])
+            var left = held[id]?.timers ?? []
             for timer in wanted {
-                guard let same = left.firstIndex(where: timer.isAlike) else { return Stored(lightID: id, timers: wanted) }
+                guard let same = left.firstIndex(where: timer.isAlike) else { return change }
                 left.remove(at: same)
             }
-            return left.isEmpty ? nil : Stored(lightID: id, timers: wanted)
+            return left.isEmpty ? nil : change
         }
     }
 
-    mutating func wrote(_ light: Stored) { held[light.lightID] = light.timers }
+    mutating func wrote(_ light: Stored) { held[light.lightID] = light }
 
     /// Whether every light has a slot left for one more timer.
     public func hasRoom(in edited: [Timer]) -> Bool {
@@ -90,14 +94,12 @@ extension DeviceStore {
             for light in lights {
                 group.addTask { await self.loadBriturnTimers(for: light) ? light.id : nil }
             }
-            var read: [String: [BriturnTimer]] = [:]
+            var read: [String: SharedLightTimers.Stored] = [:]
             var shared: SharedLightTimers?
             for await answered in group {
                 guard let id = answered else { continue }
-                read[id] = briturnTimers[id] ?? []
-                let list = SharedLightTimers(lights.compactMap { light in
-                    read[light.id].map { .init(lightID: light.id, timers: $0) }
-                })
+                read[id] = .init(lightID: id, timers: briturnTimers[id] ?? [], handles: briturnTimerHandles[id] ?? [])
+                let list = SharedLightTimers(lights.compactMap { read[$0.id] })
                 soFar(list)
                 shared = list
             }
@@ -106,18 +108,22 @@ extension DeviceStore {
     }
 
     /// Writes each light its own timers as edited. A light whose timers stay the same, or that was not read, is left alone.
+    /// So is one that holds other timers than when it was read: somebody else changed it since.
     /// Side by side, so every write is queued at its light before a read that starts later. True when all took theirs;
     /// `shared` then knows which did, and saving again writes only the others.
     public func saveTimers(_ edited: [BriturnTimer], from shared: inout SharedLightTimers, to lights: [Device]) async -> Bool {
         let changes = shared.changes(for: edited)
-        let written = await withTaskGroup(of: String?.self) { group in
+        let written = await withTaskGroup(of: SharedLightTimers.Stored?.self) { group in
             for change in changes {
                 guard let light = lights.first(where: { $0.id == change.lightID }) else { continue }
-                group.addTask { await self.saveBriturnTimers(light, timers: change.timers) ? light.id : nil }
+                group.addTask {
+                    await self.saveBriturnTimers(light, timers: change.timers, replacing: change.handles)
+                        .map { .init(lightID: change.lightID, timers: change.timers, handles: $0) }
+                }
             }
-            return await group.reduce(into: Set<String>()) { ids, id in if let id { ids.insert(id) } }
+            return await group.reduce(into: [SharedLightTimers.Stored]()) { all, one in if let one { all.append(one) } }
         }
-        for change in changes where written.contains(change.lightID) { shared.wrote(change) }
+        for light in written { shared.wrote(light) }
         return written.count == changes.count
     }
 }

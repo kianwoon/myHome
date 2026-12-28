@@ -22,7 +22,7 @@ extension NativeBridge {
     }
 
     /// `{ok, timers}`, plus `format` and `readonly` for the E0 table, and one `handles` entry per timer
-    /// for `briturntimerchange`.
+    /// for `briturntimerchange` and `briturntimerset`.
     static func timersReply(_ result: BriturnTimersResult) -> TuyaJSONObject { Reply.ok(timerPairs(result)) }
 
     private static func timerPairs(_ result: BriturnTimersResult) -> [(String, TuyaJSON)] {
@@ -97,6 +97,7 @@ extension NativeBridge {
 
     // MARK: - briturntimerset
 
+    /// Replaces the whole list. `handles` are those of the `briturntimers` reply the new list was made from.
     func handleBriturnTimerSet(_ request: TuyaJSONObject) async -> TuyaJSONObject {
         let target: (id: String, ip: String)
         switch briturnTarget(request) {
@@ -104,8 +105,10 @@ extension NativeBridge {
         case .success(let found): target = found
         }
         guard case .array(let list)? = request["timers"] else { return Reply.failure(texts(.briturnTimersList)) }
+        let handles = request["handles"]?.arrayValue?.compactMap(\.stringValue) ?? []
         do {
-            return Self.timersReply(try await deps.briturn.setTimers(ip: target.ip, Self.timerEntries(list)))
+            return Self.timersReply(try await deps.briturn.setTimers(
+                ip: target.ip, Self.timerEntries(list), replacing: handles))
         } catch {
             return briturnFailure(error)
         }
