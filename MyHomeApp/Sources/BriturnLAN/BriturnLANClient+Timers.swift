@@ -42,30 +42,38 @@ extension BriturnLANClient {
     }
 
     /// E0 table with retries; nil when the bulb never answers cleanly.
-    func readE0Timers(ip: String) async -> [BriturnTimerSlot]? {
+    func readE0(ip: String) async -> [BriturnTimerRecord]? {
         let attempts = config.scheduleReadAttempts
         for attempt in 0..<max(attempts, 0) {
-            if let result = await collect(ip: ip, query: BriturnWire.e0Query, parse: { BriturnTimers.parseE0($0) }),
-               let slots = result.value {
-                return slots
+            if let result = await collect(ip: ip, query: BriturnWire.e0Query, parse: { BriturnTimerRecord.table($0) }),
+               let records = result.value {
+                return records
             }
             if attempt + 1 < attempts { await pause(config.scheduleRetryGap) }
         }
         return nil
     }
 
-    /// Read the six timer slots of one bulb.
-    public func timers(ip: String) async throws -> BriturnTimersResult {
+    /// Whether the light keeps its timers in the E0 table; throws when its firmware can't be read.
+    func holdsE0Timers(ip: String) async throws -> Bool {
         let firmware = await scheduleFirmware(ip: ip)
         guard firmware != 0 else {
             throw BriturnLANError("could not read the light's firmware; try Reload")
         }
-        if BriturnPackets.isNewProtocol(firmware: firmware) {
-            guard let slots = await readE0Timers(ip: ip) else {
+        return BriturnPackets.isNewProtocol(firmware: firmware)
+    }
+
+    /// Read the six timer slots of one bulb, once every change queued for it is done.
+    public func timers(ip: String) async throws -> BriturnTimersResult {
+        try await serially(ip: ip) { try await self.readTimers(ip: ip) }
+    }
+
+    private func readTimers(ip: String) async throws -> BriturnTimersResult {
+        if try await holdsE0Timers(ip: ip) {
+            guard let records = await readE0(ip: ip) else {
                 throw BriturnLANError("light did not answer the schedule read; try Reload")
             }
-            // Scene/colour slots can't be re-encoded, so those lights stay read-only.
-            return BriturnTimersResult(timers: slots, format: .e0, readonly: BriturnTimers.hasUnsupported(slots))
+            return BriturnTimersResult(records: records)
         }
         let expected = 2 + BriturnWire.timerCount * BriturnWire.legacyTimerLength
         let result = await collect(ip: ip, query: BriturnWire.legacyGetTimers) { $0.count >= expected ? $0 : nil }
@@ -75,10 +83,15 @@ extension BriturnLANClient {
         return BriturnTimersResult(timers: slots, format: .legacy, readonly: false)
     }
 
-    /// Replace all six slots, then read them back. The protocol has no per-slot update,
-    /// so the caller sends the full desired list (at most six).
+    /// Replace all six slots, then read them back: the caller sends the full desired list
+    /// (at most six). `changeTimer` changes one.
     public func setTimers(ip: String, _ entries: [BriturnTimerEntry],
                           now: Date = Date(), calendar: Calendar = .current) async throws -> BriturnTimersResult {
+        try await serially(ip: ip) { try await self.replaceAll(ip: ip, entries, now: now, calendar: calendar) }
+    }
+
+    private func replaceAll(ip: String, _ entries: [BriturnTimerEntry], now: Date,
+                            calendar: Calendar) async throws -> BriturnTimersResult {
         guard entries.count <= BriturnWire.timerCount else {
             throw BriturnLANError("timers must be a list of at most 6 entries")
         }
@@ -87,10 +100,10 @@ extension BriturnLANClient {
         if BriturnPackets.isNewProtocol(firmware: firmware) {
             // Never fall back to the legacy table write on a read failure: that would
             // create a second schedule next to the E0 one.
-            guard let current = await readE0Timers(ip: ip) else {
+            guard let current = await readE0(ip: ip) else {
                 throw BriturnLANError("could not read the current schedule")
             }
-            guard !BriturnTimers.hasUnsupported(current) else {
+            guard !BriturnTimers.hasUnsupported(current.map(BriturnTimers.slot)) else {
                 throw BriturnLANError("this light has a scene/colour or paused schedule; edit it in the Briturn app")
             }
             let frames = try BriturnTimers.e0WriteFrames(entries)
@@ -105,7 +118,7 @@ extension BriturnLANClient {
             }
         }
         await pause(config.timerSettleDelay)
-        return try await timers(ip: ip)
+        return try await readTimers(ip: ip)
     }
 
     /// The bulb's clock-sync packet for `now` (schedules fire on the bulb's own RTC).
@@ -119,7 +132,7 @@ extension BriturnLANClient {
     }
 
     /// Send every frame over one connection with `timerFrameGap` between them.
-    private func writeFrames(ip: String, _ frames: [[UInt8]]) async -> Bool {
+    func writeFrames(ip: String, _ frames: [[UInt8]]) async -> Bool {
         let config = self.config
         return await runBlocking { () -> Bool in
             guard let fd = BriturnSockets.connect(host: ip, port: config.tcpPort, timeout: config.timerConnectTimeout) else {

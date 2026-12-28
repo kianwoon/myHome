@@ -73,6 +73,8 @@ final class FakeBulb: @unchecked Sendable {
     private var e0Table: [UInt8]?
     private var legacyTable: [UInt8]?
     private var received: [(sequence: Int, bytes: [UInt8])] = []
+    /// Turns the E0 table and a write into the table the bulb then holds; nil = writes change nothing.
+    private var storing: (([UInt8], [UInt8]) -> [UInt8])?
     let port: UInt16
 
     init() {
@@ -92,6 +94,11 @@ final class FakeBulb: @unchecked Sendable {
         e0Table = e0
         legacyTable = legacy
         received = []
+    }
+
+    func store(_ rule: @escaping ([UInt8], [UInt8]) -> [UInt8]) {
+        lock.lock(); defer { lock.unlock() }
+        storing = rule
     }
 
     var writes: [[UInt8]] {
@@ -144,7 +151,10 @@ final class FakeBulb: @unchecked Sendable {
             }
         }
         if !answered && !buffer.isEmpty {
-            lock.lock(); received.append((sequence, buffer)); lock.unlock()
+            lock.lock()
+            received.append((sequence, buffer))
+            if let storing, let table = e0Table { e0Table = storing(table, buffer) }
+            lock.unlock()
         }
     }
 }

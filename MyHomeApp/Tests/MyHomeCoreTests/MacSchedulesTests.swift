@@ -6,17 +6,26 @@ import XCTest
 private final class ScheduleBridge: BridgeSending, @unchecked Sendable {
     private let lock = NSLock()
     private var log: [[String: Any]] = []
-    private var refusal: String?
-    func refuse(_ reason: String) { lock.withLock { refusal = reason } }
+    private var refusal: [String: Any]?
+    func refuse(_ error: String, reason: String? = nil) {
+        lock.withLock {
+            refusal = ["ok": false, "error": error, "reason": reason as Any, "timers": [Self.lightTimer], "handles": ["0af0"]]
+        }
+    }
     func sent(_ command: String) -> [[String: Any]] {
         lock.withLock { log.filter { $0["cmd"] as? String == command } }
     }
     func request(_ payload: [String: Any], timeout: TimeInterval) async throws -> [String: Any] {
         let refusal = lock.withLock { log.append(payload); return self.refusal }
-        if let refusal { return ["ok": false, "error": refusal] }
-        guard payload["cmd"] as? String == "schedules" else { return ["ok": true] }
-        return ["ok": true, "schedules": [Self.open]]
+        if let refusal { return refusal }
+        switch payload["cmd"] as? String {
+        case "schedules": return ["ok": true, "schedules": [Self.open]]
+        case "briturntimers": return ["ok": true, "timers": [Self.lightTimer], "handles": ["0af0"]]
+        case "briturntimerchange": return ["ok": true, "handle": "0bf0"]
+        default: return ["ok": true]
+        }
     }
+    static let lightTimer: [String: Any] = ["active": true, "paused": false, "time": "19:00", "days": ["mon"], "action": "on"]
     static let open: [String: Any] = [
         "category": "schedule", "group_id": "42", "alias_name": "Morning", "time": "08:00", "loops": "1111111",
         "code": "control", "value": false, "status": 1, "ours": true, "action": "Open"
@@ -75,12 +84,40 @@ final class MacSchedulesTests: XCTestCase {
         withExtendedLifetime(store) {}
     }
 
+    func testALightsTimerIsChangedByItsHandle() async throws {
+        let (schedules, bridge, _, store) = make()
+        let light = Device(id: "lamp0", name: "Lamp", ip: "192.168.1.11", version: "10",
+                           category: "briturn", group: nil, online: true)
+        store.bridgeRoster = [light]
+        store.rebuildBriturnRoster()
+        XCTAssertEqual(store.devices.map(store.isBriturn), [true])
+        let read = await schedules.readSchedules(memberID: light.id)
+        let slot = try XCTUnwrap(read?.first)
+        XCTAssertTrue(slot.editable)
+        let edit = LightScheduleEdit(time: ScheduleTime(hour: 20, minute: 5, days: [1, 0]), action: nil)
+        let edited = await schedules.editLightSchedule(slot.handle, memberID: light.id, edit)
+        let paused = await schedules.setSchedule(slot.handle, memberID: light.id, enabled: false)
+        let removed = await schedules.removeSchedule(slot.handle, memberID: light.id)
+        XCTAssertEqual([edited, paused, removed], Array(repeating: .confirmed(handle: "0bf0"), count: 3))
+        bridge.refuse("could not be put back", reason: "lost")
+        let lost = await schedules.removeSchedule("", memberID: light.id)
+        XCTAssertEqual(lost, .lost(held: [slot]))
+        let sent = bridge.sent("briturntimerchange").dropLast()
+        XCTAssertEqual(sent.compactMap { $0["handle"] as? String }, ["0af0", "0af0", "0af0"])
+        XCTAssertEqual(sent[0]["days"] as? [Int], [0, 1])
+        XCTAssertNil(sent[0]["on"])
+        XCTAssertEqual(sent[1]["enable"] as? Bool, false)
+        XCTAssertEqual(sent[2]["remove"] as? Bool, true)
+        XCTAssertTrue(bridge.sent("schedtoggle").isEmpty && bridge.sent("scheddel").isEmpty)
+        withExtendedLifetime(store) {}
+    }
+
     func testARefusalIsReported() async throws {
         let (schedules, bridge, device, store) = make()
         let open = try await readOpen(schedules, device)
         bridge.refuse("permission denied")
         let done = await schedules.removeSchedule(open.id, memberID: device.id)
-        XCTAssertFalse(done)
+        XCTAssertEqual(done, .unconfirmed)
         XCTAssertEqual(schedules.errors[device.id], "permission denied")
         withExtendedLifetime(store) {}
     }

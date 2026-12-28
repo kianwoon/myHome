@@ -39,9 +39,10 @@ public protocol ScheduleHost: AnyObject {
     var scheduleReadsAtOnce: Int { get }
     /// Nil when the device did not answer; an empty list only when it said it has none.
     func readSchedules(memberID: String) async -> [ScheduleSlot]?
-    /// True only when the change was confirmed.
-    func setSchedule(_ handle: String, memberID: String, enabled: Bool) async -> Bool
-    func removeSchedule(_ handle: String, memberID: String) async -> Bool
+    func setSchedule(_ handle: String, memberID: String, enabled: Bool) async -> ScheduleOutcome
+    func removeSchedule(_ handle: String, memberID: String) async -> ScheduleOutcome
+    /// Tuya devices are edited in their own form, which knows their controls.
+    func editLightSchedule(_ handle: String, memberID: String, _ edit: LightScheduleEdit) async -> ScheduleOutcome
 }
 
 /// Every schedule of the home as last read. One per app, shared by the Scheduler and the device pages.
@@ -62,19 +63,26 @@ public final class ScheduleCenter: ObservableObject {
     /// Schedules whose last change was not confirmed, until their device answers again.
     @Published private var failed: Set<ScheduleRow.Target> = []
     @Published public private(set) var progress: Progress?
-    @Published public private(set) var busyRows: Set<String> = []
+    /// Schedules being changed, until they are read back; under their old and their new handle.
+    @Published private var changing: Set<ScheduleRow.Target> = []
+    /// Those among `changing` that take longer than a healthy device needs.
+    @Published private var slow: Set<ScheduleRow.Target> = []
+    /// Set when a change ended in a way no row can show; the page clears it.
+    @Published public var notice: ScheduleNotice?
     @Published private var snapshot: Snapshot
     @Published private var missed: Set<String> = []
 
     private unowned let host: ScheduleHost
     private let file: URL?
     private let now: () -> Date
+    private let slowAfter: Duration
     private var reading: Task<Void, Never>?
     /// The latest read started for each member. An earlier one that ends later is out of date.
     private var latestRead: [String: Int] = [:]
 
-    /// `file` holds the last read; nil keeps it in memory only.
-    public init(host: ScheduleHost, file: URL?, now: @escaping () -> Date = Date.init) {
+    /// `file` holds the last read; nil keeps it in memory only. Two healthy lights need about 12 s together.
+    public init(host: ScheduleHost, file: URL?, slowAfter: Duration = .seconds(15), now: @escaping () -> Date = Date.init) {
+        self.slowAfter = slowAfter
         self.host = host
         self.file = file
         self.now = now
@@ -100,6 +108,17 @@ public final class ScheduleCenter: ObservableObject {
         row.targets.filter(failed.contains).map(\.memberID)
     }
 
+    /// The row is being changed.
+    public func isBusy(_ row: ScheduleRow) -> Bool { !changing.isDisjoint(with: row.targets) }
+
+    /// The change takes so long that the row should say so.
+    public func isSlow(_ row: ScheduleRow) -> Bool { !slow.isDisjoint(with: row.targets) }
+
+    /// Any schedule of these devices is being changed.
+    public func isBusy(memberIDs: [String]) -> Bool {
+        changing.contains { memberIDs.contains($0.memberID) }
+    }
+
     // MARK: - Reading
 
     /// Reads the whole home. A call during a read joins it.
@@ -111,10 +130,12 @@ public final class ScheduleCenter: ObservableObject {
         reading = nil
     }
 
-    /// True when every one of them answered.
+    /// True when every one of them answered. Shown together, so the lights of a group never look split halfway.
     @discardableResult
     public func refresh(memberIDs: [String]) async -> Bool {
-        for id in memberIDs { await read(id) }
+        var answers: [Answer] = []
+        for id in memberIDs { answers.append(await ask(id)) }
+        answers.forEach(take)
         persist()
         return missed.isDisjoint(with: memberIDs)
     }
@@ -148,16 +169,26 @@ public final class ScheduleCenter: ObservableObject {
         }
     }
 
+    /// A device being changed is read back by that change.
     private func readOne(_ id: String) async {
-        await read(id)
+        if !isBusy(memberIDs: [id]) { take(await ask(id)) }
         progress = progress.map { Progress(done: $0.done + 1, total: $0.total) }
     }
 
-    private func read(_ id: String) async {
+    private struct Answer {
+        let id: String
+        let ticket: Int
+        let slots: [ScheduleSlot]?
+    }
+
+    private func ask(_ id: String) async -> Answer {
         let ticket = latestRead[id, default: 0] + 1
         latestRead[id] = ticket
-        let slots = await host.readSchedules(memberID: id)
-        if latestRead[id] == ticket { store(slots, for: id) }
+        return Answer(id: id, ticket: ticket, slots: await host.readSchedules(memberID: id))
+    }
+
+    private func take(_ answer: Answer) {
+        if latestRead[answer.id] == answer.ticket { store(answer.slots, for: answer.id) }
     }
 
     /// A read without an answer keeps the earlier one and says so.
@@ -189,27 +220,100 @@ public final class ScheduleCenter: ObservableObject {
         await change(row, to: { _ in nil }) { await self.host.removeSchedule($0.handle, memberID: $0.memberID) }
     }
 
+    /// Edits the schedule in every light behind the row.
+    public func editLight(_ row: ScheduleRow, _ edit: LightScheduleEdit) async {
+        await change(row, to: { $0.with(edit) }) {
+            await self.host.editLightSchedule($0.handle, memberID: $0.memberID, edit)
+        }
+    }
+
+    /// One device's part of a change.
+    private struct Attempt {
+        let target: ScheduleRow.Target
+        /// What the device should hold now; nil = the schedule is gone.
+        let wanted: ScheduleSlot?
+        let outcome: ScheduleOutcome
+
+        /// Where the schedule is found from now on.
+        var newTarget: ScheduleRow.Target {
+            guard case .confirmed(let handle?) = outcome else { return target }
+            return ScheduleRow.Target(memberID: target.memberID, handle: handle)
+        }
+    }
+
     /// Changes every member of the row, one after another, then shows what each device now holds. A confirmed
     /// change stands even when that last read gets no answer. `to` nil = the schedule is gone.
     private func change(_ row: ScheduleRow, to changed: (ScheduleSlot) -> ScheduleSlot?,
-                        _ write: (ScheduleRow.Target) async -> Bool) async {
-        guard row.editable, busyRows.insert(row.id).inserted else { return }
-        defer { busyRows.remove(row.id) }
-        var unconfirmed: [ScheduleRow.Target] = []
-        for target in row.targets {
-            if await write(target) { apply(changed, to: target) } else { unconfirmed.append(target) }
+                        _ write: (ScheduleRow.Target) async -> ScheduleOutcome) async {
+        guard row.editable, !isBusy(row) else { return }
+        var held = Set(row.targets)
+        changing.formUnion(held)
+        let watch = watchForSlow(held)
+        defer {
+            watch.cancel()
+            changing.subtract(held)
+            slow.subtract(held)
         }
+        var attempts: [Attempt] = []
+        for target in row.targets {
+            let wanted = slot(target).flatMap(changed)
+            let attempt = Attempt(target: target, wanted: wanted, outcome: await write(target))
+            attempts.append(attempt)
+            held.insert(attempt.newTarget)
+            changing.insert(attempt.newTarget)
+        }
+        attempts.forEach(apply)
         await refresh(memberIDs: row.targets.map(\.memberID))
-        // A write without a confirmation may still have landed: the read decides.
-        failed.formUnion(unconfirmed.filter { slot($0) != slot($0).flatMap(changed) || missed.contains($0.memberID) })
+        report(attempts, of: row)
+    }
+
+    private func watchForSlow(_ targets: Set<ScheduleRow.Target>) -> Task<Void, Never> {
+        Task {
+            try? await Task.sleep(for: slowAfter)
+            if !Task.isCancelled { slow.formUnion(targets) }
+        }
     }
 
     private func slot(_ target: ScheduleRow.Target) -> ScheduleSlot? {
         snapshot.slots[target.memberID]?.first { $0.handle == target.handle }
     }
 
-    private func apply(_ changed: (ScheduleSlot) -> ScheduleSlot?, to target: ScheduleRow.Target) {
+    private func apply(_ attempt: Attempt) {
+        guard case .confirmed = attempt.outcome else { return }
+        let target = attempt.target
         snapshot.slots[target.memberID] = snapshot.slots[target.memberID]?
-            .compactMap { $0.handle == target.handle ? changed($0) : $0 }
+            .compactMap { $0.handle == target.handle ? attempt.wanted?.with(handle: attempt.newTarget.handle) : $0 }
+    }
+
+    // MARK: - What did not work
+
+    /// On the row while its schedule is still there; as a notice when it is not, or schedules were lost.
+    private func report(_ attempts: [Attempt], of row: ScheduleRow) {
+        let open = attempts.filter { !isDone($0) }
+        failed.formUnion(open.map(\.target).filter { slot($0) != nil })
+        let names = Dictionary(host.scheduleOwners.flatMap(\.members).map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        var outdated: [String] = [], lost: [ScheduleMember] = []
+        for attempt in open {
+            let id = attempt.target.memberID, name = names[id] ?? row.ownerName
+            if case .lost(let held) = attempt.outcome {
+                lost.append(ScheduleMember(id: id, name: name, slots: held))
+            } else if slot(attempt.target) == nil {
+                outdated.append(name)
+            }
+        }
+        if !outdated.isEmpty || !lost.isEmpty { notice = ScheduleNotice(outdated: outdated, lost: lost) }
+    }
+
+    /// Confirmed, or found done by the read that followed: a write without a confirmation may still have landed.
+    private func isDone(_ attempt: Attempt) -> Bool {
+        switch attempt.outcome {
+        case .confirmed: return true
+        case .lost: return false
+        case .outdated, .unconfirmed: break
+        }
+        guard !missed.contains(attempt.target.memberID) else { return false }
+        guard let wanted = attempt.wanted else { return attempt.outcome == .unconfirmed && slot(attempt.target) == nil }
+        if let now = slot(attempt.target) { return now.isSame(as: wanted) }
+        return snapshot.slots[attempt.target.memberID]?.contains { $0.isSame(as: wanted) } ?? false
     }
 }

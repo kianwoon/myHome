@@ -12,6 +12,7 @@ struct SchedulerPage: View {
 
     @State private var room: String?
     @State private var editing: EditTarget?
+    @State private var editingLight: ScheduleRow?
     @State private var deleting: ScheduleRow?
 
     private struct EditTarget: Identifiable {
@@ -39,10 +40,28 @@ struct SchedulerPage: View {
         }
         .task { await center.refresh() }
         .sheet(item: $editing) { AddScheduleSheet(device: $0.device, schedule: $0.schedule) }
+        .sheet(item: $editingLight) { row in
+            LightScheduleSheet(row: row) { edit in Task { await center.editLight(row, edit) } }
+        }
         .confirmationDialog(SchedulerText.deleteTitle.string, isPresented: Binding(
             get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { row in
             Button(SchedulerText.confirmDelete.string, role: .destructive) { Task { await center.remove(row) } }
         } message: { Text(words.deleteMessage($0)) }
+        .alert(words.noticeTitle(center.notice), isPresented: noticeShown, presenting: center.notice) { notice in
+            if let list = words.lostList(notice) {
+                Button(SchedulerText.noticeCopy.string) {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(list, forType: .string)
+                }
+            }
+            Button(SchedulerText.noticeClose.string, role: .cancel) {}
+        } message: { Text(words.notice($0)) }
+    }
+
+    /// Waits for a form or question to close: only one of them can be on screen.
+    private var noticeShown: Binding<Bool> {
+        let isCovered = editingLight != nil || editing != nil || deleting != nil
+        return Binding(get: { center.notice != nil && !isCovered }, set: { if !$0 { center.notice = nil } })
     }
 
     // MARK: - Header
@@ -136,8 +155,11 @@ struct SchedulerPage: View {
         .contextMenu {
             Button(SchedulerText.open(row.ownerName)) { open(row) }
             if row.editable {
-                Button(SchedulerText.edit.string) { edit(row) }
-                Button(SchedulerText.delete.string, role: .destructive) { deleting = row }
+                Group {
+                    Button(SchedulerText.edit.string) { edit(row) }
+                    Button(SchedulerText.delete.string, role: .destructive) { deleting = row }
+                }
+                .disabled(center.isBusy(row))
             }
         }
     }
@@ -154,6 +176,7 @@ struct SchedulerPage: View {
                 if !failed.isEmpty {
                     Text(words.failure(failed, of: row)).font(.callout).foregroundStyle(.red)
                 }
+                if center.isSlow(row) { Text(SchedulerText.stillWaiting.string).font(.callout) }
                 if let note = words.note(row) {
                     Label(note, systemImage: "exclamationmark.circle").font(.callout)
                 }
@@ -165,18 +188,21 @@ struct SchedulerPage: View {
     }
 
     private func controls(_ row: ScheduleRow) -> some View {
-        HStack(spacing: 10) {
+        let busy = center.isBusy(row)
+        return HStack(spacing: 10) {
             Toggle(SchedulerText.enabled(row.ownerName), isOn: Binding(get: { row.enabled }, set: { on in Task { await center.setEnabled(row, on) } }))
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.mini)
+                .opacity(busy ? 0 : 1)
+                .overlay { if busy { ProgressView().controlSize(.small) } }
             Button { edit(row) } label: { Image(systemName: "pencil") }
                 .help(SchedulerText.edit.string)
             Button(role: .destructive) { deleting = row } label: { Image(systemName: "trash") }
                 .help(SchedulerText.delete.string)
         }
         .buttonStyle(.borderless)
-        .disabled(center.busyRows.contains(row.id))
+        .disabled(busy)
     }
 
     // MARK: - Actions
@@ -196,8 +222,13 @@ struct SchedulerPage: View {
         onSelect()
     }
 
-    /// Read first, so an edit starts from what is stored now. Without an answer the device is listed as not read.
     private func edit(_ row: ScheduleRow) {
+        // Briturn lights keep their timers themselves; every other device's are Tuya's.
+        if entry(row)?.isBriturn == true { editingLight = row } else { editDevice(row) }
+    }
+
+    /// Read first, so an edit starts from what is stored now. Without an answer the device is listed as not read.
+    private func editDevice(_ row: ScheduleRow) {
         guard let target = row.targets.first, let device = entry(row)?.device else { return }
         Task {
             guard await center.refresh(memberIDs: [device.id]),

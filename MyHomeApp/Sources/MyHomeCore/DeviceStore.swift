@@ -675,6 +675,18 @@ public final class DeviceStore: ObservableObject {
         public var r: Int
         public var g: Int
         public var b: Int
+        /// Stored but not running. A light that holds one is `briturnTimersReadOnly`.
+        public private(set) var paused = false
+
+        /// A timer of a `briturntimers` reply; nil for an empty slot.
+        init?(reply entry: [String: Any]) {
+            let paused = entry["paused"] as? Bool == true
+            guard let time = entry["time"] as? String, let action = entry["action"] as? String,
+                  entry["active"] as? Bool == true || paused else { return nil }
+            self.init(time: time, days: entry["days"] as? [String] ?? [], action: action,
+                      r: entry["r"] as? Int ?? 0, g: entry["g"] as? Int ?? 0, b: entry["b"] as? Int ?? 0)
+            self.paused = paused
+        }
 
         public init(id: UUID = UUID(), time: String, days: [String],
                     action: String, r: Int = 0, g: Int = 0, b: Int = 0) {
@@ -713,17 +725,7 @@ public final class DeviceStore: ObservableObject {
                 briturnTimersError[device.id] = reply["error"] as? String ?? "Schedule read failed."
                 return false
             }
-            let timers = raw.compactMap { entry -> BriturnTimer? in
-                guard let time = entry["time"] as? String,
-                      let active = entry["active"] as? Bool, active,
-                      let action = entry["action"] as? String else { return nil }
-                let days = (entry["days"] as? [String]) ?? []
-                return BriturnTimer(time: time, days: days, action: action,
-                                    r: entry["r"] as? Int ?? 0,
-                                    g: entry["g"] as? Int ?? 0,
-                                    b: entry["b"] as? Int ?? 0)
-            }
-            briturnTimers[device.id] = timers
+            briturnTimers[device.id] = raw.compactMap(BriturnTimer.init(reply:))
             if reply["readonly"] as? Bool == true {
                 briturnTimersReadOnly.insert(device.id)
             } else {
@@ -763,15 +765,7 @@ public final class DeviceStore: ObservableObject {
                 return false
             }
             if let raw = reply["timers"] as? [[String: Any]] {
-                let timers = raw.compactMap { entry -> BriturnTimer? in
-                    guard let time = entry["time"] as? String,
-                          let active = entry["active"] as? Bool, active,
-                          let action = entry["action"] as? String else { return nil }
-                    return BriturnTimer(time: time, days: (entry["days"] as? [String]) ?? [],
-                                        action: action, r: entry["r"] as? Int ?? 0,
-                                        g: entry["g"] as? Int ?? 0, b: entry["b"] as? Int ?? 0)
-                }
-                briturnTimers[device.id] = timers
+                briturnTimers[device.id] = raw.compactMap(BriturnTimer.init(reply:))
             }
             briturnTimersError[device.id] = nil
             return true

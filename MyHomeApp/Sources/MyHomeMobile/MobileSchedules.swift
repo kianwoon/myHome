@@ -53,14 +53,21 @@ final class MobileSchedules: ScheduleHost {
         return await readLight(memberID)
     }
 
-    func setSchedule(_ handle: String, memberID: String, enabled: Bool) async -> Bool {
-        guard let (model, item) = await stored(handle, memberID: memberID) else { return false }
-        return await model.setEnabled(item, enabled)
+    func setSchedule(_ handle: String, memberID: String, enabled: Bool) async -> ScheduleOutcome {
+        if isLight(memberID) { return await changeLight(handle, memberID, .enabled(enabled)) }
+        guard let (model, item) = await stored(handle, memberID: memberID) else { return .unconfirmed }
+        return ScheduleOutcome(done: await model.setEnabled(item, enabled))
     }
 
-    func removeSchedule(_ handle: String, memberID: String) async -> Bool {
-        guard let (model, item) = await stored(handle, memberID: memberID) else { return false }
-        return await model.remove(item)
+    func editLightSchedule(_ handle: String, memberID: String, _ edit: LightScheduleEdit) async -> ScheduleOutcome {
+        await changeLight(handle, memberID, .edited(hour: edit.time.hour, minute: edit.time.minute,
+                                                    weekdays: edit.time.days, on: edit.action?.isOn))
+    }
+
+    func removeSchedule(_ handle: String, memberID: String) async -> ScheduleOutcome {
+        if isLight(memberID) { return await changeLight(handle, memberID, .removed) }
+        guard let (model, item) = await stored(handle, memberID: memberID) else { return .unconfirmed }
+        return ScheduleOutcome(done: await model.remove(item))
     }
 
     // MARK: - Tuya
@@ -102,19 +109,42 @@ final class MobileSchedules: ScheduleHost {
 
     // MARK: - Lights
 
-    private func readLight(_ id: String) async -> [ScheduleSlot]? {
+    private func isLight(_ id: String) -> Bool { context.briturn.rows.contains { $0.id == id } }
+
+    private var lightHosts: Set<String> { Set(context.briturn.rows.compactMap(\.device.localIP)) }
+
+    /// One reader for every light, so changes to one light wait for each other.
+    private func lightReader() -> BriturnTimerReader? {
         guard let settings = context.settings, let config = settings.briturnLAN else { return nil }
         let reader = lights ?? BriturnTimerReader(config: config, trustFor: settings.statusPollSeconds)
         lights = reader
-        let hosts = Set(context.briturn.rows.compactMap(\.device.localIP))
-        guard let slots = await reader.timers(of: id, hosts: hosts) else { return nil }
-        return slots.enumerated().compactMap { index, slot in ScheduleSlot(light: slot, index: index) }
+        return reader
+    }
+
+    private func readLight(_ id: String) async -> [ScheduleSlot]? {
+        await lightReader()?.timers(of: id, hosts: lightHosts).map(Self.slots)
+    }
+
+    private static func slots(_ read: BriturnTimersResult) -> [ScheduleSlot] {
+        read.timers.enumerated().compactMap { index, slot in
+            ScheduleSlot(light: slot, index: index, handle: read.handles.indices.contains(index) ? read.handles[index] : nil)
+        }
+    }
+
+    private func changeLight(_ handle: String, _ id: String, _ change: BriturnTimerChange) async -> ScheduleOutcome {
+        guard let reader = lightReader() else { return .unconfirmed }
+        do {
+            return .confirmed(handle: try await reader.change(handle, of: id, hosts: lightHosts, change))
+        } catch {
+            let held = (error as? BriturnTimersNotRestored).map { Self.slots($0.held) } ?? []
+            return ScheduleOutcome(lightFailure: BriturnTimerFailure(error).rawValue, held: held)
+        }
     }
 }
 
 private extension ScheduleSlot {
-    /// One of a light's own timers, shown only; nil for an empty slot.
-    init?(light slot: BriturnTimerSlot, index: Int) {
+    /// One of a light's own timers, nil for an empty slot. Without a handle it is shown only.
+    init?(light slot: BriturnTimerSlot, index: Int, handle: String?) {
         guard let clock = slot.time.flatMap(TuyaScheduleClock.parse) else { return nil }
         let action: ScheduleAction
         switch slot.action.flatMap(ScheduleAction.Effect.init(rawValue:)) {
@@ -122,8 +152,8 @@ private extension ScheduleSlot {
         case .off?: action = ScheduleAction(effect: .off, text: ScheduleText.offText())
         default: action = ScheduleAction(effect: .other, text: slot.action ?? "")
         }
-        self.init(handle: String(index),
+        self.init(handle: handle ?? String(index),
                   time: ScheduleTime(hour: clock.hour, minute: clock.minute, days: BriturnTimers.weekdays(slot.days)),
-                  action: action, enabled: slot.active, editable: false)
+                  action: action, enabled: slot.active, editable: handle != nil)
     }
 }

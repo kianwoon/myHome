@@ -15,6 +15,7 @@ struct SchedulerView: View {
     @State private var lightPage: BriturnTarget?
     @State private var room: String?
     @State private var editing: EditTarget?
+    @State private var editingLight: ScheduleRow?
     @State private var deleting: ScheduleRow?
 
     private struct EditTarget: Identifiable {
@@ -62,6 +63,9 @@ struct SchedulerView: View {
             if !members.isEmpty { Task { await center.refresh(memberIDs: members) } }
         }
         .sheet(item: $lightPage) { BriturnLightPage(model: context.briturn, target: $0) }
+        .sheet(item: $editingLight) { row in
+            LightScheduleEditView(row: row) { edit in Task { await center.editLight(row, edit) } }
+        }
         .sheet(item: $editing) { target in
             ScheduleEditView(model: target.model, actions: target.actions, item: target.item)
                 .onDisappear { Task { await center.refresh(memberIDs: [target.model.row.id]) } }
@@ -71,6 +75,18 @@ struct SchedulerView: View {
             Button(SchedulerText.confirmDelete.string, role: .destructive) { Task { await center.remove(row) } }
             Button(SchedulerText.cancel.string, role: .cancel) {}
         } message: { Text(words.deleteMessage($0)) }
+        .alert(words.noticeTitle(center.notice), isPresented: noticeShown, presenting: center.notice) { notice in
+            if let list = words.lostList(notice) {
+                Button(SchedulerText.noticeCopy.string) { UIPasteboard.general.string = list }
+            }
+            Button(SchedulerText.noticeClose.string, role: .cancel) {}
+        } message: { Text(words.notice($0)) }
+    }
+
+    /// Waits for a form, light page or question to close: only one of them can be on screen.
+    private var noticeShown: Binding<Bool> {
+        let isCovered = editingLight != nil || editing != nil || deleting != nil || lightPage != nil
+        return Binding(get: { center.notice != nil && !isCovered }, set: { if !$0 { center.notice = nil } })
     }
 
     // MARK: - Header
@@ -164,7 +180,9 @@ struct SchedulerView: View {
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            if row.editable { Button(SchedulerText.confirmDelete.string) { deleting = row }.tint(.red) }
+            if row.editable, !center.isBusy(row) {
+                Button(SchedulerText.confirmDelete.string) { deleting = row }.tint(.red)
+            }
         }
     }
 
@@ -182,6 +200,7 @@ struct SchedulerView: View {
             if !failed.isEmpty {
                 Text(words.failure(failed, of: row)).font(.subheadline).foregroundStyle(Color.glow(.dangerText))
             }
+            if center.isSlow(row) { Text(SchedulerText.stillWaiting.string).font(.subheadline) }
             if let note = words.note(row) {
                 Label(note, systemImage: "exclamationmark.circle").font(.subheadline)
             }
@@ -192,10 +211,13 @@ struct SchedulerView: View {
     }
 
     private func trailing(_ row: ScheduleRow) -> some View {
-        HStack {
+        let busy = center.isBusy(row)
+        return HStack {
             Toggle(SchedulerText.enabled(row.ownerName), isOn: Binding(
                 get: { row.enabled }, set: { on in Task { await center.setEnabled(row, on) } }))
                 .labelsHidden()
+                .opacity(busy ? 0 : 1)
+                .overlay { if busy { ProgressView() } }
             Menu {
                 Button(SchedulerText.edit.string, systemImage: "pencil") { edit(row) }
                 Button(SchedulerText.delete.string, systemImage: "trash", role: .destructive) { deleting = row }
@@ -204,7 +226,7 @@ struct SchedulerView: View {
             }
             .accessibilityLabel(SchedulerText.more.string)
         }
-        .disabled(center.busyRows.contains(row.id))
+        .disabled(busy)
     }
 
     // MARK: - Actions
@@ -227,6 +249,10 @@ struct SchedulerView: View {
     }
 
     private func edit(_ row: ScheduleRow) {
+        if case .lights? = context.item(key: row.ownerID) { editingLight = row } else { editDevice(row) }
+    }
+
+    private func editDevice(_ row: ScheduleRow) {
         guard let target = row.targets.first, case .device(let device)? = context.item(key: row.ownerID),
               let controls = context.deviceModel(device)?.settableDatapoints else { return }
         Task {

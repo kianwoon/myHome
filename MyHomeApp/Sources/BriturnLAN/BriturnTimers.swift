@@ -60,11 +60,20 @@ public struct BriturnTimersResult: Equatable, Sendable {
     public let format: BriturnTimerFormat
     /// True when a save would destroy slots this client cannot re-encode.
     public let readonly: Bool
+    /// What `changeTimer` needs to change each of `timers`; empty when the light can't change one alone.
+    public let handles: [String]
 
-    public init(timers: [BriturnTimerSlot], format: BriturnTimerFormat, readonly: Bool) {
+    public init(timers: [BriturnTimerSlot], format: BriturnTimerFormat, readonly: Bool, handles: [String] = []) {
         self.timers = timers
         self.format = format
         self.readonly = readonly
+        self.handles = handles
+    }
+
+    /// `setTimers` can't re-encode scene/colour slots, so a full save stays off for lights that hold one.
+    init(records: [BriturnTimerRecord]) {
+        let slots = records.map(BriturnTimers.slot)
+        self.init(timers: slots, format: .e0, readonly: BriturnTimers.hasUnsupported(slots), handles: records.map(\.handle))
     }
 }
 
@@ -104,39 +113,24 @@ public enum BriturnTimers {
 
     /// Parse an `E0 06` table; nil while incomplete or not an E0 reply.
     public static func parseE0(_ buf: [UInt8]) -> [BriturnTimerSlot]? {
-        guard buf.count >= BriturnWire.e0TableHead,
-              Array(buf[0..<2]) == BriturnWire.e0Query else { return nil }
-        var pos = BriturnWire.e0TableHead
-        var slots: [BriturnTimerSlot] = []
-        for _ in 0..<BriturnWire.timerCount {
-            guard buf.count - pos >= BriturnWire.e0RecordHead else { return nil }
-            let head = Array(buf[pos..<pos + BriturnWire.e0RecordHead])
-            let flag = head[1], hour = Int(head[2]), minute = Int(head[3])
-            let actionLength = Int(head[6])
-            let actionStart = pos + BriturnWire.e0RecordHead
-            guard buf.count - actionStart >= actionLength else { return nil }
-            let action = Array(buf[actionStart..<actionStart + actionLength])
-            pos = actionStart + actionLength
-            if flag == 0 || hour > 23 || minute > 59 {
-                slots.append(.empty)
-                continue
-            }
-            var kind = "other"
-            if action.count > BriturnWire.e0ActionOpcodeIndex {
-                let opcode = action[BriturnWire.e0ActionOpcodeIndex]
-                if opcode == BriturnWire.newPowerOn {
-                    kind = "on"
-                } else if opcode == BriturnWire.newPowerOff {
-                    kind = "off"
-                }
-            }
-            let enabled = flag == BriturnWire.e0Enabled
-            slots.append(BriturnTimerSlot(
-                active: enabled, paused: !enabled,
-                time: String(format: "%02d:%02d", hour, minute),
-                days: dayNames(head[5]), action: kind, r: 0, g: 0, b: 0))
+        BriturnTimerRecord.table(buf)?.map(slot)
+    }
+
+    static func slot(_ record: BriturnTimerRecord) -> BriturnTimerSlot {
+        guard !record.isEmpty else { return .empty }
+        return BriturnTimerSlot(
+            active: record.isOn, paused: !record.isOn,
+            time: String(format: "%02d:%02d", Int(record.hour), Int(record.minute)),
+            days: dayNames(record.days), action: actionName(record.action), r: 0, g: 0, b: 0)
+    }
+
+    private static func actionName(_ action: [UInt8]) -> String {
+        guard action.count > BriturnWire.e0ActionOpcodeIndex else { return "other" }
+        switch action[BriturnWire.e0ActionOpcodeIndex] {
+        case BriturnWire.newPowerOn: return "on"
+        case BriturnWire.newPowerOff: return "off"
+        default: return "other"
         }
-        return slots
     }
 
     /// One `E0 05` slot frame (`index` 1-based). An entry that is missing, has a bad time
@@ -147,16 +141,20 @@ public enum BriturnTimers {
         guard let entry = entry, let clock = parseClock(entry.time) else { return empty }
         let mask = dayMask(entry.days ?? [])
         guard mask != 0 else { return empty }
-        let opcode: UInt8
+        let body: [UInt8]
         switch (entry.action ?? "on").lowercased() {
-        case "on": opcode = BriturnWire.newPowerOn
-        case "off": opcode = BriturnWire.newPowerOff
+        case "on": body = powerAction(on: true)
+        case "off": body = powerAction(on: false)
         default: throw BriturnLANError("this light's schedule format only supports turn on / turn off")
         }
-        var body = BriturnWire.e0ActionHead + [opcode]
-        body += [UInt8](repeating: 0, count: BriturnWire.e0ActionLength - body.count)
         return head + [BriturnWire.e0Enabled, UInt8(clock.hour), UInt8(clock.minute), 0, mask,
                        UInt8(body.count)] + body
+    }
+
+    /// The action bytes of a timer that switches the light.
+    static func powerAction(on: Bool) -> [UInt8] {
+        let used = BriturnWire.e0ActionHead + [on ? BriturnWire.newPowerOn : BriturnWire.newPowerOff]
+        return used + [UInt8](repeating: 0, count: BriturnWire.e0ActionLength - used.count)
     }
 
     /// The six frames a write sends (entries beyond six are ignored, missing ones empty).

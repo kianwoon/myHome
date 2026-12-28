@@ -161,6 +161,36 @@
         }
       }
     },
+    "change.panel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Scheduler is changing these schedules…"
+          }
+        }
+      }
+    },
+    "change.slow": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still waiting for an answer…"
+          }
+        }
+      }
+    },
+    "edit.lightNeedsDay": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lights need at least one day."
+          }
+        }
+      }
+    },
     "failure.lights": {
       "localizations": {
         "en": {
@@ -296,7 +326,67 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Light schedules can be viewed here but not changed yet. To change one, use the Briturn app."
+            "value": "Some light schedules can only be viewed here. To change one, use the Briturn app."
+          }
+        }
+      }
+    },
+    "notice.close": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "notice.copy": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy List"
+          }
+        }
+      }
+    },
+    "notice.lost": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: the change failed, and this light's schedules may now be wrong or missing. Set them again in the Briturn app. Before the change it had:"
+          }
+        }
+      }
+    },
+    "notice.lost.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light schedules need checking"
+          }
+        }
+      }
+    },
+    "notice.outdated": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: this schedule was changed somewhere else first, so nothing was changed. The list now shows the current schedules."
+          }
+        }
+      }
+    },
+    "notice.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schedule not changed"
           }
         }
       }

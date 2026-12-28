@@ -66,6 +66,28 @@ public struct ScheduleSlot: Hashable, Codable, Sendable {
     func with(enabled: Bool) -> ScheduleSlot {
         ScheduleSlot(handle: handle, time: time, action: action, enabled: enabled, editable: editable)
     }
+
+    func with(handle: String) -> ScheduleSlot {
+        ScheduleSlot(handle: handle, time: time, action: action, enabled: enabled, editable: editable)
+    }
+
+    /// The same schedule, whatever its handle.
+    func isSame(as other: ScheduleSlot) -> Bool { with(handle: other.handle) == other }
+
+    func with(_ edit: LightScheduleEdit) -> ScheduleSlot {
+        ScheduleSlot(handle: handle, time: edit.time, action: edit.action ?? action, enabled: enabled, editable: editable)
+    }
+}
+
+/// What the light editor collects. `action` nil keeps the stored one.
+public struct LightScheduleEdit: Equatable, Sendable {
+    public let time: ScheduleTime
+    public let action: ScheduleAction?
+
+    public init(time: ScheduleTime, action: ScheduleAction?) {
+        self.time = time
+        self.action = action
+    }
 }
 
 /// One physical device behind an owner. `slots` nil = its schedules were never read,

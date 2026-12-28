@@ -21,13 +21,17 @@ extension NativeBridge {
         return .pairs(pairs)
     }
 
-    /// `{ok, timers}`, plus `format` and `readonly` for the E0 table.
-    static func timersReply(_ result: BriturnTimersResult) -> TuyaJSONObject {
+    /// `{ok, timers}`, plus `format` and `readonly` for the E0 table, and one `handles` entry per timer
+    /// for `briturntimerchange`.
+    static func timersReply(_ result: BriturnTimersResult) -> TuyaJSONObject { Reply.ok(timerPairs(result)) }
+
+    private static func timerPairs(_ result: BriturnTimersResult) -> [(String, TuyaJSON)] {
         var pairs: [(String, TuyaJSON)] = [("timers", .array(result.timers.map(slotReply)))]
+        if !result.handles.isEmpty { pairs.append(("handles", .strings(result.handles))) }
         if result.format == .e0 {
             pairs += [("format", .string(result.format.rawValue)), ("readonly", .bool(result.readonly))]
         }
-        return Reply.ok(pairs)
+        return pairs
     }
 
     /// The `timers` request list as schedule entries; anything that is not an object is an empty slot.
@@ -55,6 +59,40 @@ extension NativeBridge {
         } catch {
             return briturnFailure(error)
         }
+    }
+
+    // MARK: - briturntimerchange
+
+    /// Changes the one timer named by `handle`: `remove`, `enable`, or `hour` + `minute` + `days`
+    /// (Monday = 0) with an optional `on`. Replies with the new `handle`, or the `reason` it failed.
+    func handleBriturnTimerChange(_ request: TuyaJSONObject) async -> TuyaJSONObject {
+        let target: (id: String, ip: String)
+        switch briturnTarget(request) {
+        case .failure(let failure): return failure.reply
+        case .success(let found): target = found
+        }
+        do {
+            let handle = try await deps.briturn.changeTimer(
+                id: target.id, ip: target.ip, handle: request.string("handle") ?? "", Self.timerChange(request))
+            return Reply.ok([("handle", .string(handle))])
+        } catch {
+            return Self.timerChangeFailure(error)
+        }
+    }
+
+    /// With the light's earlier timers when they could not be put back.
+    static func timerChangeFailure(_ error: Error) -> TuyaJSONObject {
+        let held = (error as? BriturnTimersNotRestored).map { timerPairs($0.held) } ?? []
+        return Reply.failure(error.localizedDescription, [("reason", .string(BriturnTimerFailure(error).rawValue))] + held)
+    }
+
+    static func timerChange(_ request: TuyaJSONObject) throws -> BriturnTimerChange {
+        if request["remove"]?.boolValue == true { return .removed }
+        if let enable = request["enable"]?.boolValue { return .enabled(enable) }
+        guard let hour = request["hour"]?.intValue, let minute = request["minute"]?.intValue,
+              let days = request["days"]?.arrayValue else { throw BriturnLANError("unknown timer change") }
+        return .edited(hour: hour, minute: minute, weekdays: Set(days.compactMap(\.intValue)),
+                       on: request["on"]?.boolValue)
     }
 
     // MARK: - briturntimerset

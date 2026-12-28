@@ -70,6 +70,36 @@ final class BridgeBriturnCommandTests: XCTestCase {
         XCTAssertEqual(missing["error"] as? String, "group name required")
     }
 
+    func testOneTimerIsChangedByItsHandle() async throws {
+        let rig = try rig()
+        rig.briturn.timersResult = BriturnTimersResult(timers: [], format: .e0, readonly: false, handles: ["aa", "bb"])
+        let read = try await rig.send(["cmd": "briturntimers", "id": "b1"])
+        XCTAssertEqual(read["handles"] as? [String], ["aa", "bb"])
+        let named: [String: Any] = ["cmd": "briturntimerchange", "id": "b1", "handle": "bb"]
+        let changes: [[String: Any]] = [["enable": false], ["remove": true], ["hour": 7, "minute": 5, "days": [0, 6]],
+                                        ["hour": 7, "minute": 5, "days": [1], "on": true]]
+        for change in changes {
+            let done = try await rig.send(named.merging(change) { $1 })
+            XCTAssertEqual(done["ok"] as? Bool, true)
+            XCTAssertEqual(done["handle"] as? String, "cc")
+        }
+        rig.briturn.timerFailure = BriturnTimerOutdated()
+        let refused = try await rig.send(named.merging(["remove": true]) { $1 })
+        XCTAssertEqual(refused["reason"] as? String, "outdated")
+        let held = try XCTUnwrap(BriturnTimerRecord(handle: "010f130000fe0ee001002300000000000000000000"))
+        rig.briturn.timerFailure = BriturnTimersNotRestored(saved: [held], cause: "silent")
+        let lost = try await rig.send(named.merging(["remove": true]) { $1 })
+        XCTAssertEqual(lost["reason"] as? String, "lost")
+        XCTAssertEqual((lost["timers"] as? [[String: Any]])?.map { $0["time"] as? String }, ["19:00"])
+        XCTAssertEqual((lost["timers"] as? [[String: Any]])?.map { $0["paused"] as? Bool }, [true])
+        XCTAssertEqual(rig.briturn.timerChanges.map(\.change), [
+            .enabled(false), .removed, .edited(hour: 7, minute: 5, weekdays: [0, 6], on: nil),
+            .edited(hour: 7, minute: 5, weekdays: [1], on: true)])
+        XCTAssertEqual(Set(rig.briturn.timerChanges.map(\.handle)), ["bb"])
+        let unknown = try await rig.send(named)
+        XCTAssertEqual(unknown["error"] as? String, "unknown timer change")
+    }
+
     func testTimersReadWriteAndGroupWrite() async throws {
         let rig = try rig()
         rig.briturn.timersResult = BriturnTimersResult(

@@ -7,6 +7,8 @@ public actor BriturnLANClient {
     let config: BriturnLANConfig
     /// Firmware byte per bulb ip, filled by every state read (bridge `_briturn_fw_cache`).
     private var firmwareCache: [String: Int] = [:]
+    /// The last timer job queued for each bulb ip.
+    private var timerChanges: [String: Task<Void, Never>] = [:]
 
     public init(config: BriturnLANConfig) {
         self.config = config
@@ -21,16 +23,48 @@ public actor BriturnLANClient {
         let replies = await runBlocking { () -> [BriturnDiscovered] in
             var found: [BriturnDiscovered] = []
             BriturnSockets.discover(config: config) { payload in
-                guard let reply = BriturnPackets.parseDiscoveryReply(payload) else { return }
+                guard let reply = BriturnPackets.parseDiscoveryReply(payload) else { return true }
                 if let index = found.firstIndex(where: { $0.id == reply.id }) {
                     found[index] = reply
                 } else {
                     found.append(reply)
                 }
+                return true
             }
             return found
         }
         return replies
+    }
+
+    /// Whether the light `id` itself answers at `ip`; ends as soon as it does.
+    func answers(id: String, ip: String) async -> Bool {
+        var direct = config
+        direct.broadcastAddresses = [ip]
+        let asked = direct
+        return await runBlocking { () -> Bool in
+            var answered = false
+            BriturnSockets.discover(config: asked) { payload in
+                let reply = BriturnPackets.parseDiscoveryReply(payload)
+                answered = reply?.id == id && reply?.ip == ip
+                return !answered
+            }
+            return answered
+        }
+    }
+
+    // MARK: One timer job at a time
+
+    /// Runs `work` after every timer job queued earlier for the same bulb. A change reads the table, writes and
+    /// reads it back, so two at once would undo each other, and a read halfway would show what is put back later.
+    /// Never call it from inside `work`: that waits for itself.
+    func serially<T: Sendable>(ip: String, _ work: @escaping @Sendable () async throws -> T) async throws -> T {
+        let earlier = timerChanges[ip]
+        let change = Task { () async throws -> T in
+            await earlier?.value
+            return try await work()
+        }
+        timerChanges[ip] = Task { _ = try? await change.value }
+        return try await change.value
     }
 
     // MARK: TCP exchange

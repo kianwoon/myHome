@@ -76,6 +76,28 @@ public struct ScheduleWording {
         row.targets.count > 1 ? SchedulerText.failureLights(failed.count, row.targets.count) : SchedulerText.failure.string
     }
 
+    /// Lost schedules are listed as they were, so they can be entered again.
+    public func notice(_ notice: ScheduleNotice) -> String {
+        let lost = notice.lost.map { ([SchedulerText.noticeLost($0.name)] + lines($0)).joined(separator: "\n") }
+        return (lost + notice.outdated.map { SchedulerText.noticeOutdated($0) }).joined(separator: "\n\n")
+    }
+
+    public func noticeTitle(_ notice: ScheduleNotice?) -> String {
+        (notice?.lost.isEmpty ?? true ? SchedulerText.noticeTitle : .noticeLostTitle).string
+    }
+
+    /// The lost schedules alone, to keep after the alert is closed; nil when none were lost.
+    public func lostList(_ notice: ScheduleNotice) -> String? {
+        guard !notice.lost.isEmpty else { return nil }
+        return notice.lost.map { ([$0.name] + lines($0)).joined(separator: "\n") }.joined(separator: "\n\n")
+    }
+
+    private func lines(_ member: ScheduleMember) -> [String] { (member.slots ?? []).map(line) }
+
+    private func line(_ slot: ScheduleSlot) -> String {
+        joined([time(slot.time), slot.action.text, days(slot.time.days), slot.enabled ? nil : SchedulerText.paused.string])
+    }
+
     /// The owner's name leads the row; a light of a group is named here.
     public func unreadDetail(_ member: UnreadMember) -> String {
         joined([member.name == member.ownerName ? nil : member.name, member.room,

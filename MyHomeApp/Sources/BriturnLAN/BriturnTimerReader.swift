@@ -17,9 +17,18 @@ public actor BriturnTimerReader {
     }
 
     /// The light's slots; nil when it did not answer. `hosts` = every light's last known address.
-    public func timers(of id: String, hosts: Set<String>) async -> [BriturnTimerSlot]? {
+    public func timers(of id: String, hosts: Set<String>) async -> BriturnTimersResult? {
         guard let address = await addresses(of: id, hosts)[id] else { return nil }
-        return try? await client.timers(ip: address).timers
+        return try? await client.timers(ip: address)
+    }
+
+    /// Changes one of the light's timers and returns its new handle.
+    public func change(_ handle: String, of id: String, hosts: Set<String>,
+                       _ change: BriturnTimerChange) async throws -> String {
+        guard let address = await addresses(of: id, hosts)[id] else {
+            throw BriturnLANError("the light did not answer at its address")
+        }
+        return try await client.changeTimer(id: id, ip: address, handle: handle, change)
     }
 
     /// Light id to the address it answers at. Calls during a search join it. A light the last search did not

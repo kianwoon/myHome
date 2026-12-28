@@ -37,7 +37,8 @@ Voice. iPad: the same section in the sidebar.
 - A tap on a row opens its device or light group. Edit (time, days, action) and Delete are on the row: a "•••"
   menu on iPhone and iPad, a pencil and a trash button on the Mac. Delete asks first.
 - The editor is the one the device pages use. The Mac light editor (`ScheduleEditorSection`) stays as it is.
-- Light timers are view-only in the Scheduler until the user allows a write test on one bulb.
+- Light timers are paused, edited and deleted like the others, in every light behind the row. Their editor has no name
+  and needs at least one day. A light with older firmware (no E0 table) stays view-only.
 - The last read is kept and shown with its age. No light answering reads as "you may be away from home".
 - Not in the first version: writes across several groups, editing scene times here, plug cycle and random timers,
   weather automations.
@@ -55,5 +56,15 @@ not read). Pure; each app maps its own sources into it. A row keeps the write ha
 
 - Reads never write. A bulb write re-reads the bulb first, changes one slot, and reads it back; "saved" is only
   said when the read-back matches. The bulb at the address must be the expected one (its MAC) before a write.
-- Bulb writes stay off until one real bulb passes: echo a slot unchanged, pause and resume it, other slots untouched.
-- A group write reports which light did not take it.
+- A bulb takes a single `E0 05` slot frame and leaves the other five slots alone. Tried on one real bulb (firmware
+  with the E0 table) on 2026-12-28: all six echoed, one paused, resumed, the table and the lamp as before.
+- A change names the exact record that was read (its bytes are the handle), so a timer changed elsewhere is refused.
+  When the read-back differs, all six saved slots are sent again. Changes and reads of one light queue, so a read
+  never shows a state that is about to be put back. The queue is per app: two devices changing the same light within
+  about 2 s can undo one of the changes.
+- A group write reports which light did not take it. A failure stands on its row; when no row can carry it (the timer
+  was changed elsewhere, or the light's earlier timers could not be put back) the page shows an alert, which lists the
+  lost timers and can copy them.
+- While a change runs, a spinner replaces the row's switch until every light is read back; after 15 s the row says it
+  is still waiting. The light form closes on Save, because a silent light can take minutes to be given up.
+- The Mac light panel writes a light's whole list, so it is locked during a Scheduler change and reloads after it.

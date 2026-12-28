@@ -90,6 +90,8 @@ public protocol BriturnControlling: Sendable {
                   brightness: Double?, white: Int?) async throws -> [String: Bool]
     func timers(ip: String) async throws -> BriturnTimersResult
     func setTimers(ip: String, _ entries: [BriturnTimerEntry]) async throws -> BriturnTimersResult
+    /// Returns the timer's new handle.
+    func changeTimer(id: String, ip: String, handle: String, _ change: BriturnTimerChange) async throws -> String
     /// Runs `work` over the members the way a group set does (chunked, concurrent).
     func fanOut(members: [BriturnGroupMember], work: @escaping @Sendable (BriturnGroupMember) async -> Bool) async -> [String: Bool]
 }
@@ -127,6 +129,10 @@ public struct LiveBriturn: BriturnControlling {
 
     public func setTimers(ip: String, _ entries: [BriturnTimerEntry]) async throws -> BriturnTimersResult {
         try await client.setTimers(ip: ip, entries)
+    }
+
+    public func changeTimer(id: String, ip: String, handle: String, _ change: BriturnTimerChange) async throws -> String {
+        try await client.changeTimer(id: id, ip: ip, handle: handle, change)
     }
 
     public func fanOut(members: [BriturnGroupMember],

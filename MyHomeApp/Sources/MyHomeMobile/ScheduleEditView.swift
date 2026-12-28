@@ -36,8 +36,8 @@ struct ScheduleEditView: View {
                 }
                 GlowSection {
                     DatePicker("schedule.time", selection: $time, displayedComponents: .hourAndMinute)
-                }
-                GlowSection("schedule.repeat") { weekdayButtons }
+                } header: { Text(model.row.device.name) }
+                GlowSection("schedule.repeat") { WeekdayButtons(days: $days) }
                 GlowSection("schedule.action") {
                     if actions.isEmpty {
                         Text("schedule.noactions").foregroundStyle(.glassSubtext)
@@ -60,31 +60,15 @@ struct ScheduleEditView: View {
                     Button("schedule.cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("schedule.save") { save() }.disabled(saving || action == nil)
+                    if saving { ProgressView() } else {
+                        Button("schedule.save") { save() }.disabled(action == nil)
+                    }
                 }
             }
         }
         .onAppear(perform: seed)
         .onChange(of: dpId) { _ in
             if let control = control, !valueFits(control, value) { value = Self.defaultValue(for: control) }
-        }
-    }
-
-    private var weekdayButtons: some View {
-        let names = ScheduleText.weekdayNames()
-        return HStack {
-            ForEach(ScheduleText.weekdayOrder(), id: \.self) { index in
-                let on = days.contains(index)
-                Button {
-                    if on { days.remove(index) } else { days.insert(index) }
-                } label: {
-                    Text(index < names.count ? names[index] : "").font(.caption)
-                        .foregroundStyle(on ? OnLook.foreground : .white)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(on ? .primary : .gray)
-            }
         }
     }
 

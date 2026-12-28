@@ -186,6 +186,13 @@ final class FakeBriturn: BriturnControlling, @unchecked Sendable {
     }
     func timers(ip: String) async throws -> BriturnTimersResult { timersResult }
     func setTimers(ip: String, _ entries: [BriturnTimerEntry]) async throws -> BriturnTimersResult { timersResult }
+    private(set) var timerChanges: [(id: String, handle: String, change: BriturnTimerChange)] = []
+    var timerFailure: Error?
+    func changeTimer(id: String, ip: String, handle: String, _ change: BriturnTimerChange) async throws -> String {
+        if let timerFailure { throw timerFailure }
+        lock.withLock { timerChanges.append((id, handle, change)) }
+        return "cc"
+    }
     func fanOut(members: [BriturnGroupMember],
                 work: @escaping @Sendable (BriturnGroupMember) async -> Bool) async -> [String: Bool] {
         var out: [String: Bool] = [:]

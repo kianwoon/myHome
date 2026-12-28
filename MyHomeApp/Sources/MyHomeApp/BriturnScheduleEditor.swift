@@ -1,5 +1,6 @@
 // On-bulb schedule editor used by the light inspector (HomeInspector+Light.swift).
 import AppKit
+import HomeSchedules
 import SwiftUI
 import MyHomeCore
 
@@ -27,6 +28,8 @@ struct ScheduleEditorSection: View {
     let save: ([DeviceStore.BriturnTimer]) async -> Bool
     /// True when the schedule holds scene/colour actions we cannot re-encode.
     var readOnly: () -> Bool = { false }
+    /// The Scheduler is changing these lights: Save writes the whole list, so the one shown here is then out of date.
+    var changedElsewhere = false
 
     /// The details panel has finished opening (HomeInspector `panelSettled`): load only then.
     @Environment(\.panelSettled) private var settled
@@ -44,10 +47,10 @@ struct ScheduleEditorSection: View {
             HStack {
                 Text(title)
                     .font(.headline)
-                if loading { ProgressView().controlSize(.small) }
+                if loading || changedElsewhere { ProgressView().controlSize(.small) }
                 Spacer()
                 if readOnly() {
-                    Text("Scene or colour schedule — edit in the Briturn app")
+                    Text("Has a paused, scene or colour timer — change these in the Scheduler")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -71,6 +74,10 @@ struct ScheduleEditorSection: View {
                 }
                 .controlSize(.small)
                 .disabled(saving || !loaded || readOnly())
+            }
+
+            if changedElsewhere {
+                Text(SchedulerText.panelWaits.string).font(.callout).foregroundStyle(.secondary)
             }
 
             if loadFailed || loadError != nil {
@@ -98,6 +105,9 @@ struct ScheduleEditorSection: View {
                         Text(daysLabel(timers[index]))
                             .font(.caption)
                             .foregroundStyle(.tertiary)
+                        if timers[index].paused {
+                            Text(SchedulerText.paused.string).font(.caption).foregroundStyle(.secondary)
+                        }
                         Spacer()
                         if !readOnly() {
                             Button("Edit") { editingIndex = index }
@@ -109,6 +119,17 @@ struct ScheduleEditorSection: View {
                         }
                     }
                 }
+                .opacity(changedElsewhere || loading ? MacTheme.look?.glass.dimmedOpacity ?? 1 : 1)
+            }
+        }
+        .disabled(changedElsewhere || loading)
+        .onChange(of: changedElsewhere) { _, changing in
+            guard !changing else { return }
+            loading = true
+            Task {
+                await reload()
+                // The list is from before the change: never save it.
+                if loadFailed { loaded = false }
             }
         }
         .task(id: settled) { if settled, !loaded { await reload() } }

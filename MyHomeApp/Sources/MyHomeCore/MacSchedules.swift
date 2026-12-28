@@ -37,6 +37,9 @@ public final class MacSchedules: ObservableObject, ScheduleHost {
     private static let tuyaTimeout: TimeInterval = 20
     /// The backend asks a busy light several times.
     private static let lightTimeout: TimeInterval = 30
+    /// A light that goes silent halfway is asked again and again to take its earlier timers back; how that
+    /// ended must still be heard.
+    private static let lightChangeTimeout: TimeInterval = 180
 
     public init(store: DeviceStore, layout: HomeLayout, readsAtOnce: Int, file: URL?) {
         self.store = store
@@ -63,12 +66,20 @@ public final class MacSchedules: ObservableObject, ScheduleHost {
         return store.isBriturn(device) ? await readLight(device) : await readTuya(device)
     }
 
-    public func setSchedule(_ handle: String, memberID: String, enabled: Bool) async -> Bool {
-        await change(handle, memberID: memberID, command: "schedtoggle", extra: ["enable": enabled])
+    public func setSchedule(_ handle: String, memberID: String, enabled: Bool) async -> ScheduleOutcome {
+        if isLight(memberID) { return await changeLight(handle, memberID: memberID, ["enable": enabled]) }
+        return ScheduleOutcome(done: await change(handle, memberID: memberID, command: "schedtoggle", extra: ["enable": enabled]))
     }
 
-    public func removeSchedule(_ handle: String, memberID: String) async -> Bool {
-        await change(handle, memberID: memberID, command: "scheddel")
+    public func removeSchedule(_ handle: String, memberID: String) async -> ScheduleOutcome {
+        if isLight(memberID) { return await changeLight(handle, memberID: memberID, ["remove": true]) }
+        return ScheduleOutcome(done: await change(handle, memberID: memberID, command: "scheddel"))
+    }
+
+    public func editLightSchedule(_ handle: String, memberID: String, _ edit: LightScheduleEdit) async -> ScheduleOutcome {
+        var fields: [String: Any] = ["hour": edit.time.hour, "minute": edit.time.minute, "days": edit.time.days.sorted()]
+        if let on = edit.action?.isOn { fields["on"] = on }
+        return await changeLight(handle, memberID: memberID, fields)
     }
 
     // MARK: - One device's own list
@@ -123,9 +134,31 @@ public final class MacSchedules: ObservableObject, ScheduleHost {
     private func readLight(_ device: Device) async -> [ScheduleSlot]? {
         guard device.hasAddress,
               let reply = await send(["cmd": "briturntimers", "id": device.id], deviceID: device.id,
-                                     timeout: Self.lightTimeout),
-              let timers = reply["timers"] as? [[String: Any]] else { return nil }
-        return timers.enumerated().compactMap { index, timer in ScheduleSlot(light: timer, index: index) }
+                                     timeout: Self.lightTimeout) else { return nil }
+        return Self.lightSlots(reply)
+    }
+
+    private func isLight(_ id: String) -> Bool {
+        store.devices.first { $0.id == id }.map(store.isBriturn) ?? false
+    }
+
+    private func changeLight(_ handle: String, memberID: String, _ fields: [String: Any]) async -> ScheduleOutcome {
+        let command: [String: Any] = ["cmd": "briturntimerchange", "id": memberID, "handle": handle]
+        guard let reply = await request(command.merging(fields) { own, _ in own }, deviceID: memberID,
+                                        timeout: Self.lightChangeTimeout) else { return .unconfirmed }
+        guard Self.isDone(reply) else {
+            return ScheduleOutcome(lightFailure: reply["reason"] as? String, held: Self.lightSlots(reply) ?? [])
+        }
+        return .confirmed(handle: reply["handle"] as? String)
+    }
+
+    /// The timers a backend reply lists, each with its handle.
+    private static func lightSlots(_ reply: [String: Any]) -> [ScheduleSlot]? {
+        guard let timers = reply["timers"] as? [[String: Any]] else { return nil }
+        let handles = reply["handles"] as? [String] ?? []
+        return timers.enumerated().compactMap { index, timer in
+            ScheduleSlot(light: timer, index: index, handle: handles.indices.contains(index) ? handles[index] : nil)
+        }
     }
 
     private func change(_ handle: String, memberID: String, command: String, extra: [String: Any] = [:]) async -> Bool {
@@ -138,13 +171,16 @@ public final class MacSchedules: ObservableObject, ScheduleHost {
     /// The reply when the backend confirmed the command; nil keeps the reason in `errors`.
     private func send(_ payload: [String: Any], deviceID: String,
                       timeout: TimeInterval = MacSchedules.tuyaTimeout) async -> [String: Any]? {
+        await request(payload, deviceID: deviceID, timeout: timeout).flatMap { Self.isDone($0) ? $0 : nil }
+    }
+
+    private static func isDone(_ reply: [String: Any]) -> Bool { reply["ok"] as? Bool == true }
+
+    /// Any answer from the backend, a refusal too; the reason of a failure is kept in `errors`.
+    private func request(_ payload: [String: Any], deviceID: String, timeout: TimeInterval) async -> [String: Any]? {
         do {
             let reply = try await store.bridge.request(payload, timeout: timeout)
-            guard reply["ok"] as? Bool == true else {
-                errors[deviceID] = reply["error"] as? String ?? "The schedule request failed."
-                return nil
-            }
-            errors[deviceID] = nil
+            errors[deviceID] = Self.isDone(reply) ? nil : reply["error"] as? String ?? "The schedule request failed."
             return reply
         } catch {
             errors[deviceID] = error.localizedDescription
@@ -163,13 +199,13 @@ extension ScheduleSlot {
                   enabled: schedule.isEnabled)
     }
 
-    /// One of a light's own timers, shown only; nil for an empty slot.
-    init?(light timer: [String: Any], index: Int) {
+    /// One of a light's own timers, nil for an empty slot. Without a handle it is shown only.
+    init?(light timer: [String: Any], index: Int, handle: String?) {
         let names = DeviceSchedule.dayNames.map { $0.lowercased() }
         let days = (timer["days"] as? [String] ?? []).compactMap { names.firstIndex(of: $0.lowercased()) }
         guard let time = ScheduleTime(clock: timer["time"] as? String ?? "", days: Set(days)) else { return nil }
-        self.init(handle: String(index), time: time, action: ScheduleAction(word: timer["action"] as? String ?? ""),
-                  enabled: timer["active"] as? Bool == true, editable: false)
+        self.init(handle: handle ?? String(index), time: time, action: ScheduleAction(word: timer["action"] as? String ?? ""),
+                  enabled: timer["active"] as? Bool == true, editable: handle != nil)
     }
 }
 

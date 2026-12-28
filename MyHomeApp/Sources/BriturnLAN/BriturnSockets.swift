@@ -90,8 +90,9 @@ enum BriturnSockets {
         return count == 0 ? .closed : .data(Array(buffer[0..<count]))
     }
 
-    /// Broadcast `probe` to every address, re-probing, and hand each datagram to `onReply`.
-    static func discover(config: BriturnLANConfig, onReply: ([UInt8]) -> Void) {
+    /// Broadcast `probe` to every address, re-probing, and hand each datagram to `goOnAfter`;
+    /// ends with the window, or once that says false.
+    static func discover(config: BriturnLANConfig, goOnAfter: ([UInt8]) -> Bool) {
         let fd = socket(AF_INET, SOCK_DGRAM, 0)
         guard fd >= 0 else { return }
         defer { close(fd) }
@@ -121,7 +122,7 @@ enum BriturnSockets {
             guard wait(fd, events: Int16(POLLIN), timeout: slice) else { continue }
             let count = recvfrom(fd, &buffer, buffer.count, 0, nil, nil)
             if count < 0 { break }
-            onReply(Array(buffer[0..<count]))
+            guard goOnAfter(Array(buffer[0..<count])) else { break }
         }
     }
 }

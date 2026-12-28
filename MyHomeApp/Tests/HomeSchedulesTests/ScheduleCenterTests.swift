@@ -33,16 +33,23 @@ final class ScheduleCenterTests: XCTestCase {
             return answer
         }
 
-        func setSchedule(_ handle: String, memberID: String, enabled: Bool) async -> Bool {
+        func setSchedule(_ handle: String, memberID: String, enabled: Bool) async -> ScheduleOutcome {
             writes.append(memberID)
-            if refusing.contains(memberID) { return false }
+            if refusing.contains(memberID) { return .unconfirmed }
             stored[memberID] = stored[memberID]?.map { $0.handle == handle ? slot(handle, enabled: enabled) : $0 }
-            return !losesReplies
+            return ScheduleOutcome(done: !losesReplies)
         }
 
-        func removeSchedule(_ handle: String, memberID: String) async -> Bool {
+        func editLightSchedule(_ handle: String, memberID: String, _ edit: LightScheduleEdit) async -> ScheduleOutcome {
+            writes.append(memberID)
+            if refusing.contains(memberID) { return .unconfirmed }
+            stored[memberID] = stored[memberID]?.map { $0.handle == handle ? $0.with(edit) : $0 }
+            return .confirmed(handle: nil)
+        }
+
+        func removeSchedule(_ handle: String, memberID: String) async -> ScheduleOutcome {
             stored[memberID]?.removeAll { $0.handle == handle }
-            return true
+            return .confirmed(handle: nil)
         }
     }
 
@@ -104,6 +111,19 @@ final class ScheduleCenterTests: XCTestCase {
         XCTAssertEqual(board(center).paused.map(center.failures), [[]])
         XCTAssertEqual(board(center).paused.flatMap(\.targets).map(\.memberID), ["a"])
         XCTAssertEqual(board(center).active.flatMap(\.targets).map(\.memberID), ["b"])
+    }
+
+    func testAnEditReachesEveryLightAndNamesTheOneThatRefused() async {
+        let home = Home(["a", "b"])
+        home.stored = ["a": [Self.slot("1")], "b": [Self.slot("1")]]
+        home.refusing = ["b"]
+        let center = ScheduleCenter(host: home, file: nil)
+        await center.refresh()
+        let time = ScheduleTime(hour: 20, minute: 15, days: [0])
+        await center.editLight(board(center).active[0], LightScheduleEdit(time: time, action: nil))
+        XCTAssertEqual(board(center).active.map(\.time.hour), [19, 20])
+        XCTAssertEqual(board(center).active.map(center.failures), [["b"], []])
+        XCTAssertEqual(board(center).active.map(\.action.text), ["On", "On"])
     }
 
     func testAShowOnlyRowIsNeverWritten() async {

@@ -59,6 +59,9 @@ enum BriturnWire {
     static let e0ActionLength = 14
     static let e0ActionHead: [UInt8] = [0xE0, 0x01, 0x00]
     static let e0Enabled: UInt8 = 0xF0
+    static let e0Paused: UInt8 = 0x0F
+    static let hoursPerDay = 24
+    static let minutesPerHour = 60
     /// Day names in wire order with their repeat-mask bits.
     static let dayMasks: [(name: String, mask: UInt8)] = [
         ("mon", 0x02), ("tue", 0x04), ("wed", 0x08), ("thu", 0x10),

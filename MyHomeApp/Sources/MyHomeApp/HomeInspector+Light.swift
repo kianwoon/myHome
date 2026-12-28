@@ -8,6 +8,7 @@ import HomeReach
 
 struct InspectorLightSections: View {
     @EnvironmentObject private var store: DeviceStore
+    @ObservedObject private var scheduleCenter = AppServices.shared.schedules.center
     let entry: HomeEntry
 
     @State private var brightness: Double = 0
@@ -112,7 +113,8 @@ struct InspectorLightSections: View {
                     load: { await store.loadBriturnTimers(for: first) },
                     initial: { store.briturnTimers[first.id] ?? [] },
                     save: { timers in await thenRead { await store.saveBriturnGroupTimers(name, timers: timers) } },
-                    readOnly: { store.briturnTimersReadOnly.contains(first.id) }
+                    readOnly: { store.briturnTimersReadOnly.contains(first.id) },
+                    changedElsewhere: schedulerIsChanging
                 )
                 .id(entry.id)
             }
@@ -124,12 +126,15 @@ struct InspectorLightSections: View {
                     load: { await store.loadBriturnTimers(for: light) },
                     initial: { store.briturnTimers[light.id] ?? [] },
                     save: { timers in await thenRead { await store.saveBriturnTimers(light, timers: timers) } },
-                    readOnly: { store.briturnTimersReadOnly.contains(light.id) }
+                    readOnly: { store.briturnTimersReadOnly.contains(light.id) },
+                    changedElsewhere: schedulerIsChanging
                 )
                 .id(entry.id)
             }
         }
     }
+
+    private var schedulerIsChanging: Bool { scheduleCenter.isBusy(memberIDs: members.map(\.id)) }
 
     /// Saves, then has the Scheduler read these lights again.
     private func thenRead(_ save: () async -> Bool) async -> Bool {
