@@ -30,6 +30,8 @@ final class HomeServices {
     /// The user's scenes and the one gate scenes run through; shared by the UI and Siri.
     let scenes: SceneStore
     let sceneRuns: SceneRunModel
+    /// Every device's own schedules, for the Scheduler.
+    let schedules: MobileSchedules
     /// Keeps favorites, Keep on, rooms and scenes in step with the other device; nil without the plist keys.
     let sync: HomeSyncEngine?
     /// Nil when the plist has no usable settings (the config screen shows instead).
@@ -71,6 +73,7 @@ final class HomeServices {
         // Siri learns the scene names as phrase values.
         scenes.onNamesChanged = { MyHomeShortcuts.updateAppShortcutParameters() }
         sceneRuns = SceneRunModel(context: context)
+        schedules = MobileSchedules(context: context)
         // Bluetooth listens only while Tuya is signed in, whichever screen is showing: driven by
         // the session itself, so a sign-out releases the links even after the tabs are gone.
         let sessionPhase = session.$phase

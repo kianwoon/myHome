@@ -95,6 +95,10 @@ targets:
       - package: MyHomeCore
         product: BriturnBLE
       - package: MyHomeCore
+        product: BriturnLAN
+      - package: MyHomeCore
+        product: HomeSchedules
+      - package: MyHomeCore
         product: TuyaBLE
       - package: MyHomeCore
         product: HomeAgent

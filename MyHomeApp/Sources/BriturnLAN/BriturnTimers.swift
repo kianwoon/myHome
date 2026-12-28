@@ -91,6 +91,11 @@ public enum BriturnTimers {
         BriturnWire.dayMasks.filter { mask & $0.mask != 0 }.map { $0.name }
     }
 
+    /// A slot's day names as weekday indexes, Monday = 0.
+    public static func weekdays(_ names: [String]) -> Set<Int> {
+        Set(names.compactMap { name in BriturnWire.dayMasks.firstIndex { $0.name == name.lowercased() } })
+    }
+
     static func hasUnsupported(_ slots: [BriturnTimerSlot]) -> Bool {
         slots.contains { $0.paused == true || ($0.active && $0.action == "other") }
     }

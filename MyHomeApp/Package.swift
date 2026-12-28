@@ -65,7 +65,10 @@ let package = Package(
         .library(name: "HomeReach", targets: ["HomeReach"]),
         // Smart-plug timers (Foundation only, pure): the auto-off setting, countdown rules, and the
         // lengths a person may set. Shared by Mac, iPhone and iPad.
-        .library(name: "PlugTimer", targets: ["PlugTimer"])
+        .library(name: "PlugTimer", targets: ["PlugTimer"]),
+        // The Scheduler page's logic (Foundation only, pure): every schedule of the home as rows, what
+        // runs next, and what could not be read. Shared by Mac, iPhone and iPad.
+        .library(name: "HomeSchedules", targets: ["HomeSchedules"])
     ],
     dependencies: [
         // Offline speech-to-text, the same engine stack the Pop app ships:
@@ -92,6 +95,7 @@ let package = Package(
                 "HomeAgent",
                 "DayNight",
                 "HomeReach",
+                "HomeSchedules",
                 "HomeSync",
                 "PlugTimer",
                 // The Swift bridge, the app's only backend (HomeBridgeFactory).
@@ -198,6 +202,16 @@ let package = Package(
         .target(
             name: "PlugTimer",
             path: "Sources/PlugTimer"
+        ),
+        .target(
+            name: "HomeSchedules",
+            path: "Sources/HomeSchedules",
+            resources: [.process("Resources")]
+        ),
+        .testTarget(
+            name: "HomeSchedulesTests",
+            dependencies: ["HomeSchedules"],
+            path: "Tests/HomeSchedulesTests"
         ),
         .testTarget(
             name: "PlugTimerTests",

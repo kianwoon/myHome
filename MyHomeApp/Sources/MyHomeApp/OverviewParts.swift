@@ -5,8 +5,8 @@
 import SwiftUI
 import MyHomeCore
 
-/// Card chrome shared by both parts.
-private struct OverviewCard: ViewModifier {
+/// Card chrome shared by both parts and the Scheduler page.
+struct OverviewCard: ViewModifier {
     /// How the card wears the glass, as its iPad counterpart does.
     enum Glass {
         /// On the face, for cards inside a `GlassEffectContainer` (scene cards).
@@ -40,7 +40,7 @@ private struct OverviewCard: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
     func overviewCard(_ glass: OverviewCard.Glass) -> some View { modifier(OverviewCard(glass: glass)) }
 }
 

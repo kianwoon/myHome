@@ -481,6 +481,61 @@
         <key>defaultIcon</key>
         <string>enum://group_cazuo</string>
     </dict>
+    <!-- Optional. Reading the lights' own schedules over the home network, for the Scheduler. Leave the whole
+         dictionary out and the lights are listed as not read. The same values as the Mac's
+         (Xcode/Info.plist, briturn), except that broadcastAddresses stays empty: iOS lets an app
+         broadcast only with Apple's permission, so each light is asked at its last known address. -->
+    <key>briturnLAN</key>
+    <dict>
+        <key>discoveryPort</key>
+        <integer>48899</integer>
+        <key>discoveryProbe</key>
+        <string>HF-A11ASSISTHREAD</string>
+        <key>broadcastAddresses</key>
+        <array/>
+        <key>discoveryWindow</key>
+        <real>4</real>
+        <key>discoveryReprobeInterval</key>
+        <real>1</real>
+        <key>discoveryPollInterval</key>
+        <real>0.5</real>
+        <key>discoveryReceiveBytes</key>
+        <integer>1024</integer>
+        <key>tcpPort</key>
+        <integer>5577</integer>
+        <key>exchangeAttempts</key>
+        <integer>2</integer>
+        <key>exchangeTimeout</key>
+        <real>3</real>
+        <key>stateReceiveBytes</key>
+        <integer>64</integer>
+        <key>firmwareReadAttempts</key>
+        <integer>1</integer>
+        <key>firmwareReadTimeout</key>
+        <real>2</real>
+        <key>readbackDelay</key>
+        <real>0.8</real>
+        <key>timerConnectTimeout</key>
+        <real>3</real>
+        <key>timerReceiveTimeout</key>
+        <real>1.2</real>
+        <key>timerReadWindow</key>
+        <real>2.5</real>
+        <key>timerReceiveBytes</key>
+        <integer>160</integer>
+        <key>timerFrameGap</key>
+        <real>0.2</real>
+        <key>timerSettleDelay</key>
+        <real>0.5</real>
+        <key>scheduleReadAttempts</key>
+        <integer>5</integer>
+        <key>scheduleRetryGap</key>
+        <real>0.5</real>
+        <key>groupChunkSize</key>
+        <integer>6</integer>
+        <key>groupRetryDelay</key>
+        <real>0.3</real>
+    </dict>
     <!-- Optional. Adding an UNBOUND Tuya Wi-Fi + Bluetooth device (deviceType 404, protocol 4,
          Security V2) to the home over Bluetooth alone (docs/tuya-ble-activation.md). Leave the whole
          dictionary out and the nearby screen has no "Add" button. Every value is read at runtime.

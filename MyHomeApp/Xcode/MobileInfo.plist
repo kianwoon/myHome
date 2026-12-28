@@ -5,7 +5,7 @@
 <plist version="1.0">
 <dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>MyHome talks to your KEF and Google Cast speakers over your home network.</string>
+	<string>MyHome talks to your KEF and Google Cast speakers, and reads your lights' schedules, over your home network.</string>
 	<!-- Device-to-device sync: the one JSON file in the folder the user picks in iCloud Drive, and the
 	     quiet time (seconds) after a local change before it syncs. Sync is off if either is missing. -->
 	<key>MyHomeSyncFileName</key>

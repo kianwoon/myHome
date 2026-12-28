@@ -190,6 +190,8 @@ public struct MacGlowLook: Decodable, Sendable {
         /// Seconds to wait for AppKit's close animation to bring the window's minimum width down
         /// before the window is put back at once.
         public let closeTimeout: Double
+        /// The Scheduler list's widest column, so a row's switch stays near its words.
+        public let schedulerMaxWidth: Double
     }
     public let macPanel: MacPanel
     /// The voice pop-up's Liquid Glass corner radius (points).

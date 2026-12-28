@@ -20,6 +20,8 @@ final class AppServices {
     let sync: HomeSyncEngine?
     /// Runs scenes at their "Run automatically" times (menu-bar app: armed from launch).
     let scheduler: SceneScheduler
+    /// Every device's own schedules, for the Scheduler page and the details panel.
+    let schedules: MacSchedules
     /// Routines mined from the command log, offered as passive "Save as scene…" cards.
     let habits: HabitAdvisor
     /// Household notes (Application Support/MyHome) the housekeeper reads and edits.
@@ -53,6 +55,10 @@ final class AppServices {
         AppSettings.migrateLegacyJevProvider()
         let store = DeviceStore()
         self.store = store
+        // The lights' own limit on simultaneous connections; one at a time without a backend config.
+        schedules = MacSchedules(store: store, layout: .app,
+                                 readsAtOnce: HomeBridgeFactory.nativeConfig()?.briturn.groupChunkSize ?? 1,
+                                 file: AppDataDirectory.current?.appendingPathComponent("schedules.json"))
         controller = DeviceController(store: store)
         assistant = AssistantCoordinator(controller: controller,
                                          planner: PlannerFactory.makePlanner(controller: controller, secrets: secrets))

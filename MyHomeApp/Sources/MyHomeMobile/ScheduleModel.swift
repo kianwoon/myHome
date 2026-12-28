@@ -40,10 +40,12 @@ final class ScheduleModel: ObservableObject {
 
     private var deviceId: String { row.device.id }
 
-    func load() async {
+    /// True when the cloud answered.
+    @discardableResult
+    func load() async -> Bool {
         loading = true
         defer { loading = false }
-        _ = await perform { [self] in
+        return await perform { [self] in
             let entries = try await service.timerList(deviceId: deviceId, category: nil)
             items = TuyaScheduleItem.items(from: entries)
         }
@@ -81,16 +83,21 @@ final class ScheduleModel: ObservableObject {
         return done
     }
 
-    func remove(_ item: TuyaScheduleItem) async {
+    /// True when the cloud accepted the removal.
+    @discardableResult
+    func remove(_ item: TuyaScheduleItem) async -> Bool {
         busyId = item.id
         defer { busyId = nil }
         let done = await perform { [self] in
             try await service.timerRemove(deviceId: deviceId, category: item.category, groupId: item.groupId)
         }
         if done { await load() }
+        return done
     }
 
-    func setEnabled(_ item: TuyaScheduleItem, _ enabled: Bool) async {
+    /// True when the cloud accepted the change.
+    @discardableResult
+    func setEnabled(_ item: TuyaScheduleItem, _ enabled: Bool) async -> Bool {
         busyId = item.id
         defer { busyId = nil }
         let done = await perform { [self] in
@@ -98,6 +105,7 @@ final class ScheduleModel: ObservableObject {
                                                 category: item.category, enabled: enabled)
         }
         if done { await load() }
+        return done
     }
 
     /// The timer body for a draft, in the phone's current time zone.

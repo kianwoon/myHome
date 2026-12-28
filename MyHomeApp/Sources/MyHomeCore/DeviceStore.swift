@@ -153,9 +153,6 @@ public final class DeviceStore: ObservableObject {
     /// (any `"via"` tag: cloud or app API) rather than the local LAN path. Cleared by the next
     /// successful local status, so it always describes the current reading.
     @Published public internal(set) var statusViaCloud: [String: Bool] = [:]
-    @Published public private(set) var schedules: [DeviceSchedule] = []
-    @Published public private(set) var schedulesLoading = false
-    @Published public private(set) var schedulesError: String?
     @Published public internal(set) var errorText: String?
     @Published public private(set) var isWorking = false
     /// Short-lived "Found N new light" message set by the auto-scan (see DeviceStore+AutoScan.swift).
@@ -203,7 +200,6 @@ public final class DeviceStore: ObservableObject {
     private var specsFetching = false
     private var codesFetched = false
     private var codesFetching = false
-    private var schedulesDeviceId: String?
 
     /// General rule: behavior-tuning values are user settings, not hard-coded
     /// constants. The constants below are the DEFAULTS; the Settings screen
@@ -1895,137 +1891,6 @@ public final class DeviceStore: ObservableObject {
         } catch {
             errorText = error.localizedDescription
             return false
-        }
-    }
-
-    // MARK: - Schedules
-
-    /// Schedules are cloud-owned (not part of the roster), so they are fetched
-    /// on demand for the visible detail pane and reloaded after every change.
-    public func loadSchedules(for device: Device) async {
-        if schedulesDeviceId != device.id {
-            schedulesDeviceId = device.id
-            schedules = []
-        }
-        schedulesLoading = true
-        defer { schedulesLoading = false }
-        do {
-            let reply = try await bridge.request(
-                ["cmd": "schedules", "id": device.id],
-                timeout: 20
-            )
-            guard reply["ok"] as? Bool == true else {
-                schedulesError = reply["error"] as? String ?? "Could not load schedules."
-                return
-            }
-            let raw = reply["schedules"] ?? []
-            let data = try JSONSerialization.data(withJSONObject: raw)
-            schedules = try JSONDecoder().decode([DeviceSchedule].self, from: data)
-            schedulesError = nil
-        } catch {
-            schedulesError = error.localizedDescription
-        }
-    }
-
-    @discardableResult
-    public func addSchedule(
-        for device: Device,
-        name: String,
-        days: [Bool],
-        time: String,
-        on: Bool
-    ) async -> Bool {
-        do {
-            let reply = try await bridge.request([
-                "cmd": "schedadd",
-                "id": device.id,
-                "name": name,
-                "days": days.map { $0 ? 1 : 0 },
-                "time": time,
-                "on": on
-            ], timeout: 20)
-            guard reply["ok"] as? Bool == true else {
-                schedulesError = reply["error"] as? String ?? "Could not add schedule."
-                return false
-            }
-            schedulesError = nil
-            await loadSchedules(for: device)
-            return true
-        } catch {
-            schedulesError = error.localizedDescription
-            return false
-        }
-    }
-
-    @discardableResult
-    public func editSchedule(
-        _ schedule: DeviceSchedule,
-        for device: Device,
-        name: String,
-        days: [Bool],
-        time: String,
-        on: Bool
-    ) async -> Bool {
-        do {
-            let reply = try await bridge.request([
-                "cmd": "schededit",
-                "id": device.id,
-                "category": schedule.category,
-                "group_id": schedule.groupId,
-                "name": name,
-                "days": days.map { $0 ? 1 : 0 },
-                "time": time,
-                "on": on
-            ], timeout: 20)
-            guard reply["ok"] as? Bool == true else {
-                schedulesError = reply["error"] as? String ?? "Could not update schedule."
-                return false
-            }
-            schedulesError = nil
-            await loadSchedules(for: device)
-            return true
-        } catch {
-            schedulesError = error.localizedDescription
-            return false
-        }
-    }
-
-    public func setScheduleEnabled(_ schedule: DeviceSchedule, for device: Device, enabled: Bool) async {
-        do {
-            let reply = try await bridge.request([
-                "cmd": "schedtoggle",
-                "id": device.id,
-                "category": schedule.category,
-                "group_id": schedule.groupId,
-                "enable": enabled
-            ], timeout: 20)
-            guard reply["ok"] as? Bool == true else {
-                schedulesError = reply["error"] as? String ?? "Could not update schedule."
-                return
-            }
-            schedulesError = nil
-            await loadSchedules(for: device)
-        } catch {
-            schedulesError = error.localizedDescription
-        }
-    }
-
-    public func deleteSchedule(_ schedule: DeviceSchedule, for device: Device) async {
-        do {
-            let reply = try await bridge.request([
-                "cmd": "scheddel",
-                "id": device.id,
-                "category": schedule.category,
-                "group_id": schedule.groupId
-            ], timeout: 20)
-            guard reply["ok"] as? Bool == true else {
-                schedulesError = reply["error"] as? String ?? "Could not delete schedule."
-                return
-            }
-            schedulesError = nil
-            await loadSchedules(for: device)
-        } catch {
-            schedulesError = error.localizedDescription
         }
     }
 

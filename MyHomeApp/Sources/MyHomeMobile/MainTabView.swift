@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The app's top-level sections, as tabs (compact) or sidebar rows (regular).
 enum MainSection: String, CaseIterable, Identifiable {
-    case home, rooms, scenes, voice
+    case home, rooms, scenes, scheduler, voice
 
     var id: String { rawValue }
 
@@ -11,6 +11,7 @@ enum MainSection: String, CaseIterable, Identifiable {
         case .home: "tab.home"
         case .rooms: "tab.rooms"
         case .scenes: "tab.scenes"
+        case .scheduler: "tab.scheduler"
         case .voice: "tab.voice"
         }
     }
@@ -20,6 +21,7 @@ enum MainSection: String, CaseIterable, Identifiable {
         case .home: "house"
         case .rooms: "square.grid.2x2"
         case .scenes: "sparkles"
+        case .scheduler: "calendar.badge.clock"
         case .voice: "mic"
         }
     }
@@ -175,6 +177,7 @@ struct MainTabView: View {
                      myRoom: myRoomIfAvailable, onMyRoom: findMyRoom)
         case .rooms: RoomsTab(context: context, layout: layout, path: $roomsPath, openRoom: $openRoomID)
         case .scenes: ScenesView(scenes: services.scenes, runs: services.sceneRuns, context: context)
+        case .scheduler: SchedulerView(schedules: services.schedules, context: context, layout: layout)
         case .voice: VoiceView(services: services)
         }
     }

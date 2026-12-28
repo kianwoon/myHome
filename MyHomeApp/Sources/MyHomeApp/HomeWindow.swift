@@ -164,7 +164,7 @@ struct HomeWindow: View {
                     Color.clear.onChange(of: geometry.size.width, initial: true) { _, width in measure(page: width) }
                 })
                 .navigationTitle(HomeContent.title(of: currentPage))
-                .navigationSubtitle(currentPage == .scenes ? "" : HomeContent.summary(of: currentPage, entries: pageEntries, store: store))
+                .navigationSubtitle(currentPage == .scenes || currentPage == .scheduler ? "" : HomeContent.summary(of: currentPage, entries: pageEntries, store: store))
                 .toolbar { toolbarItems }
                 .searchable(text: $searchText, prompt: "Search") {
                     // Choosing a suggestion opens that item; typing alone never jumps (a title can be the
@@ -310,6 +310,7 @@ struct HomeWindow: View {
             Label("Scenes", systemImage: "play.circle")
                 .badge(scenes.scenes.count)
                 .tag(HomePage.scenes)
+            Label(HomeContent.title(of: .scheduler), systemImage: "calendar.badge.clock").tag(HomePage.scheduler)
             if !rooms.isEmpty {
                 Section("Rooms") {
                     ForEach(rooms, id: \.self) { room in

@@ -2,6 +2,7 @@
 // grouped boxes (HomeGroupBox) of HomeRowView rows; the sidebar counts, the page contents and the summaries all
 // come from HomeContent, so they cannot disagree. Rows keep HomeLayout's name
 // order (no on-first reordering).
+import HomeSchedules
 import SwiftUI
 import MyHomeCore
 
@@ -32,7 +33,7 @@ enum HomeContent {
         let all = HomeLayout.app.entries(devices)
         switch page {
         case .overview: return all
-        case .scenes: return []
+        case .scenes, .scheduler: return []
         case .room(let room): return all.filter { $0.room == room }
         case .type(let kind): return all.filter { type(of: $0) == kind }
         }
@@ -47,6 +48,7 @@ enum HomeContent {
         switch page {
         case .overview: return "Overview"
         case .scenes: return "Scenes"
+        case .scheduler: return SchedulerText.title.string
         case .room(let room): return room
         case .type(let kind): return kind.title
         }
@@ -191,6 +193,8 @@ struct HomePageView: View {
         switch page {
         case .scenes:
             ScenesSettingsView(services: AppServices.shared)
+        case .scheduler:
+            SchedulerPage(selectedID: $selectedID, onSelect: onSelect)
         case .overview:
             overview
         case .room(let room):

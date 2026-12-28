@@ -10,6 +10,7 @@ import CastControl
 enum HomePage: Hashable {
     case overview
     case scenes
+    case scheduler
     case room(String)
     case type(DeviceGroup)
 }

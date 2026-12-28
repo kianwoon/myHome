@@ -13,6 +13,9 @@ public struct BriturnCloudDevice: Codable, Equatable {
     public var groupName: String?
     /// Cloud group id, set together with `groupName`; nil when ungrouped, unknown, or from an older cache.
     public var groupID: Int?
+    /// The home-network address the light last told the cloud. It can be out of date, so check who
+    /// answers there first; nil when never told, or from an older cache.
+    public var localIP: String?
 
     public var canonicalID: String {
         macAddress.isEmpty ? "briturn-cloud-\(entityType)-\(deviceID)" : "briturn-\(macAddress)"
@@ -39,7 +42,9 @@ public struct BriturnCloudDevice: Codable, Equatable {
         macAddress = rawMAC.count == 12 && rawMAC.allSatisfy({ $0.isHexDigit && $0.isASCII }) ? rawMAC : ""
         name = (json["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Briturn Light"
         productID = product
-        online = (json["entityData"] as? [String: Any])?["online"] as? Bool ?? false
+        let data = json["entityData"] as? [String: Any]
+        online = data?["online"] as? Bool ?? false
+        localIP = ((data?["property"] as? [String: Any])?["localIP"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         functions = Set((json["functionList"] as? [[String: Any]] ?? []).compactMap { $0["function"] as? String })
     }
 }

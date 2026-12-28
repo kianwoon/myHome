@@ -100,6 +100,8 @@
 			<integer>560</integer>
 			<key>minWidth</key>
 			<integer>300</integer>
+			<key>schedulerMaxWidth</key>
+			<integer>720</integer>
 			<key>settleTolerance</key>
 			<integer>1</integer>
 		</dict>

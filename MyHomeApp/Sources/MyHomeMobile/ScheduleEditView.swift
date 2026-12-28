@@ -15,8 +15,18 @@ struct ScheduleEditView: View {
     @State private var dpId = ""
     @State private var value: TuyaJSON = .null
     @State private var saving = false
+    /// The action the form opened with.
+    @State private var seeded: TuyaTimerFunction?
 
     private var control: DatapointControl? { actions.first { $0.dpId == dpId } }
+
+    /// What to save: the stored action exactly as it is, until the user picks another one.
+    private var action: TuyaTimerFunction? {
+        let stored = item?.functions.first
+        guard control != nil else { return stored }
+        let picked = TuyaTimerFunction(code: dpId, value: value)
+        return picked == seeded ? stored ?? picked : picked
+    }
 
     var body: some View {
         NavigationStack {
@@ -33,6 +43,10 @@ struct ScheduleEditView: View {
                         Text("schedule.noactions").foregroundStyle(.glassSubtext)
                     } else {
                         Picker("schedule.action.control", selection: $dpId) {
+                            // A stored action the controls below cannot show.
+                            if let item = item, let seeded = seeded, seeded.code.isEmpty {
+                                Text(ScheduleText.action(of: item, spec: model.row.spec)).tag(seeded.code)
+                            }
                             ForEach(actions) { Text($0.label).tag($0.dpId) }
                         }
                         if let control = control { valueEditor(control) }
@@ -46,13 +60,13 @@ struct ScheduleEditView: View {
                     Button("schedule.cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("schedule.save") { save() }.disabled(saving || control == nil)
+                    Button("schedule.save") { save() }.disabled(saving || action == nil)
                 }
             }
         }
         .onAppear(perform: seed)
         .onChange(of: dpId) { _ in
-            if let control = control, !valueFits(control) { value = Self.defaultValue(for: control) }
+            if let control = control, !valueFits(control, value) { value = Self.defaultValue(for: control) }
         }
     }
 
@@ -111,8 +125,8 @@ struct ScheduleEditView: View {
         }
     }
 
-    /// Whether the current value suits the control's kind (and its options / range).
-    private func valueFits(_ control: DatapointControl) -> Bool {
+    /// Whether the value suits the control's kind (and its options / range).
+    private func valueFits(_ control: DatapointControl, _ value: TuyaJSON) -> Bool {
         switch control.kind {
         case .boolean: return value.boolValue != nil
         case .choice(let options): return value.stringValue.map(options.contains) ?? false
@@ -129,21 +143,21 @@ struct ScheduleEditView: View {
             time = calendar.date(from: DateComponents(hour: clock.hour, minute: clock.minute)) ?? time
         }
         days = item?.days ?? []
-        let key = item?.functions.first?.code
-        let match = actions.first { $0.dpId == key || $0.code == key } ?? actions.first
-        dpId = match?.dpId ?? ""
-        if let stored = item?.functions.first?.value, let match = match {
-            value = stored
-            if !valueFits(match) { value = Self.defaultValue(for: match) }
-        } else if let match = match {
-            value = Self.defaultValue(for: match)
+        if let stored = item?.functions.first {
+            value = stored.value
+            dpId = actions.first { ($0.dpId == stored.code || $0.code == stored.code) && valueFits($0, stored.value) }?.dpId ?? ""
+        } else if let first = actions.first {
+            value = Self.defaultValue(for: first)
+            dpId = first.dpId
         }
+        seeded = TuyaTimerFunction(code: dpId, value: value)
     }
 
     private func save() {
+        guard let action = action else { return }
         let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
         let draft = ScheduleDraft(hour: parts.hour ?? 0, minute: parts.minute ?? 0, days: days,
-                                  dpId: dpId, value: value)
+                                  dpId: action.code, value: action.value)
         saving = true
         Task {
             let done: Bool

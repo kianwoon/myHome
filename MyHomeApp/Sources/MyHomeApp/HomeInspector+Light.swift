@@ -105,30 +105,38 @@ struct InspectorLightSections: View {
     @ViewBuilder
     private var scheduleSection: some View {
         if let name = groupName, let first = members.first {
-            Section("Schedule") {
+            Section("Schedules") {
                 ScheduleEditorSection(
                     title: "",
                     loadError: store.briturnTimersError[first.id],
                     load: { await store.loadBriturnTimers(for: first) },
                     initial: { store.briturnTimers[first.id] ?? [] },
-                    save: { timers in await store.saveBriturnGroupTimers(name, timers: timers) },
+                    save: { timers in await thenRead { await store.saveBriturnGroupTimers(name, timers: timers) } },
                     readOnly: { store.briturnTimersReadOnly.contains(first.id) }
                 )
                 .id(entry.id)
             }
         } else if let light = members.first, !light.isBLE, light.hasAddress {
-            Section("Schedule") {
+            Section("Schedules") {
                 ScheduleEditorSection(
                     title: "",
                     loadError: store.briturnTimersError[light.id],
                     load: { await store.loadBriturnTimers(for: light) },
                     initial: { store.briturnTimers[light.id] ?? [] },
-                    save: { timers in await store.saveBriturnTimers(light, timers: timers) },
+                    save: { timers in await thenRead { await store.saveBriturnTimers(light, timers: timers) } },
                     readOnly: { store.briturnTimersReadOnly.contains(light.id) }
                 )
                 .id(entry.id)
             }
         }
+    }
+
+    /// Saves, then has the Scheduler read these lights again.
+    private func thenRead(_ save: () async -> Bool) async -> Bool {
+        let done = await save()
+        let ids = members.map(\.id)
+        Task { await AppServices.shared.schedules.center.refresh(memberIDs: ids) }
+        return done
     }
 
     // MARK: Readback

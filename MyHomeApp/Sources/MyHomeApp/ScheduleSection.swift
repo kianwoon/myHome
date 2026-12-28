@@ -1,4 +1,5 @@
 // baseline-guard:allow new schedule UI source, no prior baseline
+import HomeSchedules
 import SwiftUI
 import MyHomeCore
 
@@ -21,41 +22,45 @@ private enum ScheduleSheet: Identifiable {
 }
 
 struct ScheduleSection: View {
-    @EnvironmentObject private var store: DeviceStore
+    @ObservedObject private var schedules = AppServices.shared.schedules
     /// The details panel has finished opening (HomeInspector `panelSettled`): load only then.
     @Environment(\.panelSettled) private var settled
     let device: Device
 
+    @State private var loading = false
     @State private var sheet: ScheduleSheet?
     @State private var pendingDelete: DeviceSchedule?
+
+    /// Nil until the device's list was read once.
+    private var items: [DeviceSchedule]? { schedules.tuya[device.id] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Schedule")
+                Text("Schedules")
                     .font(.headline)
                 Spacer()
-                if store.schedulesLoading {
+                if loading {
                     ProgressView().controlSize(.small)
                 }
                 Button("+ Add Schedule") { sheet = .add }
                     .controlSize(.small)
             }
 
-            if let error = store.schedulesError {
+            if let error = schedules.errors[device.id] {
                 Text(error)
                     .font(.caption)
                     .foregroundStyle(.red)
                     .lineLimit(2)
             }
 
-            if store.schedules.isEmpty && !store.schedulesLoading {
+            if items?.isEmpty == true {
                 Text("No schedules for this device.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
 
-            ForEach(store.schedules) { schedule in
+            ForEach(items ?? []) { schedule in
                 ScheduleRow(
                     schedule: schedule,
                     device: device,
@@ -65,7 +70,10 @@ struct ScheduleSection: View {
             }
         }
         .task(id: settled ? device.id : nil) {
-            if settled { await store.loadSchedules(for: device) }
+            guard settled else { return }
+            loading = true
+            await schedules.center.refresh(memberIDs: [device.id])
+            loading = false
         }
         .sheet(item: $sheet) { sheet in
             switch sheet {
@@ -85,7 +93,7 @@ struct ScheduleSection: View {
         ) { schedule in
             Button("Delete", role: .destructive) {
                 pendingDelete = nil
-                Task { await store.deleteSchedule(schedule, for: device) }
+                Task { await schedules.remove(schedule, of: device) }
             }
             Button("Cancel", role: .cancel) { pendingDelete = nil }
         } message: { schedule in
@@ -95,7 +103,6 @@ struct ScheduleSection: View {
 }
 
 private struct ScheduleRow: View {
-    @EnvironmentObject private var store: DeviceStore
     let schedule: DeviceSchedule
     let device: Device
     let onEdit: () -> Void
@@ -105,7 +112,7 @@ private struct ScheduleRow: View {
         Binding(
             get: { schedule.isEnabled },
             set: { enabled in
-                Task { await store.setScheduleEnabled(schedule, for: device, enabled: enabled) }
+                Task { await AppServices.shared.schedules.setEnabled(schedule, of: device, enabled) }
             }
         )
     }
@@ -204,8 +211,8 @@ private struct ScheduleRow: View {
     }
 }
 
-private struct AddScheduleSheet: View {
-    @EnvironmentObject private var store: DeviceStore
+struct AddScheduleSheet: View {
+    @ObservedObject private var schedules = AppServices.shared.schedules
     @Environment(\.dismiss) private var dismiss
     let device: Device
     let schedule: DeviceSchedule?
@@ -213,7 +220,8 @@ private struct AddScheduleSheet: View {
     @State private var name: String
     @State private var time: Date
     @State private var days: [Bool]
-    @State private var isOn: Bool
+    /// Nil keeps an action that is not on/off.
+    @State private var newAction: Bool?
     @State private var saving = false
 
     private static let formatter: DateFormatter = {
@@ -238,10 +246,22 @@ private struct AddScheduleSheet: View {
             initialDays = Array(repeating: true, count: 7)
         }
         _days = State(initialValue: initialDays)
-        _isOn = State(initialValue: schedule?.value ?? true)
+        _newAction = State(initialValue: schedule.map(Self.power) ?? true)
     }
 
     private var isEditing: Bool { schedule != nil }
+
+    /// The stored on/off; nil when the action is something else.
+    private static func power(of schedule: DeviceSchedule) -> Bool? {
+        ScheduleSlot(tuya: schedule)?.action.isOn
+    }
+
+    /// The action goes along only when it changed, so an edit of the time never rewrites it.
+    private var draft: MacSchedules.Draft {
+        let stored = schedule.flatMap(Self.power)
+        return MacSchedules.Draft(name: name, days: days, time: timeText,
+                                  on: isEditing && newAction == stored ? nil : newAction)
+    }
 
     private var timeText: String { Self.formatter.string(from: time) }
 
@@ -308,18 +328,22 @@ private struct AddScheduleSheet: View {
                 Text("Action")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Picker("Action", selection: $isOn) {
-                    Text("ON").tag(true)
-                    Text("OFF").tag(false)
+                Picker("Action", selection: $newAction) {
+                    // An action that is not on/off ("Open") stays as stored unless another is picked.
+                    if let schedule, Self.power(of: schedule) == nil {
+                        Text(schedule.actionLabel).tag(Bool?.none)
+                    }
+                    Text("ON").tag(Bool?.some(true))
+                    Text("OFF").tag(Bool?.some(false))
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
-                .frame(width: 130)
+                .fixedSize()
                 Spacer()
             }
 
             HStack {
-                if let error = store.schedulesError {
+                if let error = schedules.errors[device.id] {
                     Text(error)
                         .font(.caption)
                         .foregroundStyle(.red)
@@ -343,22 +367,9 @@ private struct AddScheduleSheet: View {
         Task {
             let ok: Bool
             if let schedule {
-                ok = await store.editSchedule(
-                    schedule,
-                    for: device,
-                    name: name,
-                    days: days,
-                    time: timeText,
-                    on: isOn
-                )
+                ok = await schedules.edit(schedule, of: device, with: draft)
             } else {
-                ok = await store.addSchedule(
-                    for: device,
-                    name: name,
-                    days: days,
-                    time: timeText,
-                    on: isOn
-                )
+                ok = await schedules.add(draft, to: device)
             }
             saving = false
             if ok { dismiss() }

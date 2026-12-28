@@ -1,5 +1,6 @@
 import BriturnBLE
 import BriturnCloud
+import BriturnLAN
 import Foundation
 import HomeReach
 import TuyaBLE
@@ -58,6 +59,10 @@ struct AppSettings: Decodable, Equatable, Sendable {
 
     /// Grouping Briturn lights in the cloud. Optional: absent, the light menu has no "Group lights...".
     let briturnGroups: BriturnGroupsConfig?
+
+    /// Reading the lights' own schedules over the home network. Optional: absent, the Scheduler lists
+    /// them as not read.
+    let briturnLAN: BriturnLANConfig?
 
     /// Scene "Wait" steps. Optional: absent, the scene editor has no "Add wait" and a saved wait step cannot run.
     let scenes: SceneSettings?
@@ -128,7 +133,7 @@ struct AppSettings: Decodable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case statusConfirmAttempts, statusConfirmDelaySeconds, unconfirmedWriteRetries, statusPollSeconds, launchReadRetrySeconds, deviceSyncEveryPolls
         case segmentedPickerMaxOptions
-        case briturnIdSuffixLength, scheduleCategory, home, voice, tuyaBLE, tuyaBLEActivation, nearbyBluetooth, wifiConnect, briturnAdd, briturnGroups, scenes, reach
+        case briturnIdSuffixLength, scheduleCategory, home, voice, tuyaBLE, tuyaBLEActivation, nearbyBluetooth, wifiConnect, briturnAdd, briturnGroups, briturnLAN, scenes, reach
     }
 
     private static func fieldName(of error: DecodingError) -> String {
