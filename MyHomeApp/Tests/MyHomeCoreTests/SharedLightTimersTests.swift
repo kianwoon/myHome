@@ -169,6 +169,23 @@ final class SharedLightTimersTests: XCTestCase {
         XCTAssertEqual(bridge.times("b"), ["12:00"])
     }
 
+    /// One light missed a new timer: adding it again, even twice, reaches only that light.
+    func testAddingATimerThatSomeLightsHoldGivesItOnlyToTheOthers() async throws {
+        let (store, bridge, lights) = make(["a": [LightsBridge.timer("19:00")],
+                                            "b": [LightsBridge.timer("19:00"), LightsBridge.timer("12:00")]])
+        let loaded = await store.loadTimers(of: lights)
+        var shared = try XCTUnwrap(loaded)
+        let again = (1...2).map { _ in DeviceStore.BriturnTimer(time: "12:00", days: ["mon"], action: "on") }
+        let done = await store.saveTimers(shared.timers + again, from: &shared, to: lights)
+        XCTAssertTrue(done)
+        XCTAssertEqual(bridge.writes, ["a"])
+        XCTAssertEqual(bridge.times("a"), ["19:00", "12:00"])
+        XCTAssertEqual(bridge.times("b"), ["19:00", "12:00"])
+        // Another action at the same time is another timer.
+        let off = DeviceStore.BriturnTimer(time: "12:00", days: ["mon"], action: "off")
+        XCTAssertEqual(shared.timers(of: "b", in: shared.timers + [off]).count, 3)
+    }
+
     func testRoomIsCountedPerLight() {
         func timers(_ hours: ClosedRange<Int>) -> [DeviceStore.BriturnTimer] {
             hours.map { .init(time: "\($0):00", days: ["mon"], action: "on") }

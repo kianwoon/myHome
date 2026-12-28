@@ -47,9 +47,13 @@ public struct SharedLightTimers {
     /// How many lights hold this timer. A new one is meant for all of them.
     public func holderCount(_ timer: Timer) -> Int { holders[timer.id]?.count ?? lightIDs.count }
 
-    /// What one light should hold once the list was edited to `edited`: its own timers as they are there, and the new ones.
+    /// What one light should hold once the list was edited to `edited`: its own timers as they are there, and the new
+    /// ones it does not have yet. So adding a timer that only some lights hold gives it to the others.
     public func timers(of lightID: String, in edited: [Timer]) -> [Timer] {
-        edited.filter { holders[$0.id]?.contains(lightID) ?? true }
+        let own = edited.filter { holders[$0.id]?.contains(lightID) == true }
+        return edited.filter { holders[$0.id] == nil }.reduce(into: own) { all, new in
+            if !all.contains(where: new.isAlike) { all.append(new) }
+        }
     }
 
     /// The lights whose timers differ once the list was edited to `edited`, each with all it should hold and the
