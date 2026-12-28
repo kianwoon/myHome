@@ -35,7 +35,8 @@ struct ScheduleEditorSection: View {
     @State private var loadFailed = false
     @State private var loading = false
     @State private var saving = false
-    @State private var editingIndex: Int?
+    /// The timer in the form: a copy of a listed one, or a new one. The list changes only on Apply.
+    @State private var editing: DeviceStore.BriturnTimer?
 
     private let dayNames = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
@@ -67,8 +68,7 @@ struct ScheduleEditorSection: View {
                         .foregroundStyle(.secondary)
                 }
                 Button("Add") {
-                    timers.append(DeviceStore.BriturnTimer(time: "08:00", days: dayNames, action: "on"))
-                    editingIndex = timers.count - 1
+                    editing = DeviceStore.BriturnTimer(time: "08:00", days: dayNames, action: "on")
                 }
                 .controlSize(.small)
                 .disabled(!shared.hasRoom(in: timers) || saving || !loaded || readOnly)
@@ -110,7 +110,7 @@ struct ScheduleEditorSection: View {
                         words(of: timers[index])
                         Spacer(minLength: 0)
                         if !readOnly {
-                            Button("Edit") { editingIndex = index }
+                            Button("Edit") { editing = timers[index] }
                                 .controlSize(.small)
                             Button("Delete", role: .destructive) {
                                 timers.remove(at: index)
@@ -133,8 +133,15 @@ struct ScheduleEditorSection: View {
             }
         }
         .task(id: settled) { if settled, !loaded { await reload(lights) } }
-        .sheet(item: $editingIndex) { index in
-            BriturnTimerEditor(timer: $timers[index], dayNames: dayNames)
+        .sheet(item: $editing) { BriturnTimerEditor(timer: $0, dayNames: dayNames, onApply: put) }
+    }
+
+    /// In its own place when it is listed, else at the end.
+    private func put(_ timer: DeviceStore.BriturnTimer) {
+        if let index = timers.firstIndex(where: { $0.id == timer.id }) {
+            timers[index] = timer
+        } else {
+            timers.append(timer)
         }
     }
 
@@ -211,12 +218,11 @@ struct ScheduleEditorSection: View {
     }
 }
 
-extension Int: Identifiable { public var id: Int { self } }
-
-/// One schedule slot editor.
+/// One schedule slot editor. Cancel leaves everything as it was.
 struct BriturnTimerEditor: View {
-    @Binding var timer: DeviceStore.BriturnTimer
+    let timer: DeviceStore.BriturnTimer
     let dayNames: [String]
+    let onApply: (DeviceStore.BriturnTimer) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var time = Date()
     @State private var selectedDays: Set<String> = []
@@ -266,7 +272,7 @@ struct BriturnTimerEditor: View {
                 if selectedDays.isEmpty {
                     Text(SchedulerText.lightNeedsDay.string).font(.caption).foregroundStyle(.secondary)
                 }
-                Button("Apply") { apply(); dismiss() }
+                Button("Apply") { onApply(edited); dismiss() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(selectedDays.isEmpty)
             }
@@ -289,7 +295,8 @@ struct BriturnTimerEditor: View {
         colour = Color(red: Double(timer.r) / 255, green: Double(timer.g) / 255, blue: Double(timer.b) / 255)
     }
 
-    private func apply() {
+    private var edited: DeviceStore.BriturnTimer {
+        var timer = timer
         let comps = Calendar.current.dateComponents([.hour, .minute], from: time)
         timer.time = String(format: "%02d:%02d", comps.hour ?? 0, comps.minute ?? 0)
         timer.days = dayNames.filter { selectedDays.contains($0) }
@@ -303,5 +310,6 @@ struct BriturnTimerEditor: View {
         } else {
             timer.action = "on"
         }
+        return timer
     }
 }
