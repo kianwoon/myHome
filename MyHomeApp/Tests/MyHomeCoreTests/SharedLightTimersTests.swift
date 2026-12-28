@@ -159,8 +159,10 @@ final class SharedLightTimersTests: XCTestCase {
         var shared = try XCTUnwrap(loaded)
         let edited = [DeviceStore.BriturnTimer(time: "12:00", days: ["mon"], action: "on")]
         bridge.silence(["b"])
+        XCTAssertEqual(shared.unsaved(in: edited), ["a", "b"])
         let half = await store.saveTimers(edited, from: &shared, to: lights)
         XCTAssertFalse(half)
+        XCTAssertEqual(shared.unsaved(in: edited), ["b"])
         XCTAssertNotNil(store.briturnTimersError["b"])
         bridge.silence([])
         let done = await store.saveTimers(edited, from: &shared, to: lights)

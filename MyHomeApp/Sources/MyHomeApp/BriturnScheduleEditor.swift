@@ -40,6 +40,8 @@ struct ScheduleEditorSection: View {
 
     /// The Scheduler has changed these lights since the list was read.
     @State private var outdated = false
+    /// The lights whose unsaved changes that reading again dropped from the list.
+    @State private var dropped: Set<String> = []
 
     private let dayNames = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
@@ -51,17 +53,26 @@ struct ScheduleEditorSection: View {
 
     private var unread: [Device] { loaded ? lights.filter { !shared.lightIDs.contains($0.id) } : [] }
 
-    /// Why nothing could be read, or what each light that was read refused since.
+    /// The lights that were read and have failed since.
+    private var failed: [Device] {
+        lights.filter { shared.lightIDs.contains($0.id) && store.briturnTimersError[$0.id] != nil }
+    }
+
+    /// Why nothing could be read, or what each light that was read refused since, or whose changes were dropped.
     private var problem: String? {
         if loadFailed {
             guard lights.count == 1, let light = lights.first else { return "No light answered — tap Reload." }
             return (store.briturnTimersError[light.id] ?? "Couldn't read the schedule") + " — tap Reload."
         }
-        let lines = lights.filter { shared.lightIDs.contains($0.id) }.compactMap { light in
+        let lines = failed.compactMap { light in
             store.briturnTimersError[light.id].map { lights.count > 1 ? "\(store.displayTitle(for: light)): \($0)" : $0 }
         }
-        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+        if !lines.isEmpty { return lines.joined(separator: "\n") }
+        let lost = lights.filter { shared.lightIDs.contains($0.id) && dropped.contains($0.id) }
+        return lost.isEmpty ? nil : SchedulerText.panelDropped(names(lost))
     }
+
+    private func names(_ lights: [Device]) -> String { lights.map(store.displayTitle).formatted(.list(type: .and)) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -78,7 +89,11 @@ struct ScheduleEditorSection: View {
                 }
                 .controlSize(.small)
                 .disabled(!shared.hasRoom(in: timers) || saving || !loaded || readOnly)
-                Button("Reload") { Task { await reload(lights) } }
+                Button("Reload") {
+                    // What is said about dropped changes has been seen, unless something else stood in its place.
+                    if !loadFailed, failed.isEmpty { dropped.subtract(shared.lightIDs) }
+                    Task { await reload(lights) }
+                }
                     .controlSize(.small)
                     .disabled(loading || saving)
                 Button("Save") { Task { await save() } }
@@ -97,7 +112,7 @@ struct ScheduleEditorSection: View {
             }
 
             if !unread.isEmpty {
-                Text(SchedulerText.panelUnread(unread.map(store.displayTitle).formatted(.list(type: .and))))
+                Text(SchedulerText.panelUnread(names(unread)))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -136,8 +151,10 @@ struct ScheduleEditorSection: View {
             guard must else { return }
             outdated = false
             loading = true
+            let unsaved = shared.unsaved(in: timers)
             Task {
                 await reload(lights)
+                dropped.formUnion(unsaved)
                 // The list is from before the change: never save it.
                 if loadFailed { loaded = false }
             }
@@ -197,6 +214,7 @@ struct ScheduleEditorSection: View {
     /// Then reads those lights again, so the list shows what they actually hold; the Scheduler does too.
     private func save() async {
         saving = true
+        dropped.subtract(shared.lightIDs)
         var latest = shared
         let done = await store.saveTimers(timers, from: &latest, to: lights)
         shared = latest

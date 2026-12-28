@@ -171,6 +171,16 @@
         }
       }
     },
+    "panel.dropped": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your changes to %@ may not have been saved. The list now shows the current schedules. If your changes are not in it, make them again."
+          }
+        }
+      }
+    },
     "panel.unread": {
       "localizations": {
         "en": {

@@ -71,6 +71,9 @@ public struct SharedLightTimers {
         }
     }
 
+    /// The lights that `edited` changes and that have not taken it.
+    public func unsaved(in edited: [Timer]) -> Set<String> { Set(changes(for: edited).map(\.lightID)) }
+
     mutating func wrote(_ light: Stored) { held[light.lightID] = light }
 
     /// Whether every light has a slot left for one more timer.
