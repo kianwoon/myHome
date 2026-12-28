@@ -38,7 +38,13 @@ struct ScheduleEditorSection: View {
     /// The timer in the form: a copy of a listed one, or a new one. The list changes only on Apply.
     @State private var editing: DeviceStore.BriturnTimer?
 
+    /// The Scheduler has changed these lights since the list was read.
+    @State private var outdated = false
+
     private let dayNames = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+    /// Only when nothing else is running: a save or read that ends later would put its older list back.
+    private var mustReadAgain: Bool { outdated && !changedElsewhere && !loading && !saving }
 
     /// A light holds a paused, scene or colour timer, which writing its whole list would lose.
     private var readOnly: Bool { !store.briturnTimersReadOnly.isDisjoint(with: shared.lightIDs) }
@@ -122,9 +128,13 @@ struct ScheduleEditorSection: View {
                 .opacity(changedElsewhere || loading ? MacTheme.look?.glass.dimmedOpacity ?? 1 : 1)
             }
         }
-        .disabled(changedElsewhere || loading || saving)
+        .disabled(changedElsewhere || outdated || loading || saving)
         .onChange(of: changedElsewhere) { _, changing in
-            guard !changing else { return }
+            if changing { editing = nil } else { outdated = true }
+        }
+        .onChange(of: mustReadAgain) { _, must in
+            guard must else { return }
+            outdated = false
             loading = true
             Task {
                 await reload(lights)
@@ -132,7 +142,7 @@ struct ScheduleEditorSection: View {
                 if loadFailed { loaded = false }
             }
         }
-        .task(id: settled) { if settled, !loaded { await reload(lights) } }
+        .task(id: settled) { if settled, !loaded, !loading { await reload(lights) } }
         .sheet(item: $editing) { BriturnTimerEditor(timer: $0, dayNames: dayNames, onApply: put) }
     }
 
