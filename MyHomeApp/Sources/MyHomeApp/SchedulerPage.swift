@@ -145,6 +145,7 @@ struct SchedulerPage: View {
     private func words(of row: ScheduleRow) -> some View {
         HStack(spacing: 12) {
             Text(words.time(row.time)).font(.title3.weight(.semibold).monospacedDigit())
+                .frame(minWidth: 76, alignment: .leading)
             Image(systemName: icon(row)).frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.ownerName).lineLimit(1)
