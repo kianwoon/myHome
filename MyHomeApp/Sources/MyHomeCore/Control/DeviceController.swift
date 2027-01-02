@@ -511,7 +511,7 @@ public final class DeviceController: ObservableObject {
             case .failed(let error):
                 return transportFailure(device, expectation: expectation, message: error.message, ambiguous: WriteFailureClass.isAmbiguous(error), evidence: "kef write failed")
             case .superseded:
-                return .definite(finish(device, expectation: expectation, result: .unverified("replaced by a newer volume request"), evidence: "superseded"))
+                return .definite(finish(device, expectation: expectation, result: .unverified("replaced by a newer request"), evidence: "superseded"))
             case .confirmed:
                 return .definite(finish(device, expectation: expectation, result: .confirmed, evidence: "kef readback"))
             case .mismatch, .unconfirmed:
@@ -523,7 +523,7 @@ public final class DeviceController: ObservableObject {
             case .failed(let error):
                 return transportFailure(device, expectation: expectation, message: error.message, ambiguous: WriteFailureClass.isAmbiguous(error), evidence: "cast write failed")
             case .superseded:
-                return .definite(finish(device, expectation: expectation, result: .unverified("replaced by a newer volume request"), evidence: "superseded"))
+                return .definite(finish(device, expectation: expectation, result: .unverified("replaced by a newer request"), evidence: "superseded"))
             case .confirmed:
                 return .definite(finish(device, expectation: expectation, result: .confirmed, evidence: "cast readback"))
             case .mismatch, .unconfirmed:

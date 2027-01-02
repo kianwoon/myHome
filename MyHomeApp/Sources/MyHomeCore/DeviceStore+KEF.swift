@@ -266,11 +266,9 @@ extension DeviceStore {
 
         var token = 0
         if case .volume = action { token = (kef.volumeTokens[id] ?? 0) + 1; kef.volumeTokens[id] = token }
-        reading.generation += 1
-        reading.pending.insert(action.control)
+        let generation = reading.begin(action.control)
         kef.readings[id] = reading
-        let generation = reading.generation
-        defer { kef.readings[id]?.pending.remove(action.control) }
+        defer { kef.readings[id]?.end(action.control, generation: generation) }
 
         let sent: Bool
         do {
@@ -281,7 +279,8 @@ extension DeviceStore {
             }
         } catch {
             let err = (error as? KEFError) ?? .malformedResponse
-            kef.readings[id]?.lastError = err
+            // A command that was stopped says nothing about the speaker.
+            if !Task.isCancelled { kef.readings[id]?.lastError = err }
             return .failed(err)
         }
         guard sent else { return .superseded }

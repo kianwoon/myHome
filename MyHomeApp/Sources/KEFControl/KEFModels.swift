@@ -226,6 +226,8 @@ public struct KEFConfig: Equatable, Sendable {
     /// Wake/standby take 3–6 s to show in speakerStatus (observed): power readback polls this long.
     public var powerSettleTimeout: TimeInterval
     public var powerSettleInterval: TimeInterval
+    /// A speaker ignored a wake sent as it began to report standby and took one 0.5 s later (measured 2027-01-02).
+    public var standbySettle: TimeInterval
     /// Minimum gap between automatic Bonjour re-scans for a speaker that stopped answering at its saved address.
     public var rediscoveryCooldown: TimeInterval
 
@@ -233,7 +235,7 @@ public struct KEFConfig: Equatable, Sendable {
         requestTimeout: 3, visibleRefreshInterval: 15, backgroundRefreshInterval: 60,
         backoffSchedule: [30, 60, 120], backoffCap: 300, port: 80, volumeStep: 5,
         volumeRange: 0...100, readbackDelay: 0.6, commitDebounce: 0.4, powerSettleTimeout: 12, powerSettleInterval: 1,
-        rediscoveryCooldown: 120)
+        standbySettle: 1, rediscoveryCooldown: 120)
 
     public static let requestTimeoutKey = "kefRequestTimeoutSeconds"
     public static let visibleRefreshKey = "kefVisibleRefreshSeconds"

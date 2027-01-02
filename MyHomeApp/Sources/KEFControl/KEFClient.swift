@@ -36,6 +36,11 @@ public enum KEFProtocol {
     public static let mute = "settings:/mediaPlayer/mute"
     public static let physicalSource = "settings:/kef/play/physicalSource"
     public static let maximumVolume = "settings:/kef/host/maximumVolume"
+    /// `{"type":"powerTarget","powerTarget":{"target":"online"|"networkStandby",…}}`
+    public static let powerTarget = "powermanager:target"
+    public static let typePowerTarget = "powerTarget"
+    public static let powerTargetKey = "target"
+    public static let targetOnline = "online"
 
     public static let typeInt = "i32_"
     public static let typeBool = "bool_"
@@ -134,13 +139,10 @@ public struct KEFClient: KEFClientProtocol {
 
     // MARK: Writes
 
-    /// Power is a source write, so "on" sent to a speaker that is on takes it off its input: nothing is sent
-    /// when it reports that it is on. A speaker that cannot be read is sent the write.
+    /// Power is a source write, so "on" sent to a speaker that is on, or waking on an input, takes it off
+    /// that input: nothing is sent to it. A speaker that cannot be read is sent the write.
     public func setPower(_ on: Bool) async throws {
-        if on, let status = try? await readTyped(KEFProtocol.speakerStatus, key: KEFProtocol.typeStatus),
-           Self.power(fromStatus: status) == .active,
-           let source = try? await readTyped(KEFProtocol.physicalSource, key: KEFProtocol.typeSource),
-           source != KEFProtocol.sourceStandby { return }
+        if on, try await isAwakeOnceSettled() { return }
         try await write(KEFProtocol.physicalSource, type: KEFProtocol.typeSource,
                         value: on ? KEFProtocol.sourcePowerOn : KEFProtocol.sourceStandby)
     }
@@ -156,7 +158,35 @@ public struct KEFClient: KEFClientProtocol {
 
     public func setInput(_ input: KEFInput) async throws {
         guard KEFInput.selectable.contains(input) else { throw KEFError.unsupportedInput(input.wireValue) }
+        _ = try await isAwakeOnceSettled()
         try await write(KEFProtocol.physicalSource, type: KEFProtocol.typeSource, value: input.wireValue)
+    }
+
+    /// Whether the speaker is on or waking. One that is neither may still be entering standby, when it ignores
+    /// a wake: that is waited out first.
+    private func isAwakeOnceSettled() async throws -> Bool {
+        let deadline = Date().addingTimeInterval(config.powerSettleTimeout)
+        var awake = await isAwake()
+        while awake == false, let status = try? await readTyped(KEFProtocol.speakerStatus, key: KEFProtocol.typeStatus),
+              Self.power(fromStatus: status) == .active, Date() < deadline {
+            try await Task.sleep(nanoseconds: UInt64(config.powerSettleInterval * 1_000_000_000))
+            // A speaker that had only just woken ignores the `standby` and shows its input again.
+            awake = await isAwake()
+        }
+        guard awake == false else { return awake == true }
+        try await Task.sleep(nanoseconds: UInt64(config.standbySettle * 1_000_000_000))
+        // An input written just before the first look shows as waking only now.
+        return await isAwake() ?? false
+    }
+
+    /// The power target turns `online` as soon as a wake is accepted; the status follows about 6 s later.
+    /// Nil when the speaker cannot be read.
+    private func isAwake() async -> Bool? {
+        guard let source = try? await readTyped(KEFProtocol.physicalSource, key: KEFProtocol.typeSource),
+              let value = try? await readValue(KEFProtocol.powerTarget),
+              let target = (value[KEFProtocol.typePowerTarget] as? [String: Any])?[KEFProtocol.powerTargetKey] as? String
+        else { return nil }
+        return source != KEFProtocol.sourceStandby && target == KEFProtocol.targetOnline
     }
 
     // MARK: Plumbing

@@ -22,12 +22,60 @@ final class FakeKEFTransport: KEFTransport, @unchecked Sendable {
     }
 }
 
+/// A speaker on its way to standby: it reports standby after some status reads, and ignores a wake until then
+/// and for `deafFor` seconds more.
+final class SleepyKEFTransport: KEFTransport, @unchecked Sendable {
+    private(set) var statusReadsLeft: Int
+    private let deafFor: TimeInterval
+    private var source: String
+    private var targetReadsUntilAwake: Int?
+    private var hearsFrom: Date?
+    private(set) var awake = false
+    private(set) var written: [String] = []
+
+    init(statusReadsBeforeStandby: Int, deafFor: TimeInterval, source: String = KEFProtocol.sourceStandby, wakesAfterReads: Int? = nil) {
+        statusReadsLeft = statusReadsBeforeStandby
+        self.deafFor = deafFor
+        self.source = source
+        targetReadsUntilAwake = wakesAfterReads
+    }
+
+    func send(_ request: URLRequest) async throws -> (status: Int, body: Data) {
+        if let body = request.httpBody, let json = try JSONSerialization.jsonObject(with: body) as? [String: Any],
+           let value = (json["value"] as? [String: Any])?[KEFProtocol.typeSource] as? String {
+            written.append(value)
+            source = value
+            if let hearsFrom, Date() >= hearsFrom { awake = true }
+            return (200, Data("[]".utf8))
+        }
+        let path = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "path" }?.value }
+        switch path {
+        case KEFProtocol.physicalSource: return (200, Data(#"[{"kefPhysicalSource":"\#(source)"}]"#.utf8))
+        case KEFProtocol.powerTarget:
+            if let left = targetReadsUntilAwake { targetReadsUntilAwake = left - 1; awake = left <= 1 }
+            return (200, Data(#"[{"powerTarget":{"target":"\#(awake ? "online" : "networkStandby")"}}]"#.utf8))
+        case KEFProtocol.speakerStatus:
+            statusReadsLeft -= 1
+            if statusReadsLeft < 0, hearsFrom == nil { hearsFrom = Date().addingTimeInterval(deafFor) }
+            return (200, Data(#"[{"kefSpeakerStatus":"\#(statusReadsLeft < 0 ? "standby" : "powerOn")"}]"#.utf8))
+        default: return (404, Data())
+        }
+    }
+}
+
 final class KEFClientTests: XCTestCase {
     private let host = "192.0.2.10"
 
     private func makeClient(_ transport: FakeKEFTransport) throws -> KEFClient {
-        try KEFClient(host: host, transport: transport, config: .defaults)
+        try KEFClient(host: host, transport: transport, config: Self.quick)
     }
+
+    /// The default settings with the waits shortened.
+    private static let quick: KEFConfig = {
+        var config = KEFConfig.defaults
+        config.powerSettleTimeout = 0.5; config.powerSettleInterval = 0.01; config.standbySettle = 0.02
+        return config
+    }()
 
     func testRejectsInvalidAddresses() {
         for bad in ["", "kef.local", "http://1.2.3.4", "1.2.3", "256.1.1.1", "01.2.3.4", "1.2.3.4/x", "1.2.3.4:80"] {
@@ -160,28 +208,70 @@ final class KEFClientTests: XCTestCase {
 
     private func writes(_ transport: FakeKEFTransport) -> Int { transport.requests.filter { $0.httpMethod == "POST" }.count }
 
-    /// Real speaker, 2027-01-02: `powerOn` written while it played from AUX took it off AUX.
-    func testPowerOnIsSentOnlyToASpeakerThatIsNotKnownToBeOn() async throws {
-        let on = "powerOn", standby = "standby"
-        let cases: [(status: String?, source: String?, writes: Int, why: String)] = [
-            (on, "analog", 0, "playing"),
-            (on, on, 0, "on, no input chosen"),
-            (standby, standby, 1, "in standby"),
-            (standby, "analog", 1, "off with an input still shown"),
-            (on, standby, 1, "entering standby: the status lags"),
-            (nil, "analog", 1, "status unreadable"),
-            (on, nil, 1, "source unreadable"),
+    /// Real speaker, 2027-01-02: `powerOn` written while it played from AUX, or woke on it, took it off AUX.
+    func testPowerOnIsSentOnlyToASpeakerThatIsNotKnownToBeOnOrWaking() async throws {
+        let on = "powerOn", standby = "standby", online = "online", asleep = "networkStandby"
+        let cases: [(status: String, source: String?, target: String?, writes: Int, why: String)] = [
+            (on, "analog", online, 0, "playing"),
+            (on, on, online, 0, "on, no input chosen"),
+            (standby, "analog", online, 0, "waking on an input, whoever chose it"),
+            (standby, standby, asleep, 1, "in standby"),
+            (standby, "analog", asleep, 1, "asleep with an input still shown"),
+            (on, "analog", nil, 1, "power target unreadable"),
+            (on, nil, online, 1, "source unreadable"),
         ]
         for item in cases {
             let t = FakeKEFTransport()
             t.replies["set:" + KEFProtocol.physicalSource] = (200, "[]")
-            if let status = item.status { t.replies[KEFProtocol.speakerStatus] = (200, #"[{"kefSpeakerStatus":"\#(status)"}]"#) }
+            t.replies[KEFProtocol.speakerStatus] = (200, #"[{"kefSpeakerStatus":"\#(item.status)"}]"#)
             if let source = item.source { t.replies[KEFProtocol.physicalSource] = (200, #"[{"kefPhysicalSource":"\#(source)"}]"#) }
+            if let target = item.target { t.replies[KEFProtocol.powerTarget] = (200, #"[{"powerTarget":{"target":"\#(target)"}}]"#) }
             try await makeClient(t).setPower(true)
             XCTAssertEqual(writes(t), item.writes, item.why)
             try await makeClient(t).setPower(false)
             XCTAssertEqual(writes(t), item.writes + 1, "off is always sent: \(item.why)")
         }
+    }
+
+    /// Real speaker, 2027-01-02: AUX or `powerOn` written as it began to report standby was ignored.
+    func testAWakeIsHeldUntilTheSpeakerHasEnteredStandby() async throws {
+        for wakeWithInput in [true, false] {
+            let speaker = SleepyKEFTransport(statusReadsBeforeStandby: 3, deafFor: 0.01)
+            let client = try KEFClient(host: host, transport: speaker, config: Self.quick)
+            if wakeWithInput { try await client.setInput(.analog) } else { try await client.setPower(true) }
+            XCTAssertEqual(speaker.written, [wakeWithInput ? "analog" : "powerOn"])
+            XCTAssertTrue(speaker.awake, "the wake was ignored")
+        }
+    }
+
+    /// An "on" whose first look came before the speaker had taken up an input just written.
+    func testPowerOnLooksAgainBeforeItWakesASpeakerShowingAnInput() async throws {
+        let speaker = SleepyKEFTransport(statusReadsBeforeStandby: 0, deafFor: 0, source: "analog", wakesAfterReads: 2)
+        try await KEFClient(host: host, transport: speaker, config: Self.quick).setPower(true)
+        XCTAssertEqual(speaker.written, [])
+    }
+
+    /// Real speaker, 2027-01-02: a speaker that had just woken ignored an "off" and stayed on.
+    func testPowerOnStopsWaitingForAStandbyThatNeverComes() async throws {
+        let speaker = SleepyKEFTransport(statusReadsBeforeStandby: 1000, deafFor: 0, source: "analog", wakesAfterReads: 3)
+        try await KEFClient(host: host, transport: speaker, config: Self.quick).setPower(true)
+        XCTAssertEqual(speaker.written, [])
+        XCTAssertEqual(speaker.statusReadsLeft, 998, "it waited on after the speaker turned out to be on")
+    }
+
+    func testAnOlderWriteThatEndsLeavesTheNewerOnePending() {
+        var kef = KEFReading()
+        let first = kef.begin(.power), second = kef.begin(.power)
+        kef.end(.power, generation: first)
+        XCTAssertEqual(kef.pending, [.power])
+        kef.end(.power, generation: second)
+        XCTAssertEqual(kef.pending, [])
+        var cast = CastReading()
+        let older = cast.begin(.volume), newer = cast.begin(.volume)
+        cast.end(.volume, generation: older)
+        XCTAssertEqual(cast.pending, [.volume])
+        cast.end(.volume, generation: newer)
+        XCTAssertEqual(cast.pending, [])
     }
 
     func testBackoffSchedule() {

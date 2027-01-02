@@ -230,11 +230,9 @@ final class CastModel: ObservableObject {
         var reading = readings[id] ?? CastReading()
         var token = 0
         if case .volume = action { token = (volumeTokens[id] ?? 0) + 1; volumeTokens[id] = token }
-        reading.generation += 1
-        reading.pending.insert(action.control)
+        let generation = reading.begin(action.control)
         readings[id] = reading
-        let generation = reading.generation
-        defer { readings[id]?.pending.remove(action.control) }
+        defer { readings[id]?.end(action.control, generation: generation) }
 
         let sent: Bool
         do {

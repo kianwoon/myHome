@@ -13,9 +13,23 @@ public struct KEFReading: Equatable {
     public var nextAttempt: Date?
     public var lastAttempt: Date?
     /// Bumped by every write; a read that started before a newer write is dropped.
-    public var generation = 0
-    public var pending: Set<KEFPendingControl> = []
+    public private(set) var generation = 0
+    /// The newest write under way per control, by its generation.
+    private var writes: [KEFPendingControl: Int] = [:]
+    public var pending: Set<KEFPendingControl> { Set(writes.keys) }
     public init() {}
+
+    /// Starts a write and returns its generation.
+    public mutating func begin(_ control: KEFPendingControl) -> Int {
+        generation += 1
+        writes[control] = generation
+        return generation
+    }
+
+    /// An older write that ends leaves the newer one of the same control pending.
+    public mutating func end(_ control: KEFPendingControl, generation: Int) {
+        if writes[control] == generation { writes[control] = nil }
+    }
 }
 
 public enum KEFWriteOutcome: Equatable {

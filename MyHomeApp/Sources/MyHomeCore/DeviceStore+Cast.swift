@@ -202,11 +202,9 @@ extension DeviceStore {
         var reading = cast.readings[id] ?? CastReading()
         var token = 0
         if case .volume = action { token = (cast.volumeTokens[id] ?? 0) + 1; cast.volumeTokens[id] = token }
-        reading.generation += 1
-        reading.pending.insert(action.control)
+        let generation = reading.begin(action.control)
         cast.readings[id] = reading
-        let generation = reading.generation
-        defer { cast.readings[id]?.pending.remove(action.control) }
+        defer { cast.readings[id]?.end(action.control, generation: generation) }
 
         let sent: Bool
         do {
