@@ -31,7 +31,7 @@ struct SyncSettingsSection: View {
         } header: {
             Text("Sync")
         } footer: {
-            SettingsFootnote("Pick the same folder on your iPhone, iPad and Mac. The Mac shares scenes only.")
+            SettingsFootnote("Pick the same folder on your iPhone, iPad and Mac. The Mac shares scenes and follows the Keep on list.")
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { engine.chooseFolder($0) }
     }

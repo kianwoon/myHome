@@ -49,7 +49,8 @@ final class DeviceResolverTests: XCTestCase {
 
     func testBriturnGroupResolvesToGroupWrite() {
         XCTAssertEqual(resolve("study lights"), .briturnGroup("Study", members: [devices[5], devices[6]]))
-        XCTAssertEqual(resolve("living lights"), .single(devices[7]), "a one-member group is just that light")
+        XCTAssertEqual(resolve("living lights"), .set([devices[7]], scope: .group("Living")), "one light, but nobody named it")
+        XCTAssertEqual(resolve("living lights").onlyDevice, devices[7])
     }
 
     func testNoMatchAndPartialMatch() {
@@ -74,7 +75,7 @@ final class DeviceResolverTests: XCTestCase {
     func testNormalizer() {
         XCTAssertEqual(TextNormalizer.tokens("The Bedroom Lights!"), ["the", "bedroom", "light"])
         XCTAssertEqual(TextNormalizer.singular("glass"), "glass")
-        XCTAssertEqual(TextNormalizer.canonical("Café  Lamp"), "cafe lamp")
+        XCTAssertEqual(TextNormalizer.tokens("Café  Lamp"), ["cafe", "lamp"])
     }
 }
 

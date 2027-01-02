@@ -72,6 +72,11 @@ public enum Resolution: Equatable {
         if case .ambiguous = self { return true }
         return false
     }
+
+    /// The device when this clearly comes down to one, named or as the only one of a set; nil otherwise.
+    public var onlyDevice: Device? {
+        !isAmbiguous && devices.count == 1 ? devices[0] : nil
+    }
 }
 
 /// Scoring weights and thresholds (overridable through AppSettings).
@@ -182,17 +187,21 @@ public struct DeviceResolver {
         /// At least one query token matched the device NAME (not just room/kind/group).
         let nameSpecific: Bool
         let exactName: Bool
+        /// The query has no word beyond the room's name ("the attic", "in the attic").
+        let roomOnly: Bool
         let matchedRoom: Bool
         let matchedGroup: Bool
         let matchedKind: DeviceKind?
     }
 
-    private func score(_ device: Device, queryTokens: [String], canonicalQuery: String) -> Match {
+    private func score(_ device: Device, queryTokens: [String], spokenWords: [String]) -> Match {
         let nameTokens = Set(TextNormalizer.tokens(device.name))
         let roomTokens = Set(TextNormalizer.tokens(device.room, stopWords: vocabulary.stopWords))
         let groupTokens = Set(TextNormalizer.tokens(device.group ?? "", stopWords: vocabulary.stopWords))
         let kindTokens = vocabulary.tokens(for: device.kind)
-        let exact = !canonicalQuery.isEmpty && TextNormalizer.canonical(device.name) == canonicalQuery
+        // The whole name as said: "the lamp" is not "Lamp A", and "the study lights" is not "Study light".
+        let exact = !spokenWords.isEmpty && TextNormalizer.rawTokens(device.name) == spokenWords
+        let roomOnly = queryTokens.allSatisfy(roomTokens.contains)
 
         var total = 0.0
         var matched = 0
@@ -217,7 +226,7 @@ public struct DeviceResolver {
         var score = queryTokens.isEmpty ? 1.0 : total / Double(count)
         if exact { score += config.exactNameBonus }
         return Match(device: device, score: score, coverage: queryTokens.isEmpty ? 1 : Double(matched) / Double(count),
-                     nameSpecific: nameSpecific || exact, exactName: exact,
+                     nameSpecific: nameSpecific || exact, exactName: exact, roomOnly: roomOnly,
                      matchedRoom: matchedRoom, matchedGroup: matchedGroup, matchedKind: matchedKind)
     }
 
@@ -247,15 +256,16 @@ public struct DeviceResolver {
 
         let rawTokens = TextNormalizer.rawTokens(query.text ?? "")
         let plural = rawTokens.contains { TextNormalizer.isPlural($0) && vocabulary.kind(for: $0) != nil }
-        let wantsSet = query.wantsSet || plural || rawTokens.contains { vocabulary.setWords.contains($0) }
+        let saysAll = query.wantsSet || rawTokens.contains { vocabulary.setWords.contains($0) }
+        let wantsSet = saysAll || plural
         let queryTokens = rawTokens.map(TextNormalizer.singular)
             .filter { !vocabulary.stopWords.contains($0) && !vocabulary.setWords.contains($0) }
-        let canonicalQuery = queryTokens.joined(separator: " ")
+        let spokenWords = rawTokens.filter { !vocabulary.stopWords.contains($0) && !vocabulary.setWords.contains($0) }
 
         let filtered = devices.filter { passesFilters($0, query) }
         guard !filtered.isEmpty else { return .none }
 
-        let matches = filtered.map { score($0, queryTokens: queryTokens, canonicalQuery: canonicalQuery) }
+        let matches = filtered.map { score($0, queryTokens: queryTokens, spokenWords: spokenWords) }
         var candidates = matches.filter { $0.coverage >= 1 }
         var relaxed = false
         if candidates.isEmpty {
@@ -279,8 +289,20 @@ public struct DeviceResolver {
             }
         }
 
+        // A plural that is a device's own name ("Desk Lights") names that device, not every light. One made only
+        // of kinds and places ("curtains", "study lights") means all of them, whatever a device is called.
+        if plural, !saysAll {
+            let places = Set(devices.flatMap { TextNormalizer.tokens("\($0.room) \($0.group ?? "")") })
+            let named = candidates.filter(\.exactName)
+            if named.count == 1, queryTokens.contains(where: { vocabulary.kind(for: $0) == nil && !places.contains($0) }) {
+                return .single(named[0].device)
+            }
+        }
         if candidates.count == 1, !relaxed {
-            return .single(candidates[0].device)
+            // "Everything in the study", "the speakers" and "the attic" stay a set with one device in it:
+            // nobody named that device (Keep on).
+            let isSet = wantsSet || (candidates[0].roomOnly && !candidates[0].exactName)
+            return isSet ? .set([candidates[0].device], scope: inferredScope(candidates, query: query)) : .single(candidates[0].device)
         }
         if relaxed {
             // Partial matches are suggestions, never a decision.

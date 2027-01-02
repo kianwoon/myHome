@@ -52,12 +52,15 @@ public struct CommandRequest: Equatable {
     public var origin: CommandOrigin
     /// The caller has already asked the user (or the user said "yes").
     public var confirmed: Bool
+    /// The caller picked these very devices (a scene step's light group, an undo): an off also reaches the ones set to Keep on.
+    public var namesTargets: Bool
 
-    public init(resolution: Resolution, command: DeviceCommand, origin: CommandOrigin, confirmed: Bool = false) {
+    public init(resolution: Resolution, command: DeviceCommand, origin: CommandOrigin, confirmed: Bool = false, namesTargets: Bool = false) {
         self.resolution = resolution
         self.command = command
         self.origin = origin
         self.confirmed = confirmed
+        self.namesTargets = namesTargets
     }
 }
 
@@ -73,6 +76,8 @@ public enum OutcomeStatus: Equatable, Hashable, Sendable {
     case rejected(String)
     /// Policy refused to send (offline, no control path).
     case denied(String)
+    /// Left on, nothing sent: the user set it to Keep on.
+    case keptOn
     /// The device cannot perform this command.
     case unsupported(String)
 
@@ -101,6 +106,7 @@ public enum OutcomeStatus: Equatable, Hashable, Sendable {
         case .unverified(let text): return text.isEmpty ? "not yet confirmed by the device" : "not yet confirmed (\(text))"
         case .uncertain(let text), .rejected(let text), .denied(let text), .unsupported(let text):
             return text
+        case .keptOn: return "is set to Keep on" // allow-hardcode: spoken UI copy.
         }
     }
 
@@ -112,6 +118,7 @@ public enum OutcomeStatus: Equatable, Hashable, Sendable {
         case .uncertain: return "uncertain"
         case .rejected: return "rejected"
         case .denied: return "denied"
+        case .keptOn: return "kept on"
         case .unsupported: return "unsupported"
         }
     }
@@ -174,6 +181,8 @@ public final class DeviceController: ObservableObject {
     public var vocabulary: ResolverVocabulary
     /// Habit learning: told what each executed request actually sent (nil = off).
     public var habitRecorder: HabitRecorder?
+    /// What the user set to Keep on, as the iPhone and iPad name it (DeviceController+KeepOn.swift).
+    @Published public internal(set) var keepOn: Set<String> = []
     /// Serializes writes per device across every command (FIFO).
     let writeGate = DeviceWriteGate()
     /// Shares one online-flag refresh between the devices a scene waits for.
@@ -324,7 +333,8 @@ public final class DeviceController: ObservableObject {
         }
         let names = resolution.devices.prefix(6).map(\.name).joined(separator: ", ")
         AppLog.assistant.info("perform query=\(scoped.text ?? "-", privacy: .public) kind=\(scoped.kind?.rawValue ?? "-", privacy: .public) room=\(scoped.room ?? "-", privacy: .public) capability=\(scoped.requiredCapability?.rawValue ?? "-", privacy: .public) resolution=\(Self.resolutionName(resolution), privacy: .public) devices=\(names, privacy: .public) dropped=\(dropped.count, privacy: .public)")
-        let result = await perform(CommandRequest(resolution: resolution, command: command, origin: origin, confirmed: confirmed))
+        let result = await perform(CommandRequest(resolution: resolution, command: command, origin: origin, confirmed: confirmed,
+                                                  namesTargets: scoped.ids != nil))
         guard !dropped.isEmpty else { return result }
         // A namesake with no control path is reported, never dropped in silence.
         let denials = dropped.map { DeviceOutcome(device: summary(for: $0), status: check(command, on: $0).deniedStatus ?? .denied("has no control path")) }
@@ -364,7 +374,8 @@ public final class DeviceController: ObservableObject {
         }
 
         let targets = await recheckOfflineSpeakers(request.resolution.devices)
-        let decisions = targets.map { ($0, check(command, on: $0)) }
+        let kept = keptOnIDs(targets, for: request)
+        let decisions = targets.map { ($0, kept.contains($0.id) ? .denied(.keptOn) : check(command, on: $0)) }
         let allowedCount = decisions.filter { if case .allowed = $0.1 { return true }; return false }.count
         let scope = Self.scope(of: request.resolution)
 
@@ -377,7 +388,9 @@ public final class DeviceController: ObservableObject {
         }
 
         if allowedCount >= config.confirmationDeviceThreshold, !request.confirmed {
-            let pending = decisions.map { device, _ in DeviceOutcome(device: summary(for: device), status: .unverified("waiting for confirmation")) }
+            let pending = decisions.map { device, _ in
+                DeviceOutcome(device: summary(for: device), status: kept.contains(device.id) ? .keptOn : .unverified("waiting for confirmation"))
+            }
             var confirmedRequest = request
             confirmedRequest.confirmed = true
             return CommandResult(disposition: .needsConfirmation(deviceCount: allowedCount), command: command,

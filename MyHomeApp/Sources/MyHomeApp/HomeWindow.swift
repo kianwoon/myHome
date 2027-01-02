@@ -9,6 +9,7 @@ import MyHomeCore
 struct HomeWindow: View {
     @EnvironmentObject private var store: DeviceStore
     @ObservedObject private var scenes: SceneStore
+    @ObservedObject private var controller: DeviceController
     @ObservedObject private var clock = DayPhaseClock.shared
     @State private var page: HomePage? = HomeWindow.launchPage
     /// The selected row's `HomeEntry.id`. Entries are looked up afresh on every
@@ -93,6 +94,7 @@ struct HomeWindow: View {
     @MainActor
     init() {
         _scenes = ObservedObject(wrappedValue: AppServices.shared.scenes)
+        _controller = ObservedObject(wrappedValue: AppServices.shared.controller)
     }
 
     // MARK: Launch hooks (diagnostics, same contract as the old dashboard)
@@ -292,9 +294,21 @@ struct HomeWindow: View {
         return nil
     }
 
-    private var roomOffTargets: [HomeEntry] {
+    /// What "Turn Room Off" switches, and the names of what is on and stays on (Keep on).
+    private var roomOff: (targets: [HomeEntry], staying: [String]) {
         // An explicit Off also goes to a Tuya device whose value is not confirmed (it is never switched blind).
-        HomeEntryQueries.entriesToTurnOff(in: pageEntries) { store.turnsOffWithRoom($0) }
+        let entries = HomeEntryQueries.entriesToTurnOff(in: pageEntries) { store.turnsOffWithRoom($0) }
+        let selection = controller.keepOnSelection(entries, devices: \.members)
+        return (selection.toSwitch, selection.kept.filter { store.isOn($0) }.map { store.title(for: $0) })
+    }
+
+    /// The dialog's text: how many devices go off and, as on the iPhone, what stays on.
+    private func roomOffMessage(_ room: String) -> String {
+        let (targets, staying) = roomOff
+        let count = HomeEntryQueries.deviceCount(of: targets)
+        let text = "\(count) device\(count == 1 ? "" : "s") in \(room) will be switched off."
+        guard !staying.isEmpty else { return text }
+        return text + " Staying on because of Keep on: \(ListFormatter.localizedString(byJoining: staying))."
     }
 
     private func noteSwitch() {
@@ -350,15 +364,19 @@ struct HomeWindow: View {
         }
         if let room = roomPageName {
             ToolbarItem {
-                let targets = roomOffTargets
-                Button { confirmingRoomOff = true } label: { Label("Turn Room Off", systemImage: "power") }
-                    .disabled(targets.isEmpty)
+                Button {
+                    AppServices.shared.syncNow()
+                    confirmingRoomOff = true
+                } label: { Label("Turn Room Off", systemImage: "power") }
+                    .disabled(roomOff.targets.isEmpty)
                     .help("Turn everything that is on in \(room) off")
                     .confirmationDialog("Turn off \(room)?", isPresented: $confirmingRoomOff) {
-                        Button("Turn Off", role: .destructive) { Task { await store.dashboardAllOff(targets) } }
+                        Button("Turn Off", role: .destructive) {
+                            let targets = roomOff.targets
+                            Task { await store.dashboardAllOff(targets) }
+                        }
                     } message: {
-                        let count = HomeEntryQueries.deviceCount(of: targets)
-                        Text("\(count) device\(count == 1 ? "" : "s") in \(room) will be switched off.")
+                        Text(roomOffMessage(room))
                     }
             }
         }

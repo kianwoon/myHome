@@ -27,7 +27,7 @@ public enum SpokenPhrasing {
 
     /// Short buckets a device outcome is spoken in.
     enum Short: Equatable {
-        case done, sent, noAnswer, refused, offline, unreachable, unsupported
+        case done, sent, noAnswer, refused, offline, unreachable, keptOn, unsupported
 
         init(_ status: OutcomeStatus) {
             switch status {
@@ -36,6 +36,7 @@ public enum SpokenPhrasing {
             case .uncertain: self = .noAnswer
             case .rejected: self = .refused
             case .denied(let why): self = why.contains("offline") ? .offline : .unreachable
+            case .keptOn: self = .keptOn
             case .unsupported: self = .unsupported
             }
         }
@@ -49,6 +50,7 @@ public enum SpokenPhrasing {
             case .refused: return "refused"
             case .offline: return plural ? "are offline" : "is offline"
             case .unreachable: return "can't be reached"
+            case .keptOn: return plural ? "are set to Keep on" : "is set to Keep on"
             case .unsupported: return "can't do that"
             }
         }

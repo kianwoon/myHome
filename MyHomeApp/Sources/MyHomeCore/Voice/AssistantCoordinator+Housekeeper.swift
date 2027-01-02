@@ -88,19 +88,25 @@ extension AssistantCoordinator {
             return AssistantReply(kind: .status, text: DeviceQueryAnswerer.answer(query, devices: devices, listMax: stateQueryListMax),
                                   source: Self.grammarSource)
         case .status(let query):
-            guard case .single(let device) = controller.resolve(query) else { return nil }
+            guard let device = controller.resolve(query).onlyDevice else { return nil }
             return AssistantReply(kind: .status, text: CommandPhrasing.describe(controller.summary(for: device)) + ".", source: Self.grammarSource)
         case .command(let query, let command):
-            var scoped = query
-            scoped.preferControllable = true
-            scoped.requiredCapability = command.capability
-            guard case .single(let device) = controller.resolve(scoped), case .allowed = controller.check(command, on: device) else { return nil }
-            let request = CommandRequest(resolution: .single(device), command: command, origin: origin, confirmed: true)
+            guard let request = oneDeviceRequest(query, command, origin: origin) else { return nil }
             guard let result = await boundedPerform(request) else { return timeoutReply() }
             return reply(for: result, source: Self.grammarSource)
         default:
             return nil
         }
+    }
+
+    /// The request when `query` comes down to exactly ONE device that allows `command`; nil otherwise.
+    private func oneDeviceRequest(_ query: DeviceQuery, _ command: DeviceCommand, origin: CommandOrigin) -> CommandRequest? {
+        var scoped = query
+        scoped.preferControllable = true
+        scoped.requiredCapability = command.capability
+        let resolution = controller.resolve(scoped)
+        guard let device = resolution.onlyDevice, case .allowed = controller.check(command, on: device) else { return nil }
+        return CommandRequest(resolution: resolution, command: command, origin: origin, confirmed: true)
     }
 
     /// "turn off the fan and open the curtain": every clause must resolve to ONE
@@ -112,11 +118,8 @@ extension AssistantCoordinator {
         guard let commands = parser.splitCommands(utterance) else { return nil }
         var requests: [CommandRequest] = []
         for (query, command) in commands {
-            var scoped = query
-            scoped.preferControllable = true
-            scoped.requiredCapability = command.capability
-            guard case .single(let device) = controller.resolve(scoped), case .allowed = controller.check(command, on: device) else { return nil }
-            requests.append(CommandRequest(resolution: .single(device), command: command, origin: origin, confirmed: true))
+            guard let request = oneDeviceRequest(query, command, origin: origin) else { return nil }
+            requests.append(request)
         }
         pending = []
         pendingChoice = nil

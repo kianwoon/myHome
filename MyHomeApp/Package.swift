@@ -48,14 +48,14 @@ let package = Package(
         // transport, and a CoreBluetooth transport. Foundation + CryptoKit + CommonCrypto only.
         .library(name: "TuyaBLE", targets: ["TuyaBLE"]),
         // "Keep on" selection (Foundation only): which items a switch-off may touch and which stay on.
-        // Shared with the iOS app; kept here so it can be unit tested.
+        // Shared by Mac, iPhone and iPad; kept here so it can be unit tested.
         .library(name: "KeepOn", targets: ["KeepOn"]),
         // "My Room": picks the room the phone is in from Bluetooth signal strengths (Foundation only,
         // pure, so it can be unit tested). Shared with the iOS app.
         .library(name: "RoomFinder", targets: ["RoomFinder"]),
         // Sync of the user's stores (favorites, Keep on, room assignments, scenes) through one JSON file
         // in iCloud Drive: the merge, the engine and the shared scene layout. Shared by Mac, iPhone and
-        // iPad (the Mac takes part with its scenes only). Foundation and Combine, so it can be unit tested.
+        // iPad (the Mac shares its scenes and reads Keep on). Foundation and Combine, so it can be unit tested.
         .library(name: "HomeSync", targets: ["HomeSync"]),
         // Day/Night look rule (Foundation only, pure): Day between configured local hours, Night
         // otherwise, independent of the system appearance. Shared with the iOS app.
@@ -97,6 +97,7 @@ let package = Package(
                 "HomeReach",
                 "HomeSchedules",
                 "HomeSync",
+                "KeepOn",
                 "PlugTimer",
                 // The Swift bridge, the app's only backend (HomeBridgeFactory).
                 "NativeBackend",

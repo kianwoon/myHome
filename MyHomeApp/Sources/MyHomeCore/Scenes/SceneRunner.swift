@@ -318,7 +318,7 @@ extension DeviceController: SceneStepExecuting {
         case .confirmed: return .done
         case .unverified: return .unconfirmed
         case .uncertain: return .failed(.noResponse)
-        case .rejected: return .failed(.refused)
+        case .rejected, .keptOn: return .failed(.refused)
         case .denied(let why): return .failed(why.contains("offline") ? .offline : .unreachable)
         case .unsupported: return .failed(.cannotDo)
         }

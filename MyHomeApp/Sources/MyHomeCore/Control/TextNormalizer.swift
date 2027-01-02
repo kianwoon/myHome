@@ -33,9 +33,4 @@ public enum TextNormalizer {
     public static func tokens(_ text: String, stopWords: Set<String> = []) -> [String] {
         rawTokens(text).map(singular).filter { !stopWords.contains($0) }
     }
-
-    /// Canonical whole-string form for exact comparisons ("Study  Fan" == "study fan").
-    public static func canonical(_ text: String) -> String {
-        rawTokens(text).joined(separator: " ")
-    }
 }

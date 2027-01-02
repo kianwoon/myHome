@@ -341,18 +341,19 @@ public final class AssistantCoordinator: ObservableObject {
     private func pickCandidate(_ query: DeviceQuery, from candidates: [DeviceSummary]) -> Device? {
         let devices = candidates.compactMap { controller.device(id: $0.id) }
         let resolver = DeviceResolver(devices: devices, config: controller.resolverConfig, vocabulary: controller.vocabulary)
-        if case .single(let device) = resolver.resolve(query) { return device }
-        return nil
+        return resolver.resolve(query).onlyDevice
     }
 
     /// A full new command ("turn on the kitchen light") while a choice is open:
     /// resolve it against ALL devices first, so a command naming something
-    /// outside the open choice is never bent onto one of its candidates.
+    /// outside the open choice is never bent onto one of its candidates, nor is
+    /// one for a whole set ("turn off everything in the study").
     private func pickCandidate(forCommandQuery query: DeviceQuery, from candidates: [DeviceSummary]) -> Device? {
-        if case .single(let device) = controller.resolve(query) {
-            return candidates.contains { $0.id == device.id } ? device : nil
+        switch controller.resolve(query) {
+        case .single(let device): return candidates.contains { $0.id == device.id } ? device : nil
+        case .set, .briturnGroup: return nil
+        case .ambiguous, .none: return pickCandidate(query, from: candidates)
         }
-        return pickCandidate(query, from: candidates)
     }
 
     private func statusReply(_ query: DeviceQuery) -> AssistantReply {
@@ -436,12 +437,23 @@ public final class AssistantCoordinator: ObservableObject {
         // Validate every id against the registry; the model only proposes.
         var requests: [CommandRequest] = []
         var unknownIDs: [String] = []
+        var kept: [String] = []
         for step in plan.steps {
             let devices = step.deviceIDs.compactMap { controller.device(id: $0) }
             unknownIDs.append(contentsOf: step.deviceIDs.filter { id in !devices.contains { $0.id == id } })
-            guard !devices.isEmpty else { continue }
-            let resolution: Resolution = devices.count == 1 ? .single(devices[0]) : .set(devices, scope: .all)
-            requests.append(CommandRequest(resolution: resolution, command: step.command, origin: .model, confirmed: false))
+            // One device is a set too: the model picked it, perhaps as one of "everything". What is set to
+            // Keep on is left out of the plan, and named.
+            var request = CommandRequest(resolution: .set(devices, scope: .all), command: step.command, origin: .model, confirmed: false)
+            let keptIDs = controller.keptOnIDs(devices, for: request)
+            kept += devices.filter { keptIDs.contains($0.id) }.map { "\(controller.summary(for: $0).name) \(OutcomeStatus.keptOn.reason)" }
+            let switched = devices.filter { !keptIDs.contains($0.id) }
+            guard !switched.isEmpty else { continue }
+            request.resolution = .set(switched, scope: .all)
+            requests.append(request)
+        }
+        let keptText = kept.isEmpty ? "" : CommandPhrasing.list(kept, conjunction: "and") + ". "
+        if requests.isEmpty, !kept.isEmpty {
+            return AssistantReply(kind: .info, text: keptText.trimmingCharacters(in: .whitespaces), source: Self.modelSource)
         }
         if requests.isEmpty {
             return AssistantReply(kind: .error, text: "The model named devices I don't know (\(unknownIDs.joined(separator: ", "))).", source: Self.modelSource)
@@ -457,7 +469,7 @@ public final class AssistantCoordinator: ObservableObject {
             CommandPhrasing.action(request.command, target: CommandPhrasing.targetPhrase(request.resolution.devices.map(controller.summary(for:)),
                                                                                         scope: DeviceController.scope(of: request.resolution)))
         }
-        let text = (plan.summary.isEmpty ? "" : plan.summary + " ") + "Plan: " + lines.joined(separator: "; ") + ". Go ahead?"
+        let text = (plan.summary.isEmpty ? "" : plan.summary + " ") + "Plan: " + lines.joined(separator: "; ") + ". " + keptText + "Go ahead?"
         return AssistantReply(kind: .needsConfirmation, text: text, source: Self.modelSource)
     }
 

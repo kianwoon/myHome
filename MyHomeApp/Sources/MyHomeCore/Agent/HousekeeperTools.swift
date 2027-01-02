@@ -331,17 +331,22 @@ public final class HousekeeperTools {
         return await apply(command, to: summaries, unknown: unknown, confirmed: false)
     }
 
-    private func apply(_ command: DeviceCommand, to summaries: [DeviceSummary], unknown: [String], confirmed: Bool, records: Bool = true) async -> Outcome {
+    private func apply(_ command: DeviceCommand, to summaries: [DeviceSummary], unknown: [String], confirmed: Bool, undoing: Bool = false) async -> Outcome {
         let devices = summaries.compactMap { controller.device(id: $0.id) }
-        let requests = Self.requests(for: devices, command: command, store: controller.store)
-        if !confirmed, let reason = policy.confirmationReason(for: summaries, command: command, handles: handles) {
-            let target = CommandPhrasing.targetPhrase(summaries, scope: nil)
+        let requests = Self.requests(for: devices, command: command, undoing: undoing)
+        // The question covers what will be switched, not what is set to Keep on (the controller refuses that).
+        let kept = Set(requests.flatMap { controller.keptOnIDs(devices, for: $0) })
+        let asked = summaries.filter { !kept.contains($0.id) }
+        if !confirmed, let reason = policy.confirmationReason(for: asked, command: command, handles: handles) {
+            let target = CommandPhrasing.targetPhrase(asked, scope: nil)
             pendingApply = (command, summaries)
             sceneAssistant.clearPending()
             return .needsConfirmation(requests: requests, description: "\(CommandPhrasing.action(command, target: target)) (\(reason))")
         }
-        // The state as it is NOW (not the caller's snapshot) is what undo restores.
-        undoEntry = devices.map { (before: controller.summary(for: $0), command: command) }
+        // The state as it is NOW (not the caller's snapshot) is what undo restores. A call that switches
+        // nothing because all of it is kept leaves the last change there to undo.
+        let switched = devices.filter { !kept.contains($0.id) }
+        if !switched.isEmpty { undoEntry = switched.map { (before: controller.summary(for: $0), command: command) } }
         var outcomes: [DeviceOutcome] = []
         // A speed or level on a fan that is off means "run it": power it on first
         // (a Tuya fan stores a gear while off and stays still).
@@ -350,13 +355,13 @@ public final class HousekeeperTools {
             let result = await controller.perform(CommandRequest(resolution: .single(fan), command: .power(true), origin: .model, confirmed: true))
             executed.append(result)
             outcomes.append(contentsOf: result.outcomes.map { DeviceOutcome(device: $0.device, status: $0.status) })
-            if records { recordForScene(result) }
+            if !undoing { recordForScene(result) }
         }
         for request in requests {
             let result = await controller.perform(request)
             executed.append(result)
             outcomes.append(contentsOf: result.outcomes)
-            if records { recordForScene(result) }
+            if !undoing { recordForScene(result) }
         }
         let confirmed = outcomes.filter { $0.status.isSuccess }
         let unverified = outcomes.filter { $0.status.isUnverified }
@@ -374,7 +379,7 @@ public final class HousekeeperTools {
             case .unverified(let text): return "\(handle) \(outcome.device.name): SENT, NOT CONFIRMED — \(text)"
             case .uncertain: return "\(handle) \(outcome.device.name): UNCERTAIN — \(CommandPhrasing.reason(for: outcome))"
             case .rejected: return "\(handle) \(outcome.device.name): FAILED — \(CommandPhrasing.reason(for: outcome))"
-            case .denied(let text): return "\(handle) \(outcome.device.name): REFUSED — \(text)"
+            case .denied, .keptOn: return "\(handle) \(outcome.device.name): REFUSED — \(outcome.status.reason)"
             case .unsupported(let text): return "\(handle) \(outcome.device.name): UNSUPPORTED — \(text)"
             }
         }
@@ -416,7 +421,7 @@ public final class HousekeeperTools {
             for command in commands {
                 // Putting things back is not a habit: keep it out of the command log.
                 let outcome = await HabitRecorder.suppressed {
-                    await apply(command, to: [item.before], unknown: [], confirmed: true, records: false)
+                    await apply(command, to: [item.before], unknown: [], confirmed: true, undoing: true)
                 }
                 if case .result(let text) = outcome { texts.append(text) }
             }
@@ -434,13 +439,11 @@ public final class HousekeeperTools {
 
     /// One request for the whole target set: the controller writes and
     /// verifies every device on its own transport (never a group write that
-    /// can drop a member).
-    static func requests(for devices: [Device], command: DeviceCommand, store: DeviceStore) -> [CommandRequest] {
-        if devices.count == 1 {
-            return [CommandRequest(resolution: .single(devices[0]), command: command, origin: .model, confirmed: true)]
-        }
+    /// can drop a member). One device is a set too: the model picked it, perhaps
+    /// as one of "everything", so an off leaves what is set to Keep on. Undoing puts back exactly these.
+    static func requests(for devices: [Device], command: DeviceCommand, undoing: Bool) -> [CommandRequest] {
         guard !devices.isEmpty else { return [] }
-        return [CommandRequest(resolution: .set(devices, scope: .all), command: command, origin: .model, confirmed: true)]
+        return [CommandRequest(resolution: .set(devices, scope: .all), command: command, origin: .model, confirmed: true, namesTargets: undoing)]
     }
 
     // MARK: - Argument helpers

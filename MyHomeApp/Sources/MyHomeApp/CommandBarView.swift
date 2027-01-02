@@ -147,6 +147,7 @@ struct CommandBarView: View {
             speech.stopListening()
         } else {
             responder.stop()
+            services.syncNow()
             speech.startListening()
         }
     }

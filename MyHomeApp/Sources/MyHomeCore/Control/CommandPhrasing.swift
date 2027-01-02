@@ -65,7 +65,11 @@ public enum CommandPhrasing {
             // Namesakes set aside for having no control path are still named.
             return result.outcomes.isEmpty ? question : "\(question) (\(failures(result.outcomes)).)"
         case .needsConfirmation:
-            return "\(action(result.command, target: targetPhrase(result.outcomes.map(\.device), scope: result.scope)))?"
+            // What stays on (Keep on) is not counted in the question, but is named.
+            let asked = result.outcomes.filter(\.status.isUnverified)
+            let kept = result.outcomes.filter { !$0.status.isUnverified }
+            let question = "\(action(result.command, target: targetPhrase(asked.map(\.device), scope: result.scope)))?"
+            return kept.isEmpty ? question : "\(question) (\(failures(kept)).)"
         case .executed:
             return executedSummary(result)
         }

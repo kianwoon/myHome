@@ -146,8 +146,7 @@ public struct SharedSceneCoding {
             ?? foreignPrefix + targetKey
     }
 
-    /// A target the Mac never runs. A whole room is one: a room switched off on the iPhone spares the
-    /// Keep on devices, and the Mac has no such list.
+    /// A target the Mac never runs. A whole room is one: the Mac's scenes have no step for it.
     static func isForeign(_ deviceId: String) -> Bool { deviceId.hasPrefix(foreignPrefix) || deviceId.isEmpty }
 
     /// The room's own name for a "whole room" target; nil for any other.

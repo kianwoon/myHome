@@ -66,7 +66,7 @@ final class AppServices {
         // Every edit is recorded, so scenes can be shared with the iPhone and iPad (Settings → General).
         let ledger = SyncLedger()
         scenes = SceneStore(ledger: ledger, coding: controller.sharedSceneCoding)
-        let syncStores = SceneSyncStores(scenes: scenes)
+        let syncStores = SceneSyncStores(scenes: scenes, controller: controller, ledger: ledger)
         sync = SyncConfig(info: Bundle.main.infoDictionary).map { HomeSyncEngine(config: $0, ledger: ledger, stores: syncStores) }
         assistant.scenes = scenes
         scheduler = SceneScheduler(store: scenes, executor: controller)
@@ -218,15 +218,21 @@ final class AppServices {
         startSceneSync()
     }
 
-    /// Picks up scenes edited on the iPhone or iPad: now, and whenever MyHome comes forward or the Mac wakes.
+    /// Picks up scenes and Keep on edited on the iPhone or iPad: now, and whenever MyHome comes forward or the Mac wakes.
     /// An edit made here syncs by itself. Does nothing until a folder is chosen.
     private func startSceneSync() {
-        guard let sync else { return }
         let center = NotificationCenter.default
         let workspace = NSWorkspace.shared.notificationCenter
         for (source, name) in [(center, NSApplication.didBecomeActiveNotification), (workspace, NSWorkspace.didWakeNotification)] {
-            source.addObserver(forName: name, object: nil, queue: .main) { _ in Task { @MainActor in await sync.sync() } }
+            source.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.syncNow() } }
         }
+        syncNow()
+    }
+
+    /// Reads what the other devices changed, in the background. Also when the user starts to speak or opens "Turn
+    /// Room Off": the app may have been in front, or behind, for hours, and an off must know the latest Keep on list.
+    func syncNow() {
+        guard let sync else { return }
         Task { await sync.sync() }
     }
 
@@ -337,6 +343,7 @@ final class AppServices {
         followUpTurns = 0
         handsFreeSession = false
         responder.stop()
+        syncNow()
         hud.begin()
         speech.startListening(heldByUser: true)
     }
@@ -401,6 +408,7 @@ final class AppServices {
         disarmFollowUp()
         followUpTurns = 0
         responder.stop()
+        syncNow()
         let chime = AppSettings.wakeWordChime()
         if !chime.isEmpty { NSSound(named: NSSound.Name(chime))?.play() }
         startHandsFree(question: nil, source: "wake")
