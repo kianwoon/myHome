@@ -73,6 +73,7 @@ final class VoiceModel: ObservableObject {
         issue = nil
         busy = true
         defer { busy = false }
+        services.sync?.requestArrived()
         let history = HomeServices.history(
             turns.compactMap { turn in turn.reply.map { (turn.request, $0) } }, limit: voice.historyTurns)
         turns.append(VoiceTurn(request: request))

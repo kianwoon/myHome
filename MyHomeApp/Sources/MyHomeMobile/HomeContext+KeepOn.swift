@@ -7,6 +7,16 @@ extension HomeContext {
     /// Whether the user marked `item` Keep on.
     func isKeptOn(_ item: HomeItem) -> Bool { keepOn.contains(item.key) }
 
+    /// Waits, before an off that has to follow them, for the marks made on the other devices; whoever took the request
+    /// started that read (`HomeSyncEngine.requestArrived`). False when the caller was stopped or iOS's time ran out
+    /// meanwhile: the off must then not be sent, or it would go out when the app is opened again.
+    func latestKeepOn() async -> Bool {
+        await BackgroundTime.finishing {
+            await self.sync?.latestForRequest()
+            return !Task.isCancelled
+        }
+    }
+
     /// Whether the item can be marked: it has a power switch to turn off.
     func canKeepOn(_ item: HomeItem) -> Bool {
         switch item {

@@ -101,6 +101,7 @@ public final class AssistantCoordinator: ObservableObject {
     public func handle(_ utterance: String, origin: CommandOrigin) async -> AssistantReply {
         isBusy = true
         defer { isBusy = false; activeTask = nil }
+        controller.sync?.requestArrived()
         let task = Task { await process(utterance, origin: origin) }
         activeTask = task
         let reply = await task.value
@@ -124,6 +125,7 @@ public final class AssistantCoordinator: ObservableObject {
     /// Runs every pending request (the user said yes).
     @discardableResult
     public func confirmPending() async -> AssistantReply? {
+        controller.sync?.requestArrived()
         // A housekeeper plan runs through the agent's apply path (fan power-first, undo).
         if hasPendingConfirmation, let agent = housekeeper, agent.tools.hasPendingConfirmation {
             let reply = await runHousekeeperConfirmed(agent)
@@ -393,11 +395,13 @@ public final class AssistantCoordinator: ObservableObject {
     /// than the controller's own worst case (pre-check, write, retry and
     /// read-back per device, run in parallel batches) plus a grace, so the
     /// controller's per-device report wins the race against "took too long".
-    /// The offline speaker recheck runs before all of that, so its bound is added.
+    /// The offline speaker recheck and the wait for the latest Keep on list run
+    /// before all of that, so their bounds are added.
     func commandDeadline(forDevices count: Int) -> TimeInterval {
         let config = controller.config
+        let before = config.offlineRecheckBudget + (controller.sync?.longestRequestWait ?? 0)
         return max(timeouts.command(forDevices: count),
-                   config.offlineRecheckBudget + config.executionBudget(forDevices: count) + AppSettings.defaultControlReplyGrace)
+                   before + config.executionBudget(forDevices: count) + AppSettings.defaultControlReplyGrace)
     }
 
     func timeoutReply() -> AssistantReply {
@@ -444,7 +448,7 @@ public final class AssistantCoordinator: ObservableObject {
             // One device is a set too: the model picked it, perhaps as one of "everything". What is set to
             // Keep on is left out of the plan, and named.
             var request = CommandRequest(resolution: .set(devices, scope: .all), command: step.command, origin: .model, confirmed: false)
-            let keptIDs = controller.keptOnIDs(devices, for: request)
+            let keptIDs = await controller.keptOnIDs(devices, for: request)
             kept += devices.filter { keptIDs.contains($0.id) }.map { "\(controller.summary(for: $0).name) \(OutcomeStatus.keptOn.reason)" }
             let switched = devices.filter { !keptIDs.contains($0.id) }
             guard !switched.isEmpty else { continue }

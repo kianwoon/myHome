@@ -100,6 +100,7 @@ struct SceneRunner {
             case "offline": return .failed(.offline)
             case "no_power_control": return .failed(.cannotDo)
             case "busy": return .failed(.busy)
+            case HomeToolbox.stopped: return .stopped
             // A write that went out but was not confirmed is "sent, not confirmed"; nothing reaching a
             // Tuya device on any path is "no response".
             case "not_confirmed": return sendFailed(target) ? .failed(.noResponse) : .unconfirmed
@@ -128,6 +129,7 @@ struct SceneRunner {
         switch await toolbox.writeDatapoint(model, dpId: dpId, value: value) {
         case .busy: return .failed(.busy)
         case .keptOn: return .keptOn(names: [target.name], sent: false)
+        case .stopped: return .stopped
         case .confirmed: return .done
         case .noResponse: return .failed(.noResponse)
         case .unconfirmed(let code):
@@ -147,7 +149,7 @@ struct SceneRunner {
     private func adjust(_ look: LightLook, target: HomeTarget, toolbox: HomeToolbox) async -> SceneStepStatus {
         guard let group = SceneOptions(context: context).lightGroup(target) else { return .failed(.cannotDo) }
         guard !group.controllable.isEmpty else { return .failed(.offline) }
-        let outcome = await toolbox.applyLight(look.request, to: [group])
+        guard let outcome = await toolbox.applyLight(look.request, to: [group]) else { return .stopped }
         if outcome.supported == 0 { return .failed(.cannotDo) }
         if outcome.applied == outcome.supported { return .done }
         if outcome.applied > 0 { return .unconfirmed }
@@ -193,6 +195,7 @@ final class SceneRunModel: ObservableObject {
         // The phone may be locked right after the tap: the scene goes on for as long as iOS allows, then stops.
         let background = BackgroundTime { [weak self] in self?.stop() }
         defer { background.end() }
+        context.sync?.requestArrived()
         var runner = SceneRunner(context: context)
         runner.onWait = { [weak self] endsAt in self?.waitEndsAt = endsAt }
         runner.onStep = { [weak self] step in self?.runningStep = step }

@@ -2,6 +2,7 @@
 // takes over their Keep on list. The Mac never changes that list, nor holds
 // their favourites, rooms and light names, so it reports none of these and the
 // engine passes them on as they are.
+import Combine
 import Foundation
 @_exported import HomeSync
 
@@ -9,12 +10,23 @@ import Foundation
 public final class SceneSyncStores: SyncStores {
     private let scenes: SceneStore
     private let controller: DeviceController
+    private let ledger: SyncLedger
+    private var following: AnyCancellable?
 
-    /// `ledger` still holds the Keep on list of the last sync, so it counts from launch.
     public init(scenes: SceneStore, controller: DeviceController, ledger: SyncLedger) {
         self.scenes = scenes
         self.controller = controller
-        controller.keepOn = ledger.document.liveKeepOn
+        self.ledger = ledger
+    }
+
+    /// Follows the Keep on list only while `engine` has a folder: the Mac can't change the list, so one left behind
+    /// by "Stop syncing" could never be cleared here. The ledger still holds the list of the last sync, so it counts
+    /// from launch, and again as soon as a folder is chosen.
+    public func follow(_ engine: HomeSyncEngine) {
+        following = engine.$folderName.sink { [controller, ledger] folder in
+            controller.keepOn = folder == nil ? [] : ledger.document.liveKeepOn
+        }
+        controller.sync = engine
     }
 
     public var syncBackupKeys: [String] { [AppSettings.scenesKey] }

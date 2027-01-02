@@ -183,6 +183,8 @@ public final class DeviceController: ObservableObject {
     public var habitRecorder: HabitRecorder?
     /// What the user set to Keep on, as the iPhone and iPad name it (DeviceController+KeepOn.swift).
     @Published public internal(set) var keepOn: Set<String> = []
+    /// Where `keepOn` comes from (`SceneSyncStores.follow`): told of each request, which then waits for the latest list.
+    public internal(set) weak var sync: HomeSyncEngine?
     /// Serializes writes per device across every command (FIFO).
     let writeGate = DeviceWriteGate()
     /// Shares one online-flag refresh between the devices a scene waits for.
@@ -374,7 +376,7 @@ public final class DeviceController: ObservableObject {
         }
 
         let targets = await recheckOfflineSpeakers(request.resolution.devices)
-        let kept = keptOnIDs(targets, for: request)
+        let kept = await keptOnIDs(targets, for: request)
         let decisions = targets.map { ($0, kept.contains($0.id) ? .denied(.keptOn) : check(command, on: $0)) }
         let allowedCount = decisions.filter { if case .allowed = $0.1 { return true }; return false }.count
         let scope = Self.scope(of: request.resolution)

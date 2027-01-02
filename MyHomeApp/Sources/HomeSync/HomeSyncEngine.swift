@@ -2,21 +2,33 @@ import Combine
 import Foundation
 import os
 
-/// Where the sync file's name and the quiet time before a sync come from: two keys of the app's
-/// Info.plist. Nothing is assumed when a key is missing: sync is then unavailable. Every app must
-/// name the same file, or they would not find each other's.
+/// Where the sync file's name and the sync's times come from: keys of the app's Info.plist. Nothing is
+/// assumed when a key is missing: sync is then unavailable. Every app must name the same file, or they
+/// would not find each other's.
 public struct SyncConfig: Equatable {
     public static let fileNameKey = "MyHomeSyncFileName"
     public static let debounceKey = "MyHomeSyncDebounceSeconds"
+    public static let requestWaitKey = "MyHomeSyncRequestWaitSeconds"
+    public static let retryKey = "MyHomeSyncRetrySeconds"
 
     public let fileName: String
+    /// The quiet time after a change before it syncs.
     public let debounceSeconds: TimeInterval
+    /// The longest a request waits for what the other devices changed.
+    public let requestWaitSeconds: TimeInterval
+    /// The pause before that wait looks again for a file iCloud is still bringing.
+    public let retrySeconds: TimeInterval
 
     public init?(info: [String: Any]?) {
-        guard let name = info?[Self.fileNameKey] as? String, !name.isEmpty,
-              let debounce = (info?[Self.debounceKey] as? NSNumber)?.doubleValue, debounce >= 0 else { return nil }
+        func seconds(_ key: String) -> TimeInterval? {
+            (info?[key] as? NSNumber).map(\.doubleValue).flatMap { $0 >= 0 ? $0 : nil }
+        }
+        guard let name = info?[Self.fileNameKey] as? String, !name.isEmpty, let debounce = seconds(Self.debounceKey),
+              let requestWait = seconds(Self.requestWaitKey), let retry = seconds(Self.retryKey) else { return nil }
         fileName = name
         debounceSeconds = debounce
+        requestWaitSeconds = requestWait
+        retrySeconds = retry
     }
 }
 
@@ -58,11 +70,16 @@ public final class HomeSyncEngine: ObservableObject {
     private let ledger: SyncLedger
     private let stores: SyncStores
     private var debounceTask: Task<Void, Never>?
+    /// The rounds running now, for every caller to wait on; nil when none run.
+    private var rounds: Task<Void, Never>?
     private var rerunRequested = false
+    /// The read for the request that came last (`requestArrived`).
+    private var requestRead: Task<Void, Never>?
     private var observer: NSObjectProtocol?
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "", category: "sync")
 
-    public var isChosen: Bool { defaults.data(forKey: Self.bookmarkKey) != nil }
+    /// Whether this device syncs: a folder is chosen.
+    private var isChosen: Bool { folderName != nil }
 
     public init(config: SyncConfig, ledger: SyncLedger, stores: SyncStores, defaults: UserDefaults = .standard) {
         self.config = config
@@ -155,14 +172,52 @@ public final class HomeSyncEngine: ObservableObject {
         }
     }
 
+    // MARK: Requests
+
+    /// The longest `latestForRequest` waits.
+    public var longestRequestWait: TimeInterval { config.requestWaitSeconds }
+
+    /// A request has arrived that may have to go by what the user's other devices changed: reads the folder now,
+    /// and again while iCloud is still bringing a newer file.
+    public func requestArrived() {
+        guard isChosen else { return }
+        let limit = config.requestWaitSeconds, pause = config.retrySeconds
+        requestRead = Task {
+            let read: Void? = await Deadline.run(seconds: limit) { @MainActor in
+                await self.sync()
+                while self.failure == .waitingForICloud, (try? await Task.sleep(for: .seconds(pause))) != nil {
+                    await self.sync()
+                }
+            }
+            if read == nil { Self.log.notice("sync: nothing newer within \(limit, privacy: .public)s, the request goes by what this device knows") }
+        }
+    }
+
+    /// Waits until that read is over. iCloud may not have told this device of the very latest change yet, or not
+    /// bring it in time: the request then goes by what this device knows.
+    public func latestForRequest() async { await requestRead?.value }
+
     // MARK: One round
 
-    /// Single flight: a call while a round runs asks for one more round afterwards.
+    /// Single flight: a call while a round runs asks for one more round afterwards. Returns once a round that
+    /// started after the call has ended, so the caller knows what was in the file when it asked.
     public func sync() async {
         guard isChosen else { return }
-        if isSyncing { rerunRequested = true; return }
+        if let rounds {
+            rerunRequested = true
+            return await rounds.value
+        }
+        let started = Task { await runRounds() }
+        rounds = started
+        await started.value
+    }
+
+    private func runRounds() async {
         isSyncing = true
-        defer { isSyncing = false }
+        defer {
+            isSyncing = false
+            rounds = nil
+        }
         var retriedWrite = false
         repeat {
             rerunRequested = false
@@ -183,6 +238,8 @@ public final class HomeSyncEngine: ObservableObject {
         backupBeforeFirstSync()
         let access = SyncFileAccess(folder: folder, fileName: config.fileName)
         let outcome = await Task.detached { access.read() }.value
+        // "Stop syncing" was pressed while it read: this device takes nothing more from the folder.
+        guard isChosen else { return .done }
         guard case .read(let remote, let conflicts, let conflictVersions, let modified) = outcome else {
             if case .notDownloaded = outcome { failure = .waitingForICloud } else { failure = .couldntRead }
             return .done
@@ -198,6 +255,7 @@ public final class HomeSyncEngine: ObservableObject {
         if writeNeeded {
             guard let data = try? SyncCodec.encode(merged) else { failure = .couldntWrite; return .done }
             let wrote = await Task.detached { access.write(data, expectedModified: modified, resolving: conflictVersions) }.value
+            guard isChosen else { return .done }
             guard wrote else { failure = .couldntWrite; return .writeFailed }
         } else {
             access.resolve(conflictVersions)

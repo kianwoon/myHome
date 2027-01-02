@@ -321,7 +321,7 @@
     "sync.syncing" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Syncing" } } } },
     "sync.syncNow" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sync now" } } } },
     "sync.stop" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Stop syncing" } } } },
-    "sync.footer" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Pick the same folder on your iPhone, iPad and Mac. The Mac shares scenes only." } } } },
+    "sync.footer" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Pick the same folder on your iPhone, iPad and Mac. The Mac shares scenes and follows the Keep on list while it syncs." } } } },
     "sync.error.read" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn't read the sync file, kept this device's settings." } } } },
     "sync.error.folder" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn't open the sync folder, kept this device's settings. Choose the folder again." } } } },
     "sync.error.write" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn't update the sync file. It will try again." } } } },

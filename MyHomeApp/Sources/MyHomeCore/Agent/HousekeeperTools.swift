@@ -335,7 +335,8 @@ public final class HousekeeperTools {
         let devices = summaries.compactMap { controller.device(id: $0.id) }
         let requests = Self.requests(for: devices, command: command, undoing: undoing)
         // The question covers what will be switched, not what is set to Keep on (the controller refuses that).
-        let kept = Set(requests.flatMap { controller.keptOnIDs(devices, for: $0) })
+        var kept: Set<String> = []
+        for request in requests { kept.formUnion(await controller.keptOnIDs(devices, for: request)) }
         let asked = summaries.filter { !kept.contains($0.id) }
         if !confirmed, let reason = policy.confirmationReason(for: asked, command: command, handles: handles) {
             let target = CommandPhrasing.targetPhrase(asked, scope: nil)

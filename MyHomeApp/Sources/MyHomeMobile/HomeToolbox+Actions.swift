@@ -20,13 +20,17 @@ extension HomeToolbox {
         case noResponse
         /// Switching the device's power off was refused: the user set it to Keep on. Nothing was sent.
         case keptOn
+        /// Stopped while it waited for the latest Keep on list; nothing was sent.
+        case stopped
     }
 
     /// Writes `value` to `dpId` and reports what the read-back showed. A power-off of a Keep-on
     /// device is refused here too, so a datapoint write cannot get around the power gate.
     func writeDatapoint(_ model: DeviceModel, dpId: String, value: TuyaJSON) async -> DatapointOutcome {
-        if dpId == model.powerControl?.dpId, value.boolValue == false,
-           context.isKeptOn(.device(model.row)) { return .keptOn }
+        if dpId == model.powerControl?.dpId, value.boolValue == false {
+            guard await context.latestKeepOn() else { return .stopped }
+            if context.isKeptOn(.device(model.row)) { return .keptOn }
+        }
         guard !model.blocksPower else { return .busy }
         switch await model.set(dpId: dpId, value: value) {
         case .done?: return .confirmed
@@ -46,9 +50,10 @@ extension HomeToolbox {
     }
 
     /// Sends `request` to each group in turn (Briturn keeps only the newest
-    /// queued change, so groups never overlap).
-    func applyLight(_ request: LightRequest, to groups: [BriturnGroup]) async -> LightOutcome {
+    /// queued change, so groups never overlap). Nil when it was stopped while it waited for the latest Keep on list.
+    func applyLight(_ request: LightRequest, to groups: [BriturnGroup]) async -> LightOutcome? {
         let briturn = context.briturn
+        if request.brightness == 0 { guard await context.latestKeepOn() else { return nil } }
         var applied = 0, supported = 0
         for stale in groups {
             let group = briturn.groups.first { $0.id == stale.id } ?? stale

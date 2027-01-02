@@ -52,6 +52,9 @@ struct HomeToolbox {
     /// The fact a `kept_on` result carries so the model words the refusal itself.
     static let keepOnHint = "The user set this to Keep on. It can be turned off from its tile in the app."
 
+    /// The status token of an off that was stopped before anything was sent (`HomeContext.latestKeepOn`).
+    static let stopped = "stopped"
+
     /// How a power request ended; `failed` carries a status token for the model.
     enum PowerOutcome: Equatable {
         case done
@@ -74,7 +77,10 @@ struct HomeToolbox {
     }
 
     private func setPower(_ item: HomeItem, on value: Bool, withLight: Bool) async -> PowerOutcome {
-        if !value, context.isKeptOn(item) { return .refusedKeepOn }
+        if !value {
+            guard await context.latestKeepOn() else { return .failed(Self.stopped) }
+            if context.isKeptOn(item) { return .refusedKeepOn }
+        }
         // A Tuya device is never refused up front for being offline: an explicit on or off tries every path
         // (R3) and the outcome says how it ended. Only a switch with no power control is refused.
         if case .speaker(let record) = item, context.speakers.hasFailed(record.id) { return .failed("offline") }
@@ -102,14 +108,16 @@ struct HomeToolbox {
 
     private func setPower(_ room: HomeRoom, on value: Bool) async -> PowerOutcome {
         guard context.canSetPower(room) else { return .failed("no_power_control") }
-        let kept = await context.setRoom(room, to: value)
-        return roomOutcome(room, on: value, kept: kept.map(\.title))
+        guard await context.setRoom(room, to: value) else { return .failed(Self.stopped) }
+        return roomOutcome(room, on: value)
     }
 
-    /// How a room that was told to switch reads now; `kept` are the Keep-on names it left on.
-    func roomOutcome(_ room: HomeRoom, on value: Bool, kept: [String]) -> PowerOutcome {
+    /// How a room that was told to switch reads now, with the names of the Keep-on items that an off left on.
+    func roomOutcome(_ room: HomeRoom, on value: Bool) -> PowerOutcome {
+        let items = context.room(id: room.id)?.items ?? room.items
         // Turning off, the Keep-on items stay on by design: judge the room by the rest.
-        let after = (context.room(id: room.id)?.items ?? room.items).filter { value || !context.isKeptOn($0) }
+        let after = value ? items : items.filter { !context.isKeptOn($0) }
+        let kept = value ? [] : context.keptNames(items)
         let counts = context.counts(after, powerOnly: value)
         // A device that never confirmed is unknown, not switched: it cannot make the room "done".
         let unknown = context.unknownCount(after, withLight: !value)

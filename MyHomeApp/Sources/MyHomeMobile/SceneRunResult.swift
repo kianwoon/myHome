@@ -36,7 +36,7 @@ enum SceneStepStatus: Equatable {
     /// Sent, nothing from the device confirms it yet.
     case unconfirmed
     case failed(SceneFailure)
-    /// A wait cut short because the run was stopped. Not a failure of any target.
+    /// A wait cut short, or an off not sent, because the run was stopped. Not a failure of any target.
     case stopped
     /// The step would have switched Keep-on items off and left them on (`names`). `sent` is whether
     /// anything else in the step went out: a room step switches the rest; a step naming one Keep-on

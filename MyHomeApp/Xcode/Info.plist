@@ -26,6 +26,12 @@
 	<string>myhome-sync.json</string>
 	<key>MyHomeSyncDebounceSeconds</key>
 	<real>3</real>
+	<!-- The longest an off for a room or for everything waits for the latest Keep on list, and the pause
+	     (seconds) before it looks again for a file iCloud is still bringing. -->
+	<key>MyHomeSyncRequestWaitSeconds</key>
+	<real>3</real>
+	<key>MyHomeSyncRetrySeconds</key>
+	<real>0.5</real>
 	<!-- Why a sync did not complete, by HomeSyncEngine.Failure. The iPhone's words (Localizable.xcstrings, sync.error.*). -->
 	<key>MyHomeSyncErrorTexts</key>
 	<dict>

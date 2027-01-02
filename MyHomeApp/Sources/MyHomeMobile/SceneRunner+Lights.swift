@@ -44,7 +44,7 @@ extension SceneRunner {
             }
             // The lights that did not answer have no reading by now, so the room is judged again.
             if !silent.isEmpty, case .power(let on) = sent.step.action {
-                status = self.status(toolbox.roomOutcome(room, on: on, kept: status.keptNames), target: .room(room))
+                status = self.status(toolbox.roomOutcome(room, on: on), target: .room(room))
             }
             let known = Set(silent.map(\.key))
             silent += silentItems(sent.target, after: status, action: sent.step.action).filter { !known.contains($0.key) }

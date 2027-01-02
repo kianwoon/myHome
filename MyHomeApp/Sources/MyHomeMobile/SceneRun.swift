@@ -54,6 +54,8 @@ final class SceneRun {
             let outcome = await runner.wait(step, requested: requested, options: options)
             if outcome.status == .stopped { stopped = true }
             outcomes[index] = outcome
+            // The other devices may have changed the Keep on list during the wait.
+            runner.context.sync?.requestArrived()
             return
         }
         // A room step keeps its place after the held steps of the items in it.
@@ -82,6 +84,10 @@ final class SceneRun {
         }
         let started = Date()
         let status = await runner.execute(step.action, on: target, toolbox: toolbox)
+        if status == .stopped {
+            stopped = true
+            return record(index, step, status)
+        }
         let out = SceneSentStep(index: index, step: step, target: target, status: status, started: started)
         if runner.answersLater(target) { sent.append(out) } else { await conclude(out) }
     }
@@ -140,6 +146,8 @@ final class SceneRun {
             }
             rounds += 1
             let up = asked.isEmpty ? [] : await runner.reachable(asked)
+            // The other devices may have changed the Keep on list since the step first went out.
+            runner.context.sync?.requestArrived()
             if !up.isEmpty {
                 runner.onWait(nil)
                 await runHeld(up, since: start)
@@ -223,7 +231,7 @@ final class SceneRun {
     private func finalStatus(_ entry: SceneHeldStep) -> SceneStepStatus {
         guard var status = entry.status else { return .failed(.skipped) }
         if case .room(let room)? = toolbox.targets.target(key: entry.step.targetKey), case .power(let on) = entry.step.action {
-            status = runner.status(toolbox.roomOutcome(room, on: on, kept: status.keptNames), target: .room(room))
+            status = runner.status(toolbox.roomOutcome(room, on: on), target: .room(room))
         }
         return judged(status, anySilent: !entry.waiting.isEmpty)
     }

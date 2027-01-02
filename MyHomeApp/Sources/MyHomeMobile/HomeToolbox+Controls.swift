@@ -137,6 +137,7 @@ extension HomeToolbox {
         }
         let outcome = await writeDatapoint(model, dpId: datapoint.dpId, value: sent)
         if outcome == .busy { return Self.status("busy") }
+        if outcome == .stopped { return Self.status(Self.stopped) }
         if outcome == .keptOn {
             return Self.status("kept_on", ["target": .string(row.device.name),
                                            "hint": .string(Self.keepOnHint)])
@@ -299,7 +300,7 @@ extension HomeToolbox {
         case .room(let room): groups = room.groups
         case .item(.device), .item(.speaker), .item(.cast): return Self.status("not_a_light", ["target": .string(resolved.name)])
         }
-        let outcome = await applyLight(request, to: groups)
+        guard let outcome = await applyLight(request, to: groups) else { return Self.status(Self.stopped) }
         log?.note(resolved)
         let applied = outcome.applied, supported = outcome.supported
         var fields: [String: JSONValue] = ["target": .string(resolved.name)]

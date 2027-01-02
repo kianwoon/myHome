@@ -90,6 +90,8 @@ struct HomeWindow: View {
     /// A search result waiting for its page to appear: a page switch clears the selection, then this fills it.
     @State private var pendingID: String?
     @State private var confirmingRoomOff = false
+    /// True while "Turn Room Off" waits for the latest Keep on list, before it asks.
+    @State private var checkingRoomOff = false
 
     @MainActor
     init() {
@@ -294,21 +296,35 @@ struct HomeWindow: View {
         return nil
     }
 
-    /// What "Turn Room Off" switches, and the names of what is on and stays on (Keep on).
+    /// What "Turn Room Off" switches, and the names of what stays on (Keep on): only what is surely on, unless
+    /// nothing is left to switch.
     private var roomOff: (targets: [HomeEntry], staying: [String]) {
         // An explicit Off also goes to a Tuya device whose value is not confirmed (it is never switched blind).
         let entries = HomeEntryQueries.entriesToTurnOff(in: pageEntries) { store.turnsOffWithRoom($0) }
         let selection = controller.keepOnSelection(entries, devices: \.members)
-        return (selection.toSwitch, selection.kept.filter { store.isOn($0) }.map { store.title(for: $0) })
+        let staying = selection.toSwitch.isEmpty ? selection.kept : selection.kept.filter { store.isOn($0) }
+        return (selection.toSwitch, staying.map { store.title(for: $0) })
+    }
+
+    /// Asks before "Turn Room Off". The question names what goes off and what stays on, so the latest Keep on list
+    /// comes first; by then the user may have left the room's page.
+    private func askRoomOff(_ room: String) {
+        checkingRoomOff = true
+        controller.sync?.requestArrived()
+        Task {
+            await controller.sync?.latestForRequest()
+            checkingRoomOff = false
+            if roomPageName == room { confirmingRoomOff = true }
+        }
     }
 
     /// The dialog's text: how many devices go off and, as on the iPhone, what stays on.
     private func roomOffMessage(_ room: String) -> String {
         let (targets, staying) = roomOff
         let count = HomeEntryQueries.deviceCount(of: targets)
-        let text = "\(count) device\(count == 1 ? "" : "s") in \(room) will be switched off."
-        guard !staying.isEmpty else { return text }
-        return text + " Staying on because of Keep on: \(ListFormatter.localizedString(byJoining: staying))."
+        let going = targets.isEmpty ? nil : "\(count) device\(count == 1 ? "" : "s") in \(room) will be switched off."
+        let kept = staying.isEmpty ? nil : "Staying on because of Keep on: \(ListFormatter.localizedString(byJoining: staying))."
+        return [going, kept].compactMap { $0 }.joined(separator: " ")
     }
 
     private func noteSwitch() {
@@ -363,21 +379,24 @@ struct HomeWindow: View {
             }
         }
         if let room = roomPageName {
+            let off = roomOff
             ToolbarItem {
-                Button {
-                    AppServices.shared.syncNow()
-                    confirmingRoomOff = true
-                } label: { Label("Turn Room Off", systemImage: "power") }
-                    .disabled(roomOff.targets.isEmpty)
-                    .help("Turn everything that is on in \(room) off")
-                    .confirmationDialog("Turn off \(room)?", isPresented: $confirmingRoomOff) {
+                Button { askRoomOff(room) } label: { Label("Turn Room Off", systemImage: "power") }
+                .disabled(checkingRoomOff || (off.targets.isEmpty && off.staying.isEmpty))
+                .help("Turn everything that is on in \(room) off")
+                .confirmationDialog(off.targets.isEmpty ? "Nothing to turn off in \(room)" : "Turn off \(room)?",
+                                    isPresented: $confirmingRoomOff) {
+                    if off.targets.isEmpty {
+                        Button("OK", role: .cancel) {}
+                    } else {
                         Button("Turn Off", role: .destructive) {
                             let targets = roomOff.targets
                             Task { await store.dashboardAllOff(targets) }
                         }
-                    } message: {
-                        Text(roomOffMessage(room))
                     }
+                } message: {
+                    Text(roomOffMessage(room))
+                }
             }
         }
         ToolbarItem {

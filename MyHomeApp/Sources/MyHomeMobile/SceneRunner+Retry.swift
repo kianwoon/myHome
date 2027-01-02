@@ -177,7 +177,7 @@ extension SceneRunner {
             let all = lights(of: group)
             let ready = all.filter { silent.lights.contains($0.id) && !behind.contains($0.id) && $0.isControllable }
             if ready.isEmpty { return (nil, silent) }
-            if ready.count < all.count { return await retryLights(ready, of: silent, action: action) }
+            if ready.count < all.count { return await retryLights(ready, of: silent, action: action, sent: sent) }
         } else if sent, silent.wholeOff ? context.isAllOff(item) : alreadyShows(item, action) {
             return (.done, nil)
         }
@@ -205,8 +205,13 @@ extension SceneRunner {
     }
 
     /// Only the lights that were silent: the others took the change already, and may have been changed since.
-    private func retryLights(_ ready: [BriturnRow], of silent: SceneSilentItem,
-                             action: MobileSceneAction) async -> (status: SceneStepStatus, still: SceneSilentItem?) {
+    private func retryLights(_ ready: [BriturnRow], of silent: SceneSilentItem, action: MobileSceneAction,
+                             sent: Bool) async -> (status: SceneStepStatus?, still: SceneSilentItem?) {
+        if isOff(action) {
+            guard await context.latestKeepOn() else { return (nil, silent) }
+            // Set to Keep on since the step first went out: its late lights stay as they are.
+            if context.isKeptOn(silent.item) { return (.keptOn(names: [silent.item.title], sent: sent), nil) }
+        }
         let started = Date()
         var allTook = true
         var missed = Set<String>()

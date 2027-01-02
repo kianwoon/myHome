@@ -1,6 +1,7 @@
 import CastControl
 import Combine
 import Foundation
+import HomeSync
 import KEFControl
 
 /// Everything the Home and Rooms tabs share: the Tuya home (present while
@@ -14,6 +15,8 @@ final class HomeContext: ObservableObject {
     let casts: CastModel
     let favorites: FavoritesStore
     let keepOn: KeepOnStore
+    /// Brings `keepOn` marks made on the other devices: told of each request, and an off then waits for the latest.
+    weak var sync: HomeSyncEngine?
     let assignments: RoomAssignments
     /// The quiet devices the user hid from Home (docs/reachability-design.md, S5).
     let hiddenFromHome: HiddenFromHomeStore
@@ -287,10 +290,10 @@ final class HomeContext: ObservableObject {
     /// One switch for a whole room: every switchable Tuya device and speaker
     /// that is not already there, and each controllable group. Briturn ignores
     /// overlapping sends, so groups go one after another while Tuya and the
-    /// speakers run alongside. Turning off skips the Keep-on items; the ones that
-    /// stay on are returned so the caller can report them.
+    /// speakers run alongside. Turning off skips the Keep-on items (`keptNames` tells which stay on).
+    /// False when an off was stopped before anything was sent.
     @discardableResult
-    func setRoom(_ room: HomeRoom, to value: Bool) async -> [HomeItem] {
+    func setRoom(_ room: HomeRoom, to value: Bool) async -> Bool {
         // An explicit on or off tries every device that is not live at that value, an unconfirmed one included.
         var devices = (room.devices.map(HomeItem.device) + room.speakers.map(HomeItem.speaker))
             .filter { item in
@@ -300,13 +303,11 @@ final class HomeContext: ObservableObject {
                 return isOn(item) == !value || isBusy(item)
             }
         var groups = room.groups.filter { !$0.controllable.isEmpty }
-        var kept: [HomeItem] = []
         if !value {
-            let deviceSelection = offSelection(devices)
-            let groupSelection = offSelection(groups.map(HomeItem.lights))
-            devices = deviceSelection.toSwitch
-            groups = groupSelection.toSwitch.compactMap { if case .lights(let group) = $0 { return group } else { return nil } }
-            kept = deviceSelection.kept + groupSelection.kept
+            // `devices` was chosen before this wait, so one turned on during it stays on.
+            guard await latestKeepOn() else { return false }
+            devices = offSelection(devices).toSwitch
+            groups = groups.filter { !isKeptOn(.lights($0)) }
         }
         let targets = devices, lights = groups
         await BackgroundTime.finishing {
@@ -316,7 +317,7 @@ final class HomeContext: ObservableObject {
             }
             await devicesDone
         }
-        return kept
+        return true
     }
 
     /// A room's devices and speakers at the same time, except that an off reaches the plugs once the speakers
@@ -343,9 +344,11 @@ final class HomeContext: ObservableObject {
     }
 
     /// "Turn all off": one after another, the speakers late (a speaker's power change waits for its readback)
-    /// and the plugs, which may power them, last.
+    /// and the plugs, which may power them, last. One marked Keep on elsewhere since `items` were chosen stays on.
     func turnAllOff(_ items: [HomeItem]) async {
         let ordered = items.filter { !isPlug($0) } + items.filter(isPlug)
+        sync?.requestArrived()
+        guard await latestKeepOn() else { return }
         await BackgroundTime.finishing {
             for item in ordered where !Task.isCancelled { await self.setOn(item, false) }
         }

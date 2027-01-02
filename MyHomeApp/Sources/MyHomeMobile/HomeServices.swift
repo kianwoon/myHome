@@ -70,6 +70,7 @@ final class HomeServices {
                            stores: HomeSyncStores(favorites: favorites, keepOn: keepOn, assignments: assignments, scenes: sceneStore,
                                                   briturn: lights))
         }
+        context.sync = sync
         // Siri learns the scene names as phrase values.
         scenes.onNamesChanged = { MyHomeShortcuts.updateAppShortcutParameters() }
         sceneRuns = SceneRunModel(context: context)
@@ -107,6 +108,8 @@ final class HomeServices {
     /// itself as its tabs appear). The first call loads; later calls refresh
     /// unless `refresh` is false (a lookup that only needs names).
     func prepareForRequest(refresh: Bool = true) async {
+        // Siri runs without the app coming to the front, where it would sync.
+        if refresh { sync?.requestArrived() }
         await ready()
         if let loading = loading {
             await loading.value

@@ -21,11 +21,14 @@ extension DeviceController {
         KeepOn.select(items, key: { devices($0).map(keepOnKey).first(where: keepOn.contains) ?? "" }, keepOn: keepOn)
     }
 
-    /// The ids in `targets` this request must leave on. A device the caller named itself is never one.
-    func keptOnIDs(_ targets: [Device], for request: CommandRequest) -> Set<String> {
+    /// The ids in `targets` this request must leave on, by the latest list: only an off that has to follow it waits
+    /// for the sync. A device the caller named itself is never one.
+    func keptOnIDs(_ targets: [Device], for request: CommandRequest) async -> Set<String> {
         if case .single = request.resolution { return [] }
         guard !request.namesTargets else { return [] }
         let switchedOff = targets.filter { switchesOff(request.command, $0) }
+        guard !switchedOff.isEmpty else { return [] }
+        await sync?.latestForRequest()
         return Set(keepOnSelection(switchedOff, devices: { [$0] }).kept.map(\.id))
     }
 

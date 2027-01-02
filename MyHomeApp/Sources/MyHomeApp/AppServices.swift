@@ -68,6 +68,7 @@ final class AppServices {
         scenes = SceneStore(ledger: ledger, coding: controller.sharedSceneCoding)
         let syncStores = SceneSyncStores(scenes: scenes, controller: controller, ledger: ledger)
         sync = SyncConfig(info: Bundle.main.infoDictionary).map { HomeSyncEngine(config: $0, ledger: ledger, stores: syncStores) }
+        if let sync { syncStores.follow(sync) }
         assistant.scenes = scenes
         scheduler = SceneScheduler(store: scenes, executor: controller)
         // Siri learns scene names from the shortcut parameters.
@@ -229,9 +230,9 @@ final class AppServices {
         syncNow()
     }
 
-    /// Reads what the other devices changed, in the background. Also when the user starts to speak or opens "Turn
-    /// Room Off": the app may have been in front, or behind, for hours, and an off must know the latest Keep on list.
-    func syncNow() {
+    /// Reads what the other devices changed, in the background. A command or "Turn Room Off" asks for that itself
+    /// (`HomeSyncEngine.requestArrived`).
+    private func syncNow() {
         guard let sync else { return }
         Task { await sync.sync() }
     }
@@ -343,7 +344,6 @@ final class AppServices {
         followUpTurns = 0
         handsFreeSession = false
         responder.stop()
-        syncNow()
         hud.begin()
         speech.startListening(heldByUser: true)
     }
@@ -408,7 +408,6 @@ final class AppServices {
         disarmFollowUp()
         followUpTurns = 0
         responder.stop()
-        syncNow()
         let chime = AppSettings.wakeWordChime()
         if !chime.isEmpty { NSSound(named: NSSound.Name(chime))?.play() }
         startHandsFree(question: nil, source: "wake")

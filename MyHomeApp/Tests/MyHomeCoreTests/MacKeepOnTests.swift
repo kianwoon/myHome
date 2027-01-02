@@ -232,26 +232,133 @@ final class MacKeepOnTests: XCTestCase {
     }
 
     /// Brightness 0 switches a light off; on a fan it is only the lowest speed.
-    func testBrightnessZeroCountsAsAnOffForALight() {
+    func testBrightnessZeroCountsAsAnOffForALight() async {
         controller.keepOn = ["briturn:porch", "tuya:" + fan.id]
-        func ids(_ level: Int) -> Set<String> {
-            controller.keptOnIDs([lone, fan], for: CommandRequest(resolution: .set([lone, fan], scope: .all), command: .level(level), origin: .voice))
+        func ids(_ level: Int) async -> Set<String> {
+            await controller.keptOnIDs([lone, fan], for: CommandRequest(resolution: .set([lone, fan], scope: .all), command: .level(level), origin: .voice))
         }
-        XCTAssertEqual(ids(0), [lone.id])
-        XCTAssertEqual(ids(1), [])
+        let off = await ids(0), dimmed = await ids(1)
+        XCTAssertEqual(off, [lone.id])
+        XCTAssertEqual(dimmed, [])
+    }
+
+    // MARK: The list from the sync folder
+
+    /// The Mac's side of the sync on a real folder, as AppServices wires it.
+    private struct Synced {
+        static let fileName = "sync-test.json"
+        let folder: URL
+        let defaults: UserDefaults
+        let ledger: SyncLedger
+        let stores: SceneSyncStores
+        let engine: HomeSyncEngine
+        /// iCloud shows a file it has not brought here yet as a hidden placeholder beside it.
+        var placeholder: URL { folder.appendingPathComponent(".\(Self.fileName).icloud") }
+
+        /// What another device marked reaches the folder.
+        func mark(_ marks: [String: Bool]) throws {
+            let records = marks.mapValues { SyncRecord(value: $0, modifiedAt: Date(), deviceID: "phone") }
+            try SyncCodec.encode(SyncDocument(keepOn: records)).write(to: folder.appendingPathComponent(Self.fileName))
+        }
+    }
+
+    private func makeSynced(chosen: Bool = true, known: [String] = [], requestWait: TimeInterval = 60) throws -> Synced {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("MacKeepOnTests-\(UUID())")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "MacKeepOnTests-\(UUID())"))
+        if chosen {
+            defaults.set(try folder.bookmarkData(), forKey: HomeSyncEngine.bookmarkKey)
+            defaults.set(folder.lastPathComponent, forKey: HomeSyncEngine.folderNameKey)
+        }
+        let ledger = SyncLedger(defaults: defaults)
+        for key in known { ledger.noteKeepOn(key, on: true) }
+        let stores = SceneSyncStores(scenes: SceneStore(defaults: defaults, ledger: ledger), controller: controller, ledger: ledger)
+        let config = try XCTUnwrap(SyncConfig(info: [SyncConfig.fileNameKey: Synced.fileName, SyncConfig.debounceKey: 3600.0,
+                                                     SyncConfig.requestWaitKey: requestWait, SyncConfig.retryKey: 0.01]))
+        let engine = HomeSyncEngine(config: config, ledger: ledger, stores: stores, defaults: defaults)
+        stores.follow(engine)
+        return Synced(folder: folder, defaults: defaults, ledger: ledger, stores: stores, engine: engine)
     }
 
     /// The list counts from launch, follows each sync, and is never reported as the Mac's own.
-    func testTheListComesFromTheSync() throws {
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "MacKeepOnTests-\(UUID())"))
-        let ledger = SyncLedger(defaults: defaults)
-        ledger.noteKeepOn("tuya:a", on: true)
-        let stores = SceneSyncStores(scenes: SceneStore(defaults: defaults, ledger: ledger), controller: controller, ledger: ledger)
+    func testTheListComesFromTheSync() async throws {
+        let synced = try makeSynced(known: ["tuya:a"])
         XCTAssertEqual(controller.keepOn, ["tuya:a"])
-        let at = Date()
-        stores.applySynced(SyncDocument(keepOn: ["tuya:a": SyncRecord(value: false, modifiedAt: at, deviceID: "phone"),
-                                                 "tuya:b": SyncRecord(value: true, modifiedAt: at, deviceID: "phone")]))
+        try synced.mark(["tuya:a": false, "tuya:b": true])
+        await synced.engine.sync()
         XCTAssertEqual(controller.keepOn, ["tuya:b"])
-        XCTAssertEqual(stores.syncState().keepOn, [])
+        XCTAssertEqual(synced.stores.syncState().keepOn, [])
+    }
+
+    /// The Mac can't clear the list itself, so it only counts while a folder is chosen. The ledger keeps the marks.
+    func testTheListCountsOnlyWhileAFolderIsChosen() async throws {
+        let synced = try makeSynced(known: ["tuya:a"])
+        synced.engine.stopSyncing()
+        XCTAssertEqual(controller.keepOn, [])
+        XCTAssertEqual(synced.ledger.document.liveKeepOn, ["tuya:a"])
+        synced.engine.chooseFolder(.success(synced.folder))
+        XCTAssertEqual(controller.keepOn, ["tuya:a"])
+        await synced.engine.sync()
+        XCTAssertEqual(controller.keepOn, ["tuya:a"])
+
+        _ = try makeSynced(chosen: false, known: ["tuya:a"])
+        XCTAssertEqual(controller.keepOn, [], "launched with no folder")
+    }
+
+    /// Marked on the phone after the Mac's last sync, then a command here.
+    func testATypedOffKnowsAMarkMadeSinceTheLastSync() async throws {
+        controller.keepOn = []
+        let synced = try makeSynced()
+        try synced.mark(["tuya:" + router.id: true])
+        let reply = await AssistantCoordinator(controller: controller).handle("turn off everything in the study", origin: .text)
+        XCTAssertEqual(bridge.written, [fan.id])
+        XCTAssertTrue(reply.text.contains("Internet is set to Keep on"), reply.text)
+    }
+
+    /// The yes may come long after the question.
+    func testAYesKnowsAMarkMadeSinceTheQuestion() async throws {
+        controller.keepOn = []
+        controller.config.confirmationDeviceThreshold = 1
+        let synced = try makeSynced()
+        let assistant = AssistantCoordinator(controller: controller)
+        let asked = await assistant.handle("turn off everything in the study", origin: .text)
+        XCTAssertEqual(asked.kind, .needsConfirmation)
+        try synced.mark(["tuya:" + router.id: true])
+        _ = await assistant.confirmPending()
+        XCTAssertEqual(bridge.written, [fan.id])
+    }
+
+    func testAnOffWaitsForANewerFileStillOnItsWay() async throws {
+        controller.keepOn = []
+        let synced = try makeSynced()
+        try Data().write(to: synced.placeholder)
+        let assistant = AssistantCoordinator(controller: controller)
+        async let reply = assistant.handle("turn off everything in the study", origin: .text)
+        while synced.engine.failure != .waitingForICloud { await Task.yield() }
+        try synced.mark(["tuya:" + router.id: true])
+        try FileManager.default.removeItem(at: synced.placeholder)
+        _ = await reply
+        XCTAssertEqual(bridge.written, [fan.id])
+    }
+
+    /// iCloud gives nothing: the off goes by the list as last known.
+    func testAnOffStopsWaitingForAListThatNeverComes() async throws {
+        let synced = try makeSynced(known: ["tuya:" + router.id], requestWait: 0.1)
+        try Data().write(to: synced.placeholder)
+        _ = await AssistantCoordinator(controller: controller).handle("turn off everything in the study", origin: .text)
+        XCTAssertEqual(synced.engine.failure, .waitingForICloud)
+        XCTAssertEqual(bridge.written, [fan.id])
+    }
+
+    func testACommandThatNeedsNoListNeverWaits() async throws {
+        let synced = try makeSynced(known: ["tuya:" + router.id])
+        try Data().write(to: synced.placeholder)
+        let assistant = AssistantCoordinator(controller: controller), started = Date()
+        _ = await assistant.handle("turn off internet", origin: .text)
+        _ = await assistant.handle("turn on everything in the study", origin: .text)
+        XCTAssertEqual(bridge.written, [router.id, fan.id])
+        XCTAssertLessThan(Date().timeIntervalSince(started), 30)
+        synced.engine.stopSyncing() // Ends the read still waiting.
     }
 }

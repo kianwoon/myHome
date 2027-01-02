@@ -19,8 +19,11 @@ private final class ScenesOnly: SyncStores {
 final class HomeSyncEngineTests: XCTestCase {
     private var folder: URL!
     // A quiet time longer than the test: only the rounds awaited here run.
-    private let info: [String: Any] = [SyncConfig.fileNameKey: "sync-test.json", SyncConfig.debounceKey: 3600.0]
+    private let info: [String: Any] = [SyncConfig.fileNameKey: "sync-test.json", SyncConfig.debounceKey: 3600.0,
+                                       SyncConfig.requestWaitKey: 60.0, SyncConfig.retryKey: 0.01]
     private var file: URL { folder.appendingPathComponent("sync-test.json") }
+    /// What iCloud shows beside the file while a newer one is on its way.
+    private var placeholder: URL { folder.appendingPathComponent(".sync-test.json.icloud") }
 
     override func setUpWithError() throws {
         folder = FileManager.default.temporaryDirectory.appendingPathComponent("HomeSyncEngineTests-\(UUID())")
@@ -29,14 +32,22 @@ final class HomeSyncEngineTests: XCTestCase {
 
     override func tearDown() { try? FileManager.default.removeItem(at: folder) }
 
-    private func makeDevice() throws -> (engine: HomeSyncEngine, ledger: SyncLedger, stores: ScenesOnly) {
+    private func makeDevice(requestWait: TimeInterval = 60) throws -> (engine: HomeSyncEngine, ledger: SyncLedger, stores: ScenesOnly) {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "HomeSyncEngineTests-\(UUID())"))
+        // What chooseFolder saves; set directly so each round is awaited here.
+        defaults.set(try folder.bookmarkData(), forKey: HomeSyncEngine.bookmarkKey)
+        defaults.set(folder.lastPathComponent, forKey: HomeSyncEngine.folderNameKey)
         let ledger = SyncLedger(defaults: defaults)
         let stores = ScenesOnly()
-        let engine = HomeSyncEngine(config: try XCTUnwrap(SyncConfig(info: info)), ledger: ledger, stores: stores, defaults: defaults)
-        // The bookmark is what chooseFolder saves; set directly so each round is awaited here.
-        defaults.set(try folder.bookmarkData(), forKey: HomeSyncEngine.bookmarkKey)
-        return (engine, ledger, stores)
+        let config = try XCTUnwrap(SyncConfig(info: info.merging([SyncConfig.requestWaitKey: requestWait]) { $1 }))
+        return (HomeSyncEngine(config: config, ledger: ledger, stores: stores, defaults: defaults), ledger, stores)
+    }
+
+    /// Another device's change: one new scene in the file.
+    private func writeRemoteScene() throws -> [String: Data] {
+        let id = UUID().uuidString, scene = Data(#"{"name":"new"}"#.utf8)
+        try SyncCodec.encode(SyncDocument(scenes: [id: SyncRecord(value: scene, modifiedAt: Date(), deviceID: "phone")])).write(to: file)
+        return [id: scene]
     }
 
     func testARecordedEditBeatsAnOlderOneAndAnUnrecordedCopy() async throws {
@@ -106,9 +117,63 @@ final class HomeSyncEngineTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: file), Data("not a sync file".utf8))
     }
 
-    func testConfigNeedsBothKeys() {
+    /// Starts a sync and returns while its round is reading the file.
+    private func startSyncing(_ engine: HomeSyncEngine) async -> Task<Void, Never> {
+        let running = Task { await engine.sync() }
+        while !engine.isSyncing { await Task.yield() }
+        return running
+    }
+
+    func testACallDuringARoundReturnsWithWhatTheFileHeldWhenItWasMade() async throws {
+        let mac = try makeDevice()
+        let running = await startSyncing(mac.engine)
+        let scenes = try writeRemoteScene()
+        await mac.engine.sync()
+        XCTAssertEqual(mac.stores.scenes, scenes)
+        XCTAssertFalse(mac.engine.isSyncing)
+        await running.value
+    }
+
+    func testStoppingDuringARoundTakesNothingMoreFromTheFolder() async throws {
+        _ = try writeRemoteScene()
+        let mac = try makeDevice()
+        let running = await startSyncing(mac.engine)
+        mac.engine.stopSyncing()
+        await running.value
+        XCTAssertEqual(mac.stores.scenes, [:])
+        XCTAssertNil(mac.engine.lastSynced)
+        XCTAssertFalse(mac.engine.isSyncing)
+    }
+
+    func testARequestGetsTheNewerFileStillOnItsWay() async throws {
+        try Data().write(to: placeholder)
+        let mac = try makeDevice()
+        mac.engine.requestArrived()
+        while mac.engine.failure != .waitingForICloud { await Task.yield() }
+        let scenes = try writeRemoteScene()
+        try FileManager.default.removeItem(at: placeholder)
+        await mac.engine.latestForRequest()
+        XCTAssertEqual(mac.stores.scenes, scenes)
+        XCTAssertNil(mac.engine.failure)
+    }
+
+    /// The test would take a minute if the limit did not count, and never end if nothing ended the wait.
+    func testARequestStopsWaitingForAFileThatNeverComes() async throws {
+        try Data().write(to: placeholder)
+        let mac = try makeDevice(requestWait: 0.1)
+        let started = Date()
+        mac.engine.requestArrived()
+        await mac.engine.latestForRequest()
+        XCTAssertLessThan(Date().timeIntervalSince(started), 30)
+        XCTAssertEqual(mac.engine.failure, .waitingForICloud)
+        XCTAssertEqual(mac.stores.scenes, [:])
+    }
+
+    func testConfigNeedsEveryKey() {
+        XCTAssertNotNil(SyncConfig(info: info))
         XCTAssertNil(SyncConfig(info: nil))
-        XCTAssertNil(SyncConfig(info: [SyncConfig.fileNameKey: "a.json"]))
-        XCTAssertNil(SyncConfig(info: [SyncConfig.fileNameKey: "", SyncConfig.debounceKey: 1]))
+        for key in info.keys { XCTAssertNil(SyncConfig(info: info.filter { $0.key != key }), key) }
+        XCTAssertNil(SyncConfig(info: info.merging([SyncConfig.fileNameKey: ""]) { $1 }))
+        XCTAssertNil(SyncConfig(info: info.merging([SyncConfig.requestWaitKey: -1]) { $1 }))
     }
 }

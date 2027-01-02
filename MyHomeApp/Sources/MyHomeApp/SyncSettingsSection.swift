@@ -8,9 +8,16 @@ import UniformTypeIdentifiers
 struct SyncSettingsSection: View {
     @ObservedObject var engine: HomeSyncEngine
     @State private var picking = false
+    @State private var confirmingStop = false
 
     /// Info.plist: the words per HomeSyncEngine.Failure.
     private static let errorTextsKey = "MyHomeSyncErrorTexts"
+
+    /// The names of what this Mac leaves on because of the synced Keep on list, and no longer will without it.
+    private var keptOn: [String] {
+        let controller = AppServices.shared.controller, store = controller.store
+        return controller.keepOnSelection(HomeLayout.app.entries(store.homeDevices), devices: \.members).kept.map { store.title(for: $0) }
+    }
 
     var body: some View {
         Section {
@@ -22,7 +29,14 @@ struct SyncSettingsSection: View {
                         .disabled(engine.isSyncing)
                     Button("Choose a different folder") { picking = true }
                     Spacer()
-                    Button("Stop syncing", role: .destructive) { engine.stopSyncing() }
+                    Button("Stop syncing", role: .destructive) {
+                        if keptOn.isEmpty { engine.stopSyncing() } else { confirmingStop = true }
+                    }
+                    .confirmationDialog("Stop syncing?", isPresented: $confirmingStop) {
+                        Button("Stop Syncing", role: .destructive) { engine.stopSyncing() }
+                    } message: {
+                        Text("A room off or an off for everything on this Mac will no longer leave these on: \(ListFormatter.localizedString(byJoining: keptOn)). Choosing the folder again brings Keep on back.")
+                    }
                 }
             } else {
                 Button("Choose iCloud Drive folder", systemImage: "folder") { picking = true }
@@ -31,7 +45,7 @@ struct SyncSettingsSection: View {
         } header: {
             Text("Sync")
         } footer: {
-            SettingsFootnote("Pick the same folder on your iPhone, iPad and Mac. The Mac shares scenes and follows the Keep on list.")
+            SettingsFootnote("Pick the same folder on your iPhone, iPad and Mac. The Mac shares scenes and follows the Keep on list while it syncs.")
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { engine.chooseFolder($0) }
     }
