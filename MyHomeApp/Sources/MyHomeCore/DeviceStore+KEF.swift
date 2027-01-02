@@ -287,12 +287,12 @@ extension DeviceStore {
         guard sent else { return .superseded }
 
         try? await Task.sleep(nanoseconds: UInt64(kef.config.readbackDelay * 1_000_000_000))
-        // Power transitions are slow on this speaker: poll (bounded) until the readback matches.
-        let isPower = action.control == .power
-        let deadline = Date().addingTimeInterval(isPower ? kef.config.powerSettleTimeout : 0)
+        // Power transitions are slow on this speaker (an input chosen in standby is one too): poll (bounded) until the readback matches.
         do {
             var state = try await gate.run { try await client.fetchState() }
-            while isPower, action.matches(state) != true, Date() < deadline, kef.readings[id]?.generation == generation {
+            let changesPower = action.control == .power || (action.control == .input && state.power == .standby)
+            let deadline = Date().addingTimeInterval(changesPower ? kef.config.powerSettleTimeout : 0)
+            while changesPower, action.matches(state) != true, Date() < deadline, kef.readings[id]?.generation == generation {
                 try? await Task.sleep(nanoseconds: UInt64(kef.config.powerSettleInterval * 1_000_000_000))
                 state = try await gate.run { try await client.fetchState() }
             }

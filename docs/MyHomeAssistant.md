@@ -288,7 +288,7 @@ Cast speakers are `DeviceStore` records (`cast:<id>`, `Device.ip` empty). The co
 
 ## Speakers (KEF LS50 Wireless II)
 
-KEF speakers are native `DeviceStore` records (`kef:<mac>`, `Device.ip` empty so no Tuya/Briturn path claims them). The controller gains `volume`, `mute` and `input` capabilities; `CapabilityMap` plans them as `WritePlan.kef`, `DeviceStore.kefWrite` sends and does one readback, and `compare` verifies against the published reading. Volume/mute/input are refused in standby. Speech: "set KEF volume to 30 percent", "mute the speakers", "switch KEF to TV", "what volume are the speakers at?". Details: [KEF.md](KEF.md).
+KEF speakers are native `DeviceStore` records (`kef:<mac>`, `Device.ip` empty so no Tuya/Briturn path claims them). The controller gains `volume`, `mute` and `input` capabilities; `CapabilityMap` plans them as `WritePlan.kef`, `DeviceStore.kefWrite` sends and does one readback, and `compare` verifies against the published reading. Volume and mute are refused in standby; an input wakes the speaker on it. Speech: "set KEF volume to 30 percent", "mute the speakers", "switch KEF to TV", "what volume are the speakers at?". Details: [KEF.md](KEF.md).
 
 ## Using it
 

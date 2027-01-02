@@ -273,10 +273,6 @@ public final class DeviceController: ObservableObject {
         // dashboard, the write is attempted and its real outcome reported.
         if store.isKEF(device) {
             if store.reachability(for: device) == .offline { return .denied(.denied("is offline (the speaker did not answer)")) }
-            // A stale reading is refreshed by the pre-check; kefWrite re-enforces standby on the fresh one.
-            if command.capability != .power, store.kefFreshness(for: device) == .fresh, store.kefPower(for: device) != true {
-                return .denied(.denied(store.kefPower(for: device) == false ? "is in standby; turn it on first" : "power state is unknown"))
-            }
         }
         if store.isCast(device), store.reachability(for: device) == .offline {
             return .denied(.denied("is offline (the speaker did not answer)"))
@@ -292,6 +288,10 @@ public final class DeviceController: ObservableObject {
         }
         switch CapabilityMap.plan(command, for: profile(for: device)) {
         case .success(let plan):
+            // A stale reading is refreshed by the pre-check; kefWrite re-enforces standby on the fresh one.
+            if case .kef(let action) = plan, action.requiresActive, store.kefFreshness(for: device) == .fresh, store.kefPower(for: device) != true {
+                return .denied(.denied(store.kefPower(for: device) == false ? "is in standby; turn it on first" : "power state is unknown"))
+            }
             return .allowed(plan)
         case .failure(let rejection):
             return .denied(.unsupported(Self.describe(rejection)))

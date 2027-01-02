@@ -47,7 +47,12 @@ final class FakeKEFSpeaker: KEFClientProtocol, @unchecked Sendable {
     }
     func setVolume(_ percent: Int) async throws { try write("volume:\(percent)") { state.volume = percent } }
     func setMuted(_ muted: Bool) async throws { try write("mute:\(muted)") { state.muted = muted } }
-    func setInput(_ input: KEFInput) async throws { try write("input:\(input.wireValue)") { state.input = input } }
+    /// Wakes the speaker, as the real one does.
+    func setInput(_ input: KEFInput) async throws {
+        let before = state.power
+        try write("input:\(input.wireValue)") { state.input = input; state.power = .active }
+        lock.lock(); lagPower = before; lock.unlock()
+    }
 }
 
 @MainActor
@@ -162,14 +167,14 @@ final class KEFStoreTests: XCTestCase {
         XCTAssertEqual(store.kefState(for: device)?.volume, 20)
     }
 
-    func testStandbyRefusesVolumeMuteInputWithoutWaking() async {
+    func testStandbyRefusesVolumeAndMuteWithoutWaking() async {
         speaker.state.power = .standby
         await store.refreshKEF(device.id, manual: true)
-        for action in [KEFAction.volume(10), .mute(true), .input(.tv)] {
+        for action in [KEFAction.volume(10), .mute(true)] {
             let outcome = await store.kefWrite(device, action)
             XCTAssertEqual(outcome, .failed(.standbyBlocksWrite))
         }
-        XCTAssertFalse(speaker.calls.contains { $0.hasPrefix("input") || $0.hasPrefix("volume") || $0.hasPrefix("mute") })
+        XCTAssertFalse(speaker.calls.contains { $0.hasPrefix("volume") || $0.hasPrefix("mute") })
         XCTAssertEqual(speaker.state.power, .standby)
         if case .confirmed = await store.kefWrite(device, .power(true)) {} else { XCTFail("power on is allowed from standby") }
     }
@@ -184,6 +189,43 @@ final class KEFStoreTests: XCTestCase {
         let outcome = await store.kefWrite(device, .power(true))
         if case .confirmed = outcome {} else { XCTFail("\(outcome)") }
         XCTAssertEqual(store.kefPower(for: device), true)
+    }
+
+    /// Real speaker, 2027-01-02: the input reads back at once, the power state about six seconds later.
+    func testInputFromStandbyWakesTheSpeakerAndWaitsUntilItIsOn() async {
+        var config = KEFConfig.defaults
+        config.readbackDelay = 0.01; config.powerSettleInterval = 0.05; config.powerSettleTimeout = 2
+        store.setKEFConfigForTest(config)
+        speaker.state.power = .standby
+        await store.refreshKEF(device.id, manual: true)
+        speaker.lagPowerReadsBy = 3
+        let outcome = await store.kefWrite(device, .input(.analog))
+        XCTAssertEqual(outcome, .confirmed(speaker.state))
+        XCTAssertEqual(store.kefPower(for: device), true)
+        XCTAssertEqual(store.kefState(for: device)?.input, .analog)
+        XCTAssertEqual(speaker.calls.filter { $0 != "read" }, ["input:analog"], "one write, no separate power-on")
+    }
+
+    /// The speaker went to standby by itself after the last poll.
+    func testInputWaitsForTheWakeWhenTheLastReadingStillSaidOn() async {
+        var config = KEFConfig.defaults
+        config.readbackDelay = 0.01; config.powerSettleInterval = 0.05; config.powerSettleTimeout = 2
+        store.setKEFConfigForTest(config)
+        speaker.state.power = .standby
+        speaker.lagPowerReadsBy = 3
+        XCTAssertEqual(store.kefPower(for: device), true)
+        let outcome = await store.kefWrite(device, .input(.analog))
+        XCTAssertEqual(outcome, .confirmed(speaker.state))
+    }
+
+    func testInputIsNotConfirmedWhileTheSpeakerStaysInStandby() async {
+        var config = KEFConfig.defaults
+        config.readbackDelay = 0.01; config.powerSettleInterval = 0.05; config.powerSettleTimeout = 0.1
+        store.setKEFConfigForTest(config)
+        speaker.state.power = .standby
+        await store.refreshKEF(device.id, manual: true)
+        speaker.lagPowerReadsBy = .max
+        guard case .mismatch = await store.kefWrite(device, .input(.analog)) else { return XCTFail("still in standby") }
     }
 
     func testVolumeLimitIsEnforcedNotScaled() async {

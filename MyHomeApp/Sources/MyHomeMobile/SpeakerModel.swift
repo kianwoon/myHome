@@ -5,7 +5,7 @@ import KEFControl
 /// refresh path and ordered writes with readback. A port of the desktop's
 /// DeviceStore+KEF on the shared KEFControl target; the guards are the same
 /// (serial gate per speaker, last-intent-wins volume, reads older than a
-/// newer write dropped, standby blocks volume/mute/input, bounded power
+/// newer write dropped, standby blocks volume/mute, bounded power
 /// settle, back-off, Bonjour rediscovery when a saved address goes quiet).
 @MainActor
 final class SpeakerModel: ObservableObject {
@@ -330,12 +330,12 @@ final class SpeakerModel: ObservableObject {
         guard sent else { return .superseded }
 
         try? await Task.sleep(nanoseconds: UInt64(config.readbackDelay * 1_000_000_000))
-        // Power transitions are slow on this speaker: poll (bounded) until the readback matches.
-        let isPower = action.control == .power
-        let deadline = Date().addingTimeInterval(isPower ? config.powerSettleTimeout : 0)
+        // Power transitions are slow on this speaker (an input chosen in standby is one too): poll (bounded) until the readback matches.
         do {
             var state = try await gate.run { try await client.fetchState() }
-            while isPower, action.matches(state) != true, Date() < deadline, readings[id]?.generation == generation {
+            let changesPower = action.control == .power || (action.control == .input && state.power == .standby)
+            let deadline = Date().addingTimeInterval(changesPower ? config.powerSettleTimeout : 0)
+            while changesPower, action.matches(state) != true, Date() < deadline, readings[id]?.generation == generation {
                 try? await Task.sleep(nanoseconds: UInt64(config.powerSettleInterval * 1_000_000_000))
                 state = try await gate.run { try await client.fetchState() }
             }

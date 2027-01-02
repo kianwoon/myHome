@@ -135,10 +135,12 @@ public enum KEFAction: Equatable, Hashable, Sendable {
         }
     }
 
-    /// Volume, mute and input never run in standby (a source write would wake it).
+    /// Volume and mute need the speaker on. An input is written in standby too: that write wakes the speaker on it.
     public var requiresActive: Bool {
-        if case .power = self { return false }
-        return true
+        switch self {
+        case .power, .input: return false
+        case .volume, .mute: return true
+        }
     }
 
     /// Does a reading show this action's value? nil = the field is missing (cannot tell).
@@ -152,7 +154,9 @@ public enum KEFAction: Equatable, Hashable, Sendable {
             }
         case .volume(let value): return state.volume.map { $0 == value }
         case .mute(let value): return state.muted.map { $0 == value }
-        case .input(let value): return state.input.map { $0 == value }
+        case .input(let value):
+            // A waking speaker reports the new input several seconds before it is on.
+            return state.power == .standby ? false : state.input.map { $0 == value }
         }
     }
 }

@@ -203,10 +203,10 @@ final class SceneRunnerTests: XCTestCase {
     }
 }
 
-/// The headline scenario: a speaker in standby is switched on, THEN its input is changed.
+/// Scenes on a KEF speaker that starts in standby.
 @MainActor
 final class SceneSpeakerTests: XCTestCase {
-    func testSpeakerPowerOnThenInputRunsInOrderFromStandby() async {
+    private func standbySpeaker() async -> (controller: DeviceController, device: Device, speaker: FakeKEFSpeaker) {
         let defaults = UserDefaults(suiteName: "SceneSpeakerTests-\(UUID())")!
         let store = DeviceStore(bridge: NullKEFBridge(), defaults: defaults)
         let speaker = FakeKEFSpeaker(state: KEFState(power: .standby, volume: 20, muted: false, input: .wifi, maxVolume: 60))
@@ -218,7 +218,21 @@ final class SceneSpeakerTests: XCTestCase {
         let device = store.kefSpeakerDevices[0]
         await store.refreshKEF(device.id)
         let controller = DeviceController(store: store, config: ControlConfig(verifyTimeout: 1, confirmationDeviceThreshold: 10, settleInterval: 0.1))
+        return (controller, device, speaker)
+    }
 
+    /// The "Working" scene: the speaker's plug comes on, it starts up in standby, and its only step is the input.
+    func testInputStepAloneWakesASpeakerInStandby() async {
+        let (controller, device, speaker) = await standbySpeaker()
+        let scene = HomeScene(name: "Working", steps: [SceneStep(deviceId: device.id, action: .input("analog"))])
+        let result = await SceneRunner(controller: controller).run(scene, origin: .voice)
+        XCTAssertTrue(result.allConfirmed, result.detailText)
+        XCTAssertEqual(speaker.state.power, .active)
+        XCTAssertEqual(speaker.calls.filter { $0 != "read" }, ["input:analog"])
+    }
+
+    func testSpeakerPowerOnThenInputRunsInOrderFromStandby() async {
+        let (controller, device, speaker) = await standbySpeaker()
         let options = controller.sceneOptions(for: device)
         XCTAssertEqual(options.inputs.map(\.label), KEFInput.selectable.map(\.label))
         let scene = HomeScene(name: "Study", steps: [SceneStep(deviceId: device.id, action: .power(true)),

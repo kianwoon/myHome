@@ -18,13 +18,14 @@ Request/response shapes below come from **open-source reference clients** (pykef
 | Identity | `settings:/releasetext` (`<MODEL>_<fw>`; `modelName` is a hardware code like `SP4025`, so the model comes from releasetext), `settings:/system/primaryMacAddress` | `string_` |
 | Volume ceiling | `settings:/kef/host/maximumVolume` | `i32_`, optional |
 
-Because waking is a *source write*, MyHome refuses volume/mute/input while the speaker is in standby (in the store, not only the UI) so nothing wakes it silently.
+Waking is a *source write*, so choosing an input in standby wakes the speaker on that input: one write, no `powerOn` first. Scenes and the assistant do that; the input pickers on screen stay disabled in standby. MyHome still refuses volume and mute in standby (in the store, not only the UI).
 
 ## Hardware findings (LS50 Wireless II, firmware 420.390…, qualified 2026-11-07)
 
 * Mute write/readback, volume write/readback and input write/readback all work, unauthenticated, via the endpoints above. Mute does not change volume.
 * **Volume is per input**: each source remembers its own level (observed 8, 30 and 95 on different inputs). Switching input changes the reported volume.
 * **Power is slow and asymmetric**: after `standby`, `physicalSource` flips at once but `speakerStatus` stays `powerOn` for several seconds; `powerOn` takes 3–6 s to show. MyHome derives standby from `physicalSource == standby`, treats `powerOn` as a wake marker (not an input), and polls power readback up to `KEFConfig.powerSettleTimeout` (12 s). A wake sent while the speaker is still entering standby was ignored in one run; re-sending after it settled worked.
+* **An input write wakes the speaker** (2027-01-02): `analog` written in standby showed in `physicalSource` at once and as `speakerStatus` `powerOn` after about 6 s, with the volume unchanged. After its mains power comes back the speaker starts up in standby.
 * State is readable in standby. The speaker also has a `networkStandby` power target (`powermanager:target`).
 
 ## Setup
