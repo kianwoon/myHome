@@ -20,6 +20,8 @@ final class SpeakerModel: ObservableObject {
     private let discover: @Sendable () async -> [KEFDiscoveredSpeaker]
     private var gates: [String: KEFSerialGate] = [:]
     private var volumeTokens: [String: Int] = [:]
+    /// The newest input write (its generation) on each speaker, until that write has ended.
+    private var inputWrites: [String: Int] = [:]
     private var rediscovery: Task<[KEFDiscoveredSpeaker], Never>?
     private var lastRediscovery: Date?
     private var inFlight: Set<String> = []
@@ -307,13 +309,22 @@ final class SpeakerModel: ObservableObject {
         do { client = try makeClient(record.address) } catch { return .failed((error as? KEFError) ?? .invalidAddress) }
         let gate = gates[id] ?? KEFSerialGate()
 
+        if action == .power(true), inputWrites[id] != nil {
+            guard await inputWriteEnded(id) else { return .superseded }
+            reading = readings[id] ?? reading
+        }
+
         var token = 0
         if case .volume = action { token = (volumeTokens[id] ?? 0) + 1; volumeTokens[id] = token }
         reading.generation += 1
         reading.pending.insert(action.control)
         readings[id] = reading
         let generation = reading.generation
-        defer { readings[id]?.pending.remove(action.control) }
+        if action.control == .input { inputWrites[id] = generation }
+        defer {
+            readings[id]?.pending.remove(action.control)
+            if inputWrites[id] == generation { inputWrites[id] = nil }
+        }
 
         let sent: Bool
         do {
@@ -347,6 +358,20 @@ final class SpeakerModel: ObservableObject {
         } catch {
             return .unconfirmed((error as? KEFError)?.message ?? String(localized: "speaker.note.unconfirmed"))
         }
+    }
+
+    /// Holds an "on" while an input write is under way: that write may be waking the speaker, and a power write
+    /// would take it off the input. False when a newer write replaced the "on". (On the Mac every write to a
+    /// device already waits for the one before it.)
+    private func inputWriteEnded(_ id: String) async -> Bool {
+        let asked = readings[id]?.generation
+        readings[id]?.pending.insert(.power)
+        defer { readings[id]?.pending.remove(.power) }
+        while inputWrites[id] != nil {
+            do { try await Task.sleep(nanoseconds: UInt64(config.readbackDelay * 1_000_000_000)) } catch { return false }
+            if readings[id]?.generation != asked { return false }
+        }
+        return true
     }
 
     nonisolated private static func perform(_ action: KEFAction, client: any KEFClientProtocol) async throws {

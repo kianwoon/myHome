@@ -40,8 +40,10 @@ final class FakeKEFSpeaker: KEFClientProtocol, @unchecked Sendable {
         if let writeFailure { throw writeFailure }
         if !ignoreWrites { apply() }
     }
+    /// Sends nothing to a speaker that is on and reports it, as `KEFClient` does.
     func setPower(_ on: Bool) async throws {
         let before = state.power
+        if on, before == .active, lagPowerReadsBy == 0 || lagPower == nil || lagPower == .active { return }
         try write("power:\(on)") { state.power = on ? .active : .standby }
         lock.lock(); lagPower = before; lock.unlock()
     }

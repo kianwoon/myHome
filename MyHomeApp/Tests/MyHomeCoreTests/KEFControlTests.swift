@@ -106,6 +106,24 @@ final class KEFControlTests: XCTestCase {
         XCTAssertEqual(on.outcomes.first?.status, .confirmed)
     }
 
+    /// Real speaker, 2027-01-02: a power-on written while it was waking on AUX took it off AUX for about seven seconds.
+    func testPowerOnWaitsForAnInputThatIsWakingTheSpeaker() async {
+        var config = KEFConfig.defaults
+        config.readbackDelay = 0.01; config.powerSettleInterval = 0.05; config.powerSettleTimeout = 2
+        store.setKEFConfigForTest(config)
+        speaker.state.power = .standby
+        await store.refreshKEF(kefDevice.id, manual: true)
+        speaker.lagPowerReadsBy = 6
+        let input = Task { @MainActor in await self.controller.perform(.input("analog"), on: DeviceQuery(text: "kef"), origin: .text) }
+        for _ in 0..<200 where !speaker.calls.contains("input:analog") { try? await Task.sleep(nanoseconds: 5_000_000) }
+        XCTAssertGreaterThan(speaker.lagPowerReadsBy, 0, "still waking")
+        let on = await controller.perform(.power(true), on: DeviceQuery(text: "kef"), origin: .text)
+        let first = await input.value
+        XCTAssertEqual(first.outcomes.first?.status, .confirmed)
+        XCTAssertEqual(on.outcomes.first?.status, .confirmed)
+        XCTAssertEqual(speaker.calls.filter { $0 != "read" }, ["input:analog"])
+    }
+
     func testIgnoredWriteIsNotConfirmed() async {
         speaker.ignoreWrites = true
         let result = await controller.perform(.volume(35), on: DeviceQuery(text: "kef"), origin: .text)
@@ -125,6 +143,7 @@ final class KEFControlTests: XCTestCase {
         await store.refreshKEF(kefDevice.id, manual: true)
         XCTAssertEqual(store.reachability(for: kefDevice), .offline)
         speaker.readFailure = nil
+        speaker.state.power = .standby
         let result = await controller.perform(.power(true), on: DeviceQuery(text: "kef"), origin: .text)
         if case .denied? = result.outcomes.first?.status { XCTFail("denied: \(String(describing: result.outcomes.first?.status))") }
         XCTAssertFalse(speaker.calls.filter { $0 != "read" }.isEmpty)
