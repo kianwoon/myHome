@@ -126,6 +126,8 @@ extension GlowTheme {
             let spacing: Double
             /// Opacity of the pill while nothing is on to turn off.
             let disabledOpacity: Double
+            /// Tuya product categories that can power another device: switched off after the speakers.
+            let plugCategories: [String]
         }
 
         /// The glass card that stands in for Favorites until something is pinned (docs/ios27-option-a).

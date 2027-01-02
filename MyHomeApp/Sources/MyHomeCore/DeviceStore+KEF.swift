@@ -31,6 +31,13 @@ extension DeviceStore {
         }
     }
 
+    /// An off for several devices, split into the rounds to run one after another: a speaker may get its power
+    /// from one of the plugs, so with a speaker among them the plugs come last.
+    public func offRounds<Item>(_ items: [Item], device: (Item) -> Device?) -> [[Item]] {
+        guard items.contains(where: { device($0).map(isKEF) == true }) else { return [items] }
+        return [items.filter { device($0)?.kind != .plug }, items.filter { device($0)?.kind == .plug }]
+    }
+
     public var kefConfig: KEFConfig { kef.config }
 
     /// Highest volume the UI/commands may use for this speaker.

@@ -42,11 +42,11 @@ extension DeviceModel {
     var ownLightIsUnknown: Bool { ownLightDp != nil && lightIsOn == nil }
 
     /// Switches off the device's own light, then its power, each unless it is live off: one with no
-    /// current reading may well be on.
+    /// current reading may well be on. Cancelled in between (the app's background time is over), the power is left.
     func setAllOff() async {
         guard !blocksPower else { return }
         if lightIsOn != false, let ownLightDp { await set(dpId: ownLightDp, value: .bool(false)) }
-        if isOn != false { await setPower(false) }
+        if isOn != false, !Task.isCancelled { await setPower(false) }
     }
 
     /// Flips a live value; with no live value there is nothing to flip (R4: an unconfirmed device

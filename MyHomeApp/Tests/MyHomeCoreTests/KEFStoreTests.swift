@@ -86,6 +86,19 @@ final class KEFStoreTests: XCTestCase {
         XCTAssertEqual(device.ip, "", "KEF must never look like a Tuya/Briturn addressed device")
     }
 
+    /// A speaker being turned on, or woken on an input, still reads as standby.
+    func testARoomOffIncludesASpeakerThatMayBeWaking() async {
+        XCTAssertTrue(store.homeTurnsOffWithRoom(device), "on")
+        speaker.state.power = .standby
+        await store.refreshKEF(device.id, manual: true)
+        XCTAssertFalse(store.homeTurnsOffWithRoom(device), "in standby")
+        for (control, included) in [(KEFPendingControl.power, true), (.input, true), (.volume, false)] {
+            let generation = store.kef.readings[device.id]!.begin(control)
+            XCTAssertEqual(store.homeTurnsOffWithRoom(device), included, "\(control)")
+            store.kef.readings[device.id]?.end(control, generation: generation)
+        }
+    }
+
     /// A scene's pre-check can read a speaker before the poll ever has (just
     /// after launch); that read must count, or the speaker stays offline.
     func testReadBackOfNeverPolledSpeakerMarksItOnline() async {

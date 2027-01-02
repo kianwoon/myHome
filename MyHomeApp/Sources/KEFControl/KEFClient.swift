@@ -163,16 +163,16 @@ public struct KEFClient: KEFClientProtocol {
     private func waitUntilNotWaking() async throws {
         let deadline = Date().addingTimeInterval(config.powerSettleTimeout)
         var missedLast = false
-        while Date() < deadline {
+        while true {
             let online = await isOnline()
+            let reported = online == false ? nil : await reportedPower()
+            guard Date() < deadline else { throw KEFError.timeout }
             if online == false { return }
-            let reported = await reportedPower()
             let missed = online == nil || reported == nil
             if missed ? missedLast : reported != .standby { return }
             missedLast = missed
             try await Task.sleep(nanoseconds: UInt64(config.powerSettleInterval * 1_000_000_000))
         }
-        throw KEFError.timeout
     }
 
     /// Whether the speaker turns out to be awake after a `standby` write. It has obeyed once its power target has
@@ -203,7 +203,8 @@ public struct KEFClient: KEFClientProtocol {
     }
 
     /// Whether the speaker is on or waking. One that is neither may still be entering standby, when it ignores
-    /// a wake: that is waited out first.
+    /// a wake: that is waited out first. Out of time (the app may have been suspended for hours) it throws, so that
+    /// nothing is sent late.
     private func isAwakeOnceSettled() async throws -> Bool {
         let deadline = Date().addingTimeInterval(config.powerSettleTimeout)
         var awake = await isAwake()
@@ -212,10 +213,13 @@ public struct KEFClient: KEFClientProtocol {
             // A speaker that had only just woken ignores the `standby` and shows its input again.
             awake = await isAwake()
         }
-        guard awake == false else { return awake == true }
-        try await Task.sleep(nanoseconds: UInt64(config.standbySettle * 1_000_000_000))
-        // An input written just before the first look shows as waking only now.
-        return await isAwake() ?? false
+        if awake == false {
+            try await Task.sleep(nanoseconds: UInt64(config.standbySettle * 1_000_000_000))
+            // An input written just before the first look shows as waking only now.
+            awake = await isAwake()
+        }
+        guard Date() < deadline else { throw KEFError.timeout }
+        return awake ?? false
     }
 
     /// The speaker's own status, which follows a change several seconds late. Nil when it cannot be read.

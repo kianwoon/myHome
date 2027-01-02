@@ -355,7 +355,7 @@ struct HomeWindow: View {
                     .disabled(targets.isEmpty)
                     .help("Turn everything that is on in \(room) off")
                     .confirmationDialog("Turn off \(room)?", isPresented: $confirmingRoomOff) {
-                        Button("Turn Off", role: .destructive) { targets.forEach { store.setPower($0, false) } }
+                        Button("Turn Off", role: .destructive) { Task { await store.dashboardAllOff(targets) } }
                     } message: {
                         let count = HomeEntryQueries.deviceCount(of: targets)
                         Text("\(count) device\(count == 1 ? "" : "s") in \(room) will be switched off.")

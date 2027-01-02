@@ -63,6 +63,17 @@ final class SleepyKEFTransport: KEFTransport, @unchecked Sendable {
     }
 }
 
+/// Another transport whose every answer takes `delay`.
+struct SlowKEFTransport: KEFTransport {
+    let wrapped: KEFTransport
+    let delay: TimeInterval
+
+    func send(_ request: URLRequest) async throws -> (status: Int, body: Data) {
+        try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+        return try await wrapped.send(request)
+    }
+}
+
 /// A speaker on AUX that reports it is on after some status reads. It ignores every `standby` written before that,
 /// and some after: an ignored one shows as its source for a few reads, then the source is AUX again.
 final class WakingKEFTransport: KEFTransport, @unchecked Sendable {
@@ -310,6 +321,28 @@ final class KEFClientTests: XCTestCase {
             XCTAssertEqual(error as? KEFError, .timeout)
         }
         XCTAssertEqual(speaker.written, [])
+    }
+
+    /// The first answer comes back after the time is up, from a speaker that is on and would obey.
+    func testAnOffWhoseLookComesBackLateIsNotSent() async throws {
+        let speaker = WakingKEFTransport(statusReadsUntilOn: 0, writesToIgnore: 0)
+        let slow = SlowKEFTransport(wrapped: speaker, delay: Self.quick.powerSettleTimeout + 0.1)
+        do { try await KEFClient(host: host, transport: slow, config: Self.quick).setPower(false); XCTFail() } catch {
+            XCTAssertEqual(error as? KEFError, .timeout)
+        }
+        XCTAssertEqual(speaker.written, [])
+    }
+
+    func testAnOnOrAnInputThatRunsOutOfTimeIsNotSent() async throws {
+        for wakeWithInput in [true, false] {
+            let speaker = SleepyKEFTransport(statusReadsBeforeStandby: .max, deafFor: 0)
+            let client = try KEFClient(host: host, transport: speaker, config: Self.quick)
+            do {
+                if wakeWithInput { try await client.setInput(.analog) } else { try await client.setPower(true) }
+                XCTFail("sent late")
+            } catch { XCTAssertEqual(error as? KEFError, .timeout) }
+            XCTAssertEqual(speaker.written, [])
+        }
     }
 
     func testAnOffToAnUnreachableSpeakerFailsAfterTwoLooks() async throws {

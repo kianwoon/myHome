@@ -82,17 +82,19 @@ extension DeviceController {
         }
         let globalDeadline = Date().addingTimeInterval(config.globalBudget)
         let cap = max(config.parallelDevices, 1)
-        await withTaskGroup(of: (Int, DeviceRunResult).self) { group in
-            var pending = jobs.makeIterator()
-            var running = 0
-            while running < cap, let job = pending.next() {
-                group.addTask { @MainActor in (job.index, await self.runOne(job.plan, on: job.device, command: command, until: globalDeadline)) }
-                running += 1
-            }
-            while let (index, result) = await group.next() {
-                outcomes[index] = DeviceOutcome(device: summary(for: decisions[index].0), status: result.status, attempts: result.attempts)
-                if let job = pending.next() {
+        for round in command == .power(false) ? store.offRounds(jobs, device: { $0.device }) : [jobs] {
+            await withTaskGroup(of: (Int, DeviceRunResult).self) { group in
+                var pending = round.makeIterator()
+                var running = 0
+                while running < cap, let job = pending.next() {
                     group.addTask { @MainActor in (job.index, await self.runOne(job.plan, on: job.device, command: command, until: globalDeadline)) }
+                    running += 1
+                }
+                while let (index, result) = await group.next() {
+                    outcomes[index] = DeviceOutcome(device: summary(for: decisions[index].0), status: result.status, attempts: result.attempts)
+                    if let job = pending.next() {
+                        group.addTask { @MainActor in (job.index, await self.runOne(job.plan, on: job.device, command: command, until: globalDeadline)) }
+                    }
                 }
             }
         }

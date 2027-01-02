@@ -158,8 +158,7 @@ final class HomeContext: ObservableObject {
     /// Looked up live, so a detail screen follows refreshes and reassignments.
     func room(id: String) -> HomeRoom? { rooms.first { $0.id == id } }
 
-    /// Speakers come last: "Turn all off" goes one after another, and a
-    /// speaker's power change waits for its readback.
+    /// Speakers come last (see `turnAllOff`).
     var allItems: [HomeItem] {
         (tuya?.allRows ?? []).map(HomeItem.device) + briturnGroups.map(HomeItem.lights)
             + speakers.sortedRecords.map(HomeItem.speaker) + casts.sortedRecords.map(HomeItem.cast)
@@ -309,14 +308,47 @@ final class HomeContext: ObservableObject {
             groups = groupSelection.toSwitch.compactMap { if case .lights(let group) = $0 { return group } else { return nil } }
             kept = deviceSelection.kept + groupSelection.kept
         }
-        async let tuyaDone: Void = withTaskGroup(of: Void.self) { group in
-            for item in devices { group.addTask { await self.setOn(item, value) } }
+        let targets = devices, lights = groups
+        await BackgroundTime.finishing {
+            async let devicesDone: Void = self.setDevices(targets, to: value)
+            for group in lights where !Task.isCancelled {
+                await self.briturn.set(self.briturn.groups.first { $0.id == group.id } ?? group, to: value)
+            }
+            await devicesDone
         }
-        for group in groups {
-            await briturn.set(briturn.groups.first { $0.id == group.id } ?? group, to: value)
-        }
-        await tuyaDone
         return kept
+    }
+
+    /// A room's devices and speakers at the same time, except that an off reaches the plugs once the speakers
+    /// are off: a speaker may get its power from one of them.
+    private func setDevices(_ items: [HomeItem], to value: Bool) async {
+        let speakers = items.filter { if case .speaker = $0 { return true } else { return false } }
+        guard !value, !speakers.isEmpty else { return await setTogether(items, to: value) }
+        let others = items.filter { if case .speaker = $0 { return false } else { return !isPlug($0) } }
+        async let othersDone: Void = setTogether(others, to: value)
+        await setTogether(speakers, to: value)
+        if !Task.isCancelled { await setTogether(items.filter(isPlug), to: value) }
+        await othersDone
+    }
+
+    private func setTogether(_ items: [HomeItem], to value: Bool) async {
+        await withTaskGroup(of: Void.self) { group in
+            for item in items { group.addTask { await self.setOn(item, value) } }
+        }
+    }
+
+    private func isPlug(_ item: HomeItem) -> Bool {
+        if case .device(let row) = item { return GlowTheme.metrics.allOff.plugCategories.contains(row.device.category) }
+        return false
+    }
+
+    /// "Turn all off": one after another, the speakers late (a speaker's power change waits for its readback)
+    /// and the plugs, which may power them, last.
+    func turnAllOff(_ items: [HomeItem]) async {
+        let ordered = items.filter { !isPlug($0) } + items.filter(isPlug)
+        await BackgroundTime.finishing {
+            for item in ordered where !Task.isCancelled { await self.setOn(item, false) }
+        }
     }
 
     func isOn(_ room: HomeRoom) -> Bool { counts(room.items).on > 0 }

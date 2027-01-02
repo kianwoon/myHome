@@ -10,9 +10,31 @@ import MyHomeCore
 extension DeviceStore {
     private var habits: DeviceController { AppServices.shared.controller }
 
-    /// Power for one device (`toggle` routes Briturn lights itself). Off takes a fan's light with it,
-    /// except with `powerOnly` (the panel's own fan switch).
+    /// Power for one row: a light group, or one device.
+    func dashboardPower(_ entry: HomeEntry, to on: Bool) async {
+        switch entry {
+        case .lightGroup(let name, _): await dashboardGroupPower(name, to: on)
+        case .device(let device): await dashboardPower(device, to: on)
+        }
+    }
+
+    /// Off for several rows at the same time, the plugs after the speakers (`offRounds`).
+    func dashboardAllOff(_ entries: [HomeEntry]) async {
+        for round in offRounds(entries, device: { $0.device }) {
+            await withTaskGroup(of: Void.self) { group in
+                for entry in round { group.addTask { await self.dashboardPower(entry, to: false) } }
+            }
+        }
+    }
+
+    /// Power for one device (`toggle` routes Briturn lights itself; a KEF speaker goes through the
+    /// controller, which records the habit). Off takes a fan's light with it, except with `powerOnly`
+    /// (the panel's own fan switch).
     func dashboardPower(_ device: Device, to on: Bool, powerOnly: Bool = false) async {
+        if isKEF(device) {
+            _ = await habits.perform(.power(on), on: DeviceQuery(ids: [device.id]), origin: .dashboard, confirmed: true)
+            return
+        }
         // Only its light was on: that is no "fan off" habit.
         if !on, !powerOnly, onlyLightOnText(device) != nil {
             _ = await turnAllOff(device)

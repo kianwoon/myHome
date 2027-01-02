@@ -133,11 +133,6 @@ extension DeviceStore {
 
     /// Switches the entry (a light group, or one device) on or off.
     func setPower(_ entry: HomeEntry, _ on: Bool) {
-        Task {
-            switch entry {
-            case .lightGroup(let name, _): await dashboardGroupPower(name, to: on)
-            case .device(let device): await dashboardPower(device, to: on)
-            }
-        }
+        Task { await dashboardPower(entry, to: on) }
     }
 }

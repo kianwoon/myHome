@@ -25,11 +25,13 @@ extension DeviceStore {
         return briturnStatus[device.id]?.on == true
     }
 
-    /// Whether "Turn Room Off" sends an Off to the device: whatever is on, and a plain Tuya device with a
-    /// power switch whose value is not confirmed (unknown or "was"). An explicit Off is safe for it and is
-    /// the point; a device that is live off is already off.
+    /// Whether "Turn Room Off" sends an Off to the device: whatever is on, a KEF speaker that may be waking
+    /// (it reads as standby until that change ends), and a plain Tuya device with a power switch whose value
+    /// is not confirmed (unknown or "was"). An explicit Off is safe for it and is the point; a device that is
+    /// live off is already off.
     public func homeTurnsOffWithRoom(_ device: Device) -> Bool {
         if homeIsOn(device) { return true }
+        if let pending = kefReading(for: device)?.pending { return !pending.isDisjoint(with: [.power, .input]) }
         guard isPlainTuya(device), tuyaHasPower(device) else { return false }
         // A device whose spec is known and has no power switch (a sensor) is never written to.
         if let spec = device.spec, spec[tuyaPowerDp(device)] == nil { return false }

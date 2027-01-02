@@ -33,6 +33,11 @@
 		<real>34</real>
 		<key>horizontalPadding</key>
 		<real>14</real>
+		<key>plugCategories</key>
+		<array>
+			<string>cz</string>
+			<string>kg</string>
+		</array>
 		<key>spacing</key>
 		<real>6</real>
 		<key>textSize</key>

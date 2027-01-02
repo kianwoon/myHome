@@ -2,6 +2,25 @@ import XCTest
 @testable import MyHomeCore
 @testable import KEFControl
 
+/// Notes what the speaker had been asked by the time the plug was switched.
+private final class OrderBridge: BridgeSending, @unchecked Sendable {
+    private let plugId: String
+    private let speaker: FakeKEFSpeaker
+    private(set) var speakerCallsAtPlugWrite: [String]?
+
+    init(plugId: String, speaker: FakeKEFSpeaker) {
+        self.plugId = plugId
+        self.speaker = speaker
+    }
+
+    func request(_ payload: [String: Any], timeout: TimeInterval) async throws -> [String: Any] {
+        if payload["cmd"] as? String == "set", payload["id"] as? String == plugId, speakerCallsAtPlugWrite == nil {
+            speakerCallsAtPlugWrite = speaker.calls
+        }
+        return ["ok": true, "dps": ["1": false]]
+    }
+}
+
 @MainActor
 final class KEFControlTests: XCTestCase {
     private var store: DeviceStore!
@@ -122,6 +141,26 @@ final class KEFControlTests: XCTestCase {
         XCTAssertEqual(first.outcomes.first?.status, .confirmed)
         XCTAssertEqual(on.outcomes.first?.status, .confirmed)
         XCTAssertEqual(speaker.calls.filter { $0 != "read" }, ["input:analog"])
+    }
+
+    /// Turning a room off must not cut the speaker's power before the speaker is off.
+    func testAPlugGoesOffAfterTheSpeakerItMayPower() async {
+        let plug = ControlFixtures.device("plug-1", name: "Speaker Plug", category: "cz", room: "Living Room")
+        let bridge = OrderBridge(plugId: plug.id, speaker: speaker)
+        store = DeviceStore(bridge: bridge, defaults: UserDefaults(suiteName: "KEFControlTests-\(UUID())")!)
+        store.setRosterForTest([plug])
+        store.applyStatus(plug.id, decoded: ["1": .bool(true)])
+        var config = KEFConfig.defaults
+        config.readbackDelay = 0.2
+        store.setKEFConfigForTest(config)
+        store.setKEFClientFactoryForTest { [speaker] _ in speaker! }
+        store.addKEFSpeaker(identity: KEFStoreTests.identity, address: "192.0.2.10", name: "Living Room KEF", room: "Living Room")
+        await store.refreshKEF(kefDevice.id)
+        controller = DeviceController(store: store, config: ControlConfig(verifyTimeout: 1, confirmationDeviceThreshold: 10, settleInterval: 0.1))
+        let request = CommandRequest(resolution: .set([plug, kefDevice], scope: .room("Living Room")), command: .power(false), origin: .text)
+        let result = await controller.perform(request)
+        XCTAssertEqual(result.outcomes.map(\.device.id), [plug.id, kefDevice.id], "the answer keeps the order asked")
+        XCTAssertEqual(bridge.speakerCallsAtPlugWrite?.suffix(2), ["power:false", "read"], "the plug was switched before the speaker was seen off")
     }
 
     func testIgnoredWriteIsNotConfirmed() async {

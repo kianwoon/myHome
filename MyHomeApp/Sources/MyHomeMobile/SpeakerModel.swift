@@ -284,7 +284,8 @@ final class SpeakerModel: ObservableObject {
     /// it is read back.
     @discardableResult
     func write(_ id: String, _ action: KEFAction) async -> KEFWriteOutcome {
-        let outcome = await send(id, action)
+        // The phone may be locked right after the tap.
+        let outcome = await BackgroundTime.finishing { await self.send(id, action) }
         switch outcome {
         case .confirmed, .superseded: notes[id] = nil
         case .mismatch: notes[id] = String(localized: "speaker.note.mismatch")
@@ -322,7 +323,8 @@ final class SpeakerModel: ObservableObject {
                 return true
             }
         } catch {
-            let err = (error as? KEFError) ?? .malformedResponse
+            // Stopped by the user or by iOS: it ran out of time, whatever it was doing.
+            let err = Task.isCancelled ? .timeout : (error as? KEFError) ?? .malformedResponse
             if !Task.isCancelled { readings[id]?.lastError = err }
             return .failed(err)
         }

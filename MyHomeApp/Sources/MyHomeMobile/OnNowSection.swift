@@ -63,7 +63,7 @@ struct OnNowSection: View {
             Button("home.allOff", role: .destructive) {
                 // Chosen when confirmed, from the items on now; Keep-on ones are left out.
                 let items = context.offSelection(context.onNowItems).toSwitch
-                Task { for item in items { await context.setOn(item, false) } }
+                Task { await context.turnAllOff(items) }
             }
         } message: {
             if let staying = context.stayingOnText(items) { Text(staying) }
