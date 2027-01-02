@@ -26,6 +26,7 @@ Waking is a *source write*, so choosing an input in standby wakes the speaker on
 * **Volume is per input**: each source remembers its own level (observed 8, 30 and 95 on different inputs). Switching input changes the reported volume.
 * **Power is slow and asymmetric**: after `standby`, `physicalSource` flips at once but `speakerStatus` stays `powerOn` for several seconds; `powerOn` takes 3–6 s to show. MyHome derives standby from `physicalSource == standby`, treats `powerOn` as a wake marker (not an input), and polls power readback up to `KEFConfig.powerSettleTimeout` (12 s). A wake sent while the speaker is still entering standby was ignored in one run; re-sending after it settled worked.
 * **An input write wakes the speaker** (2027-01-02): `analog` written in standby showed in `physicalSource` at once and as `speakerStatus` `powerOn` after about 6 s, with the volume unchanged. After its mains power comes back the speaker starts up in standby.
+* **`powerOn` written to a speaker that is on takes it off its input** (2027-01-02): a speaker playing from `analog` read back `powerOn` as its source and was still there 8 s later. `KEFClient.setPower(true)` therefore reads the speaker first and sends nothing when it is on.
 * State is readable in standby. The speaker also has a `networkStandby` power target (`powermanager:target`).
 
 ## Setup

@@ -134,7 +134,13 @@ public struct KEFClient: KEFClientProtocol {
 
     // MARK: Writes
 
+    /// Power is a source write, so "on" sent to a speaker that is on takes it off its input: nothing is sent
+    /// when it reports that it is on. A speaker that cannot be read is sent the write.
     public func setPower(_ on: Bool) async throws {
+        if on, let status = try? await readTyped(KEFProtocol.speakerStatus, key: KEFProtocol.typeStatus),
+           Self.power(fromStatus: status) == .active,
+           let source = try? await readTyped(KEFProtocol.physicalSource, key: KEFProtocol.typeSource),
+           source != KEFProtocol.sourceStandby { return }
         try await write(KEFProtocol.physicalSource, type: KEFProtocol.typeSource,
                         value: on ? KEFProtocol.sourcePowerOn : KEFProtocol.sourceStandby)
     }

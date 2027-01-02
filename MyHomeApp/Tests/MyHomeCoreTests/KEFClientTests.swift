@@ -150,12 +150,38 @@ final class KEFClientTests: XCTestCase {
         XCTAssertTrue(String(data: t.requests.last!.httpBody!, encoding: .utf8)!.contains("powerOn"))
         try await client.setPower(false)
         XCTAssertTrue(String(data: t.requests.last!.httpBody!, encoding: .utf8)!.contains("standby"))
-        XCTAssertEqual(t.requests.count, 3)
+        XCTAssertEqual(writes(t), 3)
         do { try await client.setVolume(101); XCTFail() } catch { XCTAssertEqual(error as? KEFError, .volumeOutOfRange(0...100)) }
         do { try await client.setInput(.unknown("x")); XCTFail() } catch { XCTAssertEqual(error as? KEFError, .unsupportedInput("x")) }
-        XCTAssertEqual(t.requests.count, 3, "rejected inputs never reach the wire")
+        XCTAssertEqual(writes(t), 3, "rejected inputs never reach the wire")
         t.replies["set:" + KEFProtocol.volume] = (500, "")
         do { try await client.setVolume(10); XCTFail() } catch { XCTAssertEqual(error as? KEFError, .rejected(500)) }
+    }
+
+    private func writes(_ transport: FakeKEFTransport) -> Int { transport.requests.filter { $0.httpMethod == "POST" }.count }
+
+    /// Real speaker, 2027-01-02: `powerOn` written while it played from AUX took it off AUX.
+    func testPowerOnIsSentOnlyToASpeakerThatIsNotKnownToBeOn() async throws {
+        let on = "powerOn", standby = "standby"
+        let cases: [(status: String?, source: String?, writes: Int, why: String)] = [
+            (on, "analog", 0, "playing"),
+            (on, on, 0, "on, no input chosen"),
+            (standby, standby, 1, "in standby"),
+            (standby, "analog", 1, "off with an input still shown"),
+            (on, standby, 1, "entering standby: the status lags"),
+            (nil, "analog", 1, "status unreadable"),
+            (on, nil, 1, "source unreadable"),
+        ]
+        for item in cases {
+            let t = FakeKEFTransport()
+            t.replies["set:" + KEFProtocol.physicalSource] = (200, "[]")
+            if let status = item.status { t.replies[KEFProtocol.speakerStatus] = (200, #"[{"kefSpeakerStatus":"\#(status)"}]"#) }
+            if let source = item.source { t.replies[KEFProtocol.physicalSource] = (200, #"[{"kefPhysicalSource":"\#(source)"}]"#) }
+            try await makeClient(t).setPower(true)
+            XCTAssertEqual(writes(t), item.writes, item.why)
+            try await makeClient(t).setPower(false)
+            XCTAssertEqual(writes(t), item.writes + 1, "off is always sent: \(item.why)")
+        }
     }
 
     func testBackoffSchedule() {
