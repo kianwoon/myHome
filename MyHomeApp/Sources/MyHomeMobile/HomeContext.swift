@@ -297,7 +297,8 @@ final class HomeContext: ObservableObject {
             .filter { item in
                 // On starts a fan whose light is on already; off takes both.
                 if case .device = item { return canSetPower(item) && (value ? powerIsOn(item) != true : !isAllOff(item)) }
-                return isOn(item) == !value
+                // A speaker in mid-change still reads as it was before: the room's command follows that change.
+                return isOn(item) == !value || isBusy(item)
             }
         var groups = room.groups.filter { !$0.controllable.isEmpty }
         var kept: [HomeItem] = []

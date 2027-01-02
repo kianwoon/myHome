@@ -63,6 +63,59 @@ final class SleepyKEFTransport: KEFTransport, @unchecked Sendable {
     }
 }
 
+/// A speaker on AUX that reports it is on after some status reads. It ignores every `standby` written before that,
+/// and some after: an ignored one shows as its source for a few reads, then the source is AUX again.
+final class WakingKEFTransport: KEFTransport, @unchecked Sendable {
+    private static let readsToSettle = 3
+    private var statusReadsUntilOn: Int
+    private var writesToIgnore: Int
+    private let failingRead: Int?
+    private var reads = 0
+    private var standbyReadsLeft = 0
+    private var readsUntilAsleep: Int?
+    private(set) var written: [String] = []
+    var asleep: Bool { readsUntilAsleep.map { $0 <= 0 } ?? false }
+
+    /// `standbyReadsLeft`: it starts out showing an "off" that another device sent and that it ignores.
+    init(statusReadsUntilOn: Int, writesToIgnore: Int, standbyReadsLeft: Int = 0, failingRead: Int? = nil) {
+        self.standbyReadsLeft = standbyReadsLeft
+        self.statusReadsUntilOn = statusReadsUntilOn
+        self.writesToIgnore = writesToIgnore
+        self.failingRead = failingRead
+    }
+
+    func send(_ request: URLRequest) async throws -> (status: Int, body: Data) {
+        if let body = request.httpBody, let json = try JSONSerialization.jsonObject(with: body) as? [String: Any],
+           let value = (json["value"] as? [String: Any])?[KEFProtocol.typeSource] as? String {
+            written.append(value)
+            if statusReadsUntilOn > 0 {
+                standbyReadsLeft = Self.readsToSettle
+            } else if writesToIgnore > 0 {
+                writesToIgnore -= 1
+                standbyReadsLeft = Self.readsToSettle
+            } else if readsUntilAsleep == nil {
+                readsUntilAsleep = Self.readsToSettle
+            }
+            return (200, Data("[]".utf8))
+        }
+        reads += 1
+        if let left = readsUntilAsleep { readsUntilAsleep = left - 1 }
+        if reads == failingRead { throw URLError(.timedOut) }
+        let path = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "path" }?.value }
+        switch path {
+        case KEFProtocol.physicalSource:
+            let showsStandby = readsUntilAsleep != nil || standbyReadsLeft > 0
+            standbyReadsLeft -= 1
+            return (200, Data(#"[{"kefPhysicalSource":"\#(showsStandby ? "standby" : "analog")"}]"#.utf8))
+        case KEFProtocol.powerTarget: return (200, Data(#"[{"powerTarget":{"target":"\#(asleep ? "networkStandby" : "online")"}}]"#.utf8))
+        case KEFProtocol.speakerStatus:
+            statusReadsUntilOn -= 1
+            return (200, Data(#"[{"kefSpeakerStatus":"\#(!asleep && statusReadsUntilOn < 0 ? "powerOn" : "standby")"}]"#.utf8))
+        default: return (404, Data())
+        }
+    }
+}
+
 final class KEFClientTests: XCTestCase {
     private let host = "192.0.2.10"
 
@@ -197,7 +250,7 @@ final class KEFClientTests: XCTestCase {
         try await client.setPower(true)
         XCTAssertTrue(String(data: t.requests.last!.httpBody!, encoding: .utf8)!.contains("powerOn"))
         try await client.setPower(false)
-        XCTAssertTrue(String(data: t.requests.last!.httpBody!, encoding: .utf8)!.contains("standby"))
+        XCTAssertTrue(String(data: t.requests.last { $0.httpMethod == "POST" }!.httpBody!, encoding: .utf8)!.contains("standby"))
         XCTAssertEqual(writes(t), 3)
         do { try await client.setVolume(101); XCTFail() } catch { XCTAssertEqual(error as? KEFError, .volumeOutOfRange(0...100)) }
         do { try await client.setInput(.unknown("x")); XCTFail() } catch { XCTAssertEqual(error as? KEFError, .unsupportedInput("x")) }
@@ -228,8 +281,52 @@ final class KEFClientTests: XCTestCase {
             if let target = item.target { t.replies[KEFProtocol.powerTarget] = (200, #"[{"powerTarget":{"target":"\#(target)"}}]"#) }
             try await makeClient(t).setPower(true)
             XCTAssertEqual(writes(t), item.writes, item.why)
-            try await makeClient(t).setPower(false)
-            XCTAssertEqual(writes(t), item.writes + 1, "off is always sent: \(item.why)")
+        }
+    }
+
+    /// Real speaker, 2027-01-02: `standby` written within about 10 s of a wake was ignored and the app said done.
+    func testAnOffEndsInStandbyAndIsSentAgainOnceWhenIgnored() async throws {
+        let off = KEFProtocol.sourceStandby
+        let cases: [(statusReadsUntilOn: Int, writesToIgnore: Int, standbyReadsLeft: Int, written: [String], asleep: Bool, why: String)] = [
+            (0, 0, 0, [off], true, "on for a while"),
+            (0, 1, 0, [off, off], true, "only just on"),
+            (3, 1, 0, [off, off], true, "still waking"),
+            (6, 0, 4, [off], true, "still waking, and showing an off from another device that it ignores"),
+            (0, .max, 0, [off, off], false, "never obeys: sent twice, no more"),
+        ]
+        for item in cases {
+            let speaker = WakingKEFTransport(statusReadsUntilOn: item.statusReadsUntilOn, writesToIgnore: item.writesToIgnore,
+                                             standbyReadsLeft: item.standbyReadsLeft)
+            try await KEFClient(host: host, transport: speaker, config: Self.quick).setPower(false)
+            XCTAssertEqual(speaker.written, item.written, item.why)
+            XCTAssertEqual(speaker.asleep, item.asleep, item.why)
+        }
+    }
+
+    /// Out of time, as when the phone was locked meanwhile: no "off" is sent late.
+    func testAnOffThatRunsOutOfTimeWhileTheSpeakerWakesIsNotSent() async throws {
+        let speaker = WakingKEFTransport(statusReadsUntilOn: .max, writesToIgnore: 0)
+        do { try await KEFClient(host: host, transport: speaker, config: Self.quick).setPower(false); XCTFail() } catch {
+            XCTAssertEqual(error as? KEFError, .timeout)
+        }
+        XCTAssertEqual(speaker.written, [])
+    }
+
+    func testAnOffToAnUnreachableSpeakerFailsAfterTwoLooks() async throws {
+        let t = FakeKEFTransport()
+        t.failure = URLError(.cannotConnectToHost)
+        do { try await makeClient(t).setPower(false); XCTFail() } catch { XCTAssertEqual(error as? KEFError, .unreachable) }
+        XCTAssertEqual(t.requests.count, 5, "two looks of two reads, then the write")
+    }
+
+    /// A waking speaker can miss a read. Whichever one it is, the "off" still ends in standby.
+    func testAnOffSurvivesAnyOneMissedRead() async throws {
+        let off = KEFProtocol.sourceStandby
+        for failing in 1...30 {
+            let speaker = WakingKEFTransport(statusReadsUntilOn: 3, writesToIgnore: 1, failingRead: failing)
+            try await KEFClient(host: host, transport: speaker, config: Self.quick).setPower(false)
+            XCTAssertEqual(speaker.written, [off, off], "read \(failing) missed")
+            XCTAssertTrue(speaker.asleep, "read \(failing) missed")
         }
     }
 

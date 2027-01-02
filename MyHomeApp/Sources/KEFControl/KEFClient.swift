@@ -142,9 +142,49 @@ public struct KEFClient: KEFClientProtocol {
     /// Power is a source write, so "on" sent to a speaker that is on, or waking on an input, takes it off
     /// that input: nothing is sent to it. A speaker that cannot be read is sent the write.
     public func setPower(_ on: Bool) async throws {
-        if on, try await isAwakeOnceSettled() { return }
-        try await write(KEFProtocol.physicalSource, type: KEFProtocol.typeSource,
-                        value: on ? KEFProtocol.sourcePowerOn : KEFProtocol.sourceStandby)
+        guard on else { return try await switchOff() }
+        if try await isAwakeOnceSettled() { return }
+        try await write(KEFProtocol.physicalSource, type: KEFProtocol.typeSource, value: KEFProtocol.sourcePowerOn)
+    }
+
+    /// Ends once the speaker is in standby. It ignores an "off" while it wakes and for about 4 s after it
+    /// reports that it is on, then shows its input again: that is when the "off" is sent a second time.
+    private func switchOff() async throws {
+        try await waitUntilNotWaking()
+        try await write(KEFProtocol.physicalSource, type: KEFProtocol.typeSource, value: KEFProtocol.sourceStandby)
+        guard try await ignoredStandby() else { return }
+        try await write(KEFProtocol.physicalSource, type: KEFProtocol.typeSource, value: KEFProtocol.sourceStandby)
+        _ = try await ignoredStandby()
+    }
+
+    /// A waking speaker has its power target online but still reports standby. One missed read is looked at again;
+    /// after a second the write is left to say what is wrong. Out of time (the app may have been suspended for
+    /// hours) it throws, so that no late "off" is sent.
+    private func waitUntilNotWaking() async throws {
+        let deadline = Date().addingTimeInterval(config.powerSettleTimeout)
+        var missedLast = false
+        while Date() < deadline {
+            let online = await isOnline()
+            if online == false { return }
+            let reported = await reportedPower()
+            let missed = online == nil || reported == nil
+            if missed ? missedLast : reported != .standby { return }
+            missedLast = missed
+            try await Task.sleep(nanoseconds: UInt64(config.powerSettleInterval * 1_000_000_000))
+        }
+        throw KEFError.timeout
+    }
+
+    /// Whether the speaker turns out to be awake after a `standby` write. It has obeyed once its power target has
+    /// left online and it reports standby; the source alone also shows standby for an "off" that is ignored.
+    private func ignoredStandby() async throws -> Bool {
+        let deadline = Date().addingTimeInterval(config.powerSettleTimeout)
+        while true {
+            try await Task.sleep(nanoseconds: UInt64(config.powerSettleInterval * 1_000_000_000))
+            guard Date() < deadline else { return false }
+            if await isAwake() == true { return true }
+            if await isOnline() == false, await reportedPower() == .standby { return false }
+        }
     }
 
     public func setVolume(_ percent: Int) async throws {
@@ -167,8 +207,7 @@ public struct KEFClient: KEFClientProtocol {
     private func isAwakeOnceSettled() async throws -> Bool {
         let deadline = Date().addingTimeInterval(config.powerSettleTimeout)
         var awake = await isAwake()
-        while awake == false, let status = try? await readTyped(KEFProtocol.speakerStatus, key: KEFProtocol.typeStatus),
-              Self.power(fromStatus: status) == .active, Date() < deadline {
+        while awake == false, await reportedPower() == .active, Date() < deadline {
             try await Task.sleep(nanoseconds: UInt64(config.powerSettleInterval * 1_000_000_000))
             // A speaker that had only just woken ignores the `standby` and shows its input again.
             awake = await isAwake()
@@ -179,14 +218,25 @@ public struct KEFClient: KEFClientProtocol {
         return await isAwake() ?? false
     }
 
-    /// The power target turns `online` as soon as a wake is accepted; the status follows about 6 s later.
-    /// Nil when the speaker cannot be read.
+    /// The speaker's own status, which follows a change several seconds late. Nil when it cannot be read.
+    private func reportedPower() async -> KEFPower? {
+        (try? await readTyped(KEFProtocol.speakerStatus, key: KEFProtocol.typeStatus)).map(Self.power(fromStatus:))
+    }
+
+    /// Online, with a source other than standby. Nil when the speaker cannot be read.
     private func isAwake() async -> Bool? {
         guard let source = try? await readTyped(KEFProtocol.physicalSource, key: KEFProtocol.typeSource),
-              let value = try? await readValue(KEFProtocol.powerTarget),
+              let online = await isOnline() else { return nil }
+        return source != KEFProtocol.sourceStandby && online
+    }
+
+    /// The power target turns `online` as soon as a wake is accepted; the status follows about 6 s later.
+    /// Nil when it cannot be read.
+    private func isOnline() async -> Bool? {
+        guard let value = try? await readValue(KEFProtocol.powerTarget),
               let target = (value[KEFProtocol.typePowerTarget] as? [String: Any])?[KEFProtocol.powerTargetKey] as? String
         else { return nil }
-        return source != KEFProtocol.sourceStandby && target == KEFProtocol.targetOnline
+        return target == KEFProtocol.targetOnline
     }
 
     // MARK: Plumbing
